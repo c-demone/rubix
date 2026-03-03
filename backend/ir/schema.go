@@ -1,0 +1,255 @@
+package ir
+
+import (
+    "time"
+)
+
+// Current IR schema version
+// Increment when making breaking changes to the schema
+const Version = "1.0.0"
+
+// -------------------------------------
+// Top Level
+// -------------------------------------
+
+// Diagram is the root object of every Rubix diagram file.
+// Serialises to/from diagram.ir.json on disk.
+type Diagram struct {
+    Schema    string     `json:"$schema,omitempty"`
+    Version   string     `json:"version"`
+    Metadata  Metadata   `json:"metadata"`
+    Resources []Resource `json:"resources"`
+    Edges     []Edge     `json:"edges"`
+}
+
+// ------------------------------------
+// Metadata
+// ------------------------------------
+
+// Metadata holds diagram-level information.
+type Metadata struct {
+    ID          string    `json:"id"`
+    Name        string    `json:"name"`
+    Description string    `json:"description,omitempty"`
+    Provider    Provider  `json:"provider"`
+    Region      string     `json:"region"`
+    CreatedAt   time.Time `json:"created_at"`
+    UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// Provider is a supported cloud provider identifier.
+type Provider string
+
+const (
+    ProviderAWS      Provider = "aws"
+    ProviderAzure    Provider = "azure"
+    ProviderGCP      Provider = "gcp"
+)
+
+// ------------------------------------
+// Resource
+// ------------------------------------
+
+/* Resource represents a single cloud resource node in the diagram graph.
+   Type uses dot-notation abstract types (e.g. compute.virtual_machine)
+   that are provider-agnostic. The compiler maps these to provider specific
+   Terraform resource types.
+*/
+
+type Resource struct {
+    ID                string      `json:"id"`
+    Type              ResourceType `json:"type"`
+    Name              string      `json:"name"`
+    Provider          Provider  `json:"provider"`
+    Region            string      `json:"region"`
+    Properties        Properties  `json:"properties"`
+    Canvas            CanvasPosition `json:"canvas"`
+    ProviderOverrider map[string]any `json:"provider_overrider,omitempty"`
+}
+
+// ResourceType is the abstract cloud-agnostic resource type identifier.
+// Format: category.specific_type
+
+type ResourceType string
+
+const (
+    // Management
+    TypeResourceGroup  ResourceType = "management.resource_group"
+
+    // Compute
+    TypeVirtualMachine ResourceType = "compute.virtual_machine"
+
+    // Networking
+    TypeVPC            ResourceType = "networking.vpc"
+    TypeSubnet         ResourceType = "networking.subnet"
+    TypeSecurityGroup  ResourceType = "networking.security_group"
+    TypeLoadBalancer   ResourceType = "networking.load_balancer"
+
+    // Storage
+    TypeBlockStorage   ResourceType = "storage.block"
+    TypeObjectStorage  ResourceType = "storage.object"
+)
+
+// CanvasPosition holds the x/y coordinates of the node to the React Flow canvas.
+// Persisted in the IR so the diagrams reload with the same layout.
+
+type CanvasPosition struct {
+    X float64 `json:"x"`
+    Y float64 `json:"y"`
+}
+
+// ----------------------------------------------------------------------------
+// Properties
+// Union struct - all possible fields across all resource types.
+// Fields omitted from JSON when empty/zero so the IR stays clean.
+// The compiler reads only the fields relevant to the resource type.
+// ----------------------------------------------------------------------------
+
+type Properties struct {
+    
+    // Management: Resource Group
+    Tags map[string]string `json:"tags,omitempty"`
+
+    // Compute: Virtual Machine
+    // Size uses abstract t-shirt sizing: tiny/small/medium/large/xlarge
+    // Compiler maps to provider-specific instance type.
+    // Power users override via ProviderOverride.
+    Size         VMSize `json:"size,omitempty"`
+    OS           string `json:"os,omitempty"` // e.g. "ubuntu-22.04"
+    OSArch       string `json:"os_arch,omitempty"` // e.g. "x86_64", "arm64"
+    PublicIP     bool   `json:"public_ip,omitempty"`
+    SSHKey       string `json:"ssh_key,omitempty"`
+    UserData     string `json:"user_data,omitempty"`
+    RootVolumeGB int    `json:"root_volume_gb,omitempty"`
+
+    // Networking: VPC / VNet
+    CIDRBlock    string `json:"cidr_block,omitempty"`
+    DNSSupport   bool   `json:"dns_support,omitempty"`
+    DNSHostnames bool   `json:"dns_hostnames,omitempty"`
+
+    // Networking: Subnet
+    AvailabilityZone string `json:"availability_zone,omitempty"`
+    Public           bool   `json:"public,omitempty"`
+
+    // Networking: Security Group
+    SecurityGroupDescription string          `json:"description,omitempty"`
+    IngressRules             []SecurityRule  `json:"ingress_rules,omitempty"`
+    EgressRules              []SecurityRule  `json:"egress_rules,omitempty"`
+
+    // Networking: Load Balancer
+    LBType          LBType `json:"lb_type,omitempty"`
+    Internal        bool   `json:"internal,omitempty"`
+    Protocol        string `json:"protocol,omitempty"`
+    Port            int    `json:"port,omitempty"`
+    HealthCheckPath string `json:"health_check_path,omitempty"`
+
+    // Storage: Block (Managed Disk)
+    SizeGB    int      `json:"size_gb,omitempty"`
+    DiskType  DiskType `json:"disk_type,omitempty"`
+    Encrypted bool     `json:"encrypted,omitempty"`
+
+    // Storage: Object (Storage Account)
+    Versioning   bool         `json:"versioning,omitempty"`
+    PublicAccess bool         `json:"public_access,omitempty"`
+    StorageClass StorageClass `json:"storage_class,omitempty"`
+}
+
+// ----------------------------------------------------------------------------
+// Property enums
+// ----------------------------------------------------------------------------
+
+// VMSize is the abstract t-shirt size for compute resources
+type VMSize string
+
+const (
+    VMSizeTiny   VMSize = "tiny"
+    VMSizeSmall  VMSize = "small"
+    VMSizeMedium VMSize = "medium"
+    VMSizeLarge  VMSize = "large"
+    VMSizeXLarge VMSize = "xlarge"
+)
+
+// LBType is the abstract load balancer type.
+type LBType string
+
+const (
+    LBTypeApplication  LBType = "application"
+    LBTypeNetwork      LBType = "network"
+)
+
+// DiskType is the abstract block storage type.
+// Compiler maps to provider-specific storage SKUs.
+type DiskType string
+
+const (
+    DiskTypeSSD     DiskType = "ssd"     // Azure: Premium_LRS
+    DiskTypeHDD     DiskType = "hdd"     // Azure: Standard_LRS
+    DiskTypeArchive DiskType = "archive" // Azure: StandardSSD_LRS
+)
+
+// StorageClass is the abstract storage access tier.
+type StorageClass string
+
+const (
+    StorageClassStandard    StorageClass = "standard"   // Azure: Hot
+    StorageClassInfrequent  StorageClass = "infrequent" // Azure: Cool
+    StorageClassArchive     StorageClass = "archive"    // Azure: Archive
+)
+
+// SecurityRule defines single ingress or egress rule on a security group.
+type SecurityRule struct {
+    Protocol    string `json:"protocol"`  // e.g. "tcp", "udp", "*" (all)
+    FromPort    int    `json:"from_port"` // e.g. 80, 443
+    ToPort      int    `json:"to_port"`   // e.g. 80, 443
+    CIDR        string `json:"cidr"`      // e.g. "0.0.0.0/0"
+    Description string `json:"description,omitempty"`
+}
+
+// ----------------------------------------------------------------------------
+// Edges
+// ----------------------------------------------------------------------------
+
+// Edge represents a directed relationship between two Resource nodes.
+// The Relationship field drives compiler behaviour.
+type Edge struct {
+    ID           string       `json:"id"`
+    Source       string       `json:"source"`
+    Target       string       `json:"target"`
+    Relationship Relationship `json:"relationship"`
+    Properties   EdgeProps    `json:"properties"`
+}
+
+// Relationship defines the semantic meaning of an edge
+type Relationship string
+
+const (
+    // RelBelongsto - subnet -> vnet, resource -> resource_group
+    // Comppiler: sets parent reference ID on child resource
+    RelBelongsto Relationship = "belongs_to"
+
+    // RelDeployedIn - vm/lb -> subnet
+    // Compiler: sets subnet_id on source resource
+    RelDeployedIn Relationship = "deployed_in"
+
+    // RelProtectedBy vm -> security_group
+    // Compiler: sets NSG association on source resource
+    RelProtectedBy Relationship = "protected_by"
+
+    // RelMounts - vm -> managed_disk
+    // Compiler: creates disk attachment resource
+    RelMounts Relationship = "mounts"
+
+    // RelReadsFrom - vm -> storage_account
+    // Compiler: note only for PoC, IAM generation in V1
+    RelReadsFrom Relationship = "reads_from"
+
+    // RelRoutesTo - load_balancer -> vm
+    RelRoutesTo Relationship = "routes_to"
+)
+
+// EdgeProps holds optional metadata on edge.
+// Reserved for future use e.g. port mappings on routes_to edges.
+type EdgeProps map[string]any
+
+// Note: eventually things like Vnets, subnets, nsgs should be represented
+// containers for resources not edges
