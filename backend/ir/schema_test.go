@@ -121,3 +121,122 @@ func findSubstring(s, sub string) bool {
 	}
 	return false
 }
+
+// ----------------------------------------------------------------------------
+// Diagram Level Tests
+// ----------------------------------------------------------------------------
+
+func TestValidDiagram(t *testing.T) {
+	assertValid(t, validDiagram())
+}
+
+func TestDiagramSerialisation(t *testing.T) {
+	d := validDiagram()
+
+	// Marshal the diagram to JSON
+	data, err := json.Marshal(d)
+	if err != nil {
+		t.Fatalf("failed to marshal diagram: %v", err)
+	}
+
+	// Unmarshal back
+	var d2 Diagram
+	if err := json.Unmarshal(data, &d2); err != nil {
+		t.Fatalf("failed to unmarshal diagram: %v", err)
+	}
+
+	// Check key fields survived the round trip
+	if d2.Metadata.ID != d.Metadata.ID {
+		t.Errorf("metadata.id: got %q want %q", d2.Metadata.ID, d.Metadata.ID)
+	}
+	if d2.Metadata.Provider != d.Metadata.Provider {
+		t.Errorf("metadata.provider: got %q want %q", d2.Metadata.Provider, d.Metadata.Provider)
+	}
+	if len(d2.Resources) != len(d.Resources) {
+		t.Errorf("resources length: got %d want %d", len(d2.Resources), len(d.Resources))
+	}
+	if len(d2.Edges) != len(d.Edges) {
+		t.Errorf("edges length: got %d want %d", len(d2.Edges), len(d.Edges))
+	}
+}
+
+// ----------------------------------------------------------------------------
+// Metadata Tests
+// ----------------------------------------------------------------------------
+
+func TestMetaData_MissingID(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.ID = ""
+	assertInvalid(t, d, "metadata.id: must be set")
+}
+
+func TestMetaData_MissingName(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.Name = ""
+	assertInvalid(t, d, "metadata.name: must be set")
+}
+
+func TestMetaData_MissingProvider(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.Provider = ""
+	assertInvalid(t, d, "metadata.provider: must be set")
+}
+
+func TestMetaData_MissingRegion(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.Region = ""
+	assertInvalid(t, d, "metadata.region: must be set")
+}
+
+func TestMetadata_AllProviders(t *testing.T) {
+	providers := []Provider{ProviderAzure, ProviderAWS, ProviderGCP}
+	for _, p := range providers {
+		d := validDiagram()
+		d.Metadata.Provider = p
+		// Update all resources to match provider
+		for i := range d.Resources {
+			d.Resources[i].Provider = p
+		}
+		assertValid(t, d)
+	}
+}
+
+// ----------------------------------------------------------------------------
+// Resource Tests
+// ----------------------------------------------------------------------------
+
+func TestResource_MissingID(t *testing.T) {
+	d := validDiagram()
+	d.Resources[0].ID = ""
+	assertInvalid(t, d, "id is required")
+}	
+
+func TestResource_DuplicateID(t *testing.T) {
+	d := validDiagram()
+	d.Resources[1].ID = d.Resources[0].ID
+	assertInvalid(t, d, "duplicate id")
+}
+
+func TestResource_MissingType(t *testing.T) {
+	d := validDiagram()
+	d.Resources[0].Type = ""
+	assertInvalid(t, d, "type is required")
+}
+
+func TestResource_InvalidType(t *testing.T) {
+	d := validDiagram()
+	d.Resources[0].Type = "compute.machine"
+	assertInvalid(t, d, "resource type not supported")
+}
+
+func TestResource_MissingName(t *testing.T) {
+	d := validDiagram()
+	d.Resources[0].Name = ""
+	assertInvalid(t, d, "name is required")
+}
+
+func TestResource_MissingProvider(t *testing.T) {
+	d := validDiagram()
+	d.Resources[0].Provider = ""
+	assertInvalid(t, d, "provider is required")
+}
