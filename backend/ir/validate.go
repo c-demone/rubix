@@ -126,6 +126,18 @@ func (v *validator) checkResources() {
 		}
 
 		v.checkResourceProperties(prefix, r)
+
+		if r.ContainerID != "" {
+			containerType, exists := ids[r.ContainerID]
+			if !exists {
+				v.addError("%s: container_id %q references a non-existent resource", prefix, r.ContainerID)
+			} else if !isContainer(containerType) {
+				v.addError(
+					"%s: container_id %q references %s which is not a container type" , 
+					prefix, r.ContainerID
+				)
+			}
+		}
 	}
 }
 
@@ -340,6 +352,21 @@ func isValidResourceType(t ResourceType) bool {
 		return true
 	}
 	return false
+}
+
+/* IsContainer returns true if this resource types renders as a container node
+   on the canvas - other resources can live inside of it. Container types
+   (Resource groups, VNet, Subnet, etc) are rendered as resizable bounding
+   boxes in React Flow. Non-container resources are dragged inside of them.
+   ContainerID on a Resource records which container it belongs to.
+*/
+
+func isContainer(t ResourceType) bool {
+    switch t {
+    case TypeResourceGroup, TypeVPC, TypeSubnet:
+        return true
+    }
+    return false
 }
 
 
