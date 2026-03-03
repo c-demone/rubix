@@ -240,3 +240,47 @@ func TestResource_MissingProvider(t *testing.T) {
 	d.Resources[0].Provider = ""
 	assertInvalid(t, d, "provider is required")
 }
+
+// ----------------------------------------------------------------------------
+// Virtual Machine Tests
+// ----------------------------------------------------------------------------
+
+func TestVM_MissingSize(t *testing.T) {
+	d := validDiagram()
+	// vm-1 is index 3 in validDiagram
+	d.Resources[3].Properties.Size = ""
+	assertInvalid(t, d, "properties.size")
+}
+
+func TestVM_InvalidSize(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.Size = "enormous"
+	assertInvalid(t, d, "properties.size: must be a valid size")
+}
+
+func TestVM_MissingOS(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.OS = ""
+	assertInvalid(t, d, "properties.os: must be set")
+}
+
+func TestVM_AllValidSizes(t *testing.T) {
+	sizes := []VMSize{
+		VMSizeTiny. VMSizeSmall, VMSizeMedium, VMSizeLarge, VMSizeXLarge,
+	}
+	for _, size := range sizes {
+		d := validDiagram()
+		d.Resources[3].Properties.Size = size
+		assertValid(t, d)
+	}
+}
+
+func TestVM_ProviderOverride(t *testing.T) {
+	// Power users can set specific Azure/AWS/GCP VM size via ProviderOverride
+	// This should not affect validation - override is passed through as-is
+	d := validDiagram()
+	d.Resources[3].Properties.ProviderOverride = map[string]any{
+		"size": "Standard_D4s_v3",
+	}
+	assertValid(t, d)
+}
