@@ -95,7 +95,7 @@ func (v *validator) checkMetadata() {
 // ----------------------------------------------------------------------------
 
 func (v *validator) checkResources() {
-	ids := make(map[string]bool)
+	ids := make(map[string]ResourceType)
 
 	for i, r := range v.diagram.Resources {
 		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
@@ -103,10 +103,10 @@ func (v *validator) checkResources() {
 		// Required fields
 		if r.ID == "" {
 			v.addError("resources[%d] is missing required field: id", i)
-		} else if ids[r.ID] {
+		} else if _, exists := ids[r.ID]; exists {
 			v.addError("%s: duplicate id - every resource must have a unique id", prefix)
 		} else {
-			ids[r.ID] = true
+			ids[r.ID] = r.Type
 		}
 
 		if r.Type == "" {
