@@ -64,6 +64,7 @@ type Resource struct {
     Region            string      `json:"region"`
     Properties        Properties  `json:"properties"`
     Canvas            CanvasPosition `json:"canvas"`
+    ContainerID       string      `json:"container_id,omitempty"`
     ProviderOverrider map[string]any `json:"provider_overrider,omitempty"`
 }
 
@@ -253,3 +254,22 @@ type EdgeProps map[string]any
 
 // Note: eventually things like Vnets, subnets, nsgs should be represented
 // containers for resources not edges
+
+// ----------------------------------------------------------------------------
+// Helpers
+// ----------------------------------------------------------------------------
+
+/* IsContainer returns true if this resource types renders as a container node
+   on the canvas - other resources can live inside of it. Container types
+   (Resource groups, VNet, Subnet, etc) are rendered as resizable bounding
+   boxes in React Flow. Non-container resources are dragged inside of them.
+   ContainerID on a Resource records which container it belongs to.
+*/
+
+func IsContainer(t ResourceType) bool {
+    switch t {
+    case TypeResourceGroup, TypeVPC, TypeSubnet:
+        return true
+    }
+    return false
+}
