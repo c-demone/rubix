@@ -372,3 +372,74 @@ TestLoadBalancer_InvalidType(t *testing.T) {
 	assertInvalid(t, d, "properties.lb_type: must be one of [application network]")
 }
 
+// ----------------------------------------------------------------------------
+// Storage Tests
+// ----------------------------------------------------------------------------
+
+func TestBlockStorage_MissingSizeGB(t *testing.T){
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "disk-1",
+		Type:     TypeBlockStorage,
+		Name:     "data-disk",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{X: 700, Y: 300},
+		Properties: Properties{
+			DiskType: DiskTypeSSD,
+			// Missing SizeGB
+		},
+	})
+	assertInvalid(t, d, "properties.size_gb: must be set")
+}
+
+func TestBlockStorage_MissingDiskType(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "disk-1",
+		Type:     TypeBlockStorage,
+		Name:     "data-disk",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{X: 700, Y: 300},
+		Properties: Properties{
+			// Missing DiskType
+			SizeGB: 100,
+		},
+	})
+	assertInvalid(t, d, "properties.disk_type: must be set")
+}
+
+func TestBlockStorage_Valid(t *testing.T) {
+	diskTypes := []DiskType{DiskTypeSSD, DiskTypeHDD, DiskTypeArchive}
+	for _, dt := range diskTypes {
+		d := validDiagram()
+		d.Resources = append(d.Resources, Resource{
+			ID:       "disk-1",
+			Type:     TypeBlockStorage,
+			Name:     "data-disk",
+			Provider: ProviderAzure,
+			Canvas:   CanvasPosition{X: 700, Y: 300},
+			Properties: Properties{
+				DiskType: dt,
+				SizeGB: 100,
+			},
+		})
+		assertValid(t, d)
+	}
+}
+
+func TestObjectStorage_Valid(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "storage-1",
+		Type:     TypeObjectStorage,
+		Name:     "assets-storage",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{X: 800, Y: 400},
+		Properties: Properties{
+			StorageClass: StorageClassStandard,
+			Versioning: true,
+		},
+	})
+	assertValid(t, d)
+}
+
