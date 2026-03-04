@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rubix — Architecture Diagram</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --bg2: #0f1218;
+    --bg3: #151920;
+    --border: #1e2530;
+    --border-bright: #2a3545;
+    --text: #c8d4e0;
+    --text-dim: #5a6a7a;
+    --text-bright: #e8f0f8;
+
+    --electron: #4fc3f7;
+    --react: #61dafb;
+    --ir: #ffd54f;
+    --go: #00bcd4;
+    --terraform: #7c4dff;
+    --infracost: #69f0ae;
+    --azure: #0078d4;
+    --azure-light: #50a8ff;
+    --cloud: #90a4ae;
+
+    --poc:   #ff7043;
+    --v1:    #ffd54f;
+    --v15:   #69f0ae;
+    --v2:    #ce93d8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 48px 32px 80px;
+  }
+
+  header {
+    margin-bottom: 56px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2.8rem;
+    letter-spacing: -0.04em;
+    color: var(--text-bright);
+  }
+  .logo span { color: var(--azure-light); }
+
+  .tagline {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .subtitle {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  /* ─── LAYERS ─────────────────────────────────── */
+
+  .layer {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 24px;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  .layer:nth-child(1) { animation-delay: 0.05s; }
+  .layer:nth-child(2) { animation-delay: 0.1s; }
+  .layer:nth-child(3) { animation-delay: 0.15s; }
+  .layer:nth-child(4) { animation-delay: 0.2s; }
+  .layer:nth-child(5) { animation-delay: 0.25s; }
+  .layer:nth-child(6) { animation-delay: 0.3s; }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .layer-header {
+    padding: 10px 20px;
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .layer-header .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .layer-body {
+    padding: 20px;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .layer-electron { border-color: rgba(79,195,247,0.25); background: linear-gradient(180deg,rgba(79,195,247,0.04) 0%,transparent 100%); }
+  .layer-electron .layer-header { color: var(--electron); background: rgba(79,195,247,0.06); border-bottom-color: rgba(79,195,247,0.15); }
+
+  .layer-react { border-color: rgba(97,218,251,0.2); background: linear-gradient(180deg,rgba(97,218,251,0.03) 0%,transparent 100%); }
+  .layer-react .layer-header { color: var(--react); background: rgba(97,218,251,0.05); border-bottom-color: rgba(97,218,251,0.12); }
+
+  .layer-ir { border-color: rgba(255,213,79,0.3); background: linear-gradient(180deg,rgba(255,213,79,0.06) 0%,transparent 100%); }
+  .layer-ir .layer-header { color: var(--ir); background: rgba(255,213,79,0.07); border-bottom-color: rgba(255,213,79,0.2); }
+
+  .layer-go { border-color: rgba(0,188,212,0.25); background: linear-gradient(180deg,rgba(0,188,212,0.04) 0%,transparent 100%); }
+  .layer-go .layer-header { color: var(--go); background: rgba(0,188,212,0.06); border-bottom-color: rgba(0,188,212,0.15); }
+
+  .layer-terraform { border-color: rgba(124,77,255,0.25); background: linear-gradient(180deg,rgba(124,77,255,0.04) 0%,transparent 100%); }
+  .layer-terraform .layer-header { color: #b39ddb; background: rgba(124,77,255,0.06); border-bottom-color: rgba(124,77,255,0.15); }
+
+  .layer-cloud { border-color: rgba(0,120,212,0.3); background: linear-gradient(180deg,rgba(0,120,212,0.05) 0%,transparent 100%); }
+  .layer-cloud .layer-header { color: var(--azure-light); background: rgba(0,120,212,0.07); border-bottom-color: rgba(0,120,212,0.2); }
+
+  /* ─── COMPONENT CARDS ────────────────────────── */
+
+  .component {
+    background: var(--bg3);
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    padding: 14px 16px;
+    min-width: 180px;
+    flex: 1;
+    cursor: default;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .component::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .component:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+  .component:hover::before { opacity: 1; }
+
+  .component.electron-c::before { background: var(--electron); }
+  .component.react-c::before { background: var(--react); }
+  .component.ir-c::before { background: var(--ir); }
+  .component.go-c::before { background: var(--go); }
+  .component.terraform-c::before { background: var(--terraform); }
+  .component.infracost-c::before { background: var(--infracost); }
+  .component.azure-c::before { background: var(--azure-light); }
+  .component.cloud-c::before { background: var(--cloud); }
+
+  .component-icon { font-size: 1.3rem; margin-bottom: 8px; display: block; }
+  .component-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem; color: var(--text-bright); margin-bottom: 4px; }
+  .component-tech { font-size: 0.62rem; color: var(--text-dim); letter-spacing: 0.06em; margin-bottom: 8px; text-transform: uppercase; }
+  .component-desc { font-size: 0.7rem; color: var(--text-dim); line-height: 1.6; }
+
+  .component-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+
+  .tag {
+    font-size: 0.58rem;
+    padding: 2px 6px;
+    border-radius: 3px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .tag-electron  { background: rgba(79,195,247,0.12);  color: var(--electron); }
+  .tag-react     { background: rgba(97,218,251,0.12);  color: var(--react); }
+  .tag-ir        { background: rgba(255,213,79,0.12);  color: var(--ir); }
+  .tag-go        { background: rgba(0,188,212,0.12);   color: var(--go); }
+  .tag-terraform { background: rgba(124,77,255,0.12);  color: #b39ddb; }
+  .tag-infracost { background: rgba(105,240,174,0.12); color: var(--infracost); }
+  .tag-azure     { background: rgba(0,120,212,0.15);   color: var(--azure-light); }
+  .tag-cloud     { background: rgba(144,164,174,0.12); color: var(--cloud); }
+  .tag-poc       { background: rgba(255,112,67,0.15);  color: var(--poc); }
+  .tag-v1        { background: rgba(255,213,79,0.15);  color: var(--v1); }
+  .tag-v15       { background: rgba(105,240,174,0.15); color: var(--v15); }
+  .tag-v2        { background: rgba(206,147,216,0.15); color: var(--v2); }
+
+  /* ─── IPC BRIDGE ─────────────────────────────── */
+
+  .ipc-bridge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 0;
+    position: relative;
+  }
+
+  .ipc-bridge::before {
+    content: '';
+    position: absolute;
+    left: 10%; right: 10%; top: 50%;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, var(--border-bright) 0px, var(--border-bright) 6px, transparent 6px, transparent 12px);
+  }
+
+  .ipc-label {
+    background: var(--bg);
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    padding: 4px 12px;
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    z-index: 1;
+    white-space: nowrap;
+  }
+
+  /* ─── FORMAT PILLS ───────────────────────────── */
+
+  .format-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+
+  .pill-ir    { background: rgba(255,213,79,0.1);  color: var(--ir);    border: 1px solid rgba(255,213,79,0.25); }
+  .pill-hcl   { background: rgba(124,77,255,0.1);  color: #b39ddb;      border: 1px solid rgba(124,77,255,0.25); }
+  .pill-json  { background: rgba(0,188,212,0.1);   color: var(--go);    border: 1px solid rgba(0,188,212,0.25); }
+  .pill-toml  { background: rgba(0,120,212,0.1);   color: var(--azure-light); border: 1px solid rgba(0,120,212,0.25); }
+
+  .formats-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 12px 20px;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    font-size: 0.62rem;
+    color: var(--text-dim);
+  }
+
+  /* ─── SECTION DIVIDER ────────────────────────── */
+
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 36px 0 24px;
+  }
+
+  .section-divider span {
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    white-space: nowrap;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+  }
+
+  .section-divider::before,
+  .section-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── PIPELINE ───────────────────────────────── */
+
+  .pipeline-flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  .pipe-step {
+    flex-shrink: 0;
+    background: var(--bg3);
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 0.68rem;
+    color: var(--text-bright);
+    white-space: nowrap;
+  }
+
+  .pipe-step .pipe-sub { font-size: 0.58rem; color: var(--text-dim); margin-top: 2px; }
+
+  .pipe-arrow {
+    flex-shrink: 0;
+    width: 28px; height: 1px;
+    background: var(--border-bright);
+    position: relative;
+    margin: 0 -1px;
+  }
+
+  .pipe-arrow::after {
+    content: '';
+    position: absolute;
+    right: -1px; top: -3px;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 6px solid var(--border-bright);
+  }
+
+  .pipe-branch { display: flex; flex-direction: column; gap: 6px; }
+  .pipe-branch-item { display: flex; align-items: center; }
+
+  /* ─── DATA FLOW CARDS ────────────────────────── */
+
+  .data-flow-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .flow-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .flow-card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .flow-card-title .num {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--border-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .flow-steps { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+
+  .flow-steps li {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    padding-left: 12px;
+    position: relative;
+    line-height: 1.5;
+  }
+
+  .flow-steps li::before { content: '→'; position: absolute; left: 0; color: var(--border-bright); font-size: 0.6rem; }
+  .flow-steps li strong { color: var(--text); font-weight: 600; }
+
+  /* ─── ROADMAP / PHASES ───────────────────────── */
+
+  .phases-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+    margin-top: 16px;
+  }
+
+  .phase-card {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    opacity: 0;
+    transform: translateY(16px);
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  .phase-card:nth-child(1) { animation-delay: 0.1s; border-color: rgba(255,112,67,0.35); }
+  .phase-card:nth-child(2) { animation-delay: 0.2s; border-color: rgba(255,213,79,0.35); }
+  .phase-card:nth-child(3) { animation-delay: 0.3s; border-color: rgba(105,240,174,0.35); }
+  .phase-card:nth-child(4) { animation-delay: 0.4s; border-color: rgba(206,147,216,0.35); }
+
+  .phase-header {
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .phase-card:nth-child(1) .phase-header { background: rgba(255,112,67,0.08); }
+  .phase-card:nth-child(2) .phase-header { background: rgba(255,213,79,0.08); }
+  .phase-card:nth-child(3) .phase-header { background: rgba(105,240,174,0.08); }
+  .phase-card:nth-child(4) .phase-header { background: rgba(206,147,216,0.08); }
+
+  .phase-badge {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 0.72rem;
+    flex-shrink: 0;
+  }
+
+  .phase-card:nth-child(1) .phase-badge { background: rgba(255,112,67,0.2); color: var(--poc); }
+  .phase-card:nth-child(2) .phase-badge { background: rgba(255,213,79,0.2); color: var(--v1); }
+  .phase-card:nth-child(3) .phase-badge { background: rgba(105,240,174,0.2); color: var(--v15); }
+  .phase-card:nth-child(4) .phase-badge { background: rgba(206,147,216,0.2); color: var(--v2); }
+
+  .phase-title-block {}
+
+  .phase-version {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 0.9rem;
+    color: var(--text-bright);
+  }
+
+  .phase-period {
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    margin-top: 1px;
+  }
+
+  .phase-body {
+    background: var(--bg3);
+    padding: 16px 18px;
+  }
+
+  .phase-tagline {
+    font-size: 0.72rem;
+    color: var(--text);
+    margin-bottom: 14px;
+    line-height: 1.5;
+    font-style: italic;
+  }
+
+  .phase-features {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .phase-features li {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.5;
+  }
+
+  .phase-features li .feat-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .phase-card:nth-child(1) .feat-dot { background: var(--poc); }
+  .phase-card:nth-child(2) .feat-dot { background: var(--v1); }
+  .phase-card:nth-child(3) .feat-dot { background: var(--v15); }
+  .phase-card:nth-child(4) .feat-dot { background: var(--v2); }
+
+  .phase-features li strong { color: var(--text); font-weight: 600; }
+
+  .phase-out {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    margin-top: 4px;
+  }
+
+  .phase-out-title {
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .phase-out-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .out-tag {
+    font-size: 0.58rem;
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.04);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+
+  /* ─── VISION STATEMENT ───────────────────────── */
+
+  .vision-block {
+    border: 1px solid rgba(0,120,212,0.3);
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(0,120,212,0.06) 0%, rgba(124,77,255,0.04) 100%);
+    padding: 28px 32px;
+    margin-top: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .vision-block::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--azure-light), var(--terraform), var(--infracost));
+  }
+
+  .vision-quote {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-bright);
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+    margin-bottom: 12px;
+  }
+
+  .vision-quote em {
+    color: var(--azure-light);
+    font-style: normal;
+  }
+
+  .vision-sub {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+    max-width: 800px;
+  }
+
+  .vision-pillars {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .vision-pillar {
+    background: var(--bg3);
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    padding: 10px 14px;
+    flex: 1;
+    min-width: 160px;
+  }
+
+  .vision-pillar-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin-bottom: 4px;
+  }
+
+  .vision-pillar-desc {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  /* ─── RESPONSIVE ─────────────────────────────── */
+
+  @media (max-width: 768px) {
+    .layer-body { flex-direction: column; }
+    .component { min-width: unset; }
+    .pipeline-flow { flex-direction: column; align-items: flex-start; }
+    .pipe-arrow { transform: rotate(90deg); margin: 4px 0; }
+    .phases-grid { grid-template-columns: 1fr; }
+    .vision-pillars { flex-direction: column; }
+  }
+
+  /* ─── PRINT / PDF ────────────────────────────── */
+
+  @media print {
+    :root {
+      --bg: #ffffff; --bg2: #f5f7fa; --bg3: #f0f3f7;
+      --border: #d0d8e4; --border-bright: #b0bccb;
+      --text: #1a2535; --text-dim: #556070; --text-bright: #0d1825;
+      --electron: #0277bd; --react: #0288d1; --ir: #b8860b;
+      --go: #006064; --terraform: #4527a0; --infracost: #1b5e20;
+      --azure: #0078d4; --azure-light: #0050a0; --cloud: #37474f;
+      --poc: #bf360c; --v1: #b8860b; --v15: #1b5e20; --v2: #6a1b9a;
+    }
+
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #fff !important; }
+    body::before { display: none; }
+    .page { padding: 24px; max-width: 100%; }
+
+    .layer-electron { background: #e3f2fd !important; border-color: #90caf9 !important; }
+    .layer-electron .layer-header { background: #bbdefb !important; border-bottom-color: #90caf9 !important; color: #0277bd !important; }
+    .layer-react { background: #e1f5fe !important; border-color: #81d4fa !important; }
+    .layer-react .layer-header { background: #b3e5fc !important; border-bottom-color: #81d4fa !important; color: #0288d1 !important; }
+    .layer-ir { background: #fffde7 !important; border-color: #fff176 !important; }
+    .layer-ir .layer-header { background: #fff9c4 !important; border-bottom-color: #fff176 !important; color: #b8860b !important; }
+    .layer-go { background: #e0f7fa !important; border-color: #80deea !important; }
+    .layer-go .layer-header { background: #b2ebf2 !important; border-bottom-color: #80deea !important; color: #006064 !important; }
+    .layer-terraform { background: #ede7f6 !important; border-color: #ce93d8 !important; }
+    .layer-terraform .layer-header { background: #d1c4e9 !important; border-bottom-color: #ce93d8 !important; color: #4527a0 !important; }
+    .layer-cloud { background: #e3f2fd !important; border-color: #90caf9 !important; }
+    .layer-cloud .layer-header { background: #bbdefb !important; border-bottom-color: #90caf9 !important; color: #0050a0 !important; }
+
+    .component { background: #fff !important; border-color: #b0bccb !important; box-shadow: 0 1px 4px rgba(0,0,0,0.08) !important; break-inside: avoid; }
+    .component-name { color: #0d1825 !important; }
+    .component-tech { color: #556070 !important; }
+    .component-desc { color: #2a3a4a !important; }
+
+    .tag-electron  { background: #e3f2fd !important; color: #0277bd !important; }
+    .tag-react     { background: #e1f5fe !important; color: #0288d1 !important; }
+    .tag-ir        { background: #fffde7 !important; color: #b8860b !important; }
+    .tag-go        { background: #e0f7fa !important; color: #006064 !important; }
+    .tag-terraform { background: #ede7f6 !important; color: #4527a0 !important; }
+    .tag-infracost { background: #e8f5e9 !important; color: #1b5e20 !important; }
+    .tag-azure     { background: #e3f2fd !important; color: #0050a0 !important; }
+    .tag-cloud     { background: #eceff1 !important; color: #37474f !important; }
+    .tag-poc       { background: #fbe9e7 !important; color: #bf360c !important; }
+    .tag-v1        { background: #fffde7 !important; color: #b8860b !important; }
+    .tag-v15       { background: #e8f5e9 !important; color: #1b5e20 !important; }
+    .tag-v2        { background: #f3e5f5 !important; color: #6a1b9a !important; }
+
+    .formats-row { background: #f5f7fa !important; border-top-color: #d0d8e4 !important; color: #556070 !important; }
+    .pill-ir   { background: #fffde7 !important; color: #b8860b !important; border-color: #ffe082 !important; }
+    .pill-hcl  { background: #ede7f6 !important; color: #4527a0 !important; border-color: #ce93d8 !important; }
+    .pill-json { background: #e0f7fa !important; color: #006064 !important; border-color: #80deea !important; }
+    .pill-toml { background: #e3f2fd !important; color: #0050a0 !important; border-color: #90caf9 !important; }
+
+    .ipc-bridge::before { background: repeating-linear-gradient(90deg,#b0bccb 0px,#b0bccb 6px,transparent 6px,transparent 12px) !important; }
+    .ipc-label { background: #fff !important; border-color: #b0bccb !important; color: #556070 !important; }
+
+    .pipe-step { background: #f5f7fa !important; border-color: #b0bccb !important; color: #1a2535 !important; }
+    .pipe-step .pipe-sub { color: #556070 !important; }
+    .pipe-arrow { background: #b0bccb !important; }
+    .pipe-arrow::after { border-left-color: #b0bccb !important; }
+
+    .flow-card { background: #f5f7fa !important; border-color: #d0d8e4 !important; }
+    .flow-card-title { color: #0d1825 !important; }
+    .flow-card-title .num { background: #d0d8e4 !important; color: #556070 !important; }
+    .flow-steps li { color: #556070 !important; }
+    .flow-steps li::before { color: #b0bccb !important; }
+    .flow-steps li strong { color: #1a2535 !important; }
+
+    .phase-card { break-inside: avoid; }
+    .phase-body { background: #f5f7fa !important; }
+    .phase-tagline { color: #37474f !important; }
+    .phase-features li { color: #556070 !important; }
+    .phase-features li strong { color: #1a2535 !important; }
+    .phase-out { border-top-color: #d0d8e4 !important; }
+    .phase-out-title { color: #556070 !important; }
+    .out-tag { background: #f0f3f7 !important; color: #8090a0 !important; border-color: #d0d8e4 !important; }
+
+    .vision-block { background: #e3f2fd !important; border-color: #90caf9 !important; }
+    .vision-block::before { background: linear-gradient(90deg, #0277bd, #4527a0, #1b5e20) !important; }
+    .vision-quote { color: #0d1825 !important; }
+    .vision-quote em { color: #0050a0 !important; }
+    .vision-sub { color: #556070 !important; }
+    .vision-pillar { background: #fff !important; border-color: #b0bccb !important; }
+    .vision-pillar-title { color: #0d1825 !important; }
+    .vision-pillar-desc { color: #556070 !important; }
+
+    .section-divider span { color: #556070 !important; }
+    .section-divider::before, .section-divider::after { background: #d0d8e4 !important; }
+
+    .layer { break-inside: avoid; opacity: 1 !important; transform: none !important; animation: none !important; }
+    .phase-card { opacity: 1 !important; transform: none !important; animation: none !important; }
+  }
+
+  /* ── LIGHT THEME ─────────────────────────────────────────────── */
+  [data-theme="light"] {
+    --bg:           #f4f6f9;
+    --bg2:          #edf0f5;
+    --bg3:          #e4e8f0;
+    --border:       #d0d8e4;
+    --border-bright:#b0bccf;
+    --text:         #2a3548;
+    --text-dim:     #7a8fa8;
+    --text-bright:  #111827;
+    --electron:     #0288d1;
+    --react:        #0097a7;
+    --ir:           #c17f00;
+    --go:           #00838f;
+    --terraform:    #5e35b1;
+    --infracost:    #2e7d32;
+    --azure:        #0063b1;
+    --azure-light:  #1976d2;
+    --cloud:        #546e7a;
+    --poc:          #d84315;
+    --v1:           #f57f17;
+    --v15:          #2e7d32;
+    --v2:           #6a1b9a;
+  }
+
+  [data-theme="light"] body::before {
+    opacity: 0.2;
+  }
+
+  [data-theme="light"] .component {
+    background: rgba(255,255,255,0.8);
+  }
+
+  [data-theme="light"] .flow-card {
+    background: rgba(255,255,255,0.9);
+    border-color: var(--border);
+  }
+
+  [data-theme="light"] .pipe-step {
+    background: rgba(255,255,255,0.9);
+  }
+
+  [data-theme="light"] .phase-card {
+    background: rgba(255,255,255,0.85);
+  }
+
+  /* ── THEME TOGGLE ────────────────────────────────────────────── */
+  .theme-toggle {
+    position: fixed;
+    top: 20px;
+    right: 24px;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg2);
+    border: 1px solid var(--border-bright);
+    border-radius: 24px;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    transition: all 0.2s;
+    user-select: none;
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--azure);
+    color: var(--azure);
+  }
+
+  .theme-toggle-icon { font-size: 0.9rem; }
+
+</style>
+</head>
+<body>
+<button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">
+  <span class="theme-toggle-icon">🌙</span>
+  <span id="themeLabel">Dark</span>
+</button>
+
+<div class="page">
+
+  <!-- ─── HEADER ─── -->
+  <header>
+    <div>
+      <div class="logo">Ru<span>bix</span></div>
+      <div class="tagline">Built by a solutions architect · for solutions architects</div>
+      <div class="subtitle">System Architecture · Component Map · Product Roadmap</div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--electron)"></div>Electron Shell</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--react)"></div>React UI</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--ir)"></div>IR / State</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--go)"></div>Go Backend</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--terraform)"></div>Terraform</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--infracost)"></div>Infracost</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--azure-light)"></div>Azure</div>
+    </div>
+  </header>
+
+  <!-- ─── LAYER 1: ELECTRON ─── -->
+  <div class="layer layer-electron">
+    <div class="layer-header">
+      <span class="dot" style="background:var(--electron)"></span>
+      Layer 1 — Electron Shell · Process Management &amp; OS Integration
+    </div>
+    <div class="layer-body">
+      <div class="component electron-c">
+        <span class="component-icon">⚡</span>
+        <div class="component-name">Main Process</div>
+        <div class="component-tech">Electron · Node.js</div>
+        <div class="component-desc">App lifecycle, window management. Spawns the Go backend binary on startup. Manages IPC bridge between renderer and backend.</div>
+        <div class="component-tags"><span class="tag tag-electron">Main</span><span class="tag tag-go">Spawns Go</span></div>
+      </div>
+      <div class="component electron-c">
+        <span class="component-icon">🪟</span>
+        <div class="component-name">Window Manager</div>
+        <div class="component-tech">Electron BrowserWindow</div>
+        <div class="component-desc">Creates main canvas window, settings modal, cost dashboard panel. Handles window state persistence across sessions.</div>
+        <div class="component-tags"><span class="tag tag-electron">Windows</span><span class="tag tag-electron">State</span></div>
+      </div>
+      <div class="component electron-c">
+        <span class="component-icon">🔌</span>
+        <div class="component-name">IPC Bridge</div>
+        <div class="component-tech">Electron ipcMain · contextBridge</div>
+        <div class="component-desc">Exposes safe API to renderer via preload script. Routes: save file, load file, call backend, open credential store. No Node.js in renderer.</div>
+        <div class="component-tags"><span class="tag tag-electron">Security</span><span class="tag tag-react">→ Renderer</span></div>
+      </div>
+      <div class="component electron-c">
+        <span class="component-icon">💾</span>
+        <div class="component-name">File System</div>
+        <div class="component-tech">Node.js fs · app.getPath()</div>
+        <div class="component-desc">Saves/loads diagram IR JSON to disk. Manages credential config at ~/.rubix/credentials.toml. Handles Terraform state file storage per diagram.</div>
+        <div class="component-tags"><span class="tag tag-ir">IR Files</span><span class="tag tag-terraform">TF State</span></div>
+      </div>
+    </div>
+    <div class="formats-row">
+      Data formats: &nbsp;
+      <span class="format-pill pill-ir">diagram.ir.json</span>
+      <span class="format-pill pill-toml">credentials.toml</span>
+      <span class="format-pill pill-json">terraform.tfstate</span>
+    </div>
+  </div>
+
+  <div class="ipc-bridge">
+    <div class="ipc-label">contextBridge · preload.ts · ipcRenderer</div>
+  </div>
+
+  <!-- ─── LAYER 2: REACT ─── -->
+  <div class="layer layer-react">
+    <div class="layer-header">
+      <span class="dot" style="background:var(--react)"></span>
+      Layer 2 — React Frontend · Renderer Process · All UI Components
+    </div>
+    <div class="layer-body">
+      <div class="component react-c">
+        <span class="component-icon">🎨</span>
+        <div class="component-name">Canvas Editor</div>
+        <div class="component-tech">React Flow (xyflow)</div>
+        <div class="component-desc">Main drag-and-drop diagram surface. Renders resource nodes and relationship edges. Handles zoom, pan, multi-select, undo/redo. Serializes layout to IR.</div>
+        <div class="component-tags"><span class="tag tag-react">Core</span><span class="tag tag-ir">Writes IR</span></div>
+      </div>
+      <div class="component react-c">
+        <span class="component-icon">📦</span>
+        <div class="component-name">Resource Sidebar</div>
+        <div class="component-tech">React · Azure SVG Icons</div>
+        <div class="component-desc">Collapsible panel grouped by Azure resource category. Each tile shows official Azure icon. Drag onto canvas to instantiate a node. Neutral node + Azure badge on canvas.</div>
+        <div class="component-tags"><span class="tag tag-react">UI</span><span class="tag tag-azure">Azure Icons</span></div>
+      </div>
+      <div class="component react-c">
+        <span class="component-icon">⚙️</span>
+        <div class="component-name">Properties Panel</div>
+        <div class="component-tech">React · React Hook Form</div>
+        <div class="component-desc">Context-sensitive form for the selected node. Fields vary by resource type. Dynamic dropdowns for VM size, OS image, region, availability zones fetched live from Azure API.</div>
+        <div class="component-tags"><span class="tag tag-react">UI</span><span class="tag tag-ir">Writes IR</span></div>
+      </div>
+      <div class="component react-c">
+        <span class="component-icon">💰</span>
+        <div class="component-name">Cost Dashboard</div>
+        <div class="component-tech">React · Recharts</div>
+        <div class="component-desc">Displays Infracost output: per-resource monthly cost, total estimate, cost by category. Refreshes on every diagram change. Export cost report to PDF.</div>
+        <div class="component-tags"><span class="tag tag-infracost">Infracost</span><span class="tag tag-react">Charts</span></div>
+      </div>
+      <div class="component react-c">
+        <span class="component-icon">🔐</span>
+        <div class="component-name">Credentials Panel</div>
+        <div class="component-tech">React · Settings Modal</div>
+        <div class="component-desc">GUI form for Azure service principal credentials. Subscription ID, Tenant ID, Client ID, Client Secret. Writes ~/.rubix/credentials.toml via IPC. Validates on save.</div>
+        <div class="component-tags"><span class="tag tag-azure">Azure SP</span><span class="tag tag-electron">IPC</span></div>
+      </div>
+      <div class="component react-c">
+        <span class="component-icon">🚀</span>
+        <div class="component-name">Deploy Controls</div>
+        <div class="component-tech">React · Toolbar</div>
+        <div class="component-desc">Plan, Apply, Destroy buttons. Live Terraform log stream in terminal pane. Confirm dialog before Apply/Destroy. Resource status badges on canvas nodes after deploy.</div>
+        <div class="component-tags"><span class="tag tag-terraform">Terraform</span><span class="tag tag-react">SSE Stream</span></div>
+      </div>
+      <div class="component react-c">
+        <span class="component-icon">🖼️</span>
+        <div class="component-name">Export Canvas</div>
+        <div class="component-tech">React Flow toSvg() · toPng()</div>
+        <div class="component-desc">One-click export of diagram to PNG or SVG. Copy to clipboard for pasting into PowerPoint, Word, Confluence. Built-in to React Flow — minimal effort to implement.</div>
+        <div class="component-tags"><span class="tag tag-react">Export</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ipc-bridge">
+    <div class="ipc-label">Intermediate Representation · diagram.ir.json · Zustand in-memory store + disk persistence</div>
+  </div>
+
+  <!-- ─── LAYER 3: IR ─── -->
+  <div class="layer layer-ir">
+    <div class="layer-header">
+      <span class="dot" style="background:var(--ir)"></span>
+      Layer 3 — Intermediate Representation · Source of Truth · Cloud-Agnostic Graph
+    </div>
+    <div class="layer-body">
+      <div class="component ir-c" style="flex:2; min-width:300px;">
+        <span class="component-icon">📐</span>
+        <div class="component-name">IR Schema</div>
+        <div class="component-tech">JSON · Versioned · Cloud-Agnostic</div>
+        <div class="component-desc">Graph data structure. Nodes = cloud resources with abstract type (compute.vm, network.vnet, storage.blob), provider, region, and config properties. Edges = relationships (belongs_to, deployed_in, protected_by, mounts, routes_to). Canvas position data included. Compiled to Terraform HCL. Read by Infracost.</div>
+        <div class="component-tags"><span class="tag tag-ir">Resources</span><span class="tag tag-ir">Edges</span><span class="tag tag-ir">Positions</span><span class="tag tag-azure">Azure-first</span></div>
+      </div>
+      <div class="component ir-c">
+        <span class="component-icon">🗂️</span>
+        <div class="component-name">Resource Registry</div>
+        <div class="component-tech">resource_registry.json</div>
+        <div class="component-desc">Catalog of all supported resource types and their property schemas. Maps abstract types to Azure-specific Terraform resources. Drives sidebar tiles and Properties Panel forms.</div>
+        <div class="component-tags"><span class="tag tag-ir">Schema</span><span class="tag tag-react">→ Forms</span></div>
+      </div>
+      <div class="component ir-c">
+        <span class="component-icon">🔧</span>
+        <div class="component-name">Resolution Config</div>
+        <div class="component-tech">resolution_config.json</div>
+        <div class="component-desc">Maps abstract OS names and size tiers to Azure-specific values. Defines which properties are fetched dynamically from Azure API vs statically defined. TTL cache config.</div>
+        <div class="component-tags"><span class="tag tag-ir">Dynamic</span><span class="tag tag-azure">Azure API</span></div>
+      </div>
+      <div class="component ir-c">
+        <span class="component-icon">↩️</span>
+        <div class="component-name">Undo / Redo Stack</div>
+        <div class="component-tech">Immer · Zustand</div>
+        <div class="component-desc">Immutable IR snapshots on every mutation. Stored in Zustand store. Cmd+Z / Cmd+Y support. Full history of diagram changes.</div>
+        <div class="component-tags"><span class="tag tag-react">State</span><span class="tag tag-ir">History</span></div>
+      </div>
+    </div>
+    <div class="formats-row">
+      IR compiles to: &nbsp;
+      <span class="format-pill pill-hcl">main.tf (HCL)</span>
+      <span class="format-pill pill-json">infracost breakdown.json</span>
+      <span class="format-pill pill-json">terraform plan.json</span>
+    </div>
+  </div>
+
+  <div class="ipc-bridge">
+    <div class="ipc-label">localhost HTTP REST API · Go binary spawned by Electron main process · POST /compile · POST /plan · POST /apply · GET /cost</div>
+  </div>
+
+  <!-- ─── LAYER 4: GO BACKEND ─── -->
+  <div class="layer layer-go">
+    <div class="layer-header">
+      <span class="dot" style="background:var(--go)"></span>
+      Layer 4 — Go Backend · Single Binary · REST API · IR Compiler · Orchestrator
+    </div>
+    <div class="layer-body">
+      <div class="component go-c">
+        <span class="component-icon">🔄</span>
+        <div class="component-name">IR Compiler</div>
+        <div class="component-tech">Go · text/template</div>
+        <div class="component-desc">Reads IR JSON, emits valid Terraform HCL via .tmpl files. Azure compiler maps abstract resource types to azurerm_* Terraform resources. Modular per provider.</div>
+        <div class="component-tags"><span class="tag tag-ir">IR In</span><span class="tag tag-terraform">HCL Out</span></div>
+      </div>
+      <div class="component go-c">
+        <span class="component-icon">📡</span>
+        <div class="component-name">REST API</div>
+        <div class="component-tech">Go · chi router</div>
+        <div class="component-desc">POST /compile, POST /plan, POST /apply, POST /destroy, GET /cost, GET /status, GET /resolve/{resource}. SSE endpoint for log streaming. Bound to localhost only.</div>
+        <div class="component-tags"><span class="tag tag-go">HTTP</span><span class="tag tag-go">SSE</span></div>
+      </div>
+      <div class="component go-c">
+        <span class="component-icon">🎛️</span>
+        <div class="component-name">Terraform Orchestrator</div>
+        <div class="component-tech">Go · os/exec</div>
+        <div class="component-desc">Shells out to Terraform CLI. Runs init, plan, apply, destroy. Streams stdout/stderr back via SSE. Manages working directory and state file per diagram.</div>
+        <div class="component-tags"><span class="tag tag-terraform">CLI</span><span class="tag tag-react">Streaming</span></div>
+      </div>
+      <div class="component go-c">
+        <span class="component-icon">💵</span>
+        <div class="component-name">Infracost Runner</div>
+        <div class="component-tech">Go · os/exec · JSON</div>
+        <div class="component-desc">Runs infracost breakdown against plan.json. Parses structured JSON. Returns per-resource monthly cost breakdown to Cost Dashboard.</div>
+        <div class="component-tags"><span class="tag tag-infracost">CLI</span><span class="tag tag-go">JSON</span></div>
+      </div>
+      <div class="component go-c">
+        <span class="component-icon">🗝️</span>
+        <div class="component-name">Credential Manager</div>
+        <div class="component-tech">Go · BurntSushi/toml</div>
+        <div class="component-desc">Reads ~/.rubix/credentials.toml. Injects Azure service principal into azurerm provider block at compile time. Validates credentials before deploy.</div>
+        <div class="component-tags"><span class="tag tag-azure">Service Principal</span><span class="tag tag-terraform">Provider</span></div>
+      </div>
+      <div class="component go-c">
+        <span class="component-icon">🔍</span>
+        <div class="component-name">Resolution Service</div>
+        <div class="component-tech">Go · Azure SDK · 24hr cache</div>
+        <div class="component-desc">Fetches live data from Azure APIs: VM sizes per region, available OS images, regions, availability zones. Cached to disk for 24hrs. Drives dynamic dropdowns in Properties Panel.</div>
+        <div class="component-tags"><span class="tag tag-azure">Azure API</span><span class="tag tag-go">Cache</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── LAYER 5: TERRAFORM ─── -->
+  <div class="layer layer-terraform">
+    <div class="layer-header">
+      <span class="dot" style="background:var(--terraform)"></span>
+      Layer 5 — Terraform / OpenTofu · HCL Execution Engine
+    </div>
+    <div class="layer-body">
+      <div class="component terraform-c">
+        <span class="component-icon">📝</span>
+        <div class="component-name">HCL Output</div>
+        <div class="component-tech">main.tf · providers.tf · variables.tf</div>
+        <div class="component-desc">Generated Terraform files written to a temp working dir per diagram. azurerm provider block includes service principal credentials. Resource blocks map 1:1 from IR nodes.</div>
+        <div class="component-tags"><span class="tag tag-terraform">Generated</span><span class="tag tag-ir">From IR</span></div>
+      </div>
+      <div class="component terraform-c">
+        <span class="component-icon">🔍</span>
+        <div class="component-name">terraform plan</div>
+        <div class="component-tech">plan.json output</div>
+        <div class="component-desc">Dry-run diff of what will change. Output saved as plan.json. Both Infracost and the Deploy Controls UI consume this. Shows creates, updates, destroys before anything touches Azure.</div>
+        <div class="component-tags"><span class="tag tag-infracost">→ Infracost</span><span class="tag tag-react">→ UI Diff</span></div>
+      </div>
+      <div class="component terraform-c">
+        <span class="component-icon">▶️</span>
+        <div class="component-name">terraform apply</div>
+        <div class="component-tech">Confirmed by user in UI</div>
+        <div class="component-desc">Provisions real Azure infrastructure. Requires explicit user confirmation. Streams output back. Updates terraform.tfstate managed per diagram file.</div>
+        <div class="component-tags"><span class="tag tag-azure">→ Azure</span><span class="tag tag-terraform">State</span></div>
+      </div>
+      <div class="component infracost-c">
+        <span class="component-icon">📊</span>
+        <div class="component-name">Infracost</div>
+        <div class="component-tech">infracost breakdown --format json</div>
+        <div class="component-desc">Reads plan.json, calls Infracost pricing API for Azure resource costs. Returns per-resource monthly estimate. JSON parsed by Go backend, served to Cost Dashboard.</div>
+        <div class="component-tags"><span class="tag tag-infracost">Pricing API</span><span class="tag tag-react">→ Dashboard</span></div>
+      </div>
+      <div class="component azure-c">
+        <span class="component-icon">🧪</span>
+        <div class="component-name">Azure Dev Subscription</div>
+        <div class="component-tech">Real Azure · Sandbox sub</div>
+        <div class="component-desc">PoC testing uses a real Azure sandbox subscription instead of LocalStack, since Azure mock support is limited. Makes the colleague demo far more compelling — real infrastructure spinning up.</div>
+        <div class="component-tags"><span class="tag tag-azure">Dev/Test</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── LAYER 6: AZURE ─── -->
+  <div class="layer layer-cloud">
+    <div class="layer-header">
+      <span class="dot" style="background:var(--azure-light)"></span>
+      Layer 6 — Azure · Primary Cloud Target · IaaS Resource Set
+    </div>
+    <div class="layer-body">
+      <div class="component azure-c">
+        <span class="component-icon">🗂️</span>
+        <div class="component-name">Resource Group</div>
+        <div class="component-tech">azurerm_resource_group</div>
+        <div class="component-desc">Azure-specific container for all resources. Rendered as a bounding box on the canvas — other nodes sit visually inside it. Every Azure resource belongs to one. Required in all diagrams.</div>
+        <div class="component-tags"><span class="tag tag-azure">Required</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+      <div class="component azure-c">
+        <span class="component-icon">🖥️</span>
+        <div class="component-name">Virtual Machine</div>
+        <div class="component-tech">azurerm_linux_virtual_machine</div>
+        <div class="component-desc">Linux VMs with dynamic OS image and VM size dropdowns fetched live from Azure API. SSH key, public IP, user data support. Maps from compute.virtual_machine IR type.</div>
+        <div class="component-tags"><span class="tag tag-azure">Compute</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+      <div class="component azure-c">
+        <span class="component-icon">🌐</span>
+        <div class="component-name">Virtual Network</div>
+        <div class="component-tech">azurerm_virtual_network</div>
+        <div class="component-desc">VNet with user-defined address space (CIDR). Container node on canvas — subnets render inside it visually. Maps from network.vpc IR type.</div>
+        <div class="component-tags"><span class="tag tag-azure">Network</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+      <div class="component azure-c">
+        <span class="component-icon">🔀</span>
+        <div class="component-name">Subnet + NSG</div>
+        <div class="component-tech">azurerm_subnet · azurerm_nsg</div>
+        <div class="component-desc">Subnets with CIDR blocks nested inside VNet. NSG with ingress/egress rules. NSG association handled via edge relationship in IR. Maps from network.subnet + network.security_group.</div>
+        <div class="component-tags"><span class="tag tag-azure">Network</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+      <div class="component azure-c">
+        <span class="component-icon">⚖️</span>
+        <div class="component-name">Load Balancer</div>
+        <div class="component-tech">azurerm_lb · azurerm_application_gateway</div>
+        <div class="component-desc">Standard LB or Application Gateway depending on type property. Backend pool populated via routes_to edges to VMs. Maps from network.load_balancer IR type.</div>
+        <div class="component-tags"><span class="tag tag-azure">Network</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+      <div class="component azure-c">
+        <span class="component-icon">💿</span>
+        <div class="component-name">Managed Disk</div>
+        <div class="component-tech">azurerm_managed_disk</div>
+        <div class="component-desc">Premium SSD / Standard HDD / Standard SSD via abstract type map. Size in GB, encryption, availability zone. Attached to VM via mounts edge. Maps from storage.block IR type.</div>
+        <div class="component-tags"><span class="tag tag-azure">Storage</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+      <div class="component azure-c">
+        <span class="component-icon">🗄️</span>
+        <div class="component-name">Storage Account</div>
+        <div class="component-tech">azurerm_storage_account</div>
+        <div class="component-desc">Blob storage with Hot/Cool/Archive tiers via abstract storage class map. Versioning, encryption, public access controls. Maps from storage.object IR type.</div>
+        <div class="component-tags"><span class="tag tag-azure">Storage</span><span class="tag tag-poc">PoC</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── PIPELINE ─── -->
+  <div class="section-divider"><span>Provisioning Pipeline</span></div>
+
+  <div style="overflow-x:auto; padding-bottom: 8px;">
+    <div class="pipeline-flow">
+      <div class="pipe-step"><div>Canvas Edit</div><div class="pipe-sub">Node moved or property changed</div></div>
+      <div class="pipe-arrow"></div>
+      <div class="pipe-step"><div>IR Updated</div><div class="pipe-sub">Zustand store → diagram.ir.json</div></div>
+      <div class="pipe-arrow"></div>
+      <div class="pipe-step"><div>POST /compile</div><div class="pipe-sub">IR JSON → Go backend</div></div>
+      <div class="pipe-arrow"></div>
+      <div class="pipe-step"><div>HCL Generated</div><div class="pipe-sub">azurerm resources written to temp dir</div></div>
+      <div class="pipe-arrow"></div>
+      <div class="pipe-step"><div>terraform plan</div><div class="pipe-sub">plan.json output</div></div>
+      <div class="pipe-arrow"></div>
+      <div class="pipe-branch">
+        <div class="pipe-branch-item">
+          <div class="pipe-step" style="border-color:rgba(105,240,174,0.3)">
+            <div style="color:var(--infracost)">infracost breakdown</div>
+            <div class="pipe-sub">→ Cost Dashboard</div>
+          </div>
+        </div>
+        <div class="pipe-branch-item" style="margin-top:6px">
+          <div class="pipe-step" style="border-color:rgba(0,120,212,0.3)">
+            <div style="color:var(--azure-light)">terraform apply</div>
+            <div class="pipe-sub">→ Real Azure infrastructure</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── DATA FLOWS ─── -->
+  <div class="section-divider"><span>Key Data Flows</span></div>
+
+  <div class="data-flow-grid">
+    <div class="flow-card">
+      <div class="flow-card-title"><div class="num">1</div> Drag Resource onto Canvas</div>
+      <ul class="flow-steps">
+        <li>User drags <strong>VM tile</strong> from Resource Sidebar</li>
+        <li>React Flow creates a new <strong>custom node</strong> at drop position</li>
+        <li>Zustand dispatches <strong>ADD_RESOURCE</strong> action</li>
+        <li>IR gains new node with default Azure properties + canvas position</li>
+        <li><strong>Properties Panel</strong> auto-opens for the new node</li>
+        <li>Auto-trigger <strong>POST /compile</strong> → cost estimate refreshes</li>
+      </ul>
+    </div>
+    <div class="flow-card">
+      <div class="flow-card-title"><div class="num">2</div> Edit Resource Properties</div>
+      <ul class="flow-steps">
+        <li>User selects node → <strong>Properties Panel</strong> loads its schema fields</li>
+        <li>VM size dropdown fetched live from <strong>Azure API via /resolve</strong></li>
+        <li>On change: Zustand <strong>UPDATE_RESOURCE</strong> → IR updated</li>
+        <li>Canvas node label re-renders to reflect change</li>
+        <li>Debounced <strong>POST /compile</strong> + infracost re-run</li>
+        <li>Cost Dashboard updates with new Azure pricing estimate</li>
+      </ul>
+    </div>
+    <div class="flow-card">
+      <div class="flow-card-title"><div class="num">3</div> Configure Azure Credentials</div>
+      <ul class="flow-steps">
+        <li>User opens <strong>Credentials Panel</strong> from toolbar</li>
+        <li>Fills Azure service principal fields</li>
+        <li>Subscription ID, Tenant ID, Client ID, Client Secret</li>
+        <li>On Save: IPC call to <strong>Electron main process</strong></li>
+        <li>Main process writes <strong>~/.rubix/credentials.toml</strong></li>
+        <li>Go backend injects into <strong>azurerm provider block</strong> at compile time</li>
+      </ul>
+    </div>
+    <div class="flow-card">
+      <div class="flow-card-title"><div class="num">4</div> Deploy to Azure</div>
+      <ul class="flow-steps">
+        <li>User clicks <strong>Apply</strong> in Deploy Controls</li>
+        <li>Confirmation dialog shown with plan diff</li>
+        <li>On confirm: <strong>POST /apply</strong> to Go backend</li>
+        <li>Backend runs <strong>terraform apply -auto-approve</strong></li>
+        <li>stdout/stderr streamed via <strong>SSE</strong> → terminal pane</li>
+        <li>Canvas node badges updated with deployed status</li>
+      </ul>
+    </div>
+    <div class="flow-card">
+      <div class="flow-card-title"><div class="num">5</div> Cost Estimation</div>
+      <ul class="flow-steps">
+        <li>Triggered after every successful <strong>terraform plan</strong></li>
+        <li>Go backend runs <strong>infracost breakdown --path plan.json</strong></li>
+        <li>Azure pricing per resource parsed from JSON output</li>
+        <li>Returned to <strong>Cost Dashboard</strong> via REST</li>
+        <li>Recharts renders breakdown chart + monthly total</li>
+        <li>Optional cost badges annotated on canvas nodes</li>
+      </ul>
+    </div>
+    <div class="flow-card">
+      <div class="flow-card-title"><div class="num">6</div> Export for Presentation</div>
+      <ul class="flow-steps">
+        <li>User clicks <strong>Export</strong> in toolbar</li>
+        <li>React Flow <strong>toSvg() or toPng()</strong> called on canvas</li>
+        <li>Image copied to clipboard or saved to file</li>
+        <li>Paste directly into <strong>PowerPoint, Word, Confluence</strong></li>
+        <li>Clean neutral node design looks professional in decks</li>
+        <li>The diagram and the infra are always <strong>in sync</strong></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ─── PRODUCT ROADMAP ─── -->
+  <div class="section-divider"><span>Product Roadmap · Four Horizons</span></div>
+
+  <!-- Vision statement -->
+  <div class="vision-block">
+    <div class="vision-quote">
+      <em>Draw your architecture. See what it costs. Deploy it.</em><br>
+      The diagram is the infrastructure — they can never lie.
+    </div>
+    <div class="vision-sub">
+      Built by a solutions architect who was tired of Visio diagrams that stopped reflecting reality the moment they were saved.
+      Rubix makes the diagram executable — and keeps it true. Every change on the canvas is a change in the cloud.
+      Every cloud change goes through the canvas.
+    </div>
+    <div class="vision-pillars">
+      <div class="vision-pillar">
+        <div class="vision-pillar-title">🎨 Visual-First</div>
+        <div class="vision-pillar-desc">Solutions architects think in diagrams. Rubix meets them there — not in YAML or HCL.</div>
+      </div>
+      <div class="vision-pillar">
+        <div class="vision-pillar-title">☁️ Cloud-Agnostic IR</div>
+        <div class="vision-pillar-desc">One diagram format. Any cloud. The abstraction layer means switching providers doesn't mean starting over.</div>
+      </div>
+      <div class="vision-pillar">
+        <div class="vision-pillar-title">🏢 Enterprise-Aware</div>
+        <div class="vision-pillar-desc">Landing zones, subscriptions, hub-spoke networks, governance guardrails. Built for how enterprises actually run cloud.</div>
+      </div>
+      <div class="vision-pillar">
+        <div class="vision-pillar-title">🔒 Stays Local</div>
+        <div class="vision-pillar-desc">Your architecture diagrams never leave your machine. No SaaS, no cloud storage of sensitive infra designs.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase cards -->
+  <div class="phases-grid" style="margin-top: 24px;">
+
+    <!-- PoC -->
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-badge">PoC</div>
+        <div class="phase-title-block">
+          <div class="phase-version">Proof of Concept</div>
+          <div class="phase-period">📅 Now → July 2025 · Before baby arrives</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="phase-tagline">"Draw an Azure architecture and watch it deploy. Show colleagues something real."</div>
+        <ul class="phase-features">
+          <li><span class="feat-dot"></span><strong>Azure only</strong> — azurerm provider, all 8 IaaS resource types</li>
+          <li><span class="feat-dot"></span><strong>Drag-and-drop canvas</strong> — React Flow, resource sidebar, properties panel</li>
+          <li><span class="feat-dot"></span><strong>IR → HCL compiler</strong> — Go backend, unit tested</li>
+          <li><span class="feat-dot"></span><strong>Plan / Apply / Destroy</strong> — real Azure sandbox subscription</li>
+          <li><span class="feat-dot"></span><strong>Cost dashboard</strong> — Infracost integration, per-resource Azure pricing</li>
+          <li><span class="feat-dot"></span><strong>PNG/SVG export</strong> — paste into PowerPoint, Word, Confluence</li>
+          <li><span class="feat-dot"></span><strong>Save / Load diagrams</strong> — IR JSON to disk</li>
+          <li><span class="feat-dot"></span><strong>GitHub public</strong> — README as product pitch, open for contributions</li>
+        </ul>
+        <div class="phase-out">
+          <div class="phase-out-title">Out of scope</div>
+          <div class="phase-out-items">
+            <span class="out-tag">AWS</span>
+            <span class="out-tag">GCP</span>
+            <span class="out-tag">PaaS resources</span>
+            <span class="out-tag">AI prompting</span>
+            <span class="out-tag">Landing zones</span>
+            <span class="out-tag">Multi-region</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- V1 -->
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-badge">V1</div>
+        <div class="phase-title-block">
+          <div class="phase-version">Version 1.0</div>
+          <div class="phase-period">📅 Parental leave · Aug → Nov 2025</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="phase-tagline">"Multi-cloud, polished, open source community starting to form."</div>
+        <ul class="phase-features">
+          <li><span class="feat-dot"></span><strong>AWS provider</strong> — full IaaS parity with Azure PoC</li>
+          <li><span class="feat-dot"></span><strong>GCP provider</strong> — completes the big three</li>
+          <li><span class="feat-dot"></span><strong>UI polish</strong> — proper design pass, onboarding flow</li>
+          <li><span class="feat-dot"></span><strong>Enterprise landing zone awareness</strong> — deploy into existing VNets/subscriptions</li>
+          <li><span class="feat-dot"></span><strong>Richer resource catalog</strong> — databases, DNS, Key Vault, more</li>
+          <li><span class="feat-dot"></span><strong>Community contributions</strong> — colleagues and early GitHub adopters</li>
+          <li><span class="feat-dot"></span><strong>Private beta</strong> — 10-20 solutions architects actively using it</li>
+        </ul>
+        <div class="phase-out">
+          <div class="phase-out-title">Out of scope</div>
+          <div class="phase-out-items">
+            <span class="out-tag">AI prompting</span>
+            <span class="out-tag">Drift detection</span>
+            <span class="out-tag">Governance guardrails</span>
+            <span class="out-tag">Collaboration</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- V1.5 -->
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-badge">V1.5</div>
+        <div class="phase-title-block">
+          <div class="phase-version">Version 1.5</div>
+          <div class="phase-period">📅 Early 2026 · The killer demo</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="phase-tagline">"Describe your architecture. Watch it appear. Hit deploy."</div>
+        <ul class="phase-features">
+          <li><span class="feat-dot"></span><strong>AI prompt → diagram</strong> — Claude API generates IR from natural language description</li>
+          <li><span class="feat-dot"></span><strong>Human review step</strong> — diagram appears on canvas for review before any deployment</li>
+          <li><span class="feat-dot"></span><strong>Governance guardrails</strong> — central IT publishes policy JSON, Rubix validates at diagram time</li>
+          <li><span class="feat-dot"></span><strong>Existing infra import</strong> — import Azure subscription into a Rubix diagram</li>
+          <li><span class="feat-dot"></span><strong>Drift detection</strong> — diagram vs real infra comparison</li>
+          <li><span class="feat-dot"></span><strong>Named public release</strong> — proper versioned release, changelog</li>
+        </ul>
+        <div class="phase-out">
+          <div class="phase-out-title">Out of scope</div>
+          <div class="phase-out-items">
+            <span class="out-tag">Collaboration</span>
+            <span class="out-tag">On-premise deploy</span>
+            <span class="out-tag">SaaS</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- V2 -->
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-badge">V2</div>
+        <div class="phase-title-block">
+          <div class="phase-version">Version 2.0</div>
+          <div class="phase-period">📅 2026+ · Enterprise product</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="phase-tagline">"The cloud management platform enterprises actually want to use."</div>
+        <ul class="phase-features">
+          <li><span class="feat-dot"></span><strong>Multi-cloud management</strong> — see and manage AWS + Azure + GCP side by side</li>
+          <li><span class="feat-dot"></span><strong>Enterprise landing zones</strong> — hub-spoke, firewall awareness, subscription hierarchy</li>
+          <li><span class="feat-dot"></span><strong>Team collaboration</strong> — shared diagrams, review workflows, comments</li>
+          <li><span class="feat-dot"></span><strong>On-premise deployment</strong> — for enterprises that can't use cloud-hosted tools</li>
+          <li><span class="feat-dot"></span><strong>Advanced AI</strong> — architecture recommendations, cost optimisation suggestions, security review</li>
+          <li><span class="feat-dot"></span><strong>Multicloud resilience diagrams</strong> — one diagram spans multiple clouds with VPN/peering edges</li>
+          <li><span class="feat-dot"></span><strong>Potential commercialisation</strong> — enterprise tier, support contracts</li>
+        </ul>
+        <div class="phase-out">
+          <div class="phase-out-title">Decisions deferred</div>
+          <div class="phase-out-items">
+            <span class="out-tag">SaaS model</span>
+            <span class="out-tag">VC funding</span>
+            <span class="out-tag">Pricing model</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  function toggleTheme() {
+    const html = document.documentElement;
+    const btn  = document.getElementById('themeBtn');
+    const label = document.getElementById('themeLabel');
+    const icon  = btn.querySelector('.theme-toggle-icon');
+
+    if (html.getAttribute('data-theme') === 'light') {
+      html.removeAttribute('data-theme');
+      icon.textContent  = '🌙';
+      label.textContent = 'Dark';
+    } else {
+      html.setAttribute('data-theme', 'light');
+      icon.textContent  = '☀️';
+      label.textContent = 'Light';
+    }
+  }
+</script>
+
+</body>
+</html>
