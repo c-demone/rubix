@@ -50,11 +50,25 @@ const (
 // Resource
 // ------------------------------------
 
-/* Resource represents a single cloud resource node in the diagram graph.
-   Type uses dot-notation abstract types (e.g. compute.virtual_machine)
-   that are provider-agnostic. The compiler maps these to provider specific
-   Terraform resource types.
-*/
+// Resource represents a single cloud resource node in the diagram graph.
+// Type uses dot-notation abstract types (e.g. compute.virtual_machine)
+// that are provider-agnostic. The compiler maps these to provider-specific
+// Terraform resource types.
+//
+// ContainerID optionally references a container resource (ResourceGroup, VPC,
+// or Subnet) that this resource visually and logically lives inside.
+//
+// Container hierarchy:
+//
+//	ResourceGroup
+//	  └── VPC / VNet
+//	        └── Subnet
+//	              └── VirtualMachine, LoadBalancer, etc.
+//
+// We do not need a separate ContainerType - IsContainer() derives this from
+// the resource Type field. ContainerID is both the visual and logical link.
+// The compiler uses ContainerID alongside belongs_to edges to generate the
+// correct Terraform resource references.
 
 type Resource struct {
     ID                string      `json:"id"`
@@ -89,6 +103,7 @@ const (
     // Storage
     TypeBlockStorage   ResourceType = "storage.block"
     TypeObjectStorage  ResourceType = "storage.object"
+    TypeFileShare      ResourceType = "storage.fileshare"
 )
 
 // CanvasPosition holds the x/y coordinates of the node to the React Flow canvas.
@@ -97,13 +112,19 @@ const (
 type CanvasPosition struct {
     X float64 `json:"x"`
     Y float64 `json:"y"`
-}
-
 // ----------------------------------------------------------------------------
-// Properties
-// Union struct - all possible fields across all resource types.
-// Fields omitted from JSON when empty/zero so the IR stays clean.
+// PROPERTIES
+//
+// Union struct covering all possible fields across all resource types.
+// Fields are omitted from JSON when empty/zero so the IR stays clean.
 // The compiler reads only the fields relevant to the resource type.
+//
+// VM SIZE OVERRIDE NOTE:
+// The abstract VMSize (t-shirt size) is the default selection in the UI.
+// The Properties Panel shows a dynamic table of all available instance types
+// fetched from the provider API (Azure: /vmSizes, AWS: ec2 describe-instance-types,
+// GCP: machine types). When a user picks a specific type from that table it is
+// stored in ProviderOverride["size"] and takes precedence at compile time.
 // ----------------------------------------------------------------------------
 
 type Properties struct {
@@ -115,13 +136,28 @@ type Properties struct {
     // Size uses abstract t-shirt sizing: tiny/small/medium/large/xlarge
     // Compiler maps to provider-specific instance type.
     // Power users override via ProviderOverride.
-    Size         VMSize `json:"size,omitempty"`
-    OS           string `json:"os,omitempty"` // e.g. "ubuntu-22.04"
-    OSArch       string `json:"os_arch,omitempty"` // e.g. "x86_64", "arm64"
-    PublicIP     bool   `json:"public_ip,omitempty"`
-    SSHKey       string `json:"ssh_key,omitempty"`
-    UserData     string `json:"user_data,omitempty"`
-    RootVolumeGB int    `json:"root_volume_gb,omitempty"`
+    Size                    VMSize         `json:"size,omitempty"`
+    OS                      string         `json:"os,omitempty"` // e.g. "ubuntu-22.04"
+    OSArch                  string         `json:"os_arch,omitempty"` // e.g. "x86_64", "arm64"
+    AdminUsername           string         `json:"admin_username,omitempty"`
+    AdminPassword           string         `json:"admin_password,omitempty"`
+    SSHKey                  string         `json:"ssh_key,omitempty"`
+    PublicIP                bool           `json:"public_ip,omitempty"`
+    PublicIPSKU             PublicIPSKU    `json:"public_ip_sku,omitempty"`
+    UserData                string         `json:"user_data,omitempty"`
+    CustomData              string         `json:"custom_data,omitempty"`
+    RootVolumeGB            int            `json:"root_volume_gb,omitempty"`
+    RootVolumeSKU           string         `json:"root_volume_sku,omitempty"`
+    AvailabilityZone        string         `json:"availability_zone,omitempty"`
+    AvailabilitySet         string         `json:"availability_set,omitempty"`
+    UltraSSDEnabled         bool           `json:"ultra_ssd_enabled,omitempty"` // Azure-specific, but non-breaking to include in all providers
+    AcceleratedNetworking   bool           `json:"accelerated_networking,omitempty"`
+    BootDiagnostics         bool           `json:"boot_diagnostics,omitempty"`
+    EncryptAtHost           bool           `json:"encrypt_at_host,omitempty"`
+    ProximityPlacementGroup string         `json:"proximity_placement_group,omitempty"`
+    IdentityType            VMIdentityType `json:"identity_type,omitempty"`
+    VMExtensions            []VMExtension  `json:"vm_extensions,omitempty"`
+    DataDisks               []DataDiskRef  `json:"data_disks,omitempty"`
 
     // Networking: VPC / VNet
     CIDRBlock    string `json:"cidr_block,omitempty"`
