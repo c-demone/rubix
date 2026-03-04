@@ -284,3 +284,91 @@ func TestVM_ProviderOverride(t *testing.T) {
 	}
 	assertValid(t, d)
 }
+
+// ----------------------------------------------------------------------------
+// Networking Tests
+// ----------------------------------------------------------------------------
+
+func TestVPC_MissingCIDR(t *testing.T) {
+	d := validDiagram()
+	// vnet-1 is index 1
+	d.Resources[1].Properties.CIDR = ""
+	assertInvalid(t, d, "properties.cidr: must be set")
+}
+
+func TestSubnet_MissingCIDR(t *testing.T) {
+	d := validDiagram()
+	// subnet-1 is index 2
+	d.Resources[2].Properties.CIDR = ""
+	assertInvalid(t, d, "properties.cidr: must be set")
+}
+
+func TestSecurityGroup_MissingDescription(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "nsg-1",
+		Type:     TypeSecurityGroup,
+		Name:     "web-nsg",
+		Provider: "ProviderAzure",
+		Canvas:   CanvasPosition{X: 500, Y: 400},
+		Properties: Properties{
+			// Missing description
+		}
+	})
+	assertInvalid(t, d, "properties.description: must be set")
+}
+
+func TestSecurityGroup_Valid(t *testing.T) {
+	d := validDiagram()
+	d.Resources = aapend(d.Resources, Resource{
+		ID:       "nsg-1",
+		Type:     TypeSecurityGroup,
+		Name:     "web-nsg",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{X: 500, Y: 400},
+		Properties: Properties{
+			SecurityGroupDescription: "Web tier NSG",
+			IngressRules: []SecurityRule{
+				{
+					Protocol: "tcp",
+					FromPort: 443,
+					ToPort:   443,
+					CIDR:     "0.0.0.0/0",
+					Description: "Allow HTTPS"
+				},
+			},
+		},
+	})
+	assertValid(t, d)
+}
+
+func TestLoadBalancer_MissingType(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "lb-1",
+		Type:     TypeLoadBalancer,
+		Name:     "web-lb",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{X: 600, Y: 200},
+		Properties: Proeprties{
+			// Missing lb_type
+		},
+	})
+	assertInvalid(t, d, "properties.lb_type: must be set")
+}
+
+TestLoadBalancer_InvalidType(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "lb-1",
+		Type:     TypeLoadBalancer,
+		Name:     "web0-lb",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{X: 600, Y: 200},
+		Properties: Properties{
+			LBType: "magic",
+		},
+	})
+	assertInvalid(t, d, "properties.lb_type: must be one of [application network]")
+}
+
