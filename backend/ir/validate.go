@@ -2,6 +2,7 @@ package ir
 
 import (
 	"fmt"
+	"net"
 	"strings"
 )
 
@@ -126,17 +127,22 @@ func (v *validator) checkResources() {
 		}
 
 		v.checkResourceProperties(prefix, r)
+	}
 
-		if r.ContainerID != "" {
-			containerType, exists := ids[r.ContainerID]
-			if !exists {
-				v.addError("%s: container_id %q references a non-existent resource", prefix, r.ContainerID)
-			} else if !IsContainer(containerType) {
-				v.addError(
-					"%s: container_id %q references %s which is not a container type" , 
-					prefix, r.ContainerID
-				)
-			}
+	// Second pass: validate ContainerID references now that all IDs are known
+	for i, r := range v.diagram.Resources {
+		if r.ContainerID == "" {
+			continue
+		}
+		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
+		containerType, exists := ids[r.ContainerID]
+		if !exists {
+			v.addError("%s: container_id %q references a non-existent resource", prefix, r.ContainerID)
+		} else if !IsContainer(containerType) {
+			v.addError(
+				"%s: container_id %q references %s which is not a container type",
+				prefix, r.ContainerID, containerType,
+			)
 		}
 	}
 }
@@ -158,20 +164,53 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		if p.OS == "" {
 			v.addError("%s: compute.virtual_machine requires properties.os", prefix)
 		}
+		if p.SSHKey == "" && p.AdminPassword == "" {
+			v.addError(
+				"%s: compute.virtual_machine requires either properties.ssh_key or properties.admin_password",
+				prefix,
+			)
+		}
+		if p.AvailabilityZone != "" && p.AvailabilitySet != "" {
+			v.addError(
+				"%s: proerties.availability_zone and properties.availability_set are mutually exclusive",
+				prefix,
+			)
+		}
+		if p.UltraSSDEnabled && p.DiskType != DiskTypeUltra {
+			v.addError(
+				"%s: properties.ultra_ssd_enabled requires properties.disk_type to be %q",
+				prefix, DiskTypeUltra,
+			)
+		}
 
 	case TypeVPC:
 		if p.CIDRBlock == "" {
 			v.addError("%s: networking.vpc requires properties.cidr_block", prefix)
+		} else if err := validateCIDR(p.CIDRBlock); err != nil {
+			v.addError("%s: properties.cidr_bloc is invalid: %s", prefix, err)
+		}
+		for i, cidr := range p.AdditionalCIDRs {
+			if err := validateCIDR(cidr); err != nil {
+				v.addError("%s: properties.additional_cidrs[%d] is invalid: %s", prefix, i, err)
+			}
 		}
 
 	case TypeSubnet:
 		if p.CIDRBlock == "" {
 			v.addError("%s: networking.subnet requires properties.cidr_block", prefix)
+		} else if err := validateCIDR(p.CIDRBlock); err != nil {
+			v.addError("%s: properties.cidr_block is invalid: %s", prefix, err)
 		}
 
 	case TypeSecurityGroup:
 		if p.SecurityGroupDescription == "" {
 			v.addError("%s: networking.security_group requires properties.security_group_description", prefix)
+		}
+		for i, rule := range p.IngressRules {
+			v.checkSecurityRule(fmt.Sprintf("%s ingress[%d]", prefix, i), rule)
+		}
+		for i, rule := range p.EgressRules {
+			v.checkSecurityRule(fmt.Sprintf("%s egress[%d]", prefix, i), rule)
 		}
 
 	case TypeLoadBalancer:
@@ -188,21 +227,78 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		if p.SizeGB <= 0 {
 			v.addError("%s: storage.block requires properties.size_gb > 0", prefix)
 		}
-		if p.DiskType == "" {
-			v.addError("%s: storage.block requires properties.disk_type", prefix)
-		} else if !isValidDiskType(p.DiskType) {
+		if p.DiskType == "" && p.DiskSKU == "" {
 			v.addError(
-				"%s: properties.disk_type %q is not supported (use: ssd/hdd/archive)", 
+				"%s: storage.block requires properties.disk_type and properties.disk_sku", 
+				prefix,
+			)
+		} 
+		if p.DiskType != "" && !isValidDiskType(p.DiskType) {
+			v.addError(
+				"%s: properties.disk_type %q is not supported (use: ssd/hdd/premium/ultra/archive)", 
 				prefix, p.DiskType
+			)
+		}
+		// TODO: ThroughPutMBps added to schema for block storage
+		if (p.IOPS > 0 || p.ThroughputMBps > 0) && p.DiskType != DiskTypeUltra {
+			v.addError(
+				"%s: properties.iops and properties.throughput_mbps are only valid for disk_type %q",
+				prefix, DiskTypeUltra,
 			)
 		}
 
 	case TypeObjectStorage
-		// StorageClass defaults to standard if empty - not an error
-		// The compiler will default to Hot tier
+		if p.StorageClass != "" && !isValidStorageClass(p.StorageClass) {
+			v.addError(
+				"%s: properties.storage_class %q is invalid (use: standard/infrequent/cold/archive)",
+				prefix, p.StorageClass,
+			)
+		}
+		if p.AccountReplication != "" && !isValidStorageReplication(p.AccountReplication) {
+			v.addError(
+				"%s: properties.account_replication %q is invalid",
+				prefix, p.AccountReplication,
+			)
+		}
+	
+	case TypeFileShare:
+		if p.FileShareSizeGB <= 0{
+			v.addError("%s: storage.fileshare requires properties.file_share_size_gb > 0", prefix)
+		}
+		if p.FileShareProtocol == "" {
+			v.addError("%s: storage.fileshare requires properties.file_share_protocol", prefix)
+		} else if !isValidFileShareProtocol(p.FileShareProtocol) {
+			v.addError(
+				"%s: properties.file_share_protocol %q is invalid (use: SMB/NFS)",
+				prefix, p.FileShareProtocol,
+			)
+		}
+		if p.FileShareProtocol == FileShareProcolNFS && p.FileShareSKU != FileShareSKUPremium {
+			v.addError(
+				"%s: NFS protocol requires properties.file_share_sky to be %q (Azure requirement)",
+				prefix, FileShareSKUPremium,
+			)
+		}
 
 	case TypeResourceGroup:
 		// Tags are optional - nothing required for resource groups
+	}
+}
+
+func (v *validator) checkSecurityRule(prefix string, rule SecurityGroupRule) {
+	if rule.Protocol == "" {
+		v.addError("%s: protocol is required", prefix)
+	}
+	if rule.CIDR != "" {
+		if err := validateCIDRorIP(rule.CIDR) err != nil {
+			v.addError("%s: cidr %q is invalid: %s", prefix, rule.CIDR, err)
+		}
+	}
+	if rule.FromPort < 0 || rule.FromPort > 65535 {
+		v.addError("%s: from_port must be between 0 and 65535", prefix)
+	}
+	if ruleToPort < 0 || rule.ToPort > 65535 {
+		v.addError("%s: to_port must be between 0 and 65535", prefix)
 	}
 }
 
