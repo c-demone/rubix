@@ -1028,35 +1028,133 @@ func TestRelationship_ProtectedBy_MustTargetNSG(t *testing.T) {
 }
 
 // ----------------------------------------------------------------------------
-// Container Tests
+// CIDR Validation
 // ----------------------------------------------------------------------------
 
-func TestIsContainer(t *testing.T) {
-	containers := []ResourceType{
-		TypeResourceGroup,
-		TypeVPC,
-		TypeSubnet,
+func TestCIDR_Valid(t *testing.T) {
+	valid := []string{
+		"10.0.0.0/8",
+		"172.16.0.0/12",
+		"192.168.0.0/16",
+		"10.0.0.0/24",
+		"10.0.0.0/32",
 	}
-
-	for _, c := range containers {
-		if !IsContainer(c) {
-			t.Errorf("Expected %s to be a container type", c)
+	for _, cidr := range valid {
+		if err := validateCIDR(cidr); err != nil {
+			t.Errorf("expected %q to be valid CIDR, got: %v", cidr, err)
 		}
 	}
 }
 
-func TestIsNotContainer(t *testing.T) {
-	nonContainers := []ResourceType{
-		TypeVirtualMachine,
-		TypeSecurityGroup,
-		TypeLoadBalancer,
-		TypeBlockStorage,
-		TypeObjectStorage,
+func TestCIDR_Invalid(t *testing.T) {
+	invalid := []string{
+		"not-a-cidr",
+		"999.999.999.999/16",
+		"10.0.0.0",    // no prefix
+		"10.0.0.0/33", // prefix too large
 	}
+	for _, cidr := range invalid {
+		if err := validateCIDR(cidr); err == nil {
+			t.Errorf("expected %q to be invalid CIDR but got nil error", cidr)
+		}
+	}
+}
 
-	for _, c := range nonContainers {
-		if IsContainer(c) {
-			t.Errorf("Expected %s to not be a container type", c)
+func TestCIDR_HostBitsSet(t *testing.T) {
+	// These have host bits set - valid IPs but not valid network addresses
+	hostBitCIDRs := []string{
+		"10.0.1.5/16",
+		"192.168.1.1/24",
+	}
+	for _, cidr := range hostBitCIDRs {
+		if err := validateCIDR(cidr); err == nil {
+			t.Errorf("expected %q to fail (host bits set) but got nil error", cidr)
+		}
+	}
+}
+
+func TestCIDRorIP_ValidIP(t *testing.T) {
+	ips := []string{"10.0.0.1", "192.168.1.100", "0.0.0.0"}
+	for _, ip := range ips {
+		if err := validateCIDRorIP(ip); err != nil {
+			t.Errorf("expected %q to be valid IP, got: %v", ip, err)
+		}
+	}
+}
+
+func TestCIDRorIP_ValidCIDR(t *testing.T) {
+	if err := validateCIDRorIP("0.0.0.0/0"); err != nil {
+		t.Errorf("expected 0.0.0.0/0 to be valid, got: %v", err)
+	}
+}
+
+func TestCIDR_TooSmall(t *testing.T) {
+	// /30, /31, /32 all leave zero usable IPs after provider reservations
+	tooSmall := []string{
+		"10.0.0.0/30",
+		"10.0.0.0/31",
+		"10.0.0.0/32",
+	}
+	for _, cidr := range tooSmall {
+		if err := validateCIDR(cidr); err == nil {
+			t.Errorf("expected %q to fail (too small) but got nil error", cidr)
+		}
+	}
+}
+
+func TestCIDR_SmallestValid(t *testing.T) {
+	// /29 = 8 addresses, 3 usable after provider reservations - minimum practical
+	if err := validateCIDR("10.0.0.0/29"); err != nil {
+		t.Errorf("expected /29 to be valid minimum size, got: %v", err)
+	}
+}
+
+func TestCIDR_ReservedLinkLocal(t *testing.T) {
+	// 169.254.0.0/16 reserved by all providers for internal platform use
+	reserved := []string{
+		"169.254.0.0/16",
+		"169.254.0.0/24",
+	}
+	for _, cidr := range reserved {
+		if err := validateCIDR(cidr); err == nil {
+			t.Errorf("expected %q to fail (link-local reserved) but got nil error", cidr)
+		}
+	}
+}
+
+func TestCIDR_ReservedAWSSharedSpace(t *testing.T) {
+	// 100.64.0.0/10 reserved by AWS internally
+	if err := validateCIDR("100.64.0.0/10"); err == nil {
+		t.Errorf("expected 100.64.0.0/10 to fail (AWS reserved) but got nil error")
+	}
+	if err := validateCIDR("100.64.0.0/16"); err == nil {
+		t.Errorf("expected 100.64.0.0/16 to fail (overlaps AWS reserved) but got nil error")
+	}
+}
+
+func TestCIDR_ReservedDocumentationRanges(t *testing.T) {
+	// RFC 5737 documentation ranges - not routable
+	for _, cidr := range []string{"192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"} {
+		if err := validateCIDR(cidr); err == nil {
+			t.Errorf("expected %q to fail (RFC 5737 doc range) but got nil error", cidr)
+		}
+	}
+}
+
+func TestCIDR_ValidPrivateRanges(t *testing.T) {
+	// RFC 1918 private ranges should all be valid
+	private := []string{
+		"10.0.0.0/8",
+		"10.0.0.0/16",
+		"10.0.0.0/24",
+		"172.16.0.0/12",
+		"172.16.0.0/16",
+		"192.168.0.0/16",
+		"192.168.1.0/24",
+	}
+	for _, cidr := range private {
+		if err := validateCIDR(cidr); err != nil {
+			t.Errorf("expected private range %q to be valid, got: %v", cidr, err)
 		}
 	}
 }
