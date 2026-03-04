@@ -346,9 +346,12 @@ func (v *validator) checkEdges() {
 
 		// Semantic check - does this relationship make sense between these types?
 		if e.Source != "" && e.Target != "" {
-			sourceType := resourceIDs[e.Source]
-			targetType := resourceIDs[e.Target]
-			v.checkRelationshipSemantics(prefix, e.Relationship, sourceType, targetType)
+			v.checkRelationshipSemantics(
+				prefix,
+				e.Relationship, 
+				resourceIDs[e.Source], // Source type
+				resourceIDs[e.Target], // Target type
+			)
 		}
 	}
 }
@@ -400,9 +403,10 @@ func (v *validator) checkRelationshipSemantics(
 			}
 		
 		case RelReadsFrom:
-			if target != TypeObjectStorage {
+			validTargets := []ResourceType{TypeObjectStorage, TypeFileShare}
+			if !containsType(validTargets, target) {
 				v.addError(
-					"%s: reads_from target must be storage.object (got %s)",
+					"%s: reads_from target must be storage.object or storage.fileshare (got %s)",
 					prefix, target,
 				)
 			}
