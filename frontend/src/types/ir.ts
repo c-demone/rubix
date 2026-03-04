@@ -1,0 +1,376 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// RUBIX IR TYPES
+// TypeScript mirror of backend/ir/schema.go
+// Keep these in sync. When schema.go changes, update here too.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const IR_VERSION = "1.0.0"
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TOP LEVEL
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Diagram {
+  $schema?: string
+  version:  string
+  metadata: Metadata
+  resources: Resource[]
+  edges: Edge[]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// METADATA
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Metadata {
+  id:          string
+  name:        string
+  description?: string
+  provider:    Provider
+  region:      string
+  created_at:  string   // ISO 8601 - serialised from Go time.Time
+  updated_at:  string
+}
+
+export type Provider = "azure" | "aws" | "gcp"
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RESOURCE
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Resource {
+  id:                string
+  type:              ResourceType
+  name:              string
+  provider:          Provider
+  region?:           string
+  properties:        Properties
+  canvas:            CanvasPosition
+  container_id?:     string
+  provider_override?: Record<string, unknown>
+}
+
+export type ResourceType =
+  // Management
+  | "management.resource_group"
+  // Compute
+  | "compute.virtual_machine"
+  // Networking
+  | "network.vpc"
+  | "network.subnet"
+  | "network.security_group"
+  | "network.load_balancer"
+  // Storage
+  | "storage.block"
+  | "storage.object"
+  | "storage.fileshare"
+
+// Resource type constants - use these instead of raw strings
+export const ResourceTypes = {
+  ResourceGroup:  "management.resource_group"  as ResourceType,
+  VirtualMachine: "compute.virtual_machine"    as ResourceType,
+  VPC:            "network.vpc"                as ResourceType,
+  Subnet:         "network.subnet"             as ResourceType,
+  SecurityGroup:  "network.security_group"     as ResourceType,
+  LoadBalancer:   "network.load_balancer"      as ResourceType,
+  BlockStorage:   "storage.block"              as ResourceType,
+  ObjectStorage:  "storage.object"             as ResourceType,
+  FileShare:      "storage.fileshare"          as ResourceType,
+} as const
+
+// Mirror of Go IsContainer() - drives React Flow node rendering.
+// Container types render as resizable bounding boxes.
+// Non-container types render as regular nodes dragged inside them.
+export function isContainer(type: ResourceType): boolean {
+  return (
+    type === ResourceTypes.ResourceGroup ||
+    type === ResourceTypes.VPC ||
+    type === ResourceTypes.Subnet
+  )
+}
+
+export interface CanvasPosition {
+  x: number
+  y: number
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROPERTIES
+// Union of all possible fields across all resource types.
+// Mirror of Go Properties struct - field names match JSON tags exactly.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Properties {
+
+  // ── Management: Resource Group ───────────────────────────────────────────
+  tags?: Record<string, string>
+
+  // ── Compute: Virtual Machine ─────────────────────────────────────────────
+  size?:                     VMSize
+  os?:                       string
+  os_arch?:                  string
+  admin_username?:           string
+  admin_password?:           string
+  ssh_key?:                  string
+  public_ip?:                boolean
+  public_ip_sku?:            PublicIPSKU
+  user_data?:                string
+  custom_data?:              string
+  root_volume_gb?:           number
+  root_volume_sku?:          DiskSKU
+  availability_zone?:        string
+  availability_set?:         string
+  ultra_ssd_enabled?:        boolean
+  accelerated_networking?:   boolean
+  boot_diagnostics?:         boolean
+  encryption_at_host?:       boolean
+  proximity_placement_group?: string
+  identity_type?:            VMIdentityType
+  vm_extensions?:            VMExtension[]
+  data_disks?:               DataDiskRef[]
+
+  // ── Networking: VPC / VNet ───────────────────────────────────────────────
+  cidr_block?:               string
+  additional_cidrs?:         string[]
+  dns_support?:              boolean
+  dns_hostnames?:            boolean
+  dns_servers?:              string[]
+  enable_ddos_protection?:   boolean
+
+  // ── Networking: Subnet ───────────────────────────────────────────────────
+  // cidr_block reused from VPC above
+  public?:                            boolean
+  service_endpoints?:                 string[]
+  private_endpoint_network_policies?: string
+  nat_gateway?:                       string
+
+  // ── Networking: Security Group ───────────────────────────────────────────
+  description?:   string
+  ingress?:       SecurityRule[]
+  egress?:        SecurityRule[]
+
+  // ── Networking: Load Balancer ────────────────────────────────────────────
+  lb_type?:          LBType
+  internal?:         boolean
+  protocol?:         string
+  port?:             number
+  health_check_path?: string
+  lb_sku?:           LBSKU
+
+  // ── Storage: Block ───────────────────────────────────────────────────────
+  size_gb?:          number
+  disk_type?:        DiskType
+  disk_sku?:         DiskSKU
+  iops?:             number
+  throughput_mbps?:  number
+  encrypted?:        boolean
+  encryption_key_id?: string
+  snapshot_id?:      string
+  multi_attach?:     boolean
+  caching_mode?:     DiskCachingMode
+
+  // ── Storage: Object ──────────────────────────────────────────────────────
+  storage_class?:           StorageClass
+  versioning?:              boolean
+  public_access?:           boolean
+  allow_blob_public_access?: boolean
+  object_replication?:      boolean
+  static_website?:          boolean
+  account_kind?:            StorageAccountKind
+  account_replication?:     StorageReplication
+  min_tls_version?:         string
+  large_file_share_enabled?: boolean
+
+  // ── Storage: File Share ──────────────────────────────────────────────────
+  file_share_size_gb?:    number
+  file_share_protocol?:   FileShareProtocol
+  file_share_sku?:        FileShareSKU
+  file_share_access_tier?: FileShareAccessTier
+  backup_enabled?:        boolean
+  backup_policy_id?:      string
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROPERTY ENUMS
+// Mirror of Go type aliases and consts.
+// Using string unions (not TS enums) so values serialise cleanly to JSON.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type VMSize =
+  | "tiny"    // Azure: Standard_B1ls  AWS: t3.nano   GCP: e2-micro
+  | "small"   // Azure: Standard_B1s   AWS: t3.micro  GCP: e2-small
+  | "medium"  // Azure: Standard_B2s   AWS: t3.small  GCP: e2-medium
+  | "large"   // Azure: Standard_B4ms  AWS: t3.medium GCP: e2-standard-4
+  | "xlarge"  // Azure: Standard_B8ms  AWS: t3.large  GCP: e2-standard-8
+
+export type VMIdentityType =
+  | "system_assigned"
+  | "user_assigned"
+
+export interface VMExtension {
+  name:                 string
+  publisher:            string
+  type:                 string
+  type_handler_version: string
+}
+
+export interface DataDiskRef {
+  disk_id:  string
+  lun:      number
+  caching?: DiskCachingMode
+}
+
+export type PublicIPSKU = "basic" | "standard"
+
+export type LBType = "application" | "network"
+
+export type LBSKU = "basic" | "standard"
+
+export type DiskType =
+  | "ssd"      // General purpose SSD
+  | "hdd"      // Standard HDD
+  | "premium"  // Premium SSD
+  | "ultra"    // Ultra high performance
+  | "archive"  // Lowest cost
+
+export type DiskSKU =
+  // Azure
+  | "Premium_LRS"
+  | "Standard_LRS"
+  | "StandardSSD_LRS"
+  | "StandardSSD_ZRS"
+  | "Premium_ZRS"
+  | "UltraSSD_LRS"
+  // AWS
+  | "gp3" | "gp2" | "io1" | "io2" | "st1" | "sc1"
+  // GCP
+  | "pd-ssd" | "pd-standard" | "pd-balanced" | "pd-extreme"
+
+export type DiskCachingMode = "none" | "read_only" | "read_write"
+
+export type StorageClass =
+  | "standard"    // Azure: Hot    AWS: STANDARD      GCP: STANDARD
+  | "infrequent"  // Azure: Cool   AWS: STANDARD_IA   GCP: NEARLINE
+  | "cold"        // Azure: -      AWS: GLACIER_IR    GCP: COLDLINE
+  | "archive"     // Azure: Archive AWS: DEEP_ARCHIVE GCP: ARCHIVE
+
+export type StorageAccountKind =
+  | "StorageV2"
+  | "BlobStorage"
+  | "BlockBlobStorage"
+  | "FileStorage"
+
+export type StorageReplication =
+  | "LRS"
+  | "GRS"
+  | "ZRS"
+  | "GZRS"
+  | "RAGRS"
+
+export type FileShareProtocol = "SMB" | "NFS"
+
+export type FileShareSKU =
+  | "standard"            // Azure Standard
+  | "premium"             // Azure Premium
+  | "efs_standard"        // AWS EFS Standard
+  | "efs_one_zone"        // AWS EFS One Zone
+  | "filestore_basic"     // GCP Filestore Basic
+  | "filestore_enterprise" // GCP Filestore Enterprise
+
+export type FileShareAccessTier =
+  | "transaction_optimized"
+  | "hot"
+  | "cool"
+  | "premium"
+
+export interface SecurityRule {
+  name?:        string
+  protocol:     string   // "tcp" | "udp" | "*"
+  from_port:    number
+  to_port:      number
+  cidr:         string
+  description?: string
+  priority?:    number   // Azure NSG: 100-4096
+  direction?:   string   // "inbound" | "outbound"
+  action?:      string   // "allow" | "deny"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EDGES
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Edge {
+  id:           string
+  source:       string        // Resource.id
+  target:       string        // Resource.id
+  relationship: Relationship
+  properties?:  Record<string, unknown>
+}
+
+export type Relationship =
+  | "belongs_to"    // subnet → vpc, resource → resource_group
+  | "deployed_in"   // vm/lb → subnet
+  | "protected_by"  // vm → security_group
+  | "mounts"        // vm → block storage
+  | "reads_from"    // vm → object storage | file share
+  | "routes_to"     // load_balancer → vm
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FRONTEND-ONLY TYPES
+// These do not exist in schema.go - they are UI state only and never
+// serialised to diagram.ir.json.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// DeployStatus tracks the live state of a resource during plan/apply/destroy.
+export type DeployStatus =
+  | "idle"        // not yet planned
+  | "planning"    // terraform plan in progress
+  | "planned"     // plan complete, awaiting apply
+  | "applying"    // terraform apply in progress
+  | "deployed"    // successfully deployed
+  | "destroying"  // terraform destroy in progress
+  | "destroyed"   // successfully destroyed
+  | "error"       // last operation failed
+
+// ResourceUIState holds per-resource UI state in the Zustand store.
+// Keyed by Resource.id.
+export interface ResourceUIState {
+  selected:     boolean
+  hovered:      boolean
+  deployStatus: DeployStatus
+  errorMessage?: string
+}
+
+// DiagramUIState holds the overall diagram-level UI state.
+export interface DiagramUIState {
+  selectedResourceIds: string[]
+  hoveredResourceId:   string | null
+  isDeploying:         boolean
+  isPlanning:          boolean
+  lastPlanAt:          string | null
+  lastApplyAt:         string | null
+}
+
+// CostBreakdown holds the parsed Infracost output per resource.
+// Keyed by Resource.id (matched via Terraform resource address).
+export interface CostBreakdown {
+  totalMonthly:  number
+  totalHourly:   number
+  currency:      string
+  byResource:    ResourceCost[]
+  lastUpdatedAt: string
+}
+
+export interface ResourceCost {
+  resourceId:   string   // maps back to Resource.id
+  resourceName: string
+  monthlyCost:  number
+  hourlyCost:   number
+  components:   CostComponent[]
+}
+
+export interface CostComponent {
+  name:        string
+  unit:        string
+  monthlyCost: number
+}
