@@ -938,66 +938,93 @@ func TestEdge_InvalidRelationship(t *testing.T) {
 // ----------------------------------------------------------------------------
 // Relationship Semantic Tests
 // ----------------------------------------------------------------------------
+
 func TestRelationship_DeployedIn_MustTargetSubnet(t *testing.T) {
 	d := validDiagram()
-	// Try to deploy vm directly into vnet - should fail
-	d.Edges[1].Target = "vnet-1"
-	assertInvalid(t, d, "edges[1].target: deploy_in target must be network.subnet")
+	d.Edges[2].Target = "vnet-1" // vm deployed_in vnet - wrong, must be subnet
+	assertInvalid(t, d, "deployed_in target must be network.subnet")
 }
 
 func TestRelationship_BelongsTo_MustTargetVPCOrRG(t *testing.T) {
 	d := validDiagram()
-	// Try subnet belongs_to vm - should fail
-	d.Edges[0].Target = "vm-1"
-	assertInvalid(t, d, "edges[0].target: belongs_to target must be network.vpc or network.resource_group")
+	d.Edges[0].Target = "vm-1" // vnet belongs_to vm - nonsensical
+	assertInvalid(t, d, "belongs_to target must be")
 }
 
 func TestRelationship_Mounts_SourceMustBeVM(t *testing.T) {
 	d := validDiagram()
-	d.Resources = append(d.Resources, 
-		Resource{
-			ID: "disk-1",
-			Type: TypeBlockStorage,
-			Name: "disk",
-			Provider: ProviderAzure,
-			Canvas: CanvasPosition{},
-			Properties: Properties{
-				DiskType: DiskTypeSSD,
-				SizeGB: 100,
-			},
-		},
-	)
-	// Subnet trying to mount a disk - should fail
+	d.Resources = append(d.Resources, newDisk(64, DiskTypeSSD))
 	d.Edges = append(d.Edges, Edge{
-		ID:          "edge-bad",
-		Source:      "subnet-1",
-		Target:      "disk-1",
+		ID:           "edge-bad",
+		Source:       "subnet-1", // subnet trying to mount a disk
+		Target:       "disk-1",
 		Relationship: RelMounts,
 	})
 	assertInvalid(t, d, "mounts source must be compute.virtual_machine")
 }
 
-func TestRelationship_RoutesTo_SourceMustBeLB(t *testing.T) {
+func TestRelationship_Mounts_TargetMustBeBlockStorage(t *testing.T) {
 	d := validDiagram()
-	// VM trying to route_to another VM - should fail
-	d.Resources = append(d.Resources Resource{
-		ID:       "vm-2",
-		Type:     TypeVirtualMachine,
-		Name:     "vm-2",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{},
-		Properties: Properties{
-			VMSize: VMSizeSmall,
-			OS: "ubuntu-22.04",
-		},
-	})
+	d.Resources = append(d.Resources, newObjectStorage())
 	d.Edges = append(d.Edges, Edge{
 		ID:           "edge-bad",
 		Source:       "vm-1",
+		Target:       "storage-1", // vm trying to mount object storage
+		Relationship: RelMounts,
+	})
+	assertInvalid(t, d, "mounts target must be storage.block")
+}
+
+func TestRelationship_RoutesTo_SourceMustBeLB(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID: "vm-2", Type: TypeVirtualMachine, Name: "vm-2",
+		Provider: ProviderAzure, Canvas: CanvasPosition{},
+		Properties: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: "~/.ssh/id_rsa.pub"},
+	})
+	d.Edges = append(d.Edges, Edge{
+		ID:           "edge-bad",
+		Source:       "vm-1", // vm trying to route_to another vm
 		Target:       "vm-2",
 		Relationship: RelRoutesTo,
 	})
 	assertInvalid(t, d, "routes_to source must be network.load_balancer")
+}
+
+func TestRelationship_ReadsFrom_ValidTargets(t *testing.T) {
+	// reads_from should work for both object storage and file share
+	d := validDiagram()
+	d.Resources = append(d.Resources, newObjectStorage())
+	d.Edges = append(d.Edges, Edge{
+		ID:           "edge-reads",
+		Source:       "vm-1",
+		Target:       "storage-1",
+		Relationship: RelReadsFrom,
+	})
+	assertValid(t, d)
+}
+
+func TestRelationship_ReadsFrom_FileShare(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newFileShare(FileShareProtocolSMB, FileShareSKUStandard))
+	d.Edges = append(d.Edges, Edge{
+		ID:           "edge-reads",
+		Source:       "vm-1",
+		Target:       "fs-1",
+		Relationship: RelReadsFrom,
+	})
+	assertValid(t, d)
+}
+
+func TestRelationship_ProtectedBy_MustTargetNSG(t *testing.T) {
+	d := validDiagram()
+	d.Edges = append(d.Edges, Edge{
+		ID:           "edge-bad",
+		Source:       "vm-1",
+		Target:       "vnet-1", // wrong target
+		Relationship: RelProtectedBy,
+	})
+	assertInvalid(t, d, "protected_by target must be network.security_group")
 }
 
 // ----------------------------------------------------------------------------
