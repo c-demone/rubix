@@ -160,13 +160,18 @@ type Properties struct {
     DataDisks               []DataDiskRef  `json:"data_disks,omitempty"`
 
     // Networking: VPC / VNet
-    CIDRBlock    string `json:"cidr_block,omitempty"`
-    DNSSupport   bool   `json:"dns_support,omitempty"`
-    DNSHostnames bool   `json:"dns_hostnames,omitempty"`
+    CIDRBlock            string   `json:"cidr_block,omitempty"`
+    AdditionalCIDRs      []string `json:"additional_cidrs,omitempty"`
+    DNSSupport           bool     `json:"dns_support,omitempty"`
+    DNSHostnames         bool     `json:"dns_hostnames,omitempty"`
+    EnableDDOSProtection bool     `json:"enable_ddos_protection,omitempty"`
 
     // Networking: Subnet
-    AvailabilityZone string `json:"availability_zone,omitempty"`
-    Public           bool   `json:"public,omitempty"`
+    // CIDRBlock is reused from VPC section above
+    Public                         bool     `json:"public,omitempty"`
+    ServiceEndpoints               []string `json:"service_endpoints,omitempty"`
+    PrivateEndpointNetworkPolicies string   `json:"private_endpoint_network_policies,omitempty"`
+    NATGateway                     string   `json:"nat_gateway,omitempty"`
 
     // Networking: Security Group
     SecurityGroupDescription string          `json:"description,omitempty"`
@@ -179,8 +184,14 @@ type Properties struct {
     Protocol        string `json:"protocol,omitempty"`
     Port            int    `json:"port,omitempty"`
     HealthCheckPath string `json:"health_check_path,omitempty"`
+    LBSKU           LBSKU  `json:"lb_sku,omitempty"`
 
     // Storage: Block (Managed Disk)
+    // DiskType: abstract type - compiler maps to DiskSKU.
+	// DiskSKU: provider-specific SKU - set when user wants explicit control.
+	// IOPS / ThroughputMBps: only for UltraSSD (Azure), io1/io2 (AWS), pd-extreme (GCP).
+	// MultiAttach: allow attachment to multiple VMs - AWS io1/io2 only.
+
     SizeGB    int      `json:"size_gb,omitempty"`
     DiskType  DiskType `json:"disk_type,omitempty"`
     Encrypted bool     `json:"encrypted,omitempty"`
