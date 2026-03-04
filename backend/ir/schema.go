@@ -192,14 +192,31 @@ type Properties struct {
 	// IOPS / ThroughputMBps: only for UltraSSD (Azure), io1/io2 (AWS), pd-extreme (GCP).
 	// MultiAttach: allow attachment to multiple VMs - AWS io1/io2 only.
 
-    SizeGB    int      `json:"size_gb,omitempty"`
-    DiskType  DiskType `json:"disk_type,omitempty"`
-    Encrypted bool     `json:"encrypted,omitempty"`
+    SizeGB          int             `json:"size_gb,omitempty"`
+    DiskType        DiskType        `json:"disk_type,omitempty"`
+    DiskSKU         DiskSKU         `json:"disk_sku,omitempty"`
+    IOPS            int             `json:"iops,omitempty"`
+    ThroughputMBps  int             `json:"throughput_mbps,omitempty"`
+    Encrypted       bool            `json:"encrypted,omitempty"`
+    EncryptionKeyID string          `json:"encryption_key_id,omitempty"`
+    SnapshotID      string          `json:"snapshot_id,omitempty"`
+    MultiAttach     bool            `json:"multi_attach,omitempty"`
+    CachingMode     DiskCachingMode `json:"caching_mode,omitempty"`
 
-    // Storage: Object (Storage Account)
-    Versioning   bool         `json:"versioning,omitempty"`
-    PublicAccess bool         `json:"public_access,omitempty"`
-    StorageClass StorageClass `json:"storage_class,omitempty"`
+    // Storage: Object (Blob / S3/ GCS)
+	// StorageClass: abstract tier - compiler maps to provider value.
+	// AccountKind / AccountReplication: Azure-specific.
+	// Versioning / PublicAccess / StaticWebsite: cross-cloud.
+    StorageClass          StorageClass       `json:"storage_class,omitempty"`
+    Versioning            bool               `json:"versioning,omitempty"`
+    PublicAccess          bool               `json:"public_access,omitempty"`
+    AllowBlobPublicAccess bool               `json:"allow_blob_public_access,omitempty"`
+    ObjectReplication     bool               `json:"object_replication,omitempty"`
+    StaticWebsite         bool               `json:"static_website,omitempty"`
+    AccountKind           StorageAccountKind `json:"account_kind,omitempty"`
+    AccountReplication    StorageReplication `json:"account_replication,omitempty"`
+    MinTLSVersion         string             `json:"min_tls_version,omitempty"`
+    LargeFileShareEnabled bool               `json:"large_file_share_enabled,omitempty"`
 }
 
 // ----------------------------------------------------------------------------
