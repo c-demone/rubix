@@ -54,11 +54,12 @@ func validDiagram() Diagram {
 				},
 			},
 			{
-				ID:   "vm-1",
-				Type: TypeVirtualMachine,
-				Name: "web-server",
-				Provider: ProviderAzure,
-				Canvas: CanvasPosition{X: 400, Y: 300},
+				ID:          "vm-1",
+				Type:        TypeVirtualMachine,
+				Name:        "web-server",
+				Provider:    ProviderAzure,
+				Canvas:      CanvasPosition{X: 400, Y: 300},
+				ContainerID: "subnet-1"
 				Properties: Properties{
 					Size: VMSizeSmall,
 					OS:   "ubuntu-22.04",
@@ -230,6 +231,50 @@ func TestResource_MissingProvider(t *testing.T) {
 	d := validDiagram()
 	d.Resources[0].Provider = ""
 	assertInvalid(t, d, "provider is required")
+}
+
+// ----------------------------------------------------------------------------
+// Container + Container_ID Tests
+// ----------------------------------------------------------------------------
+func TestIsContainer_True(t *testing.T) {
+	for _, rt := range []ResourceType(TypeResourceGroup, TypeVPC, TypeSubnet) {
+		if !IsContainer(rt) {
+			t.Errorf("expected %s to be a container type", rt)
+		}
+	}
+}
+
+func TestIsContainer_False(t *testing.T) {
+	for _, rt := range []ResourceType{
+		TypeVirtualMachine,
+		TypeSecurityGroup,
+		TypeLoadBalancer,
+		TypeBlockStorage,
+		TypeObjectStorage,
+		TypeFileShare,
+	} {
+		if IsContainer(rt) {
+			t.Errorf("expected %s to NOT be a container type", rt)
+		}
+	}
+}
+
+func TestContainerID_ValidReference(t *testing.T) {
+	d := validDiagram()
+	// vm-1 already has ContainerID = "subnet-1" in validDiagram - should pass
+	assertValid(t, d)
+}
+
+func TestContainerID_NonExistentReference(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].ContainerID = "ghost-container"
+	assertInvalid(t, d, "non-existent resource")
+}
+
+func TestContainerID_MustBeContainerType(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].ContainerID = "vm-1"
+	assertInvalid(t, d, "not a container type")
 }
 
 // ----------------------------------------------------------------------------
