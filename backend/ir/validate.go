@@ -428,6 +428,94 @@ func (v *validator) checkRelationshipSemantics(
 	}
 }
 
+// ----------------------------------------------------------------------------
+// CIDR Validation
+// ----------------------------------------------------------------------------
+
+// validateCIDR checks that a string is a valid CIDR block e.g. "10.0.0.0/16".
+fun validateCIDR(cidr string) error {
+	ip, network, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return fmt.Errorf("%q is not a valid CIDR block", cidr)
+	}
+	// Ensure the host bits are zeo - "10.0.1.5" is an invalid network address
+	if !ip.Equal(network.IP) {
+		return fmt.Errorf(
+			"%q has host bits set - did you mean %s?",
+			cidr, network.String(),
+		)
+	}
+	// Check 2: prefix length must leave usable addresses after provider reservations.
+	// All three providers reserve 5 addresses (first 4 + last 1).
+	// /29 = 8 addresses, 3 usable — smallest practical subnet.
+	// /30 = 4 addresses, 0 usable after reservations (Azure/AWS reserve 5 of 4 - invalid).
+	// /31 = 2 addresses, /32 = 1 address — both unusable.
+	ones, _ := network.Mask.Size()
+	if ones > 29 {
+		return fmt.Errorf(
+			"%q is too small to use - all three cloud providers reserve 5 addresses "+
+				"per subnet (network, gateway, DNS x2, broadcast), "+
+				"leaving zero usable IPs in a /%d. Minimum practical size is /29",
+			cidr, ones,
+		)
+	}
+
+	// Check 3: provider-reserved ranges that cannot be used in a VNet/VPC
+	reservedRanges := []struct {
+		cidr   string
+		reason string
+	}{
+		{
+			"169.254.0.0/16",
+			"link-local range reserved by all cloud providers for internal platform use " +
+				"(Azure internal services, AWS EC2 metadata service at 169.254.169.254)",
+		},
+		{
+			"100.64.0.0/10",
+			"shared address space (RFC 6598) reserved by AWS for internal use - " +
+				"cannot be used in a VPC CIDR",
+		},
+		{
+			"192.0.2.0/24",
+			"TEST-NET-1 (RFC 5737) - documentation range, not routable",
+		},
+		{
+			"198.51.100.0/24",
+			"TEST-NET-2 (RFC 5737) - documentation range, not routable",
+		},
+		{
+			"203.0.113.0/24",
+			"TEST-NET-3 (RFC 5737) - documentation range, not routable",
+		},
+	}
+
+	for _, reserved := range reservedRanges {
+		_, reservedNet, _ := net.ParseCIDR(reserved.cidr)
+		// Check if the proposed CIDR overlaps with the reserved range
+		if reservedNet.Contains(network.IP) || network.Contains(reservedNet.IP) {
+			return fmt.Errorf(
+				"%q overlaps with reserved range %s: %s",
+				cidr, reserved.cidr, reserved.reason,
+			)
+		}
+	}
+	return nil
+}
+
+// validateCIDRorIP accepts either a CIDR block or a plain IP address.
+// Used for security group rule CIDRs which can be "0.0.0.0/0" or "10.0.0.1".
+func validateCIDRorIP(s string) error {
+	// Try CIDR first
+	if strings.Contains(s, "/") {
+		return validateCIDR(s)
+	}
+	// Try plain IP
+	if net.ParseIP(s) == nil {
+		return fmt.Errorf("%q is not a valid IP address or CIDR", s)
+	}
+	return nil
+}
+
 //-----------------------------------------------------------------------------
 // Helpers
 //-----------------------------------------------------------------------------
