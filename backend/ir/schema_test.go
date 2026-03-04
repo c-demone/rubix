@@ -2,6 +2,7 @@ package ir
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -66,15 +67,21 @@ func validDiagram() Diagram {
 		},
 		Edges: []Edge{
 			{
-				ID:     "edge-1",
-				Source: "subnet-1",
-				Target: "vnet-1",
+				ID:           "edge-1",
+				Source:       "vnet-1",
+				Target:       "rg-1",
+				Relationship: RelBelongsTo
+			}
+			{
+				ID:           "edge-2",
+				Source:       "subnet-1",
+				Target:       "vnet-1",
 				Relationship: RelBelongsTo,
 			},
 			{
-				ID:          "edge-2",
-				Source:      "vm-1",
-				Target:      "subnet-1",
+				ID:           "edge-3",
+				Source:       "vm-1",
+				Target:       "subnet-1",
 				Relationship: RelDeployedIn,
 			},
 		},
@@ -104,22 +111,6 @@ func assertInvalid(t *testing.T, d.Diagram, expectedMsg string) {
 			expectedMsg, err.Error(),
 		)
 	}
-}
-
-func containsString(s, substr string) bool {
-	return len(s) >= len(substr) &&
-		(s == substr ||
-			len(substr) == 0 ||
-			(len(s) > 0 && findSubstring(s, substr)))
-}
-
-func findSubstring(s, sub string) bool {
-	for i := 0; i <= len(s)-len(sub); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
 }
 
 // ----------------------------------------------------------------------------
