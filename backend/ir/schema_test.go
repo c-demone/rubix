@@ -443,3 +443,120 @@ func TestObjectStorage_Valid(t *testing.T) {
 	assertValid(t, d)
 }
 
+// ----------------------------------------------------------------------------
+// Edge Tests
+// ----------------------------------------------------------------------------
+
+func TestEdge_MissingID(t *testing.T) {
+	d := validDiagram()
+	d.Edges[0].ID = ""
+	assertInvalid(t, d, "edges[0].id: must be set")
+}
+
+func TestEdge_DuplicateID(t *testing.T) {
+	d := validDiagram()
+	d.Edges[1].ID = d.Edges[0].ID
+	assertInvalid(t, d, "duplicate edge id")
+}
+
+func TestEdge_MissingSource(t *testing.T) {
+	d := validDiagram()
+	d.Edges[0].Source = ""
+	assertInvalid(t, d, "edges[0].source: must be set")
+}
+
+func TestEdge_MissingTarget(t *testing.T) {
+	d := validDiagram()
+	d.Edges[0].Target = ""
+	assertInvalid(t, d, "edges[0].target: must be set")
+}
+
+func TestEdge_NonExistentSource(t *testing.T) {
+	d := validDiagram()
+	d.Edges[0].Source = "non-existent"
+	assertInvalid(t, d, "edges[0].source: must refer to an existing resource")
+}
+
+func TestEdge_NonExistentTarget(t *testing.T) {
+	d := validDiagram()
+	d.Edges[0].Target = "non-existent"
+	assertInvalid(t, d, "edges[0].target: must refer to an existing resource")
+}
+
+func TestEdge_MissingRelationship(t *testing.T) {
+	d := validDiagram()
+	d.Edges[0].Relationship = ""
+	assertInvalid(t, d, "edges[0].relationship: must be set")
+}
+
+func TestEdge_InvalidRelationship(t *testing.T) {
+	d := validDiagram()
+	d.Edges[0].Relationship = "owns"
+	assertInvalid(t, d, "edges[0].relationship: invalid")
+}
+
+// ----------------------------------------------------------------------------
+// Relationship Semantic Tests
+// ----------------------------------------------------------------------------
+func TestRelationship_DeployedIn_MustTargetSubnet(t *testing.T) {
+	d := validDiagram()
+	// Try to deploy vm directly into vnet - should fail
+	d.Edges[1].Target = "vnet-1"
+	assertInvalid(t, d, "edges[1].target: deploy_in target must be network.subnet")
+}
+
+func TestRelationship_BelongsTo_MustTargetVPCOrRG(t *testing.T) {
+	d := validDiagram()
+	// Try subnet belongs_to vm - should fail
+	d.Edges[0].Target = "vm-1"
+	assertInvalid(t, d, "edges[0].target: belongs_to target must be network.vpc or network.resource_group")
+}
+
+func TestRelationship_Mounts_SourceMustBeVM(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, 
+		Resource{
+			ID: "disk-1",
+			Type: TypeBlockStorage,
+			Name: "disk",
+			Provider: ProviderAzure,
+			Canvas: CanvasPosition{},
+			Properties: Properties{
+				DiskType: DiskTypeSSD,
+				SizeGB: 100,
+			},
+		},
+	)
+	// Subnet trying to mount a disk - should fail
+	d.Edges = append(d.Edges, Edge{
+		ID:          "edge-bad",
+		Source:      "subnet-1",
+		Target:      "disk-1",
+		Relationship: RelMounts,
+	})
+	assertInvalid(t, d, "mounts source must be compute.virtual_machine")
+}
+
+func TestRelationship_RoutesTo_SourceMustBeLB(t *testing.T) {
+	d := validDiagram()
+	// VM trying to route_to another VM - should fail
+	d.Resources = append(d.Resources Resource{
+		ID:       "vm-2",
+		Type:     TypeVirtualMachine,
+		Name:     "vm-2",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{},
+		Properties: Properties{
+			VMSize: VMSizeSmall,
+			OS: "ubuntu-22.04",
+		},
+	})
+	d.Edges = append(d.Edges, Edge{
+		ID:           "edge-bad",
+		Source:       "vm-1",
+		Target:       "vm-2",
+		Relationship: RelRoutesTo,
+	})
+	assertInvalid(t, d, "routes_to source must be network.load_balancer")
+}
+
