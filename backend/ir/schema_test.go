@@ -294,12 +294,6 @@ func TestVM_InvalidSize(t *testing.T) {
 	assertInvalid(t, d, "properties.size: must be a valid size")
 }
 
-func TestVM_MissingOS(t *testing.T) {
-	d := validDiagram()
-	d.Resources[3].Properties.OS = ""
-	assertInvalid(t, d, "properties.os: must be set")
-}
-
 func TestVM_AllValidSizes(t *testing.T) {
 	sizes := []VMSize{
 		VMSizeTiny. VMSizeSmall, VMSizeMedium, VMSizeLarge, VMSizeXLarge,
@@ -311,6 +305,59 @@ func TestVM_AllValidSizes(t *testing.T) {
 	}
 }
 
+func TestVM_MissingOS(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.OS = ""
+	assertInvalid(t, d, "properties.os: must be set")
+}
+
+func TestVM_RequiresAuthMethod(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.SSHKey = ""
+	d.Resources[3].Properties.AdminPassword = ""
+	assertInvalid(t, d, "ssh_key or properties.admin_password")
+}
+
+func TestVM_AdminPasswordAuth(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.SSHKey = ""
+	d.Resources[3].Properties.AdminPassword = "myfancypassword"
+	assertValid(t, d)
+}
+
+func TestVM_AvailabilityZoneAndSetMutuallyExclusive(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.AvailabilityZone = "1"
+	d.Resources[3].Properties.AvailabilitySet = "my-azset"
+	assertInvalid(t, d, "AZ and AZ set are mutually exclusive")
+}
+
+func TestVM_AvailabilityZoneOnly(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.AvailabilityZone = "1"
+	assertValid(t, d)
+}
+
+func TestVM_AvailabilitySetOnly(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.AvailabilitySet = "my-azset"
+	assertValid(t, d)
+}
+
+func TestVM_UltraSSDRequiresUltraDiskType(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.UltraSSDEnabled = true
+	d.Resources[3].Properties.DiskType = DiskTypeSSD // wrong type
+	assertInvalid(t, d, "ultra_ssd_enabled requires ultra_disk type")
+}
+
+func TestVM_UltradSSDWithUltradDiskType(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.UltradSSDEnabled = true
+	d.Resources[3].Properties.DiskType = DiskTypeUltra
+	assertValid(t, d)
+}
+
 func TestVM_ProviderOverride(t *testing.T) {
 	// Power users can set specific Azure/AWS/GCP VM size via ProviderOverride
 	// This should not affect validation - override is passed through as-is
@@ -318,6 +365,25 @@ func TestVM_ProviderOverride(t *testing.T) {
 	d.Resources[3].Properties.ProviderOverride = map[string]any{
 		"size": "Standard_D4s_v3",
 	}
+	assertValid(t, d)
+}
+
+func TestVM_WithExtensions(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.VMExtensions = []VMExtensions{
+		{
+			Name:               "AzureMonitorLinuxAgent",
+			Publisher:          "Microsoft.Azure.Monitor",
+			Type:               "AzureMonitorLinuxAgent",
+			TypeHandlerVersion: "1.0",
+		}.
+	}
+	assertValid(t, d)
+}
+
+func TestVM_SystemAssignedManagedIdentity(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.IdentityType = VMIdentitySystemAssigned
 	assertValid(t, d)
 }
 
