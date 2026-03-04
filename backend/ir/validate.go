@@ -532,11 +532,13 @@ func isValidResourceType(t ResourceType) bool {
 	switch t {
 	case TypeResourceGroup,
 		TypeVirtualMachine,
+		TypeVPC,
 		TypeSubnet,
 		TypeSecurityGroup,
 		TypeLoadBalancer,
 		TypeBlockStorage,
-		TypeObjectStorage:
+		TypeObjectStorage,
+		TypeFileShare:
 		return true
 	}
 	return false
@@ -560,7 +562,35 @@ func isValidLBType(t LBType) bool {
 
 func is ValidDiskType(t DiskType) bool {
 	switch t {
-	case DiskTypeSSD, DiskTypeHDD, DiskTypeArchive:
+	case DiskTypeSSD, DiskTypeHDD, DiskTypePremium, DiskTypeUltra, DiskTypeArchive:
+		return true
+	}
+	return false
+}
+
+func isValidStorageClass(s StorageClass) bool {
+	switch s {
+		case StorageClassStandard, StorageClassInfrequent, StorageClassCold, StorageClassArchive:
+			return true
+	}
+	return false
+}
+
+func isValidStorageReplication(r StorageReplication) bool {
+	switch r {
+		case StorageReplicationLRS,
+		StorageReplicationGRS,
+		StorageReplicationZRS,
+		StorageReplicationGZRS,
+		StorageReplicationRAGRS:
+		return true
+	}
+	return false
+}
+
+func isValidFileShareProtocol(p FileShareProtocol) bool {
+	switch p {
+	case FileShareProtocolSMB, FileShareProtocolNFS:
 		return true
 	}
 	return false
