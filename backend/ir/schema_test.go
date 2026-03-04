@@ -560,3 +560,36 @@ func TestRelationship_RoutesTo_SourceMustBeLB(t *testing.T) {
 	assertInvalid(t, d, "routes_to source must be network.load_balancer")
 }
 
+// ----------------------------------------------------------------------------
+// Container Tests
+// ----------------------------------------------------------------------------
+
+func TestIsContainer(t *testing.T) {
+	containers := []ResourceType{
+		TypeResourceGroup,
+		TypeVPC,
+		TypeSubnet,
+	}
+
+	for _, c := range containers {
+		if !IsContainer(c) {
+			t.Errorf("Expected %s to be a container type", c)
+		}
+	}
+}
+
+func TestIsNotContainer(t *testing.T) {
+	nonContainers := []ResourceType{
+		TypeVirtualMachine,
+		TypeSecurityGroup,
+		TypeLoadBalancer,
+		TypeBlockStorage,
+		TypeObjectStorage,
+	}
+
+	for _, c := range nonContainers {
+		if IsContainer(c) {
+			t.Errorf("Expected %s to not be a container type", c)
+		}
+	}
+}
