@@ -388,7 +388,7 @@ func TestVM_SystemAssignedManagedIdentity(t *testing.T) {
 }
 
 // ----------------------------------------------------------------------------
-// Networking Tests
+// Networking Tests - VPC
 // ----------------------------------------------------------------------------
 
 func TestVPC_MissingCIDR(t *testing.T) {
@@ -398,6 +398,46 @@ func TestVPC_MissingCIDR(t *testing.T) {
 	assertInvalid(t, d, "properties.cidr: must be set")
 }
 
+func TestVPC_InvalidCIDR(t *testing.T) {
+	d := validDiagram()
+	d.Resources[1].Properties.CIDRBlock = "999.999.999.999/16"
+	assertInvalid(t, d, "cidr_block is invalid")
+}
+
+func TestVPC_CIDRWithHostBitsSet(t *testing.T) {
+	d := validDiagram()
+	// 10.0.1.5/16 - host bits are set, should be 10.0.0.0/16
+	d.Resources[1].Properties.CIDRBlock = "10.0.1.5/16"
+	assertInvalid(t, d, "host bits set")
+}
+
+func TestVPC_ValidCIDRs(t *testing.T) {
+	cidrs := []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "10.0.0.0/24"}
+	for _, cidr := range cidrs {
+		d := validDiagram()
+		d.Resources[1].Properties.CIDRBlock = cidr
+		// Fix subnet CIDR to be within the VPC
+		d.Resources[2].Properties.CIDRBlock = "10.0.0.0/24"
+		assertValid(t, d)
+	}
+}
+
+func TestVPC_AdditionalCIDRs(t *testing.T) {
+	d := validDiagram()
+	d.Resources[1].Properties.AdditionalCIDRs = []string{"10.1.0.0/16", "10.2.0.0/16"}
+	assertValid(t, d)
+}
+
+func TestVPC_InvalidAdditionalCIDR(t *testing.T) {
+	d := validDiagram()
+	d.Resources[1].Properties.AdditionalCIDRs = []string{"not-a-cidr"}
+	assertInvalid(t, d, "additional_cidrs")
+}
+
+// ----------------------------------------------------------------------------
+// Networking Tests - Subnet
+// ----------------------------------------------------------------------------
+
 func TestSubnet_MissingCIDR(t *testing.T) {
 	d := validDiagram()
 	// subnet-1 is index 2
@@ -405,24 +445,18 @@ func TestSubnet_MissingCIDR(t *testing.T) {
 	assertInvalid(t, d, "properties.cidr: must be set")
 }
 
-func TestSecurityGroup_MissingDescription(t *testing.T) {
+func TestSubnet_InvalidCIDR(t *testing.T) {
 	d := validDiagram()
-	d.Resources = append(d.Resources, Resource{
-		ID:       "nsg-1",
-		Type:     TypeSecurityGroup,
-		Name:     "web-nsg",
-		Provider: "ProviderAzure",
-		Canvas:   CanvasPosition{X: 500, Y: 400},
-		Properties: Properties{
-			// Missing description
-		}
-	})
-	assertInvalid(t, d, "properties.description: must be set")
+	d.Resources[2].Properties.CIDRBlock = "not-a-cidr"
+	assertInvalid(t, d, "cidr_block is invalid")
 }
 
-func TestSecurityGroup_Valid(t *testing.T) {
-	d := validDiagram()
-	d.Resources = aapend(d.Resources, Resource{
+// ----------------------------------------------------------------------------
+// Networking Tests - Security Group
+// ----------------------------------------------------------------------------
+
+func newNSG() Resource {
+	return Resource{
 		ID:       "nsg-1",
 		Type:     TypeSecurityGroup,
 		Name:     "web-nsg",
@@ -432,117 +466,421 @@ func TestSecurityGroup_Valid(t *testing.T) {
 			SecurityGroupDescription: "Web tier NSG",
 			IngressRules: []SecurityRule{
 				{
-					Protocol: "tcp",
-					FromPort: 443,
-					ToPort:   443,
-					CIDR:     "0.0.0.0/0",
-					Description: "Allow HTTPS"
+					Protocol:    "tcp",
+					FromPort:    443,
+					ToPort:      443,
+					CIDR:        "0.0.0.0/0",
+					Description: "Allow HTTPS",
+					Priority:    100,
+					Direction:   "inbound",
+					Action:      "allow",
 				},
 			},
 		},
-	})
+	}
+}
+
+func TestSecurityGroup_Valid(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newNSG())
 	assertValid(t, d)
 }
 
-func TestLoadBalancer_MissingType(t *testing.T) {
+func TestSecurityGroup_MissingDescription(t *testing.T) {
 	d := validDiagram()
-	d.Resources = append(d.Resources, Resource{
+	nsg := newNSG()
+	nsg.Properties.SecurityGroupDescription = ""
+	d.Resources = append(d.Resources, nsg)
+	assertInvalid(t, d, "properties.description")
+}
+
+func TestSecurityGroup_InvalidRuleCIDR(t *testing.T) {
+	d := validDiagram()
+	nsg := newNSG()
+	nsg.Properties.IngressRules[0].CIDR = "not-an-ip"
+	d.Resources = append(d.Resources, nsg)
+	assertInvalid(t, d, "cidr")
+}
+
+func TestSecurityGroup_InvalidPortRange(t *testing.T) {
+	d := validDiagram()
+	nsg := newNSG()
+	nsg.Properties.IngressRules[0].FromPort = 443
+	nsg.Properties.IngressRules[0].ToPort = 80 // to < from
+	d.Resources = append(d.Resources, nsg)
+	assertInvalid(t, d, "to_port must be >= from_port")
+}
+
+func TestSecurityGroup_PlainIPInRule(t *testing.T) {
+	d := validDiagram()
+	nsg := newNSG()
+	nsg.Properties.IngressRules[0].CIDR = "10.0.0.1" // plain IP not CIDR - should be valid
+	d.Resources = append(d.Resources, nsg)
+	assertValid(t, d)
+}
+
+// ----------------------------------------------------------------------------
+// Networking Tests - Load Balancer
+// ----------------------------------------------------------------------------
+
+func newLB(lbType LBType) Resource {
+	return Resource{
 		ID:       "lb-1",
 		Type:     TypeLoadBalancer,
 		Name:     "web-lb",
 		Provider: ProviderAzure,
 		Canvas:   CanvasPosition{X: 600, Y: 200},
-		Properties: Proeprties{
-			// Missing lb_type
-		},
-	})
-	assertInvalid(t, d, "properties.lb_type: must be set")
-}
-
-TestLoadBalancer_InvalidType(t *testing.T) {
-	d := validDiagram()
-	d.Resources = append(d.Resources, Resource{
-		ID:       "lb-1",
-		Type:     TypeLoadBalancer,
-		Name:     "web0-lb",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{X: 600, Y: 200},
 		Properties: Properties{
-			LBType: "magic",
+			LBType: lbType,
+			LBSKU:  LBSKUStandard,
 		},
-	})
-	assertInvalid(t, d, "properties.lb_type: must be one of [application network]")
+	}
+}
+
+func TestLoadBalancer_Valid(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newLB(LBTypeApplication))
+	assertValid(t, d)
+}
+
+func TestLoadBalancer_MissingType(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newLB(""))
+	assertInvalid(t, d, "lb_type")
+}
+
+func TestLoadBalancer_InvalidType(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newLB("magic"))
+	assertInvalid(t, d, "lb_type")
+}
+
+func TestLoadBalancer_BothTypes(t *testing.T) {
+	for _, lt := range []LBType{LBTypeApplication, LBTypeNetwork} {
+		d := validDiagram()
+		d.Resources = append(d.Resources, newLB(lt))
+		assertValid(t, d)
+	}
 }
 
 // ----------------------------------------------------------------------------
-// Storage Tests
+// Storage Tests - Block
 // ----------------------------------------------------------------------------
 
-func TestBlockStorage_MissingSizeGB(t *testing.T){
-	d := validDiagram()
-	d.Resources = append(d.Resources, Resource{
+func newDisk(sizeGB int, diskType DiskType) Resource {
+	return Resource{
 		ID:       "disk-1",
 		Type:     TypeBlockStorage,
 		Name:     "data-disk",
 		Provider: ProviderAzure,
 		Canvas:   CanvasPosition{X: 700, Y: 300},
 		Properties: Properties{
-			DiskType: DiskTypeSSD,
-			// Missing SizeGB
+			SizeGB:   sizeGB,
+			DiskType: diskType,
 		},
-	})
-	assertInvalid(t, d, "properties.size_gb: must be set")
+	}
+}
+
+func TestBlockStorage_Valid(t *testing.T) {
+	for _, dt := range []DiskType{DiskTypeSSD, DiskTypeHDD, DiskTypePremium, DiskTypeArchive} {
+		d := validDiagram()
+		d.Resources = append(d.Resources, newDisk(128, dt))
+		assertValid(t, d)
+	}
+}
+
+func TestBlockStorage_MissingSizeGB(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newDisk(0, DiskTypeSSD))
+	assertInvalid(t, d, "size_gb")
 }
 
 func TestBlockStorage_MissingDiskType(t *testing.T) {
 	d := validDiagram()
+	d.Resources = append(d.Resources, newDisk(128, ""))
+	assertInvalid(t, d, "disk_type")
+}
+
+func TestBlockStorage_InvalidDiskType(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newDisk(128, "nvme"))
+	assertInvalid(t, d, "disk_type")
+}
+
+func TestBlockStorage_ExplicitDiskSKU(t *testing.T) {
+	// Power user picks explicit Azure SKU - disk_type not required
+	d := validDiagram()
 	d.Resources = append(d.Resources, Resource{
 		ID:       "disk-1",
 		Type:     TypeBlockStorage,
 		Name:     "data-disk",
 		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{X: 700, Y: 300},
+		Canvas:   CanvasPosition{},
 		Properties: Properties{
-			// Missing DiskType
-			SizeGB: 100,
+			SizeGB:  128,
+			DiskSKU: DiskSKUAzurePremiumLRS,
 		},
 	})
-	assertInvalid(t, d, "properties.disk_type: must be set")
+	assertValid(t, d)
 }
 
-func TestBlockStorage_Valid(t *testing.T) {
-	diskTypes := []DiskType{DiskTypeSSD, DiskTypeHDD, DiskTypeArchive}
-	for _, dt := range diskTypes {
+func TestBlockStorage_UltraRequiresIOPS(t *testing.T) {
+	// IOPS/throughput only valid for ultra - using them with ssd should fail
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "disk-1",
+		Type:     TypeBlockStorage,
+		Name:     "data-disk",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{},
+		Properties: Properties{
+			SizeGB:   128,
+			DiskType: DiskTypeSSD,
+			IOPS:     3000,
+		},
+	})
+	assertInvalid(t, d, "iops")
+}
+
+func TestBlockStorage_UltraDiskWithIOPS(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{
+		ID:       "disk-1",
+		Type:     TypeBlockStorage,
+		Name:     "ultra-disk",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{},
+		Properties: Properties{
+			SizeGB:         1024,
+			DiskType:       DiskTypeUltra,
+			IOPS:           10000,
+			ThroughputMBps: 1000,
+		},
+	})
+	assertValid(t, d)
+}
+
+func TestBlockStorage_AllAzureSKUs(t *testing.T) {
+	skus := []DiskSKU{
+		DiskSKUAzurePremiumLRS,
+		DiskSKUAzureStandardLRS,
+		DiskSKUAzureStandardSSDLRS,
+		DiskSKUAzureStandardSSDZRS,
+		DiskSKUAzurePremiumZRS,
+		DiskSKUAzureUltraSSDLRS,
+	}
+	for _, sku := range skus {
 		d := validDiagram()
 		d.Resources = append(d.Resources, Resource{
 			ID:       "disk-1",
 			Type:     TypeBlockStorage,
-			Name:     "data-disk",
+			Name:     "disk",
 			Provider: ProviderAzure,
-			Canvas:   CanvasPosition{X: 700, Y: 300},
+			Canvas:   CanvasPosition{},
 			Properties: Properties{
-				DiskType: dt,
-				SizeGB: 100,
+				SizeGB:  128,
+				DiskSKU: sku,
 			},
 		})
 		assertValid(t, d)
 	}
 }
 
-func TestObjectStorage_Valid(t *testing.T) {
-	d := validDiagram()
-	d.Resources = append(d.Resources, Resource{
+// ----------------------------------------------------------------------------
+// Storage Tests - Object
+// ----------------------------------------------------------------------------
+
+func newObjectStorage() Resource {
+	return Resource{
 		ID:       "storage-1",
 		Type:     TypeObjectStorage,
 		Name:     "assets-storage",
 		Provider: ProviderAzure,
 		Canvas:   CanvasPosition{X: 800, Y: 400},
 		Properties: Properties{
-			StorageClass: StorageClassStandard,
-			Versioning: true,
+			StorageClass:       StorageClassStandard,
+			AccountKind:        StorageKindStorageV2,
+			AccountReplication: StorageReplicationLRS,
+			Versioning:         true,
+			MinTLSVersion:      "TLS1_2",
 		},
-	})
+	}
+}
+
+func TestObjectStorage_Valid(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newObjectStorage())
 	assertValid(t, d)
+}
+
+func TestObjectStorage_AllStorageClasses(t *testing.T) {
+	for _, sc := range []StorageClass{
+		StorageClassStandard, StorageClassInfrequent,
+		StorageClassCold, StorageClassArchive,
+	} {
+		d := validDiagram()
+		s := newObjectStorage()
+		s.Properties.StorageClass = sc
+		d.Resources = append(d.Resources, s)
+		assertValid(t, d)
+	}
+}
+
+func TestObjectStorage_InvalidStorageClass(t *testing.T) {
+	d := validDiagram()
+	s := newObjectStorage()
+	s.Properties.StorageClass = "galactic"
+	d.Resources = append(d.Resources, s)
+	assertInvalid(t, d, "storage_class")
+}
+
+func TestObjectStorage_AllReplicationTypes(t *testing.T) {
+	for _, rep := range []StorageReplication{
+		StorageReplicationLRS, StorageReplicationGRS,
+		StorageReplicationZRS, StorageReplicationGZRS,
+		StorageReplicationRAGRS,
+	} {
+		d := validDiagram()
+		s := newObjectStorage()
+		s.Properties.AccountReplication = rep
+		d.Resources = append(d.Resources, s)
+		assertValid(t, d)
+	}
+}
+
+func TestObjectStorage_InvalidReplication(t *testing.T) {
+	d := validDiagram()
+	s := newObjectStorage()
+	s.Properties.AccountReplication = "MAGIC"
+	d.Resources = append(d.Resources, s)
+	assertInvalid(t, d, "account_replication")
+}
+
+func TestObjectStorage_StaticWebsite(t *testing.T) {
+	d := validDiagram()
+	s := newObjectStorage()
+	s.Properties.StaticWebsite = true
+	s.Properties.PublicAccess = true
+	d.Resources = append(d.Resources, s)
+	assertValid(t, d)
+}
+
+func TestObjectStorage_AllAccountKinds(t *testing.T) {
+	for _, kind := range []StorageAccountKind{
+		StorageKindStorageV2, StorageKindBlobStorage,
+		StorageKindBlockBlobStorage, StorageKindFileStorage,
+	} {
+		d := validDiagram()
+		s := newObjectStorage()
+		s.Properties.AccountKind = kind
+		d.Resources = append(d.Resources, s)
+		assertValid(t, d)
+	}
+}
+
+// ----------------------------------------------------------------------------
+// Storage Tests - File Share
+// ----------------------------------------------------------------------------
+
+func newFileShare(protocol FileShareProtocol, sku FileShareSKU) Resource {
+	return Resource{
+		ID:       "fs-1",
+		Type:     TypeFileShare,
+		Name:     "shared-files",
+		Provider: ProviderAzure,
+		Canvas:   CanvasPosition{X: 800, Y: 500},
+		Properties: Properties{
+			FileShareSizeGB:   100,
+			FileShareProtocol: protocol,
+			FileShareSKU:      sku,
+		},
+	}
+}
+
+func TestFileShare_ValidSMBStandard(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newFileShare(FileShareProtocolSMB, FileShareSKUStandard))
+	assertValid(t, d)
+}
+
+func TestFileShare_ValidNFSPremium(t *testing.T) {
+	// NFS requires Premium SKU on Azure
+	d := validDiagram()
+	d.Resources = append(d.Resources, newFileShare(FileShareProtocolNFS, FileShareSKUPremium))
+	assertValid(t, d)
+}
+
+func TestFileShare_NFSRequiresPremium(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources, newFileShare(FileShareProtocolNFS, FileShareSKUStandard))
+	assertInvalid(t, d, "NFS protocol requires")
+}
+
+func TestFileShare_MissingSizeGB(t *testing.T) {
+	d := validDiagram()
+	fs := newFileShare(FileShareProtocolSMB, FileShareSKUStandard)
+	fs.Properties.FileShareSizeGB = 0
+	d.Resources = append(d.Resources, fs)
+	assertInvalid(t, d, "file_share_size_gb")
+}
+
+func TestFileShare_MissingProtocol(t *testing.T) {
+	d := validDiagram()
+	fs := newFileShare("", FileShareSKUStandard)
+	d.Resources = append(d.Resources, fs)
+	assertInvalid(t, d, "file_share_protocol")
+}
+
+func TestFileShare_InvalidProtocol(t *testing.T) {
+	d := validDiagram()
+	fs := newFileShare("FTP", FileShareSKUStandard)
+	d.Resources = append(d.Resources, fs)
+	assertInvalid(t, d, "file_share_protocol")
+}
+
+func TestFileShare_AllSKUs(t *testing.T) {
+	skus := []FileShareSKU{
+		FileShareSKUStandard,
+		FileShareSKUPremium,
+		FileShareSKUAWSStandard,
+		FileShareSKUAWSOneZone,
+		FileShareSKUGCPBasic,
+		FileShareSKUGCPEnterprise,
+	}
+	for _, sku := range skus {
+		d := validDiagram()
+		protocol := FileShareProtocolSMB
+		if sku == FileShareSKUPremium {
+			protocol = FileShareProtocolNFS
+		}
+		d.Resources = append(d.Resources, newFileShare(protocol, sku))
+		assertValid(t, d)
+	}
+}
+
+func TestFileShare_WithBackup(t *testing.T) {
+	d := validDiagram()
+	fs := newFileShare(FileShareProtocolSMB, FileShareSKUStandard)
+	fs.Properties.BackupEnabled = true
+	fs.Properties.BackupPolicyID = "/subscriptions/xxx/backupPolicies/daily"
+	d.Resources = append(d.Resources, fs)
+	assertValid(t, d)
+}
+
+func TestFileShare_AccessTiers(t *testing.T) {
+	tiers := []FileShareAccessTier{
+		FileShareAccessTierTransactionOptimized,
+		FileShareAccessTierHot,
+		FileShareAccessTierCool,
+		FileShareAccessTierPremium,
+	}
+	for _, tier := range tiers {
+		d := validDiagram()
+		fs := newFileShare(FileShareProtocolSMB, FileShareSKUStandard)
+		fs.Properties.FileShareAccessTier = tier
+		d.Resources = append(d.Resources, fs)
+		assertValid(t, d)
+	}
 }
 
 // ----------------------------------------------------------------------------
