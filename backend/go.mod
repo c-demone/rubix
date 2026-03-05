@@ -1,4 +1,4 @@
-module github.com/c-demone/rubix
+module github.com/c-demone/rubix/backend
 
 go 1.25.0
 
