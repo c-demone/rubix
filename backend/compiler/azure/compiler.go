@@ -209,30 +209,24 @@ func (c *compiler) generateResource(ir.Reousrce) (string, error) {
 }
 
 // generateProviders generates providers.tf with azurerm + required_providers.
+// Credentials are intentionally omitted — the Terraform runner injects them
+// as ARM_* environment variables so they never touch the filesystem.
 func (c *compiler) generateProviders() string {
-	az := c.creds.Azure
-	region := az.Region
-	if region == ""{
-		region = c.diagram.Metadata.Region
-	}
-	return fmt.Sprintf(`terraform {
+	return `terraform {
+  required_version = ">= 1.5.0"
+
   required_providers {
     azurerm = {
-	  source = "hashicorp/azurerm"
-	  version = "~> 3.0" 
-	}
+      source  = "hashicorp/azurerm"
+      version = "~> 3.100"
+    }
   }
 }
-  
+
 provider "azurerm" {
   features {}
-  
-  subscription_id = %q
-  tenant_id       = %q
-  client_id       = %q
-  client_secret   = %q 
 }
-` az.SubscriptionID, az.TenantID, az.ClientID, az.ClientSecret)
+`
 }
 
 // hclHeader writes a comment block at the top of main.tf
