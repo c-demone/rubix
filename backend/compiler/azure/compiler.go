@@ -1,11 +1,12 @@
+package azure
+
 // Package azure compiles a Rubix IR Diagram into valid azurerm Terraform HCL.
 //
 // Entry point: Compile(diagram, credentials) → (HCL string, workDir, error)
 //
 // The compiler walks the IR resource list and delegates each resource type
 // to a dedicated generator function. Generators return HCL blocks as strings
-// which are assembled into a single main.tf file alongside a providers.tf
-// and variables.tf.
+// which are assembled into a single main.tf file alongside a providers.tf.
 //
 // Compile order matters for Terraform references:
 //  1. Resource Group   — everything else references this
@@ -17,7 +18,6 @@
 //  7. Block Storage    — disk attachments reference VM + disk
 //  8. Object Storage
 //  9. File Shares
-package azure
 
 import (
 	"fmt"
@@ -29,13 +29,13 @@ import (
 	"github.com/c-demone/rubix/backend/ir"
 )
 
-// Result is returned by Compile
+// Result is returned by Compile.
 type Result struct {
-	// WorkDir is the temp directory containing the main.tf, providers.tf etc.
-	// Pass this to the terraform runniner for plan/apply/destroy.
+	// WorkDir is the temp directory containing main.tf, providers.tf etc.
+	// Pass this to the terraform runner for plan/apply/destroy.
 	WorkDir string
 
-	// MainTF is the full generated HCL - return for UI preview.
+	// MainTF is the full generated HCL — returned for UI preview.
 	MainTF string
 
 	// ProvidersTF is the generated providers block.
@@ -52,7 +52,12 @@ func Compile(diagram ir.Diagram, creds credentials.Credentials) (*Result, error)
 	c := &compiler{
 		diagram: diagram,
 		creds:   creds,
-		edges:   buildEdgeIndex(diagram.Edges)
+		edges:   buildEdgeIndex(diagram.Edges),
+	}
+
+	mainTF, err := c.generateMain()
+	if err != nil {
+		return nil, fmt.Errorf("compile: %w", err)
 	}
 
 	providersTF := c.generateProviders()
@@ -78,16 +83,16 @@ func Compile(diagram ir.Diagram, creds credentials.Credentials) (*Result, error)
 	return &Result{
 		WorkDir:     workDir,
 		MainTF:      mainTF,
-		ProvidersTF: providersTRF,
+		ProvidersTF: providersTF,
 	}, nil
 }
 
-// -- Internal compiler -------------------------------------------------------
+// ── Internal compiler ─────────────────────────────────────────────────────────
 
 type compiler struct {
 	diagram ir.Diagram
 	creds   credentials.Credentials
-	edges    edgeIndex
+	edges   edgeIndex
 }
 
 // edgeIndex provides fast lookup of edges by source or target resource ID.
@@ -113,14 +118,14 @@ func (c *compiler) edgesFrom(resourceID string) []ir.Edge {
 	return c.edges.bySource[resourceID]
 }
 
-// edgesTo returns all edges where target == resourceID
+// edgesTo returns all edges where target == resourceID.
 func (c *compiler) edgesTo(resourceID string) []ir.Edge {
 	return c.edges.byTarget[resourceID]
 }
 
-// findEdge returns the first edge from the source with the given relationship, or nil.
+// findEdge returns the first edge from source with the given relationship, or nil.
 func (c *compiler) findEdge(sourceID string, rel ir.Relationship) *ir.Edge {
-	for _, e: range c.edgesFrom(sourceID) {
+	for _, e := range c.edgesFrom(sourceID) {
 		if e.Relationship == rel {
 			e := e
 			return &e
@@ -129,24 +134,24 @@ func (c *compiler) findEdge(sourceID string, rel ir.Relationship) *ir.Edge {
 	return nil
 }
 
-// resourceByID returns the resource with the given ID, or nil
+// resourceByID returns the resource with the given ID, or nil.
 func (c *compiler) resourceByID(id string) *ir.Resource {
 	for i, r := range c.diagram.Resources {
-		if ir.ID == id {
+		if r.ID == id {
 			return &c.diagram.Resources[i]
 		}
 	}
 	return nil
 }
 
-// tfName converts a resource name to a valid Terraform identified.
-// e.g. "web server" -> "web_server", "my-vm-01" -> "my_vm_01"
+// tfName converts a resource name to a valid Terraform identifier.
+// e.g. "web server" → "web_server", "my-vm-01" → "my_vm_01"
 func tfName(name string) string {
-	r := string.NewReplacer(" ", "_", "-", "_", ".", "_")
+	r := strings.NewReplacer(" ", "_", "-", "_", ".", "_")
 	return strings.ToLower(r.Replace(name))
 }
 
-// generateMain generates the full main.tf content by interating resources
+// generateMain generates the full main.tf content by iterating resources
 // in dependency order.
 func (c *compiler) generateMain() (string, error) {
 	var b strings.Builder
@@ -156,7 +161,7 @@ func (c *compiler) generateMain() (string, error) {
 	// Process in dependency order
 	order := []ir.ResourceType{
 		ir.TypeResourceGroup,
-		it.TypeVPC,
+		ir.TypeVPC,
 		ir.TypeSubnet,
 		ir.TypeSecurityGroup,
 		ir.TypeLoadBalancer,
@@ -172,18 +177,19 @@ func (c *compiler) generateMain() (string, error) {
 				continue
 			}
 			hcl, err := c.generateResource(resource)
-			if err != nill {
+			if err != nil {
 				return "", fmt.Errorf("resource %s (%s): %w", resource.ID, resource.Name, err)
 			}
-			b.writeString(hcl)
+			b.WriteString(hcl)
 			b.WriteString("\n")
 		}
 	}
+
 	return b.String(), nil
 }
 
 // generateResource dispatches to the correct generator for each resource type.
-func (c *compiler) generateResource(ir.Reousrce) (string, error) {
+func (c *compiler) generateResource(r ir.Resource) (string, error) {
 	switch r.Type {
 	case ir.TypeResourceGroup:
 		return genResourceGroup(r), nil
@@ -196,7 +202,7 @@ func (c *compiler) generateResource(ir.Reousrce) (string, error) {
 	case ir.TypeLoadBalancer:
 		return c.genLoadBalancer(r), nil
 	case ir.TypeVirtualMachine:
-		return c.genVirtualMachine(r), nil
+		return c.genVirtualMachine(r)
 	case ir.TypeBlockStorage:
 		return c.genManagedDisk(r), nil
 	case ir.TypeObjectStorage:
@@ -229,12 +235,11 @@ provider "azurerm" {
 `
 }
 
-// hclHeader writes a comment block at the top of main.tf
+// hclHeader writes a comment block at the top of main.tf.
 func hclHeader(diagramName string) string {
 	return fmt.Sprintf(`# Generated by Rubix
 # Diagram: %s
-# Do not edit this file directly - changes will be overwritten on next compile.
+# Do not edit this file directly — changes will be overwritten on next compile.
 
 `, diagramName)
 }
-
