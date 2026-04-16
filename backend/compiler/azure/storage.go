@@ -1,0 +1,323 @@
+package azure
+
+import (
+	"fmt"
+	"strings"
+
+	"gitcom.com/c-demone/rubix/backend/ir"
+)
+
+// diskSKUMAP maps abstract DiskType to Azure managed disk SKUs.
+var diskSKUMap = map[ir.DiskType]string{
+	ir.DiskTypeSSD:     "Premium_LRS",
+	ir.DiskTypeHDD:     "Standard_LRS",
+	ir.DiskTypePremium: "Premium_LRS",
+	ir.DiskTypeUltra:   "UltraSSD_LRS",
+	ir.DiskTypeArchive: "Standard_LRS",
+}
+
+// storageClassMap maps abstract StorageClass to Azure access tiers.
+var storageClassMap = map[ir.StorageClass]string{
+	ir.StorageClassStandard:   "Hot",
+	ir.StorageClassInfrequent: "Cool",
+	ir.StorageClassCold:       "Cool",
+	ir.StorageClassArchive:    "Archive",
+}
+
+// genManagedDisk generates an azurerm_managed_disk block.
+// If the disk is referenced by a VM via a mounts edge, also generates
+// the azurerm_virtual_machine_data_disk block to attach the disk to the VM.
+func (c *compiler) genManagedDisk(r ir.Resource) string {
+	name := tfName(r.Name)
+	p := r.Properties
+	rgName := c.resolveResourceGroup(r)
+
+	// Resolve SKU - explicity DiskSKU beats abstract DiskType
+	sku := string(p.DiskSKU)
+	if sku == "" {
+		sku = diskSKUMap[p.DiskType]
+	}
+	if sku == "" {
+		sku = "Premium_LRS" // safe default
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, `resource "azurerm_managed_disk" %q {
+  name                 = %q
+  resource_group_name  = %s
+  location             = %q
+  storage_account_type = %q
+  create_option	       = "Empty"
+  disk_size_gb         = %d
+`, name, r.Name, rgName, c.resolveRegion(r), sku, p.SizeGB)
+
+	if p.Encrypted {
+		fmt.Fprintf(&b, "  on_demand_bursting_enabled = false\n")
+		if p.EncryptionKeyID != "" {
+			fmt.Fprintf(&b, `
+  encryption_settings {
+	enabled = true
+	disk_encryption_key {
+	  secret_url = %q
+	  secret_vault_id = "" # TODO: supply Key Valut resource ID
+	}
+  }
+`, p.EncryptionKeyID)
+		}
+	}
+
+	if p.SnapshotID != "" {
+		fmt.Fprintf(&b, "  create_option = \"Copy\"\n")
+		fmt.Fprintf(&b, "  source_resource_id = %q\n", p.SnapshotID)
+	}
+
+	// UltraSSD-specific IOPS/throughput
+	if p.DiskSKU == ir.DiskTypeUltra || sku == "UltraSSD_LRS" {
+		if p.Iops > 0 {
+			fmt.Fprintf(&b, "  disk_iops_read_write = %d\n", p.Iops)
+		}
+		if p.ThroughputMBps > 0 {
+			fmt.Fprintf(&b, "  disk_mbps_read_write = %d\n", p.ThroughputMBps)
+		}
+	}
+
+	fmt.Fprintf(&b, "\n  tags = local.common_tags\n}\n")
+
+	// Disk attachments - find all VMs that mount this disk via mounts edges
+	for _, edge := range c.edgesTo(r.ID) {
+		if edge.Relationship == ir.RelMounts {
+			vm := c.resourceByID(edge.Source)
+			if vm == nil {
+				continue // should not happen if IR is valid
+			}
+			vmName := tfName(vm.Name)
+			lun := 0
+			caching := "ReadWrite"
+
+			// Find LUN from VM's DataDisks property
+			for _, dd := range vm.Properties.DataDisks {
+				if dd.DiskID == r.ID {
+					lun = dd.LUN
+					if dd.Caching != "" {
+						caching = cachinModeToAzure(dd.Caching)
+					}
+				}
+			}
+
+			fmt.Fprintf(&b, `
+resource "azurerm_virtual_machine_data_disk_attachment" "%s_%s" {
+  managed_disk_id    = azurerm_managed_disk.%s.id
+  virtual_machine_id = azure_linux_virtual_machine.%s.id
+  lun                = %d
+  caching            = %q
+}
+`, vmName, name, name, vmName, lun, caching)
+		}
+	}
+
+	return b.String()
+}
+
+// genStorageAccount generates an azurerm_storage_account block.
+// Used for both object storage (blob) and as the backing account for file shares.
+func (c *compiler) genStorageAccount(r ir.Resource) string {
+	name := tfName(r.Name)
+	p := r.Properties
+
+	// Account kind
+	accountKind := string(p.AccountKind)
+	if accountKind == "" {
+		accountKind = "StorageV2" // safe default
+	}
+
+	// Replication
+	replication := string(p.AccountReplication)
+	if replication == "" {
+		replication = "LRS" // safe default
+	}
+
+	// Tier - Premium for BlockBlobStorage/FileStorage, Standard otherwise
+	tier := "Standard"
+	if accountKind == "BlockBlobStorage" || accountKind == "FileStorage" {
+		tier = "Premium"
+	}
+
+	// Access tier - only applies to blob storage accounts
+	accessTier := storageClassMap[p.StorageClass]
+	if accessTier == "" {
+		accessTier = "Hot" // safe default
+	}
+
+	minTLS := p.MinTLSVersion
+	if minTLS == "" {
+		minTLS = "TLS1_2" // safe default
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, `resource "azurerm_storage_account" %q {
+  name                     = %q
+  resource_group_name      = %s
+  location                 = %q
+  account_tier             = %q
+  account_replication_type = %q
+  account_kind             = %q
+  access_tier              = %q
+  min_tls_version          = %q
+`, name,
+		// Storage account names: lowercase, no hyphens, max 24 chars
+		storageAccountName(r.Name),
+		name, r.Region, tier, replication, accountKind, accessTier, minTLS)
+
+	if p.AlloweBlobPublicAccess {
+		fmt.Fprintf(&b "  allow_nested_items_to_be_public = true\n")
+	} else {
+		fmt.Fprintf(&b "  allow_nested_items_to_be_public = false\n")
+	}
+
+	if p.LargeFileShareEnabled {
+		fmt.Fprintf(&b "  large_file_share_enabled = true\n")
+	}
+
+	if p.Versioning {
+		fmt.Fprintf(&b, `
+  blob_properties {
+    versioning_enabled = true
+  }
+`)
+	}
+
+	if p.StaticWebsite {
+		fmt.Fprintf(&b `
+  static_website {
+    index_document     = "index.html"
+	error_404_document = "404.html"
+  }
+`)
+	}
+
+	fmt.Fprintf(&b, "\n  tags = local.common_tags\n}\n")
+	return b.String()
+}
+
+// genFileShare generates an azurerm_storage_share (and its backing
+// azurerm_storage_account if one isn't already referenced).
+func (c *compiler) genFileShare(r ir.Resource) string {
+	name := tfName(r.Name)
+	p := r.Properties
+
+	// File share quota
+	quota := p.FileShareSizeGB
+	if quota == 0 {
+		quota = 100 // default to 100GB if not specified
+	}
+
+	// Access tier
+	accessTier := "TransactionOptimized"
+	if p.FileShareAccessTier != "" {
+		accessTier = fileShareAccessTierToAzure(p.FileShareAccessTier)
+	}
+
+	// Determine the backing storage account
+	// For PoC: generates a dedicated storage account per file share.
+	// In V1 this will be smarter - reuse existing storage.object account
+	// if one is referenced via reads_from or explicity container.
+	storageAccountRef := fmt.Sprintf("azurerm_storage_account.%s_sa", name)
+
+	// Generate the backing storage account
+	accountKind := "StorageV2"
+	tier := "Standard"
+	if p.FileShareSKU == ir.FileShareSKUPremium {
+		accountKind = "FileStorage"
+		tier = "Premium"
+	}
+
+	var b strings.Builder
+
+	fmt.Fprintf(&b, `resource "azurerm_storage_account" "%s_sa" {
+  name                     = %q
+  resource_group_name      = %s
+  location                 = %q
+  account_tier             = %q
+  account_replication_type = "LRS"
+  account_kind             = %q
+
+  tags = local.common_tags
+}
+`, name,
+		storageAccountName(r.Name+"sa"),
+		c.resolveResourceGroup(r),
+		c.resolveRegion(r),
+		tier, accountKind)
+
+	fmt.Fprintf(&b, `
+resource "azurerm_storage_share" %q {
+  name                 = %q
+  storage_account_name = %s.name
+  quota                = %d
+  access_tier          = %q
+  enabled_protocol     = %q
+}
+`, name, r.Name, storageAccountRef, quota, accessTier, string(p.FileShareProtocol))
+
+	// Backup
+	if p.BackupEnabled {
+		fmt.Fprintf(&b, `
+# NOTE: File share backup requires an existing Recovery Services Vault.
+# Uncomment and supply vault details to enable backup.
+# resource "azurerm_backup_protected_file_share" %q {
+#   resource_group_name       = %s
+#   recovery_vault_name       = "" # TODO: supply vault name
+#   source_storage_account_id = %s.id
+#   source_file_share_name    = azurerm_storage_share.%s.name
+#   backup_policy_id          = %q
+# }
+`, name, c.resolveResourceGroup(r), storageAccountRef, name, strOrDefault(p.BackupPolicyID, ""))
+	}
+
+	return b.String()
+}
+
+// -- Storage helpers ---------------------------------------------------------
+
+// storageAccountName converts a resource name to a valid Azure storage account name.
+// Rules: lowercase alphanumeric, no hyphens, 3-24 chars.
+func storageAccountName(name string) string {
+	var b strings.Builder
+	for _, ch := range strings.ToLower(name) {
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+			b.WriteRune(ch)
+		}
+	}
+	s := b.String()
+	if len(s) > 24 {
+		s = s[:24]
+	}
+	if len(s) < 3 {
+		s = s + "stor"
+	}
+	return s
+}
+
+func cachingModeToAzure(m ir.DiskCachingMode) string {
+	switch m {
+	case ir.DiskCachingReadOnly:
+		return "ReadOnly"
+	case ir.DiskCachingReadWrite:
+		return "ReadWrite"
+	default:
+		return "None"
+	}
+}
+
+func fileShareAccessTierToAzure(t ir.FileShareAccessTier) string {
+	switch t {
+	case ir.FileShareAccessTierHot:
+		return "Hot"
+	case ir.FileShareAccessTierCool:
+		return "Cool"
+	case ir.FileShareAccessTierPremium:
+		return "Premium"
+	default:
+		return "TransactionOptimized"
+	}
+}
