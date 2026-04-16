@@ -94,7 +94,7 @@ func (c *compiler) genSubnet(r ir.Resource) string {
 	// Find parent VNet from belongs_to edge or container_id
 	vnetRef := c.resolveVNetRef(r)
 
-	var b.strings.Builder
+	var b strings.Builder
 	fmt.Fprintf(&b, `resource "azurerm_subnet" %q {
   name 			       = %q
   resource_group_name  = %s
