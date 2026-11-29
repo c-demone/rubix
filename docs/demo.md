@@ -41,3 +41,20 @@ the dock will show. Expect to find bugs on the first run; send me the output.
 
 Connections and sign-in screens, diagram save/load, drag-from-sidebar, property
 editing, cost numbers, and connecting the canvas to `/runs`.
+
+## Demo mode (no Azure account, no Terraform)
+
+Run the backend with `--demo` (or `RUBIX_DEMO=1`). It creates a "Demo (simulated)" connection pinned to
+tenant `demo-tenant` / scope `demo-subscription` and replaces Terraform with a fake that reads the generated
+`main.tf` and streams realistic plan/apply events. Nothing is created anywhere and no credentials are involved.
+Set a diagram's target to that connection to use it. Make target: `make demo`.
+
+## Offline Terraform checks
+
+CI runs `terraform validate` and `terraform test` (with `mock_provider "azurerm"`) on every shipped template,
+see `backend/templates/tftest`. To run it yourself:
+
+    out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run TestEmit)
+    for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && terraform init -backend=false && terraform test); done
+
+This has not been run locally by me (no Terraform in my sandbox); the CI job is its first real run.

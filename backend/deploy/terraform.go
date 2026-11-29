@@ -16,6 +16,9 @@ import (
 // Terraform runs the terraform binary and feeds its output to a Translator.
 type Terraform struct {
 	Bin string // defaults to "terraform"
+	// Prefix is placed before every argument. Demo mode uses it to re-run
+	// rubixd itself as a fake terraform.
+	Prefix []string
 }
 
 func (t Terraform) bin() string {
@@ -30,7 +33,7 @@ func (t Terraform) bin() string {
 // Cancelling ctx sends an interrupt first so Terraform can release its state
 // lock and stop cleanly.
 func (t Terraform) Run(ctx context.Context, dir string, env []string, tr *Translator, red *Redactor, args ...string) error {
-	cmd := exec.CommandContext(ctx, t.bin(), args...)
+	cmd := exec.CommandContext(ctx, t.bin(), append(append([]string{}, t.Prefix...), args...)...)
 	cmd.Dir = dir
 	cmd.Env = append(env, "TF_IN_AUTOMATION=1", "TF_INPUT=0", "CHECKPOINT_DISABLE=1")
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGINT) }

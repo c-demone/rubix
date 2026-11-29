@@ -29,6 +29,26 @@ jobs:
           TF
           cd "$d" && terraform init -backend=false && terraform validate
 
+  # Every shipped template, planned offline against a mocked azurerm provider.
+  terraform-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8" }
+      - name: Compile templates and test them with mock_provider
+        run: |
+          out=$(mktemp -d)
+          (cd backend && RUBIX_EMIT_DIR="$out" go test ./templates -run TestEmitForTerraformCI -count=1)
+          for d in "$out"/*/; do
+            echo "== $d"
+            ls "$d"
+            cp -r backend/templates/tftest "$d/tests"
+            (cd "$d" && terraform init -backend=false && terraform validate && terraform test)
+          done
+
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }

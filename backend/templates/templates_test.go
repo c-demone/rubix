@@ -1,6 +1,8 @@
 package templates_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -61,5 +63,32 @@ func TestHPCTemplateShape(t *testing.T) {
 	}
 	if len(tp.Needs) == 0 {
 		t.Fatal("HPC template must tell the user what to fill in")
+	}
+}
+
+// With RUBIX_EMIT_DIR set, writes each template's compiled main.tf to
+// <dir>/<template-id>/ so CI can run terraform against it offline.
+func TestEmitForTerraformCI(t *testing.T) {
+	dir := os.Getenv("RUBIX_EMIT_DIR")
+	if dir == "" {
+		t.Skip("RUBIX_EMIT_DIR not set")
+	}
+	all, _ := templates.All()
+	for _, tp := range all {
+		d := tp.Diagram
+		c, _ := compiler.New(d.Metadata.Provider)
+		res, err := c.Compile(&d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := filepath.Join(dir, tp.ID)
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range res.Files {
+			if err := os.WriteFile(filepath.Join(out, name), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }

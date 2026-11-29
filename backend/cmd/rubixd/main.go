@@ -26,17 +26,24 @@ import (
 	"github.com/c-demone/rubix/backend/auth"
 	awsauth "github.com/c-demone/rubix/backend/auth/aws"
 	azauth "github.com/c-demone/rubix/backend/auth/azure"
+	demoauth "github.com/c-demone/rubix/backend/auth/demo"
 	gcpauth "github.com/c-demone/rubix/backend/auth/gcp"
 	"github.com/c-demone/rubix/backend/auth/keystore"
 	_ "github.com/c-demone/rubix/backend/compiler/azure" // registers the Azure compiler
 	"github.com/c-demone/rubix/backend/deploy"
+	"github.com/c-demone/rubix/backend/deploy/faketf"
 )
 
 const version = "0.1.0"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == faketf.Flag {
+		wd, _ := os.Getwd()
+		os.Exit(faketf.Main(os.Args[2:], wd, os.Stdout))
+	}
 	port := flag.Int("port", 9147, "port to listen on (0 picks a free one)")
 	data := flag.String("data-dir", defaultDir(), "where connections and working files live")
+	demoMode := flag.Bool("demo", os.Getenv("RUBIX_DEMO") == "1", "simulate deployments: no cloud account or terraform needed")
 	flag.Parse()
 	logger := log.New(os.Stderr, "[rubix] ", log.LstdFlags)
 
@@ -46,14 +53,32 @@ func main() {
 	}
 	secrets, err := keystore.New()
 	if err != nil {
-		logger.Fatalf("keychain: %v", err)
+		if !*demoMode {
+			logger.Fatalf("keychain: %v", err)
+		}
+		logger.Printf("no OS keychain (%v); demo mode needs none", err)
+		secrets = &keystore.Memory{}
 	}
-	mgr, err := auth.NewManager(filepath.Join(*data, "connections"), secrets, nil,
-		append(append(azauth.Methods(), awsauth.Methods()...), gcpauth.Methods()...)...)
+	methods := append(append(azauth.Methods(), awsauth.Methods()...), gcpauth.Methods()...)
+	if *demoMode {
+		methods = append(methods, demoauth.Method{})
+	}
+	mgr, err := auth.NewManager(filepath.Join(*data, "connections"), secrets, nil, methods...)
 	if err != nil {
 		logger.Fatal(err)
 	}
 	svc := &deploy.Service{Auth: mgr, WorkRoot: filepath.Join(*data, "work")}
+	if *demoMode {
+		exe, err := os.Executable()
+		if err != nil {
+			logger.Fatal(err)
+		}
+		svc.TF = deploy.Terraform{Bin: exe, Prefix: []string{faketf.Flag}}
+		if _, err := demoauth.EnsureConnection(mgr); err != nil {
+			logger.Fatal(err)
+		}
+		logger.Print("DEMO MODE: deployments are simulated, nothing is created")
+	}
 
 	var origins []string
 	for _, o := range strings.Split(os.Getenv("RUBIX_ORIGINS"), ",") {
