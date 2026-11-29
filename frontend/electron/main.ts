@@ -1,0 +1,117 @@
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron"
+import { spawn, type ChildProcess } from "node:child_process"
+import { randomBytes } from "node:crypto"
+import { existsSync } from "node:fs"
+import path from "node:path"
+
+const DEV_URL = process.env.VITE_DEV_SERVER_URL // set by `npm run app:dev`
+const READY_TIMEOUT_MS = 20_000
+
+let splash: BrowserWindow | null = null
+let main: BrowserWindow | null = null
+let backend: ChildProcess | null = null
+let info: { baseUrl: string; token: string } | null = null
+let quitting = false
+
+/** Where the Go sidecar lives: bin/rubixd in dev, next to the app when packaged. */
+function backendPath() {
+  const name = process.platform === "win32" ? "rubixd.exe" : "rubixd"
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, name)]
+    : [path.join(app.getAppPath(), "..", "bin", name)]
+  const found = candidates.find((p) => existsSync(p))
+  if (!found) throw new Error(`Backend binary not found. Run "make backend" first.\nLooked in:\n${candidates.join("\n")}`)
+  return found
+}
+
+function status(text: string) {
+  splash?.webContents.send("rubix:status", text)
+}
+
+/** Starts rubixd and resolves once it prints RUBIX_READY:<port>. */
+function startBackend(): Promise<{ baseUrl: string; token: string }> {
+  return new Promise((resolve, reject) => {
+    const token = randomBytes(32).toString("hex") // new every launch; only this window gets it
+    let stderr = ""
+    let settled = false
+    const fail = (err: Error) => { if (!settled) { settled = true; reject(err) } }
+
+    try {
+      backend = spawn(backendPath(), ["--port", "0"], {
+        env: { ...process.env, RUBIX_TOKEN: token, RUBIX_ORIGINS: DEV_URL ?? "" },
+        stdio: ["ignore", "pipe", "pipe"],
+      })
+    } catch (e) { return fail(e as Error) }
+
+    const timer = setTimeout(() => fail(new Error("The backend did not start within 20 seconds.\n" + stderr)), READY_TIMEOUT_MS)
+    let buf = ""
+    backend.stdout!.on("data", (d: Buffer) => {
+      buf += d.toString()
+      // Exact line the Go side prints. Keep in sync with cmd/rubixd/main.go.
+      const m = /RUBIX_READY:(\d+)/.exec(buf)
+      if (m && !settled) {
+        settled = true
+        clearTimeout(timer)
+        resolve({ baseUrl: `http://127.0.0.1:${m[1]}`, token })
+      }
+    })
+    backend.stderr!.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-4000) })
+    backend.on("error", (e) => fail(e))
+    backend.on("exit", (code) => {
+      if (!settled) fail(new Error(`The backend exited with code ${code}.\n${stderr}`))
+      else if (!quitting) dialog.showErrorBox("Rubix backend stopped", `The backend exited unexpectedly (code ${code}).\n\n${stderr}`)
+    })
+  })
+}
+
+function createSplash() {
+  splash = new BrowserWindow({
+    width: 420, height: 460, frame: false, resizable: false, show: false, center: true,
+    backgroundColor: "#0a0c10", skipTaskbar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  })
+  splash.loadFile(path.join(__dirname, "loading.html"))
+  splash.once("ready-to-show", () => splash?.show())
+}
+
+function createMain() {
+  main = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 1000, minHeight: 640, show: false, backgroundColor: "#0a0c10",
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  })
+  // Anything that is not the app itself opens in the system browser.
+  main.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" } })
+  main.webContents.on("will-navigate", (e, url) => {
+    if (DEV_URL ? !url.startsWith(DEV_URL) : !url.startsWith("file://")) { e.preventDefault(); shell.openExternal(url) }
+  })
+  if (DEV_URL) main.loadURL(DEV_URL)
+  else main.loadFile(path.join(app.getAppPath(), "dist", "index.html"))
+  main.once("ready-to-show", () => {
+    main?.show()
+    // Keep the splash up for a beat so it never flashes.
+    setTimeout(() => { splash?.close(); splash = null }, 250)
+  })
+}
+
+app.whenReady().then(async () => {
+  ipcMain.handle("rubix:backend", () => info)
+  createSplash()
+  status("STARTING BACKEND…")
+  try {
+    info = await startBackend()
+    status("LOADING WORKSPACE…")
+    createMain()
+  } catch (e) {
+    splash?.close()
+    dialog.showErrorBox("Rubix could not start", (e as Error).message)
+    app.quit()
+  }
+})
+
+function stopBackend() {
+  quitting = true
+  if (backend && !backend.killed) backend.kill("SIGTERM")
+}
+app.on("before-quit", stopBackend)
+app.on("window-all-closed", () => app.quit())

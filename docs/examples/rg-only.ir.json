@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "metadata": {
+    "id": "demo-rg",
+    "name": "rubix-demo",
+    "provider": "azure",
+    "region": "canadacentral",
+    "target": { "tenant": "__TENANT__", "scope": "__SUBSCRIPTION__" },
+    "created_at": "2026-11-29T00:00:00Z",
+    "updated_at": "2026-11-29T00:00:00Z"
+  },
+  "resources": [
+    { "id": "rg", "type": "management.resource_group", "name": "rg-rubix-demo", "provider": "azure", "region": "canadacentral", "canvas": { "x": 0, "y": 0 } },
+    { "id": "vnet", "type": "network.vpc", "name": "vnet-demo", "provider": "azure", "region": "canadacentral", "container_id": "rg", "canvas": { "x": 40, "y": 40 },
+      "properties": { "cidr_block": "10.10.0.0/16" } },
+    { "id": "snet", "type": "network.subnet", "name": "snet-demo", "provider": "azure", "region": "canadacentral", "container_id": "vnet", "canvas": { "x": 60, "y": 80 },
+      "properties": { "cidr_block": "10.10.1.0/24" } }
+  ],
+  "edges": [
+    { "id": "e1", "source": "vnet", "target": "rg", "relationship": "belongs_to" },
+    { "id": "e2", "source": "snet", "target": "vnet", "relationship": "belongs_to" }
+  ]
+}

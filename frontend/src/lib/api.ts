@@ -4,6 +4,21 @@ import type { Action, DeployEvent } from "./events"
 /** Electron's preload script injects these; the dev server falls back to env vars. */
 export interface Backend { baseUrl: string; token: string }
 
+declare global {
+  interface Window {
+    /** Injected by electron/preload.ts. Absent when running in a plain browser. */
+    rubix?: {
+      backend: () => Promise<Backend | null>
+      onStatus: (cb: (text: string) => void) => () => void
+    }
+  }
+}
+
+/** Inside Electron the main process supplies the address and per-launch token. */
+export async function getBackend(): Promise<Backend> {
+  return (await window.rubix?.backend()) ?? backendFromEnv()
+}
+
 export function backendFromEnv(): Backend {
   return {
     baseUrl: import.meta.env.VITE_RUBIX_URL ?? "http://127.0.0.1:9147",
