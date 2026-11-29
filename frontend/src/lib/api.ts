@@ -1,0 +1,47 @@
+import type { Diagram } from "../types/ir"
+import type { Action, DeployEvent } from "./events"
+
+/** Electron's preload script injects these; the dev server falls back to env vars. */
+export interface Backend { baseUrl: string; token: string }
+
+export function backendFromEnv(): Backend {
+  return {
+    baseUrl: import.meta.env.VITE_RUBIX_URL ?? "http://127.0.0.1:9147",
+    token: import.meta.env.VITE_RUBIX_TOKEN ?? "",
+  }
+}
+
+async function call<T>(b: Backend, method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(b.baseUrl + path, {
+    method,
+    headers: { Authorization: `Bearer ${b.token}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }))
+    throw new Error(err.error ?? res.statusText)
+  }
+  return res.status === 204 ? (undefined as T) : res.json()
+}
+
+export interface StartRun { diagram: Diagram; connection: string; action: Action; confirm?: string }
+
+export const startRun = (b: Backend, r: StartRun) => call<{ id: string }>(b, "POST", "/runs", r)
+export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "POST", `/runs/${id}/cancel`)
+
+/**
+ * Subscribe to a run. EventSource reconnects on its own and resends
+ * Last-Event-ID, so the backend replays only what was missed.
+ */
+export function watchRun(b: Backend, id: string, onEvent: (e: DeployEvent) => void): () => void {
+  const es = new EventSource(`${b.baseUrl}/runs/${id}/events?token=${encodeURIComponent(b.token)}`)
+  const kinds = ["step", "resource", "log", "progress", "summary", "outputs", "end"]
+  for (const k of kinds) {
+    es.addEventListener(k, (m) => {
+      const e = JSON.parse((m as MessageEvent).data) as DeployEvent
+      onEvent(e)
+      if (e.kind === "end") es.close()
+    })
+  }
+  return () => es.close()
+}

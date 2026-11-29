@@ -28,11 +28,24 @@ export interface Metadata {
   description?: string
   provider:    Provider
   region:      string
+  /** Pins the diagram to a cloud account. Identifiers only, never secrets. */
+  target?:     Target
   created_at:  string   // ISO 8601 - serialised from Go time.Time
   updated_at:  string
 }
 
 export type Provider = "azure" | "aws" | "gcp"
+
+/**
+ * Where a diagram deploys. Azure: tenant + scope (subscription id).
+ * AWS: scope (account id). GCP: scope (project id).
+ * `connection` is a local alias each machine resolves to its own credentials.
+ */
+export interface Target {
+  connection?: string
+  tenant?:     string
+  scope?:      string
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RESOURCE

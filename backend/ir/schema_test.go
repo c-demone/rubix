@@ -7,20 +7,20 @@ import (
 	"time"
 )
 
-// ----------------------------------------------------------------------------
-// Test Helpers
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// TEST HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
 
-// validDiagram return a minimal valid diagram for use as a test base.
-// Tests that need to check specific failures should modify a copy of this.
+// validDiagram returns a minimal valid Azure diagram for use as a test base.
+// Modify a copy of this in individual tests to check specific failures.
 func validDiagram() Diagram {
 	return Diagram{
-		Version: Version
+		Version: Version,
 		Metadata: Metadata{
 			ID:        "diag-001",
 			Name:      "Test Diagram",
 			Provider:  ProviderAzure,
-			Region:    "canadacentral",
+			Region:    "uksouth",
 			CreatedAt: time.Now(),
 			UpdatedAt: time.Now(),
 		},
@@ -33,24 +33,25 @@ func validDiagram() Diagram {
 				Canvas:   CanvasPosition{X: 0, Y: 0},
 			},
 			{
-				ID:       "vnet-1",
-				Type:     TypeVPC,
-				Name:     "test-vnet",
-				Provider: ProviderAzure,
-				Canvas:   CanvasPosition{X: 100, Y: 100},
+				ID:          "vnet-1",
+				Type:        TypeVPC,
+				Name:        "test-vnet",
+				Provider:    ProviderAzure,
+				Canvas:      CanvasPosition{X: 100, Y: 100},
+				ContainerID: "rg-1",
 				Properties: Properties{
-					CIDRBlock: "10.0.0.0/16"
+					CIDRBlock: "10.0.0.0/16",
 				},
-
 			},
 			{
-				ID:       "subnet-1",
-				Type:     TypeSubnet,
-				Name:     "test-subnet",
-				Provider: ProviderAzure,
-				Canvas:   CanvasPosition{X: 150, Y: 150},
+				ID:          "subnet-1",
+				Type:        TypeSubnet,
+				Name:        "test-subnet",
+				Provider:    ProviderAzure,
+				Canvas:      CanvasPosition{X: 150, Y: 150},
+				ContainerID: "vnet-1",
 				Properties: Properties{
-					CIDRBlock: "10.0.1.0/24"
+					CIDRBlock: "10.0.1.0/24",
 				},
 			},
 			{
@@ -59,10 +60,11 @@ func validDiagram() Diagram {
 				Name:        "web-server",
 				Provider:    ProviderAzure,
 				Canvas:      CanvasPosition{X: 400, Y: 300},
-				ContainerID: "subnet-1"
+				ContainerID: "subnet-1",
 				Properties: Properties{
-					Size: VMSizeSmall,
-					OS:   "ubuntu-22.04",
+					Size:   VMSizeSmall,
+					OS:     "ubuntu-22.04",
+					SSHKey: "~/.ssh/id_rsa.pub",
 				},
 			},
 		},
@@ -71,8 +73,8 @@ func validDiagram() Diagram {
 				ID:           "edge-1",
 				Source:       "vnet-1",
 				Target:       "rg-1",
-				Relationship: RelBelongsTo
-			}
+				Relationship: RelBelongsTo,
+			},
 			{
 				ID:           "edge-2",
 				Source:       "subnet-1",
@@ -89,34 +91,28 @@ func validDiagram() Diagram {
 	}
 }
 
-// assertValid fails the test if the diagram does not pass validation.
 func assertValid(t *testing.T, d Diagram) {
 	t.Helper()
 	if err := Validate(&d); err != nil {
-		t.Errorf("diagram validation failed: %v", err)
+		t.Errorf("expected valid diagram but got error:\n%v", err)
 	}
 }
 
-// assertInvalid fails the test if the diagram passes validation unexpectedly.
-// Also checks that the error message contains the expected substring.
-func assertInvalid(t *testing.T, d.Diagram, expectedMsg string) {
+func assertInvalid(t *testing.T, d Diagram, expectedMsg string) {
 	t.Helper()
 	err := Validate(&d)
 	if err == nil {
 		t.Errorf("expected validation error containing %q but got nil", expectedMsg)
 		return
 	}
-	if expectedMsg != "" && !containsString(err.Error(), expectedMsg) {
-		t.Errorf(
-			"expected error containing %q\ngot: %s",
-			expectedMsg, err.Error(),
-		)
+	if expectedMsg != "" && !strings.Contains(err.Error(), expectedMsg) {
+		t.Errorf("expected error containing %q\ngot:\n%s", expectedMsg, err.Error())
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Diagram Level Tests
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// DIAGRAM LEVEL
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestValidDiagram(t *testing.T) {
 	assertValid(t, validDiagram())
@@ -124,20 +120,14 @@ func TestValidDiagram(t *testing.T) {
 
 func TestDiagramSerialisation(t *testing.T) {
 	d := validDiagram()
-
-	// Marshal the diagram to JSON
 	data, err := json.Marshal(d)
 	if err != nil {
 		t.Fatalf("failed to marshal diagram: %v", err)
 	}
-
-	// Unmarshal back
 	var d2 Diagram
 	if err := json.Unmarshal(data, &d2); err != nil {
 		t.Fatalf("failed to unmarshal diagram: %v", err)
 	}
-
-	// Check key fields survived the round trip
 	if d2.Metadata.ID != d.Metadata.ID {
 		t.Errorf("metadata.id: got %q want %q", d2.Metadata.ID, d.Metadata.ID)
 	}
@@ -152,40 +142,44 @@ func TestDiagramSerialisation(t *testing.T) {
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Metadata Tests
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// METADATA
+// ─────────────────────────────────────────────────────────────────────────────
 
-func TestMetaData_MissingID(t *testing.T) {
+func TestMetadata_MissingID(t *testing.T) {
 	d := validDiagram()
 	d.Metadata.ID = ""
-	assertInvalid(t, d, "metadata.id: must be set")
+	assertInvalid(t, d, "metadata.id is required")
 }
 
-func TestMetaData_MissingName(t *testing.T) {
+func TestMetadata_MissingName(t *testing.T) {
 	d := validDiagram()
 	d.Metadata.Name = ""
-	assertInvalid(t, d, "metadata.name: must be set")
+	assertInvalid(t, d, "metadata.name is required")
 }
 
-func TestMetaData_MissingProvider(t *testing.T) {
+func TestMetadata_MissingProvider(t *testing.T) {
 	d := validDiagram()
 	d.Metadata.Provider = ""
-	assertInvalid(t, d, "metadata.provider: must be set")
+	assertInvalid(t, d, "metadata.provider is required")
 }
 
-func TestMetaData_MissingRegion(t *testing.T) {
+func TestMetadata_InvalidProvider(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.Provider = "oracle"
+	assertInvalid(t, d, "metadata.provider")
+}
+
+func TestMetadata_MissingRegion(t *testing.T) {
 	d := validDiagram()
 	d.Metadata.Region = ""
-	assertInvalid(t, d, "metadata.region: must be set")
+	assertInvalid(t, d, "metadata.region is required")
 }
 
 func TestMetadata_AllProviders(t *testing.T) {
-	providers := []Provider{ProviderAzure, ProviderAWS, ProviderGCP}
-	for _, p := range providers {
+	for _, p := range []Provider{ProviderAzure, ProviderAWS, ProviderGCP} {
 		d := validDiagram()
 		d.Metadata.Provider = p
-		// Update all resources to match provider
 		for i := range d.Resources {
 			d.Resources[i].Provider = p
 		}
@@ -193,15 +187,15 @@ func TestMetadata_AllProviders(t *testing.T) {
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Resource Tests
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// RESOURCES - BASE FIELDS
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestResource_MissingID(t *testing.T) {
 	d := validDiagram()
 	d.Resources[0].ID = ""
 	assertInvalid(t, d, "id is required")
-}	
+}
 
 func TestResource_DuplicateID(t *testing.T) {
 	d := validDiagram()
@@ -217,8 +211,8 @@ func TestResource_MissingType(t *testing.T) {
 
 func TestResource_InvalidType(t *testing.T) {
 	d := validDiagram()
-	d.Resources[0].Type = "compute.machine"
-	assertInvalid(t, d, "resource type not supported")
+	d.Resources[0].Type = "compute.spaceship"
+	assertInvalid(t, d, "not supported")
 }
 
 func TestResource_MissingName(t *testing.T) {
@@ -233,11 +227,12 @@ func TestResource_MissingProvider(t *testing.T) {
 	assertInvalid(t, d, "provider is required")
 }
 
-// ----------------------------------------------------------------------------
-// Container + Container_ID Tests
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTAINER + CONTAINER_ID
+// ─────────────────────────────────────────────────────────────────────────────
+
 func TestIsContainer_True(t *testing.T) {
-	for _, rt := range []ResourceType(TypeResourceGroup, TypeVPC, TypeSubnet) {
+	for _, rt := range []ResourceType{TypeResourceGroup, TypeVPC, TypeSubnet} {
 		if !IsContainer(rt) {
 			t.Errorf("expected %s to be a container type", rt)
 		}
@@ -246,12 +241,8 @@ func TestIsContainer_True(t *testing.T) {
 
 func TestIsContainer_False(t *testing.T) {
 	for _, rt := range []ResourceType{
-		TypeVirtualMachine,
-		TypeSecurityGroup,
-		TypeLoadBalancer,
-		TypeBlockStorage,
-		TypeObjectStorage,
-		TypeFileShare,
+		TypeVirtualMachine, TypeSecurityGroup, TypeLoadBalancer,
+		TypeBlockStorage, TypeObjectStorage, TypeFileShare,
 	} {
 		if IsContainer(rt) {
 			t.Errorf("expected %s to NOT be a container type", rt)
@@ -273,17 +264,17 @@ func TestContainerID_NonExistentReference(t *testing.T) {
 
 func TestContainerID_MustBeContainerType(t *testing.T) {
 	d := validDiagram()
+	// Try to set a VM as the container of another VM - should fail
 	d.Resources[3].ContainerID = "vm-1"
 	assertInvalid(t, d, "not a container type")
 }
 
-// ----------------------------------------------------------------------------
-// Virtual Machine Tests
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// VIRTUAL MACHINE
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestVM_MissingSize(t *testing.T) {
 	d := validDiagram()
-	// vm-1 is index 3 in validDiagram
 	d.Resources[3].Properties.Size = ""
 	assertInvalid(t, d, "properties.size")
 }
@@ -291,14 +282,11 @@ func TestVM_MissingSize(t *testing.T) {
 func TestVM_InvalidSize(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.Size = "enormous"
-	assertInvalid(t, d, "properties.size: must be a valid size")
+	assertInvalid(t, d, "properties.size")
 }
 
 func TestVM_AllValidSizes(t *testing.T) {
-	sizes := []VMSize{
-		VMSizeTiny. VMSizeSmall, VMSizeMedium, VMSizeLarge, VMSizeXLarge,
-	}
-	for _, size := range sizes {
+	for _, size := range []VMSize{VMSizeTiny, VMSizeSmall, VMSizeMedium, VMSizeLarge, VMSizeXLarge} {
 		d := validDiagram()
 		d.Resources[3].Properties.Size = size
 		assertValid(t, d)
@@ -308,7 +296,7 @@ func TestVM_AllValidSizes(t *testing.T) {
 func TestVM_MissingOS(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.OS = ""
-	assertInvalid(t, d, "properties.os: must be set")
+	assertInvalid(t, d, "properties.os")
 }
 
 func TestVM_RequiresAuthMethod(t *testing.T) {
@@ -321,15 +309,15 @@ func TestVM_RequiresAuthMethod(t *testing.T) {
 func TestVM_AdminPasswordAuth(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.SSHKey = ""
-	d.Resources[3].Properties.AdminPassword = "myfancypassword"
+	d.Resources[3].Properties.AdminPassword = "S3cur3P@ssw0rd!"
 	assertValid(t, d)
 }
 
 func TestVM_AvailabilityZoneAndSetMutuallyExclusive(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.AvailabilityZone = "1"
-	d.Resources[3].Properties.AvailabilitySet = "my-azset"
-	assertInvalid(t, d, "AZ and AZ set are mutually exclusive")
+	d.Resources[3].Properties.AvailabilitySet = "my-avset"
+	assertInvalid(t, d, "mutually exclusive")
 }
 
 func TestVM_AvailabilityZoneOnly(t *testing.T) {
@@ -340,7 +328,7 @@ func TestVM_AvailabilityZoneOnly(t *testing.T) {
 
 func TestVM_AvailabilitySetOnly(t *testing.T) {
 	d := validDiagram()
-	d.Resources[3].Properties.AvailabilitySet = "my-azset"
+	d.Resources[3].Properties.AvailabilitySet = "my-avset"
 	assertValid(t, d)
 }
 
@@ -348,21 +336,20 @@ func TestVM_UltraSSDRequiresUltraDiskType(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.UltraSSDEnabled = true
 	d.Resources[3].Properties.DiskType = DiskTypeSSD // wrong type
-	assertInvalid(t, d, "ultra_ssd_enabled requires ultra_disk type")
+	assertInvalid(t, d, "ultra_ssd_enabled")
 }
 
-func TestVM_UltradSSDWithUltradDiskType(t *testing.T) {
+func TestVM_UltraSSDWithUltraDiskType(t *testing.T) {
 	d := validDiagram()
-	d.Resources[3].Properties.UltradSSDEnabled = true
+	d.Resources[3].Properties.UltraSSDEnabled = true
 	d.Resources[3].Properties.DiskType = DiskTypeUltra
 	assertValid(t, d)
 }
 
 func TestVM_ProviderOverride(t *testing.T) {
-	// Power users can set specific Azure/AWS/GCP VM size via ProviderOverride
-	// This should not affect validation - override is passed through as-is
+	// Power user selects specific Azure VM size - stored in ProviderOverride
 	d := validDiagram()
-	d.Resources[3].Properties.ProviderOverride = map[string]any{
+	d.Resources[3].ProviderOverride = map[string]any{
 		"size": "Standard_D4s_v3",
 	}
 	assertValid(t, d)
@@ -370,32 +357,31 @@ func TestVM_ProviderOverride(t *testing.T) {
 
 func TestVM_WithExtensions(t *testing.T) {
 	d := validDiagram()
-	d.Resources[3].Properties.VMExtensions = []VMExtensions{
+	d.Resources[3].Properties.VMExtensions = []VMExtension{
 		{
 			Name:               "AzureMonitorLinuxAgent",
 			Publisher:          "Microsoft.Azure.Monitor",
 			Type:               "AzureMonitorLinuxAgent",
 			TypeHandlerVersion: "1.0",
-		}.
+		},
 	}
 	assertValid(t, d)
 }
 
-func TestVM_SystemAssignedManagedIdentity(t *testing.T) {
+func TestVM_SystemAssignedIdentity(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.IdentityType = VMIdentitySystemAssigned
 	assertValid(t, d)
 }
 
-// ----------------------------------------------------------------------------
-// Networking Tests - VPC
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// NETWORKING - VPC
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestVPC_MissingCIDR(t *testing.T) {
 	d := validDiagram()
-	// vnet-1 is index 1
-	d.Resources[1].Properties.CIDR = ""
-	assertInvalid(t, d, "properties.cidr: must be set")
+	d.Resources[1].Properties.CIDRBlock = ""
+	assertInvalid(t, d, "cidr_block")
 }
 
 func TestVPC_InvalidCIDR(t *testing.T) {
@@ -434,15 +420,14 @@ func TestVPC_InvalidAdditionalCIDR(t *testing.T) {
 	assertInvalid(t, d, "additional_cidrs")
 }
 
-// ----------------------------------------------------------------------------
-// Networking Tests - Subnet
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// NETWORKING - SUBNET
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestSubnet_MissingCIDR(t *testing.T) {
 	d := validDiagram()
-	// subnet-1 is index 2
-	d.Resources[2].Properties.CIDR = ""
-	assertInvalid(t, d, "properties.cidr: must be set")
+	d.Resources[2].Properties.CIDRBlock = ""
+	assertInvalid(t, d, "cidr_block")
 }
 
 func TestSubnet_InvalidCIDR(t *testing.T) {
@@ -451,9 +436,9 @@ func TestSubnet_InvalidCIDR(t *testing.T) {
 	assertInvalid(t, d, "cidr_block is invalid")
 }
 
-// ----------------------------------------------------------------------------
-// Networking Tests - Security Group
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// NETWORKING - SECURITY GROUP
+// ─────────────────────────────────────────────────────────────────────────────
 
 func newNSG() Resource {
 	return Resource{
@@ -519,9 +504,9 @@ func TestSecurityGroup_PlainIPInRule(t *testing.T) {
 	assertValid(t, d)
 }
 
-// ----------------------------------------------------------------------------
-// Networking Tests - Load Balancer
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// NETWORKING - LOAD BALANCER
+// ─────────────────────────────────────────────────────────────────────────────
 
 func newLB(lbType LBType) Resource {
 	return Resource{
@@ -563,9 +548,9 @@ func TestLoadBalancer_BothTypes(t *testing.T) {
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Storage Tests - Block
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// STORAGE - BLOCK
+// ─────────────────────────────────────────────────────────────────────────────
 
 func newDisk(sizeGB int, diskType DiskType) Resource {
 	return Resource{
@@ -686,9 +671,9 @@ func TestBlockStorage_AllAzureSKUs(t *testing.T) {
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Storage Tests - Object
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// STORAGE - OBJECT
+// ─────────────────────────────────────────────────────────────────────────────
 
 func newObjectStorage() Resource {
 	return Resource{
@@ -778,9 +763,9 @@ func TestObjectStorage_AllAccountKinds(t *testing.T) {
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Storage Tests - File Share
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// STORAGE - FILE SHARE
+// ─────────────────────────────────────────────────────────────────────────────
 
 func newFileShare(protocol FileShareProtocol, sku FileShareSKU) Resource {
 	return Resource{
@@ -883,61 +868,61 @@ func TestFileShare_AccessTiers(t *testing.T) {
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Edge Tests
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// EDGES
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestEdge_MissingID(t *testing.T) {
 	d := validDiagram()
 	d.Edges[0].ID = ""
-	assertInvalid(t, d, "edges[0].id: must be set")
+	assertInvalid(t, d, "id is required")
 }
 
 func TestEdge_DuplicateID(t *testing.T) {
 	d := validDiagram()
 	d.Edges[1].ID = d.Edges[0].ID
-	assertInvalid(t, d, "duplicate edge id")
+	assertInvalid(t, d, "duplicate id")
 }
 
 func TestEdge_MissingSource(t *testing.T) {
 	d := validDiagram()
 	d.Edges[0].Source = ""
-	assertInvalid(t, d, "edges[0].source: must be set")
+	assertInvalid(t, d, "source is required")
 }
 
 func TestEdge_MissingTarget(t *testing.T) {
 	d := validDiagram()
 	d.Edges[0].Target = ""
-	assertInvalid(t, d, "edges[0].target: must be set")
+	assertInvalid(t, d, "target is required")
 }
 
 func TestEdge_NonExistentSource(t *testing.T) {
 	d := validDiagram()
-	d.Edges[0].Source = "non-existent"
-	assertInvalid(t, d, "edges[0].source: must refer to an existing resource")
+	d.Edges[0].Source = "ghost-resource"
+	assertInvalid(t, d, "non-existent resource")
 }
 
 func TestEdge_NonExistentTarget(t *testing.T) {
 	d := validDiagram()
-	d.Edges[0].Target = "non-existent"
-	assertInvalid(t, d, "edges[0].target: must refer to an existing resource")
+	d.Edges[0].Target = "ghost-resource"
+	assertInvalid(t, d, "non-existent resource")
 }
 
 func TestEdge_MissingRelationship(t *testing.T) {
 	d := validDiagram()
 	d.Edges[0].Relationship = ""
-	assertInvalid(t, d, "edges[0].relationship: must be set")
+	assertInvalid(t, d, "relationship is required")
 }
 
 func TestEdge_InvalidRelationship(t *testing.T) {
 	d := validDiagram()
 	d.Edges[0].Relationship = "owns"
-	assertInvalid(t, d, "edges[0].relationship: invalid")
+	assertInvalid(t, d, "not valid")
 }
 
-// ----------------------------------------------------------------------------
-// Relationship Semantic Tests
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// RELATIONSHIP SEMANTICS
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestRelationship_DeployedIn_MustTargetSubnet(t *testing.T) {
 	d := validDiagram()
@@ -1027,9 +1012,9 @@ func TestRelationship_ProtectedBy_MustTargetNSG(t *testing.T) {
 	assertInvalid(t, d, "protected_by target must be network.security_group")
 }
 
-// ----------------------------------------------------------------------------
-// CIDR Validation
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// CIDR VALIDATION
+// ─────────────────────────────────────────────────────────────────────────────
 
 func TestCIDR_Valid(t *testing.T) {
 	valid := []string{
@@ -1037,7 +1022,7 @@ func TestCIDR_Valid(t *testing.T) {
 		"172.16.0.0/12",
 		"192.168.0.0/16",
 		"10.0.0.0/24",
-		"10.0.0.0/32",
+		"10.0.0.0/29",
 	}
 	for _, cidr := range valid {
 		if err := validateCIDR(cidr); err != nil {

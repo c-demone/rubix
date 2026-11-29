@@ -1,0 +1,31 @@
+.rx-ico{display:grid;place-items:center;flex:none;border-radius:6px;
+  background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+.rx-ico svg{fill:none;stroke:var(--c);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rx-ico img{display:block}
+
+.rx-node{position:relative;width:150px;min-height:58px;padding:8px 40px 8px 10px;background:var(--bg2);
+  border:1px solid var(--border-bright);border-left:3px solid var(--c);border-radius:10px;
+  transition:box-shadow .2s,border-color .2s,opacity .2s}
+.rx-node:hover{border-color:var(--c)}
+.rx-node__text{min-width:0}
+.rx-node__text b{display:block;color:var(--text-bright);font-weight:500;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-node__text small{display:block;color:var(--text-dim);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-node__icon{position:absolute;top:7px;right:7px}
+.rx-node.is-selected{box-shadow:0 0 0 2px var(--azure-light)}
+.rx-node.is-pending{opacity:.6}
+.rx-node.is-running{border-color:var(--terraform);box-shadow:0 0 0 2px var(--terraform),0 0 18px color-mix(in srgb,var(--terraform) 40%,transparent);animation:rx-pulse 1.6s ease-in-out infinite}
+.rx-node.is-done{border-color:color-mix(in srgb,var(--infracost) 55%,transparent)}
+.rx-node.is-failed{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
+.rx-node .react-flow__handle{width:7px;height:7px;background:var(--bg3);border:1px solid var(--border-bright)}
+
+.rx-container{width:100%;height:100%;border:1.5px dashed var(--c);border-radius:12px;
+  background:color-mix(in srgb,var(--c) 5%,transparent);position:relative}
+.rx-container.is-selected{box-shadow:0 0 0 2px var(--azure-light)}
+.rx-container.is-running,.rx-container.is-pending{border-style:solid}
+.rx-container.is-done{border-color:color-mix(in srgb,var(--infracost) 60%,transparent)}
+.rx-container__label{position:absolute;top:0;left:12px;transform:translateY(-50%);display:flex;gap:7px;align-items:center;
+  background:var(--bg);padding:0 7px;font-size:11px;color:var(--c);white-space:nowrap}
+.rx-container__label em{font-style:normal;color:var(--text-dim)}
+
+@keyframes rx-pulse{50%{box-shadow:0 0 0 2px var(--terraform),0 0 6px color-mix(in srgb,var(--terraform) 20%,transparent)}}
+@media (prefers-reduced-motion:reduce){.rx-node.is-running{animation:none}}

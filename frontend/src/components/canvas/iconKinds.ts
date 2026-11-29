@@ -1,0 +1,52 @@
+import type { ResourceType } from "../../types/ir"
+
+/**
+ * Icon kinds Rubix draws. Each one maps to an official Azure Architecture Icon
+ * when the SVGs are present in /public/azure-icons (see that folder's README),
+ * and to a simple stand-in glyph otherwise.
+ */
+export type IconKind =
+  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "disk" | "lb" | "storage" | "fileshare"
+  | "sql" | "keyvault" | "aks" | "appgw"
+
+const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
+
+export const KIND_COLOR: Record<IconKind, string> = {
+  rg: CMP, vnet: NET, subnet: NET, nsg: NET, lb: NET, appgw: NET,
+  vm: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, sql: DAT, keyvault: SEC,
+}
+
+export const KIND_LABEL: Record<IconKind, string> = {
+  rg: "Resource group", vnet: "Virtual network", subnet: "Subnet", nsg: "Network security group",
+  vm: "Virtual machine", disk: "Managed disk", lb: "Load balancer", storage: "Storage account",
+  fileshare: "File share", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
+}
+
+export const GLYPH: Record<IconKind, string> = {
+  rg: '<path d="M5 4H3v16h2M19 4h2v16h-2"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+  vnet: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/><circle cx="12" cy="12" r="1.2"/>',
+  subnet: '<rect x="4" y="5" width="16" height="14" rx="2" stroke-dasharray="3 2"/>',
+  nsg: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/>',
+  vm: '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M9 21h6M12 17v4"/>',
+  disk: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>',
+  lb: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11L5 17M12 11l7 6"/>',
+  storage: '<rect x="4" y="4" width="16" height="5" rx="1"/><rect x="4" y="11" width="16" height="5" rx="1"/><path d="M8 19h8"/>',
+  fileshare: '<path d="M3 7h7l2 2h9v10H3z"/>',
+  sql: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  keyvault: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v4M15 12v3"/>',
+  aks: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  appgw: '<path d="M12 3l9 9-9 9-9-9z"/><path d="M8 12h8"/>',
+}
+
+/** IR resource type to icon kind. */
+export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
+  "management.resource_group": "rg",
+  "network.vpc": "vnet",
+  "network.subnet": "subnet",
+  "network.security_group": "nsg",
+  "network.load_balancer": "lb",
+  "compute.virtual_machine": "vm",
+  "storage.block": "disk",
+  "storage.object": "storage",
+  "storage.fileshare": "fileshare",
+}

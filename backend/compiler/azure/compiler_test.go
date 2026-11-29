@@ -1,0 +1,171 @@
+package azure
+
+import (
+	"flag"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+
+	base "github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/ir"
+)
+
+var update = flag.Bool("update", false, "rewrite golden files")
+
+func res(id string, t ir.ResourceType, name, container string, p ir.Properties) ir.Resource {
+	return ir.Resource{ID: id, Type: t, Name: name, Provider: ir.ProviderAzure, ContainerID: container, Properties: p}
+}
+
+func edge(id, src, dst string, r ir.Relationship) ir.Edge {
+	return ir.Edge{ID: id, Source: src, Target: dst, Relationship: r}
+}
+
+// fullDiagram exercises every resource type and every relationship.
+func fullDiagram() *ir.Diagram {
+	return &ir.Diagram{
+		Version:  ir.Version,
+		Metadata: ir.Metadata{ID: "d1", Name: "hpc-dev", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "rg-hpc-dev", "", ir.Properties{}),
+			res("vnet", ir.TypeVPC, "vnet-hub", "rg", ir.Properties{CIDRBlock: "10.0.0.0/16", AdditionalCIDRs: []string{"10.1.0.0/16"}}),
+			res("snet", ir.TypeSubnet, "snet-compute", "vnet", ir.Properties{CIDRBlock: "10.0.1.0/24"}),
+			res("nsg", ir.TypeSecurityGroup, "nsg-compute", "rg", ir.Properties{SecurityGroupDescription: "compute subnet rules",
+				IngressRules: []ir.SecurityRule{{Name: "ssh", Protocol: "tcp", ToPort: 22, CIDR: "10.0.0.0/8"}}}),
+			res("lb", ir.TypeLoadBalancer, "lb-front", "snet", ir.Properties{LBType: ir.LBTypeApplication, Port: 80}),
+			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: "ssh-ed25519 AAAA test"}),
+			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
+			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
+			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
+		},
+		Edges: []ir.Edge{
+			edge("e1", "vnet", "rg", ir.RelBelongsTo), edge("e2", "snet", "vnet", ir.RelBelongsTo),
+			edge("e3", "nsg", "rg", ir.RelBelongsTo), edge("e4", "disk", "rg", ir.RelBelongsTo),
+			edge("e5", "st", "rg", ir.RelBelongsTo), edge("e6", "fs", "rg", ir.RelBelongsTo),
+			edge("e7", "vm", "snet", ir.RelDeployedIn), edge("e8", "lb", "snet", ir.RelDeployedIn),
+			edge("e9", "vm", "nsg", ir.RelProtectedBy), edge("e10", "lb", "vm", ir.RelRoutesTo),
+			edge("e11", "vm", "disk", ir.RelMounts),
+		},
+	}
+}
+
+func compile(t *testing.T, d *ir.Diagram) *base.Result {
+	t.Helper()
+	r, err := Compiler{}.Compile(d)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	return r
+}
+
+func TestRegisteredWithFactory(t *testing.T) {
+	c, err := base.New(ir.ProviderAzure)
+	if err != nil || c == nil {
+		t.Fatalf("azure compiler not registered: %v", err)
+	}
+	if _, err := base.New(ir.ProviderAWS); err == nil {
+		t.Fatal("aws should report not implemented")
+	}
+}
+
+func TestGoldenMainTF(t *testing.T) {
+	got := compile(t, fullDiagram()).Files["main.tf"]
+	const path = "testdata/full.main.tf"
+	if *update {
+		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("missing golden file (run: go test ./compiler/azure -update): %v", err)
+	}
+	if got != string(want) {
+		t.Fatalf("generated HCL differs from %s; review the diff and run with -update if intended", path)
+	}
+}
+
+func TestEveryReferenceResolves(t *testing.T) {
+	// A reference like azurerm_subnet.x.id must point at a resource block that
+	// exists. This catches the whole class of "references its own name" bugs.
+	hcl := compile(t, fullDiagram()).Files["main.tf"]
+	declared := map[string]bool{}
+	for _, m := range regexp.MustCompile(`resource "(azurerm_\w+)" "(\w+)"`).FindAllStringSubmatch(hcl, -1) {
+		declared[m[1]+"."+m[2]] = true
+	}
+	for _, m := range regexp.MustCompile(`\b(azurerm_\w+)\.(\w+)\.(?:id|name)\b`).FindAllStringSubmatch(hcl, -1) {
+		if !declared[m[1]+"."+m[2]] {
+			t.Errorf("reference to undeclared resource %s.%s", m[1], m[2])
+		}
+	}
+}
+
+func TestResourceGroupIsRealNotOwnName(t *testing.T) {
+	hcl := compile(t, fullDiagram()).Files["main.tf"]
+	if strings.Contains(hcl, "azurerm_resource_group.nsg_compute") || strings.Contains(hcl, "azurerm_resource_group.stdatalake") {
+		t.Fatal("NSG/storage reference a resource group named after themselves")
+	}
+	if !strings.Contains(hcl, "azurerm_resource_group.rg_hpc_dev.name") {
+		t.Fatal("expected references to the real resource group")
+	}
+}
+
+func TestVNetAddressSpaceEmittedOnce(t *testing.T) {
+	hcl := compile(t, fullDiagram()).Files["main.tf"]
+	if n := strings.Count(hcl, "address_space"); n != 1 {
+		t.Fatalf("address_space appears %d times, want exactly 1", n)
+	}
+	if !strings.Contains(hcl, `address_space       = ["10.0.0.0/16", "10.1.0.0/16"]`) {
+		t.Fatal("additional CIDRs not merged into one address_space")
+	}
+}
+
+func TestNoCredentialsInOutput(t *testing.T) {
+	r := compile(t, fullDiagram())
+	all := r.Files["main.tf"] + r.Files["providers.tf"]
+	for _, bad := range []string{"client_secret", "client_id", "tenant_id", "subscription_id", "ARM_"} {
+		if strings.Contains(all, bad) {
+			t.Errorf("generated Terraform mentions %q", bad)
+		}
+	}
+}
+
+func TestIndexMapsAddressesToDiagramIDs(t *testing.T) {
+	idx := compile(t, fullDiagram()).Index
+	for addr, id := range map[string]string{
+		"azurerm_resource_group.rg_hpc_dev":          "rg",
+		"azurerm_linux_virtual_machine.vm_login":     "vm",
+		"azurerm_network_interface.vm_login_nic":     "vm",
+		"azurerm_lb_rule.lb_front_rule":              "lb",
+		"azurerm_storage_share.share_home":           "fs",
+		"azurerm_managed_disk.disk_scratch":          "disk",
+		"azurerm_network_security_group.nsg_compute": "nsg",
+	} {
+		if idx[addr] != id {
+			t.Errorf("index[%s] = %q, want %q", addr, idx[addr], id)
+		}
+	}
+}
+
+func TestInvalidDiagramIsRejected(t *testing.T) {
+	d := fullDiagram()
+	d.Resources[1].Properties.CIDRBlock = "10.0.0.5/16"
+	if _, err := (Compiler{}).Compile(d); err == nil {
+		t.Fatal("host-bit CIDR compiled")
+	}
+}
+
+func TestPublicIPOnlyWhenRequested(t *testing.T) {
+	d := fullDiagram()
+	hcl := compile(t, d).Files["main.tf"]
+	if strings.Contains(hcl, `azurerm_public_ip" "vm_login_pip"`) {
+		t.Fatal("VM got a public IP it did not ask for")
+	}
+}
+
+func TestProtectedByAttachesNSGToNIC(t *testing.T) {
+	hcl := compile(t, fullDiagram()).Files["main.tf"]
+	if !strings.Contains(hcl, `azurerm_network_interface_security_group_association" "vm_login_nsg_compute"`) {
+		t.Fatal("protected_by edge produced no NSG association")
+	}
+}

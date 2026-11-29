@@ -1,68 +1,26 @@
-:root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+@import "./styles/tokens.css";
+@import "@xyflow/react/dist/style.css";
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
-
-body {
-  margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
-}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13px}
+:root{--font-display:Syne,"JetBrains Mono",sans-serif}
+.rx-app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+.rx-top{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border);-webkit-app-region:drag}
+.rx-top>*{-webkit-app-region:no-drag}
+.rx-brand{display:flex;align-items:center;gap:10px;font:800 17px var(--font-display);letter-spacing:.14em;color:var(--text-bright)}
+.rx-top .sp{flex:1}
+.rx-chip{font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--c,var(--border-bright));color:var(--c,var(--text-dim));border-radius:6px;padding:0 7px;line-height:18px}
+.rx-cost{color:var(--infracost);font-weight:700;font-size:15px}
+.rx-btn{background:var(--bg3);border:1px solid var(--border-bright);border-radius:6px;padding:4px 12px;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.rx-btn:hover{border-color:var(--azure-light)}
+.rx-btn:disabled{opacity:.45;cursor:not-allowed}
+.rx-btn.plan{border-color:var(--terraform);color:#b69cff}
+.rx-btn.apply{background:var(--azure);border-color:var(--azure);color:#fff}
+.rx-btn.destroy{border-color:#e5484d;color:#e5484d}
+.rx-canvas{min-height:0;background:var(--bg)}
+.rx-dockslot{height:340px;min-height:0}
+.react-flow{--xy-background-color:var(--bg);--xy-edge-stroke-default:var(--text-dim);--xy-controls-button-background-color:var(--bg2);
+  --xy-controls-button-color:var(--text);--xy-controls-button-border-color:var(--border-bright);--xy-minimap-background-color:var(--bg2)}
+.react-flow__attribution{display:none}
+.react-flow__edge-textbg{fill:var(--bg)}.react-flow__edge-text{fill:var(--text-dim);font-size:9px}

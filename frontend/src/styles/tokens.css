@@ -1,0 +1,27 @@
+:root{
+  --bg:#0a0c10;
+  --bg2:#0f1218;
+  --bg3:#151920;
+  --border:#1e2530;
+  --border-bright:#2a3545;
+  --text:#c8d4e0;
+  --text-dim:#5a6a7a;
+  --text-bright:#e8f0f8;
+  --azure:#0078d4;
+  --azure-light:#50a8ff;
+  --ir:#ffd54f;
+  --go:#00bcd4;
+  --terraform:#7c4dff;
+  --infracost:#69f0ae;
+  --electron:#4fc3f7;
+}
+[data-theme="light"]{
+  --bg:#f4f6f9;
+  --bg2:#edf0f5;
+  --bg3:#e4e8f0;
+  --border:#d0d8e4;
+  --border-bright:#b0bccf;
+  --text:#2a3548;
+  --text-dim:#7a8fa8;
+  --text-bright:#111827;
+}

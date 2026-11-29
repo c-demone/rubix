@@ -1,0 +1,41 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+  # The real test of a compiler: does Terraform accept what it generates?
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Validate golden output
+        run: |
+          d=$(mktemp -d)
+          cp backend/compiler/azure/testdata/full.main.tf "$d/main.tf"
+          cat > "$d/providers.tf" <<'TF'
+          terraform { required_providers { azurerm = { source = "hashicorp/azurerm", version = "~> 3.100" } } }
+          provider "azurerm" { features {} }
+          TF
+          cd "$d" && terraform init -backend=false && terraform validate
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

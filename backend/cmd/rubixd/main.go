@@ -1,0 +1,95 @@
+// Command rubixd is the Rubix backend. Electron starts it, waits for the
+// RUBIX_READY line on stdout, then talks to it over loopback HTTP.
+//
+// Environment:
+//
+//	RUBIX_TOKEN   required, at least 16 chars; Electron generates it per launch
+//	RUBIX_ORIGINS optional, comma-separated extra allowed origins (dev server)
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/c-demone/rubix/backend/api"
+	"github.com/c-demone/rubix/backend/auth"
+	awsauth "github.com/c-demone/rubix/backend/auth/aws"
+	azauth "github.com/c-demone/rubix/backend/auth/azure"
+	gcpauth "github.com/c-demone/rubix/backend/auth/gcp"
+	"github.com/c-demone/rubix/backend/auth/keystore"
+	_ "github.com/c-demone/rubix/backend/compiler/azure" // registers the Azure compiler
+	"github.com/c-demone/rubix/backend/deploy"
+)
+
+const version = "0.1.0"
+
+func main() {
+	port := flag.Int("port", 9147, "port to listen on (0 picks a free one)")
+	data := flag.String("data-dir", defaultDir(), "where connections and working files live")
+	flag.Parse()
+	logger := log.New(os.Stderr, "[rubix] ", log.LstdFlags)
+
+	token := os.Getenv("RUBIX_TOKEN")
+	if len(token) < 16 {
+		logger.Fatal("RUBIX_TOKEN must be set to at least 16 characters")
+	}
+	secrets, err := keystore.New()
+	if err != nil {
+		logger.Fatalf("keychain: %v", err)
+	}
+	mgr, err := auth.NewManager(filepath.Join(*data, "connections"), secrets, nil,
+		append(append(azauth.Methods(), awsauth.Methods()...), gcpauth.Methods()...)...)
+	if err != nil {
+		logger.Fatal(err)
+	}
+	svc := &deploy.Service{Auth: mgr, WorkRoot: filepath.Join(*data, "work")}
+
+	var origins []string
+	for _, o := range strings.Split(os.Getenv("RUBIX_ORIGINS"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			origins = append(origins, o)
+		}
+	}
+	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger})
+	if err != nil {
+		logger.Fatal(err)
+	}
+
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil {
+		logger.Fatal(err)
+	}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+			logger.Fatal(err)
+		}
+	}()
+	// Electron parses exactly this line. Do not change it without updating main.ts.
+	fmt.Printf("RUBIX_READY:%d\n", ln.Addr().(*net.TCPAddr).Port)
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	<-stop
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(ctx)
+}
+
+func defaultDir() string {
+	if d, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(d, "Rubix")
+	}
+	return filepath.Join(os.TempDir(), "rubix")
+}
