@@ -19,6 +19,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/templates"
 )
 
 // Config wires the server to the rest of the backend.
@@ -43,6 +44,8 @@ func New(cfg Config) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", s.status)
 	mux.HandleFunc("POST /compile", s.compile)
+	mux.HandleFunc("GET /templates", s.listTemplates)
+	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 
 	mux.HandleFunc("GET /auth/methods", s.methods)
 	mux.HandleFunc("GET /connections", s.listConnections)
@@ -279,4 +282,22 @@ func firstNonEmpty(a ...string) string {
 		}
 	}
 	return ""
+}
+
+func (s *server) listTemplates(w http.ResponseWriter, _ *http.Request) {
+	all, err := templates.All()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, all)
+}
+
+func (s *server) getTemplate(w http.ResponseWriter, r *http.Request) {
+	t, ok := templates.Get(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "no such template")
+		return
+	}
+	writeJSON(w, 200, t)
 }
