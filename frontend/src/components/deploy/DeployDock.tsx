@@ -93,6 +93,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
             </button>
           ))}
           <span className="rx-dock__elapsed">elapsed {clock(elapsed)}</span>
+          <button className="rx-dock__hide" onClick={() => s.setMinimized(true)} aria-label="Hide dock">▾ Hide</button>
           {s.active ? (
             <button className="rx-dock__cancel" onClick={onCancel}>Cancel</button>
           ) : (

@@ -34,10 +34,30 @@ export const STEPS: Record<Action, { id: string; label: string }[]> = {
   ],
 }
 
+/** Dock height limits (px). The max is also capped at 70% of the window. */
+export const DOCK_MIN = 160
+export const DOCK_DEFAULT = 340
+const HEIGHT_KEY = "rubix.dock.height"
+
+const clampHeight = (h: number) =>
+  Math.round(Math.min(Math.max(h, DOCK_MIN), Math.max(DOCK_MIN, window.innerHeight * 0.7)))
+
+function loadHeight() {
+  try {
+    const v = Number(localStorage.getItem(HEIGHT_KEY))
+    return v > 0 ? clampHeight(v) : DOCK_DEFAULT
+  } catch {
+    return DOCK_DEFAULT
+  }
+}
+
 interface DeployState {
   action: Action
   active: boolean
   open: boolean
+  /** Collapsed to the status bar at the bottom of the window. */
+  minimized: boolean
+  height: number
   steps: Record<string, StepState>
   resources: Record<string, ResourceState>   // keyed by diagram node id
   logs: LogLine[]
@@ -52,6 +72,8 @@ interface DeployState {
   begin: (action: Action) => void
   apply: (e: DeployEvent) => void
   toggle: (open?: boolean) => void
+  setMinimized: (minimized?: boolean) => void
+  setHeight: (height: number) => void
   reset: () => void
 }
 
@@ -63,10 +85,19 @@ const empty = {
 export const useDeploy = create<DeployState>((set) => ({
   action: "apply",
   open: false,
+  minimized: false,
+  height: loadHeight(),
   ...empty,
 
-  begin: (action) => set({ ...empty, action, active: true, open: true, startedAt: Date.now() }),
+  // A new run always shows the full dock, even if it was minimized before.
+  begin: (action) => set({ ...empty, action, active: true, open: true, minimized: false, startedAt: Date.now() }),
   toggle: (open) => set((s) => ({ open: open ?? !s.open })),
+  setMinimized: (minimized) => set((s) => ({ minimized: minimized ?? !s.minimized })),
+  setHeight: (h) => {
+    const height = clampHeight(h)
+    try { localStorage.setItem(HEIGHT_KEY, String(height)) } catch { /* storage unavailable: height just won't persist */ }
+    set({ height })
+  },
   reset: () => set({ ...empty }),
 
   apply: (e) =>

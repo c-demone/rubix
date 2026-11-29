@@ -60,3 +60,28 @@ export function watchRun(b: Backend, id: string, onEvent: (e: DeployEvent) => vo
   }
   return () => es.close()
 }
+
+// ---- templates, connections, status ------------------------------------------
+
+export interface TemplateInfo {
+  id: string
+  name: string
+  description: string
+  tags: string[]
+  /** Things the template cannot know, such as your SSH public key. */
+  needs: string[]
+  approx_cost: string
+  diagram: Diagram
+}
+export interface Connection {
+  id: string
+  name: string
+  provider: "azure" | "aws" | "gcp"
+  method: string
+  tenant?: string
+  scope?: string
+}
+
+export const getStatus = (b: Backend) => call<{ status: string; version: string }>(b, "GET", "/status")
+export const listTemplates = (b: Backend) => call<TemplateInfo[]>(b, "GET", "/templates")
+export const listConnections = (b: Backend) => call<Connection[]>(b, "GET", "/connections")

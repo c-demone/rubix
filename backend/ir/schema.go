@@ -122,6 +122,10 @@ const (
 type CanvasPosition struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
+	// Width and Height are set only for containers the user has sized. When
+	// absent the frontend lays the diagram out automatically.
+	Width  float64 `json:"width,omitempty"`
+	Height float64 `json:"height,omitempty"`
 }
 
 // IsContainer returns true if this resource type renders as a resizable

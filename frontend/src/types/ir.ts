@@ -105,6 +105,9 @@ export function isContainer(type: ResourceType): boolean {
 export interface CanvasPosition {
   x: number
   y: number
+  /** Containers only. Absent means "lay me out automatically". */
+  width?: number
+  height?: number
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

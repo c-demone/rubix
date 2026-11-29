@@ -5,7 +5,7 @@
 html,body,#root{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13px}
 :root{--font-display:Syne,"JetBrains Mono",sans-serif}
-.rx-app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+.rx-app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
 .rx-top{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border);-webkit-app-region:drag}
 .rx-top>*{-webkit-app-region:no-drag}
 .rx-brand{display:flex;align-items:center;gap:10px;font:800 17px var(--font-display);letter-spacing:.14em;color:var(--text-bright)}
@@ -19,8 +19,14 @@ body{background:var(--bg);color:var(--text);font-family:"JetBrains Mono",ui-mono
 .rx-btn.apply{background:var(--azure);border-color:var(--azure);color:#fff}
 .rx-btn.destroy{border-color:#e5484d;color:#e5484d}
 .rx-canvas{min-height:0;background:var(--bg)}
-.rx-dockslot{height:340px;min-height:0}
+.rx-dockslot{position:relative;height:340px;min-height:0}
 .react-flow{--xy-background-color:var(--bg);--xy-edge-stroke-default:var(--text-dim);--xy-controls-button-background-color:var(--bg2);
   --xy-controls-button-color:var(--text);--xy-controls-button-border-color:var(--border-bright);--xy-minimap-background-color:var(--bg2)}
 .react-flow__attribution{display:none}
 .react-flow__edge-textbg{fill:var(--bg)}.react-flow__edge-text{fill:var(--text-dim);font-size:9px}
+.rx-body{display:flex;min-height:0;position:relative}
+.rx-center{flex:1;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+.rx-top select{background:var(--bg3);border:1px solid var(--border-bright);color:var(--text);border-radius:6px;padding:2px 6px;font:inherit;font-size:12px}
+.rx-top .rx-ghost{background:none;border:1px solid var(--border-bright);color:var(--text);border-radius:6px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+.rx-top .rx-ghost:hover{border-color:var(--azure-light)}
+.rx-offline{color:var(--ir);font-size:11px}
