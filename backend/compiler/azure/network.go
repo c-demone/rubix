@@ -7,8 +7,9 @@ import (
 	"github.com/c-demone/rubix/backend/ir"
 )
 
-// genResourceGroup generates an azurerm_resource_group block.
-func genResourceGroup(r ir.Resource) string {
+// genResourceGroup generates an azurerm_resource_group block. Its location
+// falls back to the diagram region like every other resource.
+func (c *compiler) genResourceGroup(r ir.Resource) string {
 	name := tfName(r.Name)
 	hcl := fmt.Sprintf(`resource "azurerm_resource_group" %q {
   name     = %q
@@ -16,7 +17,7 @@ func genResourceGroup(r ir.Resource) string {
 
   tags = local.common_tags
 }
-`, name, r.Name, r.Region)
+`, name, r.Name, c.resolveRegion(r))
 
 	// Locals block for common tags — generated once alongside the first RG.
 	// All other resources reference local.common_tags.

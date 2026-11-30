@@ -25,3 +25,5 @@ All notable changes to Rubix are recorded here. The format follows
 - CI: `terraform validate` job wrote an invalid one-line `providers.tf`.
 - Compiler: `ssh_key` was wrapped in `file()`; key text is now inlined and anything
   else uses `var.admin_ssh_public_key`.
+- Compiler: a resource group without its own region got `location = ""`; it now
+  falls back to the diagram region like every other resource.

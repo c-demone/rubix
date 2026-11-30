@@ -203,7 +203,7 @@ func (c *compiler) generateMain() (string, error) {
 func (c *compiler) generateResource(r ir.Resource) (string, error) {
 	switch r.Type {
 	case ir.TypeResourceGroup:
-		return genResourceGroup(r), nil
+		return c.genResourceGroup(r), nil
 	case ir.TypeVPC:
 		return c.genVNet(r), nil
 	case ir.TypeSubnet:

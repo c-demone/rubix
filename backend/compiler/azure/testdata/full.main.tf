@@ -4,7 +4,7 @@
 
 resource "azurerm_resource_group" "rg_hpc_dev" {
   name     = "rg-hpc-dev"
-  location = ""
+  location = "canadacentral"
 
   tags = local.common_tags
 }
