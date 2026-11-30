@@ -6,6 +6,10 @@ import path from "node:path"
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL // set by `npm run app:dev`
 const READY_TIMEOUT_MS = 20_000
+// The splash stays up at least this long so the loading animation is seen.
+// Override with RUBIX_SPLASH_MS (e.g. 0 while iterating on the UI).
+const MIN_SPLASH_MS = Number(process.env.RUBIX_SPLASH_MS ?? 5000)
+let splashShownAt = 0
 
 let splash: BrowserWindow | null = null
 let main: BrowserWindow | null = null
@@ -88,15 +92,19 @@ function createMain() {
   if (DEV_URL) main.loadURL(DEV_URL)
   else main.loadFile(path.join(app.getAppPath(), "dist", "index.html"))
   main.once("ready-to-show", () => {
-    main?.show()
-    // Keep the splash up for a beat so it never flashes.
-    setTimeout(() => { splash?.close(); splash = null }, 250)
+    const wait = Math.max(0, MIN_SPLASH_MS - (Date.now() - splashShownAt))
+    setTimeout(() => {
+      main?.show()
+      // Close the splash a beat after the main window appears so it never flashes.
+      setTimeout(() => { splash?.close(); splash = null }, 250)
+    }, wait)
   })
 }
 
 app.whenReady().then(async () => {
   ipcMain.handle("rubix:backend", () => info)
   createSplash()
+  splashShownAt = Date.now()
   status("STARTING BACKEND…")
   try {
     info = await startBackend()
