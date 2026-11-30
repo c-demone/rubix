@@ -8,7 +8,7 @@ const PREVIEW: IconKind[] = ["vm", "vnet", "nsg", "disk", "lb"]
 function useAzurePackInstalled() {
   const [ok, setOk] = useState<boolean>()
   useEffect(() => {
-    fetch("/azure-icons/manifest.json").then((r) => setOk(r.ok)).catch(() => setOk(false))
+    fetch(`${import.meta.env.BASE_URL}azure-icons/manifest.json`).then((r) => setOk(r.ok)).catch(() => setOk(false))
   }, [])
   return ok
 }
