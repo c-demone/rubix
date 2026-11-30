@@ -1,32 +1,35 @@
 @import "./styles/tokens.css";
+@import "./components/shell/shell.css";
 @import "@xyflow/react/dist/style.css";
 
 *{box-sizing:border-box}
 html,body,#root{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13px}
-:root{--font-display:Syne,"JetBrains Mono",sans-serif}
-.rx-app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
-.rx-top{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border);-webkit-app-region:drag}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;font-size:13px;transition:background .4s,color .4s}
+:root{--font-display:"Space Grotesk",Inter,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+.rx-app{position:relative;display:flex;gap:14px;height:100%;padding:14px;overflow:hidden}
+.rx-app>*{position:relative;z-index:1}
+.rx-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;min-height:0}
+.rx-view{flex:1;min-height:0}
+.rx-top{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 10px 8px 18px;border-radius:16px;-webkit-app-region:drag}
 .rx-top>*{-webkit-app-region:no-drag}
 .rx-brand{display:flex;align-items:center;gap:10px;font:800 17px var(--font-display);letter-spacing:.14em;color:var(--text-bright)}
 .rx-top .sp{flex:1}
-.rx-chip{font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--c,var(--border-bright));color:var(--c,var(--text-dim));border-radius:6px;padding:0 7px;line-height:18px}
-.rx-cost{color:var(--infracost);font-weight:700;font-size:15px}
-.rx-btn{background:var(--bg3);border:1px solid var(--border-bright);border-radius:6px;padding:4px 12px;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
-.rx-btn:hover{border-color:var(--azure-light)}
+.rx-chip{font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--c,var(--text-dim)) 45%,transparent);color:var(--c,var(--text-dim));border-radius:999px;padding:0 9px;line-height:20px}
+.rx-cost{color:var(--ok-text);font:600 16px var(--font-display);white-space:nowrap}.rx-cost small{font:400 11px Inter,sans-serif;color:var(--text-dim);margin-left:3px}
+.rx-btn{height:34px;background:var(--field);border:1px solid var(--glass-border);border-radius:10px;padding:0 14px;color:var(--text-bright);font:inherit;font-weight:500;cursor:pointer;transition:border-color .2s,transform .2s var(--spring),box-shadow .2s}
+.rx-btn:hover:not(:disabled){border-color:var(--azure-light);transform:translateY(-1px)}
 .rx-btn:disabled{opacity:.45;cursor:not-allowed}
-.rx-btn.plan{border-color:var(--terraform);color:#b69cff}
-.rx-btn.apply{background:var(--azure);border-color:var(--azure);color:#fff}
-.rx-btn.destroy{border-color:#e5484d;color:#e5484d}
-.rx-canvas{min-height:0;background:var(--bg)}
-.rx-dockslot{position:relative;height:340px;min-height:0}
-.react-flow{--xy-background-color:var(--bg);--xy-edge-stroke-default:var(--text-dim);--xy-controls-button-background-color:var(--bg2);
-  --xy-controls-button-color:var(--text);--xy-controls-button-border-color:var(--border-bright);--xy-minimap-background-color:var(--bg2)}
+.rx-btn.plan{color:var(--violet-text);border-color:color-mix(in srgb,var(--terraform) 45%,transparent)}
+.rx-btn.apply{background:linear-gradient(135deg,#0078d4,#50a8ff);border:0;color:#fff;font-weight:600;box-shadow:0 6px 20px rgba(0,120,212,.45)}
+.rx-btn.destroy{border-color:color-mix(in srgb,var(--danger) 50%,transparent);color:var(--danger)}
+.rx-canvas{min-height:0;border-radius:var(--radius);overflow:hidden;background:var(--glass-soft)}
+.rx-dockslot{position:relative;height:340px;min-height:0;margin-top:14px}
+.react-flow{--xy-background-color:transparent;--xy-edge-stroke-default:var(--text-dim);--xy-controls-button-background-color:var(--glass-strong);
+  --xy-controls-button-background-color-hover:var(--field);--xy-controls-button-color:var(--text);--xy-controls-button-border-color:var(--glass-border);--xy-minimap-background-color:var(--bg2)}
+.react-flow__controls{border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
 .react-flow__attribution{display:none}
-.react-flow__edge-textbg{fill:var(--bg)}.react-flow__edge-text{fill:var(--text-dim);font-size:9px}
-.rx-body{display:flex;min-height:0;position:relative}
+.react-flow__edge-textbg{fill:var(--bg2)}.react-flow__edge-text{fill:var(--text-dim);font-size:9px}
+.rx-body{display:flex;gap:14px;height:100%;min-height:0;position:relative}
 .rx-center{flex:1;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
-.rx-top select{background:var(--bg3);border:1px solid var(--border-bright);color:var(--text);border-radius:6px;padding:2px 6px;font:inherit;font-size:12px}
-.rx-top .rx-ghost{background:none;border:1px solid var(--border-bright);color:var(--text);border-radius:6px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
-.rx-top .rx-ghost:hover{border-color:var(--azure-light)}
-.rx-offline{color:var(--ir);font-size:11px}
+.rx-top select{background:transparent;border:0;color:inherit;font:inherit;font-size:12px;cursor:pointer;outline:none}
+.rx-top select option{color:#111827}

@@ -1,3 +1,5 @@
+/* Rubix palette. Brand accents are shared; surfaces and text change per theme.
+   Glass surfaces are translucent over the background glows (--glow-1/2). */
 :root{
   --bg:#0a0c10;
   --bg2:#0f1218;
@@ -5,7 +7,7 @@
   --border:#1e2530;
   --border-bright:#2a3545;
   --text:#c8d4e0;
-  --text-dim:#5a6a7a;
+  --text-dim:#8796a8;
   --text-bright:#e8f0f8;
   --azure:#0078d4;
   --azure-light:#50a8ff;
@@ -14,14 +16,59 @@
   --terraform:#7c4dff;
   --infracost:#69f0ae;
   --electron:#4fc3f7;
+  --danger:#e5484d;
+
+  /* text-safe versions of the accents (dark theme: the accents themselves) */
+  --ok-text:var(--infracost);
+  --warn-text:var(--ir);
+  --violet-text:#b69cff;
+  --azure-text:var(--azure-light);
+
+  /* glass */
+  --glass:rgba(17,21,28,.58);
+  --glass-soft:rgba(15,18,24,.42);
+  --glass-strong:rgba(22,27,36,.86);
+  --glass-border:rgba(140,170,210,.14);
+  --glass-border-hi:rgba(140,170,210,.26);
+  --field:rgba(255,255,255,.045);
+  --node:rgba(30,37,48,.78);
+  --glow-1:rgba(0,120,212,.40);
+  --glow-2:rgba(124,77,255,.28);
+  --pill:rgba(80,168,255,.16);
+  --pill-glow:0 0 0 1px rgba(80,168,255,.38),0 8px 24px rgba(0,120,212,.40);
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+  --blur:blur(20px);
+  --radius:18px;
+  --spring:cubic-bezier(.3,1.35,.4,1);
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark;
 }
 [data-theme="light"]{
-  --bg:#f4f6f9;
-  --bg2:#edf0f5;
+  --bg:#eef2f7;
+  --bg2:#f6f8fb;
   --bg3:#e4e8f0;
   --border:#d0d8e4;
   --border-bright:#b0bccf;
   --text:#2a3548;
-  --text-dim:#7a8fa8;
+  --text-dim:#56657a;
   --text-bright:#111827;
+
+  --ok-text:#0a8f4e;
+  --warn-text:#9a6b00;
+  --violet-text:#5b35d5;
+  --azure-text:#0067b8;
+
+  --glass:rgba(255,255,255,.62);
+  --glass-soft:rgba(255,255,255,.45);
+  --glass-strong:rgba(255,255,255,.9);
+  --glass-border:rgba(40,60,90,.12);
+  --glass-border-hi:rgba(40,60,90,.24);
+  --field:rgba(17,24,39,.045);
+  --node:rgba(255,255,255,.86);
+  --glow-1:rgba(0,120,212,.20);
+  --glow-2:rgba(124,77,255,.14);
+  --pill:rgba(0,120,212,.12);
+  --pill-glow:0 0 0 1px rgba(0,120,212,.30),0 6px 18px rgba(0,120,212,.18);
+  --shadow:0 8px 24px rgba(17,24,39,.08);
+  color-scheme:light;
 }

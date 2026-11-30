@@ -27,6 +27,8 @@ backend/
 frontend/
   src/components/canvas/   React Flow nodes with Azure icons in the corner
   src/components/deploy/   the deploy dock (steps, progress bar, log)
+  src/components/shell/    nav rail, theme toggle, shared glass styles and motion
+  src/pages/               full pages reached from the rail (Costs)
   src/state/               Zustand stores
 docs/              architecture, roadmap, auth design
 ```
