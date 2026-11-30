@@ -8,6 +8,7 @@ declare global {
   interface Window {
     /** Injected by electron/preload.ts. Absent when running in a plain browser. */
     rubix?: {
+      platform?: string
       backend: () => Promise<Backend | null>
       onStatus: (cb: (text: string) => void) => () => void
     }

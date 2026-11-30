@@ -10,6 +10,8 @@ const READY_TIMEOUT_MS = 20_000
 // Override with RUBIX_SPLASH_MS (e.g. 0 while iterating on the UI).
 const MIN_SPLASH_MS = Number(process.env.RUBIX_SPLASH_MS ?? 5000)
 let splashShownAt = 0
+// Window and dock icon. Packaged builds also embed it via electron-builder.
+const APP_ICON = path.join(app.getAppPath(), "build", "icon.png")
 
 let splash: BrowserWindow | null = null
 let main: BrowserWindow | null = null
@@ -82,6 +84,9 @@ function createMain() {
   main = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 640, show: false, backgroundColor: "#0a0c10",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    // macOS window buttons sit at the top of the nav rail, above the Rubix mark.
+    trafficLightPosition: { x: 23, y: 22 },
+    icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
   // Anything that is not the app itself opens in the system browser.
@@ -103,6 +108,7 @@ function createMain() {
 
 app.whenReady().then(async () => {
   ipcMain.handle("rubix:backend", () => info)
+  if (process.platform === "darwin" && existsSync(APP_ICON)) app.dock?.setIcon(APP_ICON)
   createSplash()
   splashShownAt = Date.now()
   status("STARTING BACKEND…")
