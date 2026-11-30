@@ -24,8 +24,18 @@ jobs:
           d=$(mktemp -d)
           cp backend/compiler/azure/testdata/full.main.tf "$d/main.tf"
           cat > "$d/providers.tf" <<'TF'
-          terraform { required_providers { azurerm = { source = "hashicorp/azurerm", version = "~> 3.100" } } }
-          provider "azurerm" { features {} }
+          terraform {
+            required_providers {
+              azurerm = {
+                source  = "hashicorp/azurerm"
+                version = "~> 3.100"
+              }
+            }
+          }
+
+          provider "azurerm" {
+            features {}
+          }
           TF
           cd "$d" && terraform init -backend=false && terraform validate
 
@@ -39,6 +49,9 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with: { terraform_version: "1.9.8" }
       - name: Compile templates and test them with mock_provider
+        env:
+          # Throwaway public key; templates leave ssh_key as a placeholder.
+          TF_VAR_admin_ssh_public_key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
         run: |
           out=$(mktemp -d)
           (cd backend && RUBIX_EMIT_DIR="$out" go test ./templates -run TestEmitForTerraformCI -count=1)

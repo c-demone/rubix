@@ -46,10 +46,11 @@ func (Compiler) Compile(diagram *ir.Diagram) (*base.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &base.Result{
-		Files: map[string]string{"main.tf": mainTF, "providers.tf": c.generateProviders()},
-		Index: c.addressIndex(),
-	}, nil
+	files := map[string]string{"main.tf": mainTF, "providers.tf": c.generateProviders()}
+	if v := c.generateVariables(); v != "" {
+		files["variables.tf"] = v
+	}
+	return &base.Result{Files: files, Index: c.addressIndex()}, nil
 }
 
 // addressIndex maps every Terraform address a resource produces to its IR id.
@@ -101,6 +102,8 @@ func (c *compiler) addressIndex() map[string]string {
 type compiler struct {
 	diagram ir.Diagram
 	edges   edgeIndex
+
+	needsSSHKeyVar bool // a Linux VM's ssh_key was not key text; emit variables.tf
 }
 
 // edgeIndex provides fast lookup of edges by source or target resource ID.

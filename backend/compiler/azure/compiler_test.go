@@ -33,7 +33,7 @@ func fullDiagram() *ir.Diagram {
 			res("nsg", ir.TypeSecurityGroup, "nsg-compute", "rg", ir.Properties{SecurityGroupDescription: "compute subnet rules",
 				IngressRules: []ir.SecurityRule{{Name: "ssh", Protocol: "tcp", ToPort: 22, CIDR: "10.0.0.0/8"}}}),
 			res("lb", ir.TypeLoadBalancer, "lb-front", "snet", ir.Properties{LBType: ir.LBTypeApplication, Port: 80}),
-			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: "ssh-ed25519 AAAA test"}),
+			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
@@ -167,5 +167,38 @@ func TestProtectedByAttachesNSGToNIC(t *testing.T) {
 	hcl := compile(t, fullDiagram()).Files["main.tf"]
 	if !strings.Contains(hcl, `azurerm_network_interface_security_group_association" "vm_login_nsg_compute"`) {
 		t.Fatal("protected_by edge produced no NSG association")
+	}
+}
+
+// testSSHKey is a throwaway RSA public key (private half discarded) so that
+// terraform validate accepts the golden output.
+const testSSHKey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
+
+func TestSSHKeyTextIsInlined(t *testing.T) {
+	res := compile(t, fullDiagram())
+	if !strings.Contains(res.Files["main.tf"], "public_key = \""+testSSHKey+"\"") {
+		t.Fatal("public key text should be written inline")
+	}
+	if strings.Contains(res.Files["main.tf"], "file(") {
+		t.Fatal("ssh_key must not be wrapped in file()")
+	}
+	if _, ok := res.Files["variables.tf"]; ok {
+		t.Fatal("no variables.tf expected when every key is inline")
+	}
+}
+
+func TestSSHKeyPlaceholderUsesVariable(t *testing.T) {
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].Type == ir.TypeVirtualMachine {
+			d.Resources[i].Properties.SSHKey = "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+		}
+	}
+	res := compile(t, d)
+	if !strings.Contains(res.Files["main.tf"], "public_key = var.admin_ssh_public_key") {
+		t.Fatal("placeholder key should defer to var.admin_ssh_public_key")
+	}
+	if !strings.Contains(res.Files["variables.tf"], `variable "admin_ssh_public_key"`) {
+		t.Fatal("variables.tf should declare admin_ssh_public_key")
 	}
 }

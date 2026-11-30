@@ -151,14 +151,21 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
   }
 `, image.Publisher, image.Offer, image.SKU, image.Version)
 
-	// SSH key (Linux only)
+	// SSH key (Linux only). ssh_key holds the public key text. Anything else
+	// (empty, a template placeholder) defers to a Terraform variable that the
+	// deploy pipeline supplies as TF_VAR_admin_ssh_public_key.
 	if !isWindows && p.SSHKey != "" {
+		keyExpr := fmt.Sprintf("%q", p.SSHKey)
+		if !isPublicKeyText(p.SSHKey) {
+			keyExpr = "var." + sshKeyVar
+			c.needsSSHKeyVar = true
+		}
 		fmt.Fprintf(&b, `
   admin_ssh_key {
     username   = %q
-    public_key = file(%q)
+    public_key = %s
   }
-`, strOrDefault(p.AdminUsername, "azureuser"), p.SSHKey)
+`, strOrDefault(p.AdminUsername, "azureuser"), keyExpr)
 	}
 
 	// Optional properties
@@ -381,4 +388,30 @@ func strOrDefault(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// sshKeyVar is the Terraform variable used when a VM's ssh_key is not key text.
+const sshKeyVar = "admin_ssh_public_key"
+
+// isPublicKeyText reports whether s looks like an OpenSSH public key line
+// rather than a path or placeholder.
+func isPublicKeyText(s string) bool {
+	for _, p := range []string{"ssh-rsa ", "ssh-ed25519 ", "ecdsa-sha2-"} {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// generateVariables returns variables.tf, or "" when the config needs none.
+func (c *compiler) generateVariables() string {
+	if !c.needsSSHKeyVar {
+		return ""
+	}
+	return fmt.Sprintf(`variable %q {
+  description = "SSH public key for Linux VMs whose diagram has no key set. Rubix supplies it as TF_VAR_%s."
+  type        = string
+}
+`, sshKeyVar, sshKeyVar)
 }

@@ -169,7 +169,7 @@ type Properties struct {
 	OSArch                  string         `json:"os_arch,omitempty"`
 	AdminUsername           string         `json:"admin_username,omitempty"`
 	AdminPassword           string         `json:"admin_password,omitempty"`
-	SSHKey                  string         `json:"ssh_key,omitempty"`
+	SSHKey                  string         `json:"ssh_key,omitempty"` // public key text ("ssh-ed25519 AAAA… user@host"), not a file path
 	PublicIP                bool           `json:"public_ip,omitempty"`
 	PublicIPSKU             PublicIPSKU    `json:"public_ip_sku,omitempty"`
 	UserData                string         `json:"user_data,omitempty"`
