@@ -84,8 +84,8 @@ function createMain() {
   main = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 640, show: false, backgroundColor: "#0a0c10",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-    // macOS window buttons sit at the top of the nav rail, above the Rubix mark.
-    trafficLightPosition: { x: 23, y: 22 },
+    // macOS window buttons sit in their own strip above the nav rail.
+    trafficLightPosition: { x: 22, y: 18 },
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
