@@ -3,6 +3,13 @@
 <img src="docs/assets/images/rubix-logo.png" />
 </p>
 
+<p align=center>
+<a href="https://github.com/c-demone/rubix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/c-demone/rubix/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+<a href="https://github.com/c-demone/rubix/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/c-demone/rubix?include_prereleases&sort=semver"></a>
+<img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/c-demone/rubix?filename=backend%2Fgo.mod">
+<img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-0078d4">
+</p>
+
 Draw your architecture. See what it costs. Deploy it.
 
 Rubix is a desktop app (Electron + React) with a Go backend that compiles a visual
@@ -31,3 +38,23 @@ cd frontend && npm run dev
 ```
 
 See [docs/auth.md](docs/auth.md) for how credentials and tenants are handled.
+
+## Install
+
+Download the latest build for your platform from
+[Releases](https://github.com/c-demone/rubix/releases): a `.dmg` for macOS (Apple
+silicon), an `.exe` installer for Windows, or an `.AppImage` / `.deb` for Linux.
+Builds are not code-signed yet, so macOS asks you to confirm the first launch
+(right-click the app, then Open).
+
+## Releasing
+
+Versions follow [semver](https://semver.org). Update [CHANGELOG.md](CHANGELOG.md), then:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0   # v0.2.0-rc.1 publishes a pre-release
+```
+
+The `release` workflow runs the full CI suite, builds the app on macOS, Windows and
+Linux with the version baked in (`rubixd --version`), and publishes a GitHub Release
+with the installers, standalone `rubixd` archives and SHA-256 checksums.

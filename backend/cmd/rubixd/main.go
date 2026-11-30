@@ -34,7 +34,8 @@ import (
 	"github.com/c-demone/rubix/backend/deploy/faketf"
 )
 
-const version = "0.1.0"
+// version is set at build time: go build -ldflags "-X main.version=v1.2.3".
+var version = "dev"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == faketf.Flag {
@@ -44,7 +45,12 @@ func main() {
 	port := flag.Int("port", 9147, "port to listen on (0 picks a free one)")
 	data := flag.String("data-dir", defaultDir(), "where connections and working files live")
 	demoMode := flag.Bool("demo", os.Getenv("RUBIX_DEMO") == "1", "simulate deployments: no cloud account or terraform needed")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("rubixd", version)
+		return
+	}
 	logger := log.New(os.Stderr, "[rubix] ", log.LstdFlags)
 
 	token := os.Getenv("RUBIX_TOKEN")

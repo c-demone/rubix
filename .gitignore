@@ -1,3 +1,4 @@
 bin/
 *.tfstate*
 .DS_Store
+release/
