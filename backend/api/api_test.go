@@ -1,0 +1,189 @@
+package api_test
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/c-demone/rubix/backend/api"
+	"github.com/c-demone/rubix/backend/auth"
+	azauth "github.com/c-demone/rubix/backend/auth/azure"
+	"github.com/c-demone/rubix/backend/auth/keystore"
+	_ "github.com/c-demone/rubix/backend/compiler/azure"
+	"github.com/c-demone/rubix/backend/deploy"
+	"github.com/c-demone/rubix/backend/ir"
+)
+
+const token = "test-token-0123456789"
+
+func server(t *testing.T) (*httptest.Server, *keystore.Memory) {
+	t.Helper()
+	ks := &keystore.Memory{}
+	mgr, err := auth.NewManager(t.TempDir(), ks, nil, azauth.Methods()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(t.TempDir(), "terraform")
+	_ = os.WriteFile(bin, []byte("#!/bin/sh\necho '{\"type\":\"change_summary\",\"changes\":{\"add\":1,\"operation\":\"plan\"}}'\n"), 0o755)
+	h, err := api.New(api.Config{Token: token, Version: "t", Auth: mgr,
+		Deploy: &deploy.Service{Auth: mgr, TF: deploy.Terraform{Bin: bin}, WorkRoot: t.TempDir()}, Origins: []string{"http://localhost:5173"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	t.Cleanup(ts.Close)
+	return ts, ks
+}
+
+func do(t *testing.T, method, url string, body any, tok string) (*http.Response, []byte) {
+	t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, url, r)
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp, b
+}
+
+func TestTokenRequired(t *testing.T) {
+	ts, _ := server(t)
+	if r, _ := do(t, "GET", ts.URL+"/status", nil, ""); r.StatusCode != 401 {
+		t.Fatalf("no token: %d", r.StatusCode)
+	}
+	if r, _ := do(t, "GET", ts.URL+"/status", nil, "wrong-token-000000000"); r.StatusCode != 401 {
+		t.Fatalf("bad token: %d", r.StatusCode)
+	}
+	if r, _ := do(t, "GET", ts.URL+"/status", nil, token); r.StatusCode != 200 {
+		t.Fatalf("good token: %d", r.StatusCode)
+	}
+}
+
+func TestShortTokenRefused(t *testing.T) {
+	if _, err := api.New(api.Config{Token: "short"}); err == nil {
+		t.Fatal("weak token accepted")
+	}
+}
+
+func TestCORSOnlyAllowedOrigins(t *testing.T) {
+	ts, _ := server(t)
+	for origin, want := range map[string]int{"http://localhost:5173": 200, "https://evil.example": 403} {
+		req, _ := http.NewRequest("GET", ts.URL+"/status", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Origin", origin)
+		resp, _ := http.DefaultClient.Do(req)
+		if resp.StatusCode != want {
+			t.Errorf("origin %s: %d, want %d", origin, resp.StatusCode, want)
+		}
+	}
+}
+
+func TestConnectionResponsesNeverContainSecrets(t *testing.T) {
+	ts, ks := server(t)
+	resp, body := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "p", Provider: ir.ProviderAzure, Method: "sp-secret",
+		Tenant: "t", Scope: "s", Params: map[string]string{"client_id": "cid", "client_secret": "hunter2-hunter2"}}, token)
+	if resp.StatusCode != 201 {
+		t.Fatalf("%d %s", resp.StatusCode, body)
+	}
+	_, list := do(t, "GET", ts.URL+"/connections", nil, token)
+	for _, b := range [][]byte{body, list} {
+		if strings.Contains(string(b), "hunter2") {
+			t.Fatalf("secret leaked in response: %s", b)
+		}
+	}
+	var c auth.Connection
+	_ = json.Unmarshal(body, &c)
+	if v, _ := ks.Get(c.ID, "client_secret"); v != "hunter2-hunter2" {
+		t.Fatal("secret not in keychain")
+	}
+}
+
+func TestMethodsEndpointListsAllAzureOptions(t *testing.T) {
+	ts, _ := server(t)
+	_, b := do(t, "GET", ts.URL+"/auth/methods?provider=azure", nil, token)
+	var ms []auth.MethodInfo
+	_ = json.Unmarshal(b, &ms)
+	if len(ms) != 5 || ms[0].Name != "interactive" {
+		t.Fatalf("%+v", ms)
+	}
+}
+
+func TestCompileEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{{ID: "rg", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg-x", Region: "canadacentral"}}}
+	resp, b := do(t, "POST", ts.URL+"/compile", d, token)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), "azurerm_resource_group") {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	d.Metadata.Provider = ir.ProviderAWS
+	if resp, _ := do(t, "POST", ts.URL+"/compile", d, token); resp.StatusCode != 501 {
+		t.Fatalf("aws compile: %d", resp.StatusCode)
+	}
+}
+
+func TestRunStreamsEventsOverSSE(t *testing.T) {
+	ts, _ := server(t)
+	_, cb := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "p", Provider: ir.ProviderAzure, Method: "sp-secret",
+		Tenant: "t", Scope: "s", Params: map[string]string{"client_id": "cid", "client_secret": "hunter2-hunter2"}}, token)
+	var c auth.Connection
+	_ = json.Unmarshal(cb, &c)
+	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral",
+		Target: &ir.Target{Tenant: "t", Scope: "s"}},
+		Resources: []ir.Resource{{ID: "rg", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg-x", Region: "canadacentral"}}}
+	resp, rb := do(t, "POST", ts.URL+"/runs", map[string]any{"diagram": d, "connection": c.ID, "action": "plan"}, token)
+	if resp.StatusCode != 202 {
+		t.Fatalf("%d %s", resp.StatusCode, rb)
+	}
+	var run struct{ ID string }
+	_ = json.Unmarshal(rb, &run)
+
+	req, _ := http.NewRequest("GET", ts.URL+"/runs/"+run.ID+"/events?token="+token, nil)
+	sse, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sse.Body.Close()
+	var kinds []string
+	sc := bufio.NewScanner(sse.Body)
+	for sc.Scan() {
+		if k, ok := strings.CutPrefix(sc.Text(), "event: "); ok {
+			kinds = append(kinds, k)
+		}
+	}
+	joined := strings.Join(kinds, ",")
+	if !strings.Contains(joined, "step") || !strings.Contains(joined, "summary") || kinds[len(kinds)-1] != "end" {
+		t.Fatalf("event kinds: %s", joined)
+	}
+
+	// Reconnect with Last-Event-ID: nothing before that id is replayed.
+	req2, _ := http.NewRequest("GET", ts.URL+"/runs/"+run.ID+"/events?token="+token+"&after=1000", nil)
+	r2, _ := http.DefaultClient.Do(req2)
+	b2, _ := io.ReadAll(r2.Body)
+	if len(b2) != 0 {
+		t.Fatalf("replayed old events: %s", b2)
+	}
+}
+
+func TestUnknownRun(t *testing.T) {
+	ts, _ := server(t)
+	if r, _ := do(t, "GET", ts.URL+"/runs/nope/events", nil, token); r.StatusCode != 404 {
+		t.Fatal(r.StatusCode)
+	}
+}

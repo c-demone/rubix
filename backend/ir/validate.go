@@ -6,23 +6,22 @@ import (
 	"strings"
 )
 
-// ----------------------------------------------------------------------------
-// Validation Error
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// VALIDATION ERROR
+// ─────────────────────────────────────────────────────────────────────────────
 
-/* ValidationError holds all errors found during IR validation.
-   We collect all errors rather than stopping at the first one so the
-   user sees everything wrong with their diagram in one pass.
-*/
+// ValidationError holds all errors found during IR validation.
+// We collect all errors rather than stopping at the first one so the
+// user sees everything wrong with their diagram in one pass.
 type ValidationError struct {
 	Errors []string
 }
 
 func (e *ValidationError) Error() string {
 	return fmt.Sprintf(
-		"IR validation failed with %d error(s):\n - %s",
+		"IR validation failed with %d error(s):\n  - %s",
 		len(e.Errors),
-		strings.Join(e.Errors, "\n - "),
+		strings.Join(e.Errors, "\n  - "),
 	)
 }
 
@@ -30,25 +29,24 @@ func (e *ValidationError) HasErrors() bool {
 	return len(e.Errors) > 0
 }
 
-// ----------------------------------------------------------------------------
-// Public API
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// PUBLIC API
+// ─────────────────────────────────────────────────────────────────────────────
 
-// Validate checks a Daigram for structural correctness before compilation.
+// Validate checks a Diagram for structural correctness before compilation.
 // Returns a *ValidationError listing all problems, or nil if valid.
 func Validate(d *Diagram) error {
 	v := &validator{diagram: d}
 	v.run()
-
-	if v.err.HasErrors() {
+	if v.errors.HasErrors() {
 		return &v.errors
 	}
 	return nil
 }
 
-// ----------------------------------------------------------------------------
-// Internal Validator
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// INTERNAL VALIDATOR
+// ─────────────────────────────────────────────────────────────────────────────
 
 type validator struct {
 	diagram *Diagram
@@ -62,19 +60,15 @@ func (v *validator) run() {
 }
 
 func (v *validator) addError(format string, args ...any) {
-	v.errors.Errors = append(
-		v.errors.Errors, 
-		fmt.Sprintf(format, args...)
-	)
+	v.errors.Errors = append(v.errors.Errors, fmt.Sprintf(format, args...))
 }
 
-// ----------------------------------------------------------------------------
-// Metadata
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// METADATA
+// ─────────────────────────────────────────────────────────────────────────────
 
 func (v *validator) checkMetadata() {
 	m := v.diagram.Metadata
-
 	if m.ID == "" {
 		v.addError("metadata.id is required")
 	}
@@ -84,26 +78,26 @@ func (v *validator) checkMetadata() {
 	if m.Provider == "" {
 		v.addError("metadata.provider is required")
 	} else if !isValidProvider(m.Provider) {
-		v.addError("metadata.provider %q is not supported (use azure, aws, gcp)", m.Provider)
+		v.addError("metadata.provider %q is not supported (use: azure, aws, gcp)", m.Provider)
 	}
 	if m.Region == "" {
 		v.addError("metadata.region is required")
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Resources
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// RESOURCES
+// ─────────────────────────────────────────────────────────────────────────────
 
 func (v *validator) checkResources() {
+	// maps id → ResourceType for ContainerID + edge reference checks
 	ids := make(map[string]ResourceType)
 
 	for i, r := range v.diagram.Resources {
 		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
 
-		// Required fields
 		if r.ID == "" {
-			v.addError("resources[%d] is missing required field: id", i)
+			v.addError("resources[%d].id is required", i)
 		} else if _, exists := ids[r.ID]; exists {
 			v.addError("%s: duplicate id - every resource must have a unique id", prefix)
 		} else {
@@ -153,12 +147,12 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 	switch r.Type {
 
 	case TypeVirtualMachine:
-		if p.size == "" {
+		if p.Size == "" {
 			v.addError("%s: compute.virtual_machine requires properties.size", prefix)
-		} else if !isValidVMSize(p.size) {
+		} else if !isValidVMSize(p.Size) {
 			v.addError(
 				"%s: properties.size %q is invalid (use: tiny/small/medium/large/xlarge)",
-				prefix, p.Size
+				prefix, p.Size,
 			)
 		}
 		if p.OS == "" {
@@ -172,7 +166,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		}
 		if p.AvailabilityZone != "" && p.AvailabilitySet != "" {
 			v.addError(
-				"%s: proerties.availability_zone and properties.availability_set are mutually exclusive",
+				"%s: properties.availability_zone and properties.availability_set are mutually exclusive",
 				prefix,
 			)
 		}
@@ -185,9 +179,9 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 
 	case TypeVPC:
 		if p.CIDRBlock == "" {
-			v.addError("%s: networking.vpc requires properties.cidr_block", prefix)
+			v.addError("%s: network.vpc requires properties.cidr_block", prefix)
 		} else if err := validateCIDR(p.CIDRBlock); err != nil {
-			v.addError("%s: properties.cidr_bloc is invalid: %s", prefix, err)
+			v.addError("%s: properties.cidr_block is invalid: %s", prefix, err)
 		}
 		for i, cidr := range p.AdditionalCIDRs {
 			if err := validateCIDR(cidr); err != nil {
@@ -197,14 +191,14 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 
 	case TypeSubnet:
 		if p.CIDRBlock == "" {
-			v.addError("%s: networking.subnet requires properties.cidr_block", prefix)
+			v.addError("%s: network.subnet requires properties.cidr_block", prefix)
 		} else if err := validateCIDR(p.CIDRBlock); err != nil {
 			v.addError("%s: properties.cidr_block is invalid: %s", prefix, err)
 		}
 
 	case TypeSecurityGroup:
 		if p.SecurityGroupDescription == "" {
-			v.addError("%s: networking.security_group requires properties.security_group_description", prefix)
+			v.addError("%s: network.security_group requires properties.description", prefix)
 		}
 		for i, rule := range p.IngressRules {
 			v.checkSecurityRule(fmt.Sprintf("%s ingress[%d]", prefix, i), rule)
@@ -215,11 +209,11 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 
 	case TypeLoadBalancer:
 		if p.LBType == "" {
-			v.addError("%s: networking.load_balancer requires properties.lb_type", prefix)
+			v.addError("%s: network.load_balancer requires properties.lb_type", prefix)
 		} else if !isValidLBType(p.LBType) {
 			v.addError(
-				"%s: properties.lb_type %q is not supported (use: application/network)", 
-				prefix, p.LBType
+				"%s: properties.lb_type %q is invalid (use: application/network)",
+				prefix, p.LBType,
 			)
 		}
 
@@ -229,17 +223,16 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		}
 		if p.DiskType == "" && p.DiskSKU == "" {
 			v.addError(
-				"%s: storage.block requires properties.disk_type and properties.disk_sku", 
+				"%s: storage.block requires either properties.disk_type or properties.disk_sku",
 				prefix,
 			)
-		} 
+		}
 		if p.DiskType != "" && !isValidDiskType(p.DiskType) {
 			v.addError(
-				"%s: properties.disk_type %q is not supported (use: ssd/hdd/premium/ultra/archive)", 
-				prefix, p.DiskType
+				"%s: properties.disk_type %q is invalid (use: ssd/hdd/premium/ultra/archive)",
+				prefix, p.DiskType,
 			)
 		}
-		// TODO: ThroughPutMBps added to schema for block storage
 		if (p.IOPS > 0 || p.ThroughputMBps > 0) && p.DiskType != DiskTypeUltra {
 			v.addError(
 				"%s: properties.iops and properties.throughput_mbps are only valid for disk_type %q",
@@ -247,7 +240,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			)
 		}
 
-	case TypeObjectStorage
+	case TypeObjectStorage:
 		if p.StorageClass != "" && !isValidStorageClass(p.StorageClass) {
 			v.addError(
 				"%s: properties.storage_class %q is invalid (use: standard/infrequent/cold/archive)",
@@ -260,9 +253,9 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 				prefix, p.AccountReplication,
 			)
 		}
-	
+
 	case TypeFileShare:
-		if p.FileShareSizeGB <= 0{
+		if p.FileShareSizeGB <= 0 {
 			v.addError("%s: storage.fileshare requires properties.file_share_size_gb > 0", prefix)
 		}
 		if p.FileShareProtocol == "" {
@@ -273,41 +266,43 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 				prefix, p.FileShareProtocol,
 			)
 		}
-		if p.FileShareProtocol == FileShareProcolNFS && p.FileShareSKU != FileShareSKUPremium {
+		if p.FileShareProtocol == FileShareProtocolNFS && p.FileShareSKU != FileShareSKUPremium {
 			v.addError(
-				"%s: NFS protocol requires properties.file_share_sky to be %q (Azure requirement)",
+				"%s: NFS protocol requires properties.file_share_sku to be %q (Azure requirement)",
 				prefix, FileShareSKUPremium,
 			)
 		}
 
 	case TypeResourceGroup:
-		// Tags are optional - nothing required for resource groups
+		// Tags are optional - nothing required
 	}
 }
 
-func (v *validator) checkSecurityRule(prefix string, rule SecurityGroupRule) {
+func (v *validator) checkSecurityRule(prefix string, rule SecurityRule) {
 	if rule.Protocol == "" {
 		v.addError("%s: protocol is required", prefix)
 	}
 	if rule.CIDR != "" {
-		if err := validateCIDRorIP(rule.CIDR) err != nil {
+		if err := validateCIDRorIP(rule.CIDR); err != nil {
 			v.addError("%s: cidr %q is invalid: %s", prefix, rule.CIDR, err)
 		}
 	}
 	if rule.FromPort < 0 || rule.FromPort > 65535 {
 		v.addError("%s: from_port must be between 0 and 65535", prefix)
 	}
-	if ruleToPort < 0 || rule.ToPort > 65535 {
+	if rule.ToPort < 0 || rule.ToPort > 65535 {
 		v.addError("%s: to_port must be between 0 and 65535", prefix)
+	}
+	if rule.ToPort < rule.FromPort {
+		v.addError("%s: to_port must be >= from_port", prefix)
 	}
 }
 
-// ----------------------------------------------------------------------------
-// Edges
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// EDGES
+// ─────────────────────────────────────────────────────────────────────────────
 
 func (v *validator) checkEdges() {
-	// Build lookup of resource IDs -> types for reference checking
 	resourceIDs := make(map[string]ResourceType)
 	for _, r := range v.diagram.Resources {
 		resourceIDs[r.ID] = r.Type
@@ -320,7 +315,7 @@ func (v *validator) checkEdges() {
 
 		if e.ID == "" {
 			v.addError("edges[%d].id is required", i)
-		} else if edges.IDs[e.ID] {
+		} else if edgeIDs[e.ID] {
 			v.addError("%s: duplicate id - every edge must have a unique id", prefix)
 		} else {
 			edgeIDs[e.ID] = true
@@ -340,111 +335,130 @@ func (v *validator) checkEdges() {
 
 		if e.Relationship == "" {
 			v.addError("%s: relationship is required", prefix)
-		} else if !isValidRelationshipType(e.Relationship) {
-			v.addError("%s: relationship %q is not supported", prefix, e.Relationship)
+		} else if !isValidRelationship(e.Relationship) {
+			v.addError("%s: relationship %q is not valid", prefix, e.Relationship)
 		}
 
-		// Semantic check - does this relationship make sense between these types?
 		if e.Source != "" && e.Target != "" {
 			v.checkRelationshipSemantics(
 				prefix,
-				e.Relationship, 
-				resourceIDs[e.Source], // Source type
-				resourceIDs[e.Target], // Target type
+				e.Relationship,
+				resourceIDs[e.Source],
+				resourceIDs[e.Target],
 			)
 		}
 	}
 }
 
 func (v *validator) checkRelationshipSemantics(
-	prefix string, 
-	rel Relationship, 
+	prefix string,
+	rel Relationship,
 	source, target ResourceType,
-	) {
-		switch rel {
+) {
+	switch rel {
 
-		case RelBelongsto:
-			validTargets := []ResourceType{TypeVPC, TypeResourceGroup}
-			if !containsType(validTargets, target) {
-				v.addError(
-					"%s: belongs_to target must be network.vpc or management.resource_group (got %s)",
-					prefix, target,
-				)
-			}
-		
-		case RelDeployedIn:
-			if target != TypeSubnet {
-				v.addError(
-					"%s: deployed_in target must be networking.subnet (got %s)",
-					prefix, target,
-				)
-			}
-		
-		case RelProtectedBy:
-			if target != TypeSecurityGroup {
-				v.addError(
-					"%s: protected_by target must be network.security_group (got %s)",
-					prefix, target,
-				)
-			}
-		
-		case RelMounts:
-			if source != TypeVirtualMachine {
-				v.addError(
-					"%s: mounts source must be compute.virtual_machine (got %s)",
-					prefix, source,
-				)
-			}
-			if target != TypeBlockStorage {
-				v.addError(
-					"%s: mounts target must be storage.block (got %s)",
-					prefix, target,
-				)
-			}
-		
-		case RelReadsFrom:
-			validTargets := []ResourceType{TypeObjectStorage, TypeFileShare}
-			if !containsType(validTargets, target) {
-				v.addError(
-					"%s: reads_from target must be storage.object or storage.fileshare (got %s)",
-					prefix, target,
-				)
-			}
+	case RelBelongsTo:
+		validTargets := []ResourceType{TypeVPC, TypeResourceGroup}
+		if !containsType(validTargets, target) {
+			v.addError(
+				"%s: belongs_to target must be network.vpc or management.resource_group (got %s)",
+				prefix, target,
+			)
+		}
 
-		case RelRoutesTo:
-			if target != TypeLoadBalancer {
-				v.addError(
-					"%s: routes_to target must be network.load_balancer (got %s)",
-					prefix, target,
-				)
-			}
-			if target != TypeVirtualMachine {
-				v.addError(
-					"%s: routes_to target must be compute.virtual_machine (got %s)",
-					prefix, target,
-				)
-			}
+	case RelDeployedIn:
+		if target != TypeSubnet {
+			v.addError(
+				"%s: deployed_in target must be network.subnet (got %s)",
+				prefix, target,
+			)
+		}
+
+	case RelProtectedBy:
+		if target != TypeSecurityGroup {
+			v.addError(
+				"%s: protected_by target must be network.security_group (got %s)",
+				prefix, target,
+			)
+		}
+
+	case RelMounts:
+		if source != TypeVirtualMachine {
+			v.addError(
+				"%s: mounts source must be compute.virtual_machine (got %s)",
+				prefix, source,
+			)
+		}
+		if target != TypeBlockStorage {
+			v.addError(
+				"%s: mounts target must be storage.block (got %s)",
+				prefix, target,
+			)
+		}
+
+	case RelReadsFrom:
+		validTargets := []ResourceType{TypeObjectStorage, TypeFileShare}
+		if !containsType(validTargets, target) {
+			v.addError(
+				"%s: reads_from target must be storage.object or storage.fileshare (got %s)",
+				prefix, target,
+			)
+		}
+
+	case RelRoutesTo:
+		if source != TypeLoadBalancer {
+			v.addError(
+				"%s: routes_to source must be network.load_balancer (got %s)",
+				prefix, source,
+			)
+		}
+		if target != TypeVirtualMachine {
+			v.addError(
+				"%s: routes_to target must be compute.virtual_machine (got %s)",
+				prefix, target,
+			)
 		}
 	}
 }
 
-// ----------------------------------------------------------------------------
-// CIDR Validation
-// ----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// CIDR VALIDATION
+// ─────────────────────────────────────────────────────────────────────────────
 
 // validateCIDR checks that a string is a valid CIDR block e.g. "10.0.0.0/16".
-fun validateCIDR(cidr string) error {
+//
+// Checks performed:
+//  1. Syntactically valid CIDR
+//  2. No host bits set ("10.0.1.5/16" is invalid - should be "10.0.0.0/16")
+//  3. Prefix is not /31 or /32 - all three cloud providers (Azure, AWS, GCP)
+//     reserve the first 4 and last 1 addresses in every subnet, meaning a /29
+//     is the smallest practical subnet (8 addresses, 3 usable after reservations).
+//     /31 and /32 leave zero usable addresses for cloud resources.
+//  4. Not a provider-reserved range that cannot be used in a VNet/VPC:
+//     - 169.254.0.0/16  link-local (Azure internal, AWS metadata service)
+//     - 168.63.129.16   Azure platform DNS / health probe IP (single host)
+//     - 100.64.0.0/10   AWS shared address space (used internally by AWS)
+//
+// Cloud provider reserved addresses within a valid subnet (informational, not
+// validated here since they depend on the subnet's specific range):
+//
+//	Azure reserves: .0 (network), .1 (gateway), .2-.3 (DNS), .255 (broadcast)
+//	AWS reserves:   .0 (network), .1 (gateway), .2 (DNS), .3 (future), .255 (broadcast)
+//	GCP reserves:   .0 (network), .1 (gateway), .255 (broadcast)  [no .2/.3 reservation]
+func validateCIDR(cidr string) error {
 	ip, network, err := net.ParseCIDR(cidr)
 	if err != nil {
 		return fmt.Errorf("%q is not a valid CIDR block", cidr)
 	}
-	// Ensure the host bits are zeo - "10.0.1.5" is an invalid network address
+
+	// Check 1: host bits must be zero
 	if !ip.Equal(network.IP) {
 		return fmt.Errorf(
 			"%q has host bits set - did you mean %s?",
 			cidr, network.String(),
 		)
 	}
+
 	// Check 2: prefix length must leave usable addresses after provider reservations.
 	// All three providers reserve 5 addresses (first 4 + last 1).
 	// /29 = 8 addresses, 3 usable — smallest practical subnet.
@@ -499,15 +513,25 @@ fun validateCIDR(cidr string) error {
 			)
 		}
 	}
+
 	return nil
 }
 
 // validateCIDRorIP accepts either a CIDR block or a plain IP address.
 // Used for security group rule CIDRs which can be "0.0.0.0/0" or "10.0.0.1".
 func validateCIDRorIP(s string) error {
-	// Try CIDR first
+	// Firewall/NSG rule sources may be any aligned CIDR, including 0.0.0.0/0
+	// and /32 hosts. The size and reserved-range checks only apply to
+	// network address spaces (validateCIDR).
 	if strings.Contains(s, "/") {
-		return validateCIDR(s)
+		ip, network, err := net.ParseCIDR(s)
+		if err != nil {
+			return fmt.Errorf("%q is not a valid CIDR block", s)
+		}
+		if !ip.Equal(network.IP) {
+			return fmt.Errorf("%q has host bits set - did you mean %s?", s, network.String())
+		}
+		return nil
 	}
 	// Try plain IP
 	if net.ParseIP(s) == nil {
@@ -516,14 +540,14 @@ func validateCIDRorIP(s string) error {
 	return nil
 }
 
-//-----------------------------------------------------------------------------
-// Helpers
-//-----------------------------------------------------------------------------
+// ─────────────────────────────────────────────────────────────────────────────
+// ENUM HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
 
 func isValidProvider(p Provider) bool {
 	switch p {
-		case ProviderAzure, ProviderAWS, ProviderGCP:
-			return true
+	case ProviderAzure, ProviderAWS, ProviderGCP:
+		return true
 	}
 	return false
 }
@@ -560,7 +584,7 @@ func isValidLBType(t LBType) bool {
 	return false
 }
 
-func is ValidDiskType(t DiskType) bool {
+func isValidDiskType(t DiskType) bool {
 	switch t {
 	case DiskTypeSSD, DiskTypeHDD, DiskTypePremium, DiskTypeUltra, DiskTypeArchive:
 		return true
@@ -570,15 +594,15 @@ func is ValidDiskType(t DiskType) bool {
 
 func isValidStorageClass(s StorageClass) bool {
 	switch s {
-		case StorageClassStandard, StorageClassInfrequent, StorageClassCold, StorageClassArchive:
-			return true
+	case StorageClassStandard, StorageClassInfrequent, StorageClassCold, StorageClassArchive:
+		return true
 	}
 	return false
 }
 
 func isValidStorageReplication(r StorageReplication) bool {
 	switch r {
-		case StorageReplicationLRS,
+	case StorageReplicationLRS,
 		StorageReplicationGRS,
 		StorageReplicationZRS,
 		StorageReplicationGZRS,
@@ -598,11 +622,11 @@ func isValidFileShareProtocol(p FileShareProtocol) bool {
 
 func isValidRelationship(r Relationship) bool {
 	switch r {
-	case RelBelongsTo, 
-		RelDeployedIn, 
-		RelProtectedBy, 
-		RelMounts, 
-		RelReadsFrom, 
+	case RelBelongsTo,
+		RelDeployedIn,
+		RelProtectedBy,
+		RelMounts,
+		RelReadsFrom,
 		RelRoutesTo:
 		return true
 	}

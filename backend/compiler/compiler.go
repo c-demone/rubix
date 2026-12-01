@@ -1,0 +1,46 @@
+// Package compiler turns a validated IR diagram into Terraform files.
+// Each cloud provides its own implementation behind this interface, so adding
+// AWS or GCP means adding a package and one line in New.
+package compiler
+
+import (
+	"fmt"
+
+	"github.com/c-demone/rubix/backend/ir"
+)
+
+// Result is the output of a compile.
+type Result struct {
+	// Files maps a file name (main.tf, providers.tf, ...) to its contents.
+	Files map[string]string
+	// Index maps a Terraform address (azurerm_virtual_machine.vm_login) to the
+	// IR resource id that produced it. The UI uses it to light up the right
+	// box while a deploy runs.
+	Index map[string]string
+}
+
+// Compiler is implemented once per cloud.
+type Compiler interface {
+	Compile(d *ir.Diagram) (*Result, error)
+}
+
+// Factory builds a Compiler.
+type Factory func() Compiler
+
+var registry = map[ir.Provider]Factory{}
+
+// Register makes a provider's compiler available. Called from each provider
+// package's init or from main.
+func Register(p ir.Provider, f Factory) { registry[p] = f }
+
+// New returns the compiler for a provider.
+func New(p ir.Provider) (Compiler, error) {
+	if f, ok := registry[p]; ok {
+		return f(), nil
+	}
+	switch p {
+	case ir.ProviderAWS, ir.ProviderGCP:
+		return nil, fmt.Errorf("the %s compiler is not implemented yet", p)
+	}
+	return nil, fmt.Errorf("unsupported provider %q", p)
+}

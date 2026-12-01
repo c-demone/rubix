@@ -1,0 +1,94 @@
+package templates_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	_ "github.com/c-demone/rubix/backend/compiler/azure"
+
+	"github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/templates"
+)
+
+func TestEveryTemplateValidatesAndCompiles(t *testing.T) {
+	all, err := templates.All()
+	if err != nil || len(all) < 3 {
+		t.Fatalf("templates: %v (%d)", err, len(all))
+	}
+	if all[0].ID != "hpc-cluster" {
+		t.Fatalf("HPC template should be first, got %s", all[0].ID)
+	}
+	for _, tp := range all {
+		d := tp.Diagram
+		if err := ir.Validate(&d); err != nil {
+			t.Errorf("%s does not validate: %v", tp.ID, err)
+			continue
+		}
+		c, _ := compiler.New(d.Metadata.Provider)
+		res, err := c.Compile(&d)
+		if err != nil {
+			t.Errorf("%s does not compile: %v", tp.ID, err)
+			continue
+		}
+		// every resource in the diagram must produce something in the index
+		produced := map[string]bool{}
+		for _, id := range res.Index {
+			produced[id] = true
+		}
+		for _, r := range d.Resources {
+			if !produced[r.ID] {
+				t.Errorf("%s: %s (%s) has no Terraform address", tp.ID, r.ID, r.Name)
+			}
+		}
+		if strings.Contains(res.Files["main.tf"], "client_secret") {
+			t.Errorf("%s leaks credentials", tp.ID)
+		}
+	}
+}
+
+func TestHPCTemplateShape(t *testing.T) {
+	tp, ok := templates.Get("hpc-cluster")
+	if !ok {
+		t.Fatal("missing")
+	}
+	counts := map[ir.ResourceType]int{}
+	for _, r := range tp.Diagram.Resources {
+		counts[r.Type]++
+	}
+	if counts[ir.TypeVirtualMachine] != 6 || counts[ir.TypeSubnet] != 2 || counts[ir.TypeFileShare] != 1 {
+		t.Fatalf("unexpected shape: %v", counts)
+	}
+	if len(tp.Needs) == 0 {
+		t.Fatal("HPC template must tell the user what to fill in")
+	}
+}
+
+// With RUBIX_EMIT_DIR set, writes each template's compiled main.tf to
+// <dir>/<template-id>/ so CI can run terraform against it offline.
+func TestEmitForTerraformCI(t *testing.T) {
+	dir := os.Getenv("RUBIX_EMIT_DIR")
+	if dir == "" {
+		t.Skip("RUBIX_EMIT_DIR not set")
+	}
+	all, _ := templates.All()
+	for _, tp := range all {
+		d := tp.Diagram
+		c, _ := compiler.New(d.Metadata.Provider)
+		res, err := c.Compile(&d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := filepath.Join(dir, tp.ID)
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range res.Files {
+			if err := os.WriteFile(filepath.Join(out, name), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

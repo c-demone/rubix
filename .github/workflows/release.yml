@@ -1,0 +1,84 @@
+name: release
+
+# Push a tag like v0.2.0 (or v0.2.0-rc.1 for a pre-release) to build the
+# desktop app for macOS, Windows and Linux and publish a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, platform: mac, bin: rubixd }
+          - { os: windows-latest, platform: win, bin: rubixd.exe }
+          - { os: ubuntu-latest, platform: linux, bin: rubixd }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    env:
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.mod }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Build the backend sidecar
+        working-directory: backend
+        run: go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o ../bin/${{ matrix.bin }} ./cmd/rubixd
+
+      - name: Build and package the app
+        working-directory: frontend
+        run: |
+          npm ci
+          npm version --no-git-tag-version --allow-same-version "${VERSION#v}"
+          npm run build
+          npm run electron:build
+          npx electron-builder --${{ matrix.platform }} --publish never
+
+      - name: Archive the standalone backend
+        run: |
+          name="rubixd-$VERSION-${{ matrix.platform }}-$(uname -m)"
+          mkdir -p dist-cli && cp bin/${{ matrix.bin }} dist-cli/
+          if [ "${{ matrix.platform }}" = win ]; then (cd dist-cli && 7z a "../$name.zip" . >/dev/null); else tar -czf "$name.tar.gz" -C dist-cli .; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rubix-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            frontend/release/*.dmg
+            frontend/release/*.zip
+            frontend/release/*.exe
+            frontend/release/*.AppImage
+            frontend/release/*.deb
+            rubixd-*.tar.gz
+            rubixd-*.zip
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Checksums
+        run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          args=(--generate-notes --verify-tag --title "Rubix $TAG")
+          case "$TAG" in *-*) args+=(--prerelease);; esac
+          gh release create "$TAG" out/* "${args[@]}"

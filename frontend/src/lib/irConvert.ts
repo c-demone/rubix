@@ -1,0 +1,77 @@
+import type { Edge, Node } from "@xyflow/react"
+import type { ResourceData } from "../components/canvas/nodes"
+import { KIND_BY_TYPE } from "../components/canvas/iconKinds"
+import type { Diagram, Resource } from "../types/ir"
+import { isContainer, layout, LEAF_H, LEAF_W } from "./layout"
+
+/** Relationships that the canvas shows by nesting, not by drawing a line. */
+const STRUCTURAL = new Set(["belongs_to", "deployed_in"])
+
+function subtitle(r: Resource): string {
+  const p = r.properties as Record<string, unknown>
+  const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined)
+  switch (r.type) {
+    case "management.resource_group": return r.region ?? ""
+    case "network.vpc":
+    case "network.subnet": return s("cidr_block") ?? ""
+    case "compute.virtual_machine": return (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
+    case "storage.block": return `${p.size_gb ?? ""} GB · ${s("disk_type") ?? ""}`
+    case "storage.fileshare": return `${p.file_share_size_gb ?? ""} GB · ${s("file_share_protocol") ?? ""}`
+    case "network.load_balancer": return s("lb_type") ?? ""
+    default: return ""
+  }
+}
+
+/** Parents must come before children in React Flow's node array. */
+function byDepth(d: Diagram): Resource[] {
+  const byId = new Map(d.resources.map((r) => [r.id, r]))
+  const depth = (r: Resource): number => (r.container_id && byId.has(r.container_id) ? 1 + depth(byId.get(r.container_id)!) : 0)
+  return [...d.resources].sort((a, b) => depth(a) - depth(b))
+}
+
+/** True when every container has a saved size, so saved positions can be trusted. */
+const hasSavedLayout = (d: Diagram) =>
+  d.resources.filter((r) => isContainer(r.type)).every((r) => r.canvas.width && r.canvas.height)
+
+export function toFlow(d: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[] } {
+  const auto = hasSavedLayout(d) ? undefined : layout(d)
+  const ids = new Set(d.resources.map((r) => r.id))
+
+  const nodes = byDepth(d).map((r): Node<ResourceData> => {
+    const box = auto?.[r.id]
+    const container = isContainer(r.type)
+    const parent = r.container_id && ids.has(r.container_id) ? r.container_id : undefined
+    return {
+      id: r.id,
+      type: container ? "container" : "resource",
+      position: box ? { x: box.x, y: box.y } : { x: r.canvas.x, y: r.canvas.y },
+      ...(container ? { style: { width: box?.w ?? r.canvas.width, height: box?.h ?? r.canvas.height } } : { width: LEAF_W, height: LEAF_H }),
+      ...(parent ? { parentId: parent, extent: "parent" as const } : {}),
+      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", name: r.name, subtitle: subtitle(r) },
+    }
+  })
+
+  const edges: Edge[] = d.edges
+    .filter((e) => !STRUCTURAL.has(e.relationship))
+    .map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.relationship }))
+  return { nodes, edges }
+}
+
+/** Copies what the user did on the canvas (moves, resizes) back into the diagram. */
+export function applyLayout(d: Diagram, nodes: Node<ResourceData>[]): Diagram {
+  const by = new Map(nodes.map((n) => [n.id, n]))
+  return {
+    ...d,
+    resources: d.resources.map((r) => {
+      const n = by.get(r.id)
+      if (!n) return r
+      const canvas = { ...r.canvas, x: Math.round(n.position.x), y: Math.round(n.position.y) }
+      if (isContainer(r.type)) {
+        const w = n.measured?.width ?? (n.style?.width as number | undefined)
+        const h = n.measured?.height ?? (n.style?.height as number | undefined)
+        if (w && h) { canvas.width = Math.round(w); canvas.height = Math.round(h) }
+      }
+      return { ...r, canvas }
+    }),
+  }
+}

@@ -1,0 +1,303 @@
+// Package api exposes the backend over HTTP on 127.0.0.1 for the Electron
+// renderer. It uses only the standard library.
+//
+// Every request except CORS preflight must carry the per-launch token that
+// Electron generated and handed to this process, so no other program on the
+// machine can start a deploy.
+package api
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/c-demone/rubix/backend/auth"
+	"github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/deploy"
+	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/templates"
+)
+
+// Config wires the server to the rest of the backend.
+type Config struct {
+	Token   string // required
+	Version string
+	Origins []string // allowed browser origins, e.g. http://localhost:5173
+	Auth    *auth.Manager
+	Deploy  *deploy.Service
+	Logger  *log.Logger
+}
+
+// New builds the HTTP handler.
+func New(cfg Config) (http.Handler, error) {
+	if len(cfg.Token) < 16 {
+		return nil, fmt.Errorf("api token must be at least 16 characters")
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = log.Default()
+	}
+	s := &server{cfg}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /status", s.status)
+	mux.HandleFunc("POST /compile", s.compile)
+	mux.HandleFunc("GET /templates", s.listTemplates)
+	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
+
+	mux.HandleFunc("GET /auth/methods", s.methods)
+	mux.HandleFunc("GET /connections", s.listConnections)
+	mux.HandleFunc("POST /connections", s.createConnection)
+	mux.HandleFunc("DELETE /connections/{id}", s.deleteConnection)
+	mux.HandleFunc("POST /connections/{id}/login", s.login)
+
+	mux.HandleFunc("POST /runs", s.startRun)
+	mux.HandleFunc("GET /runs/{id}/events", s.events)
+	mux.HandleFunc("POST /runs/{id}/cancel", s.cancel)
+
+	return s.cors(s.guard(s.logging(mux))), nil
+}
+
+type server struct{ cfg Config }
+
+func (s *server) guard(next http.Handler) http.Handler {
+	want := []byte(s.cfg.Token)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
+			next.ServeHTTP(w, r)
+			return
+		}
+		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if got == "" {
+			got = r.URL.Query().Get("token") // EventSource cannot set headers
+		}
+		if subtle.ConstantTimeCompare([]byte(got), want) != 1 {
+			writeErr(w, http.StatusUnauthorized, "missing or invalid token")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) cors(next http.Handler) http.Handler {
+	allowed := map[string]bool{"file://": true, "null": true}
+	for _, o := range s.cfg.Origins {
+		allowed[o] = true
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if o := r.Header.Get("Origin"); o != "" {
+			if !allowed[o] {
+				writeErr(w, http.StatusForbidden, "origin not allowed")
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", o)
+			w.Header().Set("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) logging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		// Path only: never log query strings, which can carry the token.
+		s.cfg.Logger.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(start).Round(time.Millisecond))
+	})
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(v); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func (s *server) status(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, 200, map[string]string{"status": "ok", "version": s.cfg.Version})
+}
+
+func (s *server) compile(w http.ResponseWriter, r *http.Request) {
+	var d ir.Diagram
+	if !decode(w, r, &d) {
+		return
+	}
+	c, err := compiler.New(d.Metadata.Provider)
+	if err != nil {
+		writeErr(w, http.StatusNotImplemented, err.Error())
+		return
+	}
+	res, err := c.Compile(&d)
+	if err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	writeJSON(w, 200, res)
+}
+
+func (s *server) methods(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, s.cfg.Auth.Methods(ir.Provider(r.URL.Query().Get("provider"))))
+}
+
+func (s *server) listConnections(w http.ResponseWriter, _ *http.Request) {
+	cs, err := s.cfg.Auth.List()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if cs == nil {
+		cs = []auth.Connection{}
+	}
+	writeJSON(w, 200, cs)
+}
+
+func (s *server) createConnection(w http.ResponseWriter, r *http.Request) {
+	var in auth.NewConnection
+	if !decode(w, r, &in) {
+		return
+	}
+	c, err := s.cfg.Auth.Create(in)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, c) // Connection holds no secrets by construction
+}
+
+func (s *server) deleteConnection(w http.ResponseWriter, r *http.Request) {
+	if err := s.cfg.Auth.Delete(r.PathValue("id")); err != nil {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) login(w http.ResponseWriter, r *http.Request) {
+	if err := s.cfg.Auth.Login(r.Context(), r.PathValue("id")); err != nil {
+		writeErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+type runRequest struct {
+	Diagram    ir.Diagram    `json:"diagram"`
+	Connection string        `json:"connection"`
+	Action     deploy.Action `json:"action"`
+	Confirm    string        `json:"confirm"`
+}
+
+func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
+	var in runRequest
+	if !decode(w, r, &in) {
+		return
+	}
+	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm})
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"id": run.ID})
+}
+
+// events streams a run as server-sent events. A reconnecting client sends
+// Last-Event-ID (or ?after=) and receives only what it missed.
+func (s *server) events(w http.ResponseWriter, r *http.Request) {
+	run, ok := s.cfg.Deploy.Get(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "unknown run")
+		return
+	}
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		writeErr(w, 500, "streaming unsupported")
+		return
+	}
+	after := 0
+	fmt.Sscanf(firstNonEmpty(r.Header.Get("Last-Event-ID"), r.URL.Query().Get("after")), "%d", &after)
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Accel-Buffering", "no")
+	send := func(e deploy.Event) {
+		if e.Seq <= after {
+			return
+		}
+		b, _ := json.Marshal(e)
+		fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.Seq, e.Kind, b)
+		fl.Flush()
+	}
+	past, ch := run.Hub.Subscribe()
+	for _, e := range past {
+		send(e)
+	}
+	for {
+		select {
+		case e, open := <-ch:
+			if !open {
+				return
+			}
+			send(e)
+		case <-r.Context().Done():
+			return
+		}
+	}
+}
+
+func (s *server) cancel(w http.ResponseWriter, r *http.Request) {
+	run, ok := s.cfg.Deploy.Get(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "unknown run")
+		return
+	}
+	run.Cancel()
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func firstNonEmpty(a ...string) string {
+	for _, s := range a {
+		if s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func (s *server) listTemplates(w http.ResponseWriter, _ *http.Request) {
+	all, err := templates.All()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, all)
+}
+
+func (s *server) getTemplate(w http.ResponseWriter, r *http.Request) {
+	t, ok := templates.Get(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "no such template")
+		return
+	}
+	writeJSON(w, 200, t)
+}

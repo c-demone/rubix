@@ -1,0 +1,77 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+  # The real test of a compiler: does Terraform accept what it generates?
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Validate golden output
+        run: |
+          d=$(mktemp -d)
+          cp backend/compiler/azure/testdata/full.main.tf "$d/main.tf"
+          cat > "$d/providers.tf" <<'TF'
+          terraform {
+            required_providers {
+              azurerm = {
+                source  = "hashicorp/azurerm"
+                version = "~> 3.100"
+              }
+            }
+          }
+
+          provider "azurerm" {
+            features {}
+          }
+          TF
+          cd "$d" && terraform init -backend=false && terraform validate
+
+  # Every shipped template, planned offline against a mocked azurerm provider.
+  terraform-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8" }
+      - name: Compile templates and test them with mock_provider
+        env:
+          # Throwaway public key; templates leave ssh_key as a placeholder.
+          TF_VAR_admin_ssh_public_key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
+        run: |
+          out=$(mktemp -d)
+          (cd backend && RUBIX_EMIT_DIR="$out" go test ./templates -run TestEmitForTerraformCI -count=1)
+          for d in "$out"/*/; do
+            echo "== $d"
+            ls "$d"
+            cp -r backend/templates/tftest "$d/tests"
+            (cd "$d" && terraform init -backend=false && terraform validate && terraform test)
+          done
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

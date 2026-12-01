@@ -1,0 +1,366 @@
+{
+  "id": "hpc-cluster",
+  "name": "HPC cluster (Slurm-style)",
+  "description": "Login node, Slurm controller, four compute nodes on a private network, shared disk, NFS scratch and a dataset account. Compute nodes use Standard_D8s_v5 so it is cheap to try; switch to HB/HC-series for real jobs.",
+  "tags": [
+    "HPC",
+    "Slurm",
+    "flagship"
+  ],
+  "needs": [
+    "Your SSH public key (login, controller and compute VMs)",
+    "NSG source range"
+  ],
+  "approx_cost": "~$900/mo",
+  "diagram": {
+    "version": "1.0.0",
+    "metadata": {
+      "id": "tpl-hpc",
+      "name": "HPC cluster (Slurm-style)",
+      "description": "Login node, Slurm controller, four compute nodes on a private network, shared disk, NFS scratch and a dataset account. Compute nodes use Standard_D8s_v5 so it is cheap to try; switch to HB/HC-series for real jobs.",
+      "provider": "azure",
+      "region": "canadacentral",
+      "created_at": "2026-11-29T00:00:00Z",
+      "updated_at": "2026-11-29T00:00:00Z"
+    },
+    "resources": [
+      {
+        "id": "rg",
+        "type": "management.resource_group",
+        "name": "rg-hpc-cluster",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral"
+      },
+      {
+        "id": "vnet",
+        "type": "network.vpc",
+        "name": "vnet-hpc",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "cidr_block": "10.20.0.0/16"
+        }
+      },
+      {
+        "id": "snet-mgmt",
+        "type": "network.subnet",
+        "name": "snet-mgmt",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.20.0.0/24"
+        }
+      },
+      {
+        "id": "snet-compute",
+        "type": "network.subnet",
+        "name": "snet-compute",
+        "provider": "azure",
+        "canvas": {
+          "x": 300,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.20.1.0/24"
+        }
+      },
+      {
+        "id": "nsg-mgmt",
+        "type": "network.security_group",
+        "name": "nsg-mgmt",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "SSH to the login node. Edit the source range before deploying.",
+          "ingress": [
+            {
+              "name": "ssh",
+              "protocol": "tcp",
+              "from_port": 22,
+              "to_port": 22,
+              "cidr": "10.0.0.0/8",
+              "action": "allow",
+              "description": "SSH from the corporate network"
+            }
+          ]
+        }
+      },
+      {
+        "id": "vm-login",
+        "type": "compute.virtual_machine",
+        "name": "login-node",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "snet-mgmt",
+        "properties": {
+          "size": "medium",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+        }
+      },
+      {
+        "id": "vm-sched",
+        "type": "compute.virtual_machine",
+        "name": "slurm-controller",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 150
+        },
+        "region": "canadacentral",
+        "container_id": "snet-mgmt",
+        "properties": {
+          "size": "large",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+        }
+      },
+      {
+        "id": "disk-shared",
+        "type": "storage.block",
+        "name": "disk-shared",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "size_gb": 1024,
+          "disk_type": "premium"
+        }
+      },
+      {
+        "id": "vm-c1",
+        "type": "compute.virtual_machine",
+        "name": "compute-1",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "snet-compute",
+        "properties": {
+          "size": "xlarge",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+        },
+        "provider_override": {
+          "size": "Standard_D8s_v5"
+        }
+      },
+      {
+        "id": "vm-c2",
+        "type": "compute.virtual_machine",
+        "name": "compute-2",
+        "provider": "azure",
+        "canvas": {
+          "x": 170,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "snet-compute",
+        "properties": {
+          "size": "xlarge",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+        },
+        "provider_override": {
+          "size": "Standard_D8s_v5"
+        }
+      },
+      {
+        "id": "vm-c3",
+        "type": "compute.virtual_machine",
+        "name": "compute-3",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 150
+        },
+        "region": "canadacentral",
+        "container_id": "snet-compute",
+        "properties": {
+          "size": "xlarge",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+        },
+        "provider_override": {
+          "size": "Standard_D8s_v5"
+        }
+      },
+      {
+        "id": "vm-c4",
+        "type": "compute.virtual_machine",
+        "name": "compute-4",
+        "provider": "azure",
+        "canvas": {
+          "x": 170,
+          "y": 150
+        },
+        "region": "canadacentral",
+        "container_id": "snet-compute",
+        "properties": {
+          "size": "xlarge",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+        },
+        "provider_override": {
+          "size": "Standard_D8s_v5"
+        }
+      },
+      {
+        "id": "share-scratch",
+        "type": "storage.fileshare",
+        "name": "scratch",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "file_share_size_gb": 1024,
+          "file_share_protocol": "NFS",
+          "file_share_sku": "premium"
+        }
+      },
+      {
+        "id": "st-data",
+        "type": "storage.object",
+        "name": "stdatasets",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "storage_class": "standard",
+          "account_replication": "LRS"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "vnet",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e2",
+        "source": "snet-mgmt",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e3",
+        "source": "snet-compute",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e4",
+        "source": "nsg-mgmt",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e5",
+        "source": "vm-login",
+        "target": "snet-mgmt",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e6",
+        "source": "vm-sched",
+        "target": "snet-mgmt",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e7",
+        "source": "disk-shared",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e8",
+        "source": "vm-c1",
+        "target": "snet-compute",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e9",
+        "source": "vm-c2",
+        "target": "snet-compute",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e10",
+        "source": "vm-c3",
+        "target": "snet-compute",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e11",
+        "source": "vm-c4",
+        "target": "snet-compute",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e12",
+        "source": "share-scratch",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e13",
+        "source": "st-data",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e100",
+        "source": "vm-login",
+        "target": "nsg-mgmt",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e101",
+        "source": "vm-sched",
+        "target": "disk-shared",
+        "relationship": "mounts"
+      }
+    ]
+  }
+}

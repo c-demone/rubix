@@ -1,0 +1,60 @@
+# Getting a demo running
+
+## One-time setup (macOS)
+
+```sh
+brew install go node terraform azure-cli jq
+git fetch && git checkout feat/auth-deploy-dock
+make backend                      # builds bin/rubixd
+cd frontend && npm ci
+```
+
+You need an Azure subscription where you can create resource groups, and your
+tenant id and subscription id (`az account show`).
+
+## 1. See the app (UI with a scripted deploy)
+
+```sh
+cd frontend
+npm run app          # builds the UI, bundles Electron, opens the app
+# or, with hot reload:
+npm run app:dev
+```
+
+The splash screen shows while Electron starts the Go backend and waits for
+`RUBIX_READY`. The canvas and deploy dock you see are driven by a sample diagram
+and a scripted run. They are not connected to the backend yet.
+
+## 2. Do a real deploy through the real backend
+
+```sh
+TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh plan
+TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh apply
+TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh destroy
+```
+
+This signs you in through the browser, compiles `docs/examples/rg-only.ir.json`
+(a resource group, VNet and subnet, all free), runs Terraform and prints the event stream
+the dock will show. Expect to find bugs on the first run; send me the output.
+
+## Not wired yet
+
+Connections and sign-in screens, diagram save/load, drag-from-sidebar, property
+editing, cost numbers, and connecting the canvas to `/runs`.
+
+## Demo mode (no Azure account, no Terraform)
+
+Run the backend with `--demo` (or `RUBIX_DEMO=1`). It creates a "Demo (simulated)" connection pinned to
+tenant `demo-tenant` / scope `demo-subscription` and replaces Terraform with a fake that reads the generated
+`main.tf` and streams realistic plan/apply events. Nothing is created anywhere and no credentials are involved.
+Set a diagram's target to that connection to use it. Make target: `make demo`.
+
+## Offline Terraform checks
+
+CI runs `terraform validate` and `terraform test` (with `mock_provider "azurerm"`) on every shipped template,
+see `backend/templates/tftest`. To run it yourself:
+
+    out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run TestEmit)
+    for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && terraform init -backend=false && terraform test); done
+
+This has not been run locally by me (no Terraform in my sandbox); the CI job is its first real run.
