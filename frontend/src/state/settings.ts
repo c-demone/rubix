@@ -18,8 +18,8 @@ interface SettingsState {
   /** Every cost in the app is shown in this currency. */
   currency: Currency
   /**
-   * OpenSSH public key for Linux VMs whose diagram has no key of its own.
-   * Public, so plain storage is fine. Moves to Connections later.
+   * @deprecated SSH keys are per connection now (state/connections.ts). Kept
+   * only so an existing key seeds connections that have none; remove in v1.0.
    */
   sshPublicKey: string
   setTheme: (t: Theme) => void

@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -298,5 +300,80 @@ func TestMethodsAreRankedSafestFirst(t *testing.T) {
 		if ms[len(ms)-1].Strength == auth.StrengthNoSecret {
 			t.Errorf("%s: weakest method should not be last-ranked no-secret", p)
 		}
+	}
+}
+
+func TestCheckInteractive(t *testing.T) {
+	show := `{"id":"` + subA + `","tenantId":"` + tenantA + `","user":{"name":"chris@corp.example"}}`
+	cases := []struct {
+		name    string
+		answers map[string]string
+		want    auth.CheckStatus
+	}{
+		{"signed in", map[string]string{"az account show": show}, auth.StatusSignedIn},
+		{"never signed in", map[string]string{"az account show": "ERR"}, auth.StatusSignInRequired},
+		{"token expired", map[string]string{"az account show": show, "az account get-access-token": "ERR"}, auth.StatusSignInRequired},
+		{"wrong tenant", map[string]string{"az account show": `{"id":"` + subA + `","tenantId":"` + tenantB + `","user":{"name":"x"}}`}, auth.StatusError},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			run := &fakeRunner{answers: tc.answers}
+			m, _ := newMgr(t, run)
+			c, _ := m.Create(auth.NewConnection{Name: "corp", Provider: ir.ProviderAzure, Method: "interactive", Tenant: tenantA, Scope: subA})
+			res, err := m.Check(context.Background(), c.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Status != tc.want {
+				t.Fatalf("status %q, want %q (%s)", res.Status, tc.want, res.Error)
+			}
+			if tc.want == auth.StatusSignedIn && res.Identity.Principal != "chris@corp.example" {
+				t.Fatalf("identity: %+v", res.Identity)
+			}
+			// The token itself is never requested in a printable form.
+			for _, call := range run.calls {
+				if strings.Contains(call, "get-access-token") && !strings.Contains(call, "--query expiresOn") {
+					t.Fatalf("token printed: %s", call)
+				}
+			}
+		})
+	}
+}
+
+func TestCheckWithoutCheckerIsReady(t *testing.T) {
+	m, _ := newMgr(t, &fakeRunner{})
+	c, err := m.Create(auth.NewConnection{Name: "sp", Provider: ir.ProviderAzure, Method: "sp-secret", Tenant: tenantA, Scope: subA,
+		Params: map[string]string{"client_id": "app", "client_secret": "s3cret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := m.Check(context.Background(), c.ID)
+	if err != nil || res.Status != auth.StatusReady {
+		t.Fatalf("got %+v, %v", res, err)
+	}
+	if strings.Contains(fmt.Sprint(res), "s3cret") {
+		t.Fatal("check result leaked the secret")
+	}
+	if _, err := m.Check(context.Background(), "ffff"); err == nil {
+		t.Fatal("unknown id should fail")
+	}
+}
+
+// notFoundRunner behaves as if no CLI is installed.
+type notFoundRunner struct{}
+
+func (notFoundRunner) Run(context.Context, []string, string, ...string) ([]byte, error) {
+	return nil, &auth.CmdError{Name: "az", Err: exec.ErrNotFound}
+}
+
+func TestMissingAzureCLIIsExplained(t *testing.T) {
+	m, _ := newMgr(t, notFoundRunner{})
+	c, _ := m.Create(auth.NewConnection{Name: "corp", Provider: ir.ProviderAzure, Method: "interactive", Tenant: tenantA, Scope: subA})
+	if err := m.Login(context.Background(), c.ID); err == nil || !strings.Contains(err.Error(), "aka.ms/installazurecli") {
+		t.Fatalf("login: %v", err)
+	}
+	res, _ := m.Check(context.Background(), c.ID)
+	if res.Status != auth.StatusError || !strings.Contains(res.Error, "not installed") {
+		t.Fatalf("check: %+v", res)
 	}
 }
