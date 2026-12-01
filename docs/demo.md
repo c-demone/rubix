@@ -4,7 +4,7 @@
 
 ```sh
 brew install go node terraform azure-cli jq
-git fetch && git checkout feat/auth-deploy-dock
+git checkout master && git pull --ff-only
 make backend                      # builds bin/rubixd
 cd frontend && npm ci
 ```
@@ -37,10 +37,22 @@ This signs you in through the browser, compiles `docs/examples/rg-only.ir.json`
 (a resource group, VNet and subnet, all free), runs Terraform and prints the event stream
 the dock will show. Expect to find bugs on the first run; send me the output.
 
+## Deploying a template from the app
+
+Plan, Deploy and Destroy in the top bar run against the connection chosen next to them.
+Templates with Linux VMs (HPC cluster, web tier) use the SSH public key from
+**Settings › Deploy**. On first launch Rubix fills it from `~/.ssh/id_ed25519.pub`
+(then `id_ecdsa.pub`, then `id_rsa.pub`); only `.pub` files are read. The key reaches
+Terraform as `TF_VAR_admin_ssh_public_key`. With no key set, the run stops at the
+compile step and says so.
+
+Costs are shown in the currency chosen in **Settings › Currency** (CAD by default).
+Template estimates are USD list prices converted at a fixed rate until live pricing lands.
+
 ## Not wired yet
 
 Connections and sign-in screens, diagram save/load, drag-from-sidebar, property
-editing, cost numbers, and connecting the canvas to `/runs`.
+editing, and real cost numbers (the Costs page shows sample data).
 
 ## Demo mode (no Azure account, no Terraform)
 
@@ -54,7 +66,6 @@ Set a diagram's target to that connection to use it. Make target: `make demo`.
 CI runs `terraform validate` and `terraform test` (with `mock_provider "azurerm"`) on every shipped template,
 see `backend/templates/tftest`. To run it yourself:
 
+    export TF_VAR_admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"   # templates with Linux VMs need it
     out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run TestEmit)
     for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && terraform init -backend=false && terraform test); done
-
-This has not been run locally by me (no Terraform in my sandbox); the CI job is its first real run.

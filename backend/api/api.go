@@ -30,6 +30,8 @@ type Config struct {
 	Auth    *auth.Manager
 	Deploy  *deploy.Service
 	Logger  *log.Logger
+	// Home is where ~/.ssh is looked up. Defaults to the user's home folder.
+	Home string
 }
 
 // New builds the HTTP handler.
@@ -46,6 +48,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /compile", s.compile)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
+	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
 
 	mux.HandleFunc("GET /auth/methods", s.methods)
 	mux.HandleFunc("GET /connections", s.listConnections)
@@ -206,6 +209,8 @@ type runRequest struct {
 	Connection string        `json:"connection"`
 	Action     deploy.Action `json:"action"`
 	Confirm    string        `json:"confirm"`
+	// SSHPublicKey comes from Settings; see deploy.Request.SSHPublicKey.
+	SSHPublicKey string `json:"ssh_public_key"`
 }
 
 func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
@@ -213,7 +218,7 @@ func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm})
+	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm, SSHPublicKey: in.SSHPublicKey})
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

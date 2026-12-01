@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	base "github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/ir"
 )
 
@@ -391,7 +392,7 @@ func strOrDefault(s, def string) string {
 }
 
 // sshKeyVar is the Terraform variable used when a VM's ssh_key is not key text.
-const sshKeyVar = "admin_ssh_public_key"
+const sshKeyVar = base.InputSSHPublicKey
 
 // isPublicKeyText reports whether s looks like an OpenSSH public key line
 // rather than a path or placeholder.

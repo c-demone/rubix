@@ -17,7 +17,14 @@ type Result struct {
 	// IR resource id that produced it. The UI uses it to light up the right
 	// box while a deploy runs.
 	Index map[string]string
+	// Inputs lists Terraform variables the config declares without a default.
+	// The deploy pipeline must supply each one as TF_VAR_<name>.
+	Inputs []string
 }
+
+// InputSSHPublicKey is the variable a compiler declares when a Linux VM has no
+// key text of its own. Rubix fills it from the SSH key in Settings.
+const InputSSHPublicKey = "admin_ssh_public_key"
 
 // Compiler is implemented once per cloud.
 type Compiler interface {

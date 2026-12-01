@@ -21,9 +21,11 @@ type Template struct {
 	Description string   `json:"description"`
 	Tags        []string `json:"tags"`
 	// Needs lists values the template cannot know, such as the user's SSH key.
-	Needs      []string   `json:"needs"`
-	ApproxCost string     `json:"approx_cost"`
-	Diagram    ir.Diagram `json:"diagram"`
+	Needs []string `json:"needs"`
+	// ApproxMonthlyUSD is a rough list-price estimate in USD (0 = free). The
+	// app converts it to the currency chosen in Settings.
+	ApproxMonthlyUSD float64    `json:"approx_monthly_usd"`
+	Diagram          ir.Diagram `json:"diagram"`
 }
 
 // All returns every template, flagship first.

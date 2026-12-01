@@ -40,7 +40,14 @@ async function call<T>(b: Backend, method: string, path: string, body?: unknown)
   return res.status === 204 ? (undefined as T) : res.json()
 }
 
-export interface StartRun { diagram: Diagram; connection: string; action: Action; confirm?: string }
+export interface StartRun {
+  diagram: Diagram
+  connection: string
+  action: Action
+  confirm?: string
+  /** From Settings; used for Linux VMs whose diagram has no key of its own. */
+  ssh_public_key?: string
+}
 
 export const startRun = (b: Backend, r: StartRun) => call<{ id: string }>(b, "POST", "/runs", r)
 export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "POST", `/runs/${id}/cancel`)
@@ -71,7 +78,8 @@ export interface TemplateInfo {
   tags: string[]
   /** Things the template cannot know, such as your SSH public key. */
   needs: string[]
-  approx_cost: string
+  /** Rough monthly list price in USD; 0 means free. Format with useMoney(). */
+  approx_monthly_usd: number
   diagram: Diagram
 }
 export interface Connection {
@@ -86,3 +94,6 @@ export interface Connection {
 export const getStatus = (b: Backend) => call<{ status: string; version: string }>(b, "GET", "/status")
 export const listTemplates = (b: Backend) => call<TemplateInfo[]>(b, "GET", "/templates")
 export const listConnections = (b: Backend) => call<Connection[]>(b, "GET", "/connections")
+
+/** The first public key in ~/.ssh (ed25519, then ecdsa, then rsa). Rejects when there is none. */
+export const getDefaultSshKey = (b: Backend) => call<{ path: string; key: string }>(b, "GET", "/ssh/default-key")

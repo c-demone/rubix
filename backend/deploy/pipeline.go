@@ -33,6 +33,9 @@ type Request struct {
 	// Confirm must equal the target scope (subscription, account or project)
 	// for destroy. It makes the user type the thing they are about to wipe.
 	Confirm string
+	// SSHPublicKey is the user's public key from Settings. It is used for
+	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
+	SSHPublicKey string
 }
 
 // Run is one execution and its event stream.
@@ -81,6 +84,9 @@ func (s *Service) Start(req Request) (*Run, error) {
 	}
 	if req.Connection == "" {
 		return nil, errors.New("choose a connection to deploy with")
+	}
+	if k := req.SSHPublicKey; k != "" && !ValidSSHPublicKey(k) {
+		return nil, errors.New("the SSH public key in Settings is not a valid OpenSSH public key (expected \"ssh-ed25519 AAAA… user@host\")")
 	}
 	if req.Action == ActionDestroy {
 		t := req.Diagram.Metadata.Target
@@ -155,6 +161,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 	red := NewRedactor(sess.Env)
 
 	var res *compiler.Result
+	env := append([]string{}, sess.Env...)
 	if err := step(h, StepCompile, func() error {
 		c, err := compiler.New(d.Metadata.Provider)
 		if err != nil {
@@ -163,6 +170,14 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		if res, err = c.Compile(d); err != nil {
 			return err
 		}
+		inputs, err := inputEnv(run.Req, res.Inputs)
+		if err != nil {
+			return err
+		}
+		if len(inputs) > 0 {
+			h.Log("info", "using your SSH public key from Settings ("+keySummary(run.Req.SSHPublicKey)+")")
+		}
+		env = append(env, inputs...)
 		return writeFiles(run.Dir, res.Files)
 	}); err != nil {
 		return err
@@ -170,7 +185,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 
 	tr := NewTranslator(h, res.Index)
 	if err := step(h, StepInit, func() error {
-		return s.TF.Run(ctx, run.Dir, sess.Env, tr, red, "init", "-input=false", "-no-color")
+		return s.TF.Run(ctx, run.Dir, env, tr, red, "init", "-input=false", "-no-color")
 	}); err != nil {
 		return err
 	}
@@ -179,17 +194,17 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 	switch run.Req.Action {
 	case ActionDestroy:
 		return step(h, StepDestroy, func() error {
-			return s.TF.Run(ctx, run.Dir, sess.Env, tr, red, "destroy", "-json", "-auto-approve", "-input=false", "-no-color")
+			return s.TF.Run(ctx, run.Dir, env, tr, red, "destroy", "-json", "-auto-approve", "-input=false", "-no-color")
 		})
 	default:
 		if err := step(h, StepPlan, func() error {
-			return s.TF.Run(ctx, run.Dir, sess.Env, tr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan")
+			return s.TF.Run(ctx, run.Dir, env, tr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan")
 		}); err != nil {
 			return err
 		}
 		if run.Req.Action == ActionApply {
 			if err := step(h, StepApply, func() error {
-				return s.TF.Run(ctx, run.Dir, sess.Env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
+				return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
 			}); err != nil {
 				return err
 			}

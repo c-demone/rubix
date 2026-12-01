@@ -1,19 +1,21 @@
 import { useState } from "react"
+import { useMoney } from "../lib/money"
 import "./costs.css"
 
 /*
  * Cost dashboard. The figures below are SAMPLE DATA so the layout and motion can
  * be reviewed; they get replaced by the cost backend (plan estimates, then actual
- * spend from Azure Cost Management) in a later change.
+ * spend from Azure Cost Management) in a later change. Amounts are in USD and
+ * shown in the currency chosen in Settings.
  */
 
-const usd = (n: number) => "$" + n.toLocaleString("en-US")
+type Money = (usd: number) => string
 
-const KPIS = [
-  { label: "Monthly estimate", value: usd(1344), note: "+$560 since last deploy", tone: "warn", pct: 90, bar: "azure" },
-  { label: "Month to date", value: usd(946), note: "Actual spend", tone: "dim", pct: 63, bar: "teal" },
-  { label: "Next month forecast", value: usd(1310), note: "From the last 14 days", tone: "dim", pct: 87, bar: "violet", accent: true },
-  { label: "Budget used", value: "63%", note: "$946 of $1,500", tone: "ok", pct: 63, bar: "mint" },
+const kpis = (m: Money) => [
+  { label: "Monthly estimate", value: m(1344), note: `+${m(560)} since last deploy`, tone: "warn", pct: 90, bar: "azure" },
+  { label: "Month to date", value: m(946), note: "Actual spend", tone: "dim", pct: 63, bar: "teal" },
+  { label: "Next month forecast", value: m(1310), note: "From the last 14 days", tone: "dim", pct: 87, bar: "violet", accent: true },
+  { label: "Budget used", value: "63%", note: `${m(946)} of ${m(1500)}`, tone: "ok", pct: 63, bar: "mint" },
 ]
 
 const MONTHS: [string, number][] = [["Jul", 610], ["Aug", 742], ["Sep", 818], ["Oct", 904], ["Nov", 946], ["Dec", 1310]]
@@ -46,6 +48,7 @@ const delay = (s: number) => ({ animationDelay: `${s.toFixed(2)}s` })
 
 export function CostsPage({ diagramName }: { diagramName?: string }) {
   const [tab, setTab] = useState(0)
+  const money = useMoney()
   const max = Math.max(...MONTHS.map((m) => m[1]))
 
   return (
@@ -64,7 +67,7 @@ export function CostsPage({ diagramName }: { diagramName?: string }) {
       </div>
 
       <div className="rx-kpis">
-        {KPIS.map((k, i) => (
+        {kpis(money).map((k, i) => (
           <div key={k.label} className="glass rx-card rx-kpi rx-rise" style={delay(0.05 + i * 0.07)}>
             <span className="rx-kpi__label">{k.label}</span>
             <b className={k.accent ? "violet" : ""}>{k.value}</b>
@@ -85,7 +88,7 @@ export function CostsPage({ diagramName }: { diagramName?: string }) {
               const forecast = i === MONTHS.length - 1
               return (
                 <div key={m} className="rx-bars__col">
-                  <span className="rx-bars__v pop" style={delay(0.9 + i * 0.08)}>{usd(v)}</span>
+                  <span className="rx-bars__v pop" style={delay(0.9 + i * 0.08)}>{money(v)}</span>
                   <span className={"rx-bars__bar grow-y " + (forecast ? "forecast" : "")} style={{ height: `${Math.round((v / max) * 82)}%`, ...delay(0.25 + i * 0.08) }} />
                   <span className="rx-bars__m">{m}</span>
                 </div>
@@ -95,11 +98,11 @@ export function CostsPage({ diagramName }: { diagramName?: string }) {
         </section>
 
         <section className="glass rx-card rx-rise" style={{ flex: "2 1 320px", ...delay(0.28) }} aria-label="Cost by service">
-          <header><div><h2>By service</h2><small>Monthly estimate · {usd(TOTAL)}</small></div></header>
+          <header><div><h2>By service</h2><small>Monthly estimate · {money(TOTAL)}</small></div></header>
           <div className="rx-services">
             {SERVICES.map(([name, v, c], i) => (
               <div key={name}>
-                <div className="rx-services__row"><span><i className={"bar-" + c} />{name}</span><span className="mono">{usd(v)} <em>{Math.round((v / TOTAL) * 100)}%</em></span></div>
+                <div className="rx-services__row"><span><i className={"bar-" + c} />{name}</span><span className="mono">{money(v)} <em>{Math.round((v / TOTAL) * 100)}%</em></span></div>
                 <span className="rx-meter thick"><i className={"grow-x bar-" + c} style={{ width: `${Math.max(1, (v / TOTAL) * 100)}%`, ...delay(0.35 + i * 0.1) }} /></span>
               </div>
             ))}
@@ -133,7 +136,7 @@ export function CostsPage({ diagramName }: { diagramName?: string }) {
                   <tr key={name}>
                     <td><span className="rx-badge" style={{ background: color }}>{badge}</span>{name}</td>
                     <td className="mono dim">{sku}</td>
-                    <td className="mono num ok">{usd(v)}</td>
+                    <td className="mono num ok">{money(v)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -8,10 +8,10 @@
     "flagship"
   ],
   "needs": [
-    "Your SSH public key (login, controller and compute VMs)",
+    "SSH public key (taken from Settings › Deploy)",
     "NSG source range"
   ],
-  "approx_cost": "~$900/mo",
+  "approx_monthly_usd": 900,
   "diagram": {
     "version": "1.0.0",
     "metadata": {
