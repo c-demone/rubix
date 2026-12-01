@@ -35,6 +35,12 @@ All notable changes to Rubix are recorded here. The format follows
 - Templates carry `approx_monthly_usd` (a number) instead of the `approx_cost` string.
 - `docs/demo.md` points at `master`.
 
+### Security
+- Frontend dev dependencies updated (`npm audit fix`, Vitest 5): clears the critical and
+  high advisories in Vite, Vitest, cross-spawn, PostCSS and others. The shipped app has no
+  known advisories (`npm audit --omit=dev`); what remains is inside electron-builder's
+  build-time file globbing.
+
 ### Fixed
 - The top-bar connection picker shows the selected connection's real status at startup
   instead of "not checked" until the Connections page is opened.
