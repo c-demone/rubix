@@ -146,7 +146,7 @@ export interface FieldSpec {
   help?: string
   advanced?: boolean
 }
-export interface TypeInfo { type: ResourceType; label: string; category: string; container?: boolean; fields: FieldSpec[] }
+export interface TypeInfo { type: ResourceType; label: string; category: string; container?: boolean; parents?: ResourceType[]; fields: FieldSpec[] }
 export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean }
 export interface EditorSchema { version: string; types: TypeInfo[]; relationships: RelationshipRule[]; ssh_key_from_connection: string }
 /** One validation problem, located on a resource or edge field. */

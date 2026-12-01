@@ -38,10 +38,37 @@ Each rule has a name, allow/deny, protocol, ports and an address range:
 The inspector lists the selected box's connections (for example *login-node protected by
 nsg-mgmt*). The ✕ removes one.
 
+## Right-click menu
+
+Right-click a box (or select it and press **Shift+F10** or the menu key):
+
+| Action | What it does |
+|---|---|
+| **Edit…** | Selects the box and opens the inspector. |
+| **Duplicate** (⌘D / Ctrl+D) | Copies the box into free space in the same container, with its outgoing connections (NSG, disks, storage). Containers can't be duplicated yet. |
+| **Connect to** | Lists only the connections that are valid from this box, for example *Protected by nsg-mgmt* or *Mounts disk-shared*. |
+| **Move to** | Lists the containers this box may sit in: VMs and load balancers go in subnets, subnets in virtual networks, everything else in resource groups. The container grows to fit and its neighbours move aside. |
+| **Delete** (Delete / Backspace) | Deletes the box, everything inside it and every connection touching them. The menu says how many boxes are inside first. |
+
+Use the arrow keys to move through the menu, → to open a submenu, ← to go back and
+Esc to close it.
+
+### Which connections are allowed
+
+| Connection | From | To |
+|---|---|---|
+| protected by | virtual machine | network security group |
+| mounts | virtual machine | managed disk |
+| reads from | virtual machine | storage account, file share |
+| routes to | load balancer | virtual machine |
+
+*Deployed in* and *belongs to* aren't drawn as lines; they come from where a box sits, so
+use **Move to** to change them.
+
 ## Undo and redo
 
-Every change is one step you can undo: a field edit, removing a connection, or a whole
-drag on the canvas. Typing in one field counts as one step.
+Every change is one step you can undo: a field edit, a menu action, removing a
+connection, or a whole drag on the canvas. Typing in one field counts as one step.
 
 | | macOS | Windows / Linux |
 |---|---|---|

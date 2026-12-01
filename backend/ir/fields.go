@@ -56,7 +56,11 @@ type TypeInfo struct {
 	Label     string       `json:"label"`
 	Category  string       `json:"category"`
 	Container bool         `json:"container,omitempty"`
-	Fields    []Field      `json:"fields"`
+	// Parents are the container types this type may be placed in. The
+	// structural edge follows from the parent: deployed_in for a subnet,
+	// belongs_to otherwise.
+	Parents []ResourceType `json:"parents,omitempty"`
+	Fields  []Field        `json:"fields"`
 }
 
 // RelationshipRule says which resource types a relationship may connect.
@@ -89,9 +93,11 @@ const SSHKeyFromConnection = "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
 var Relationships = []RelationshipRule{
 	{RelBelongsTo, "belongs to", nil, []ResourceType{TypeVPC, TypeResourceGroup}, true},
 	{RelDeployedIn, "deployed in", nil, []ResourceType{TypeSubnet}, true},
-	{RelProtectedBy, "protected by", nil, []ResourceType{TypeSecurityGroup}, false},
+	// Only VMs: the compiler attaches the NSG to the VM's network interface.
+	{RelProtectedBy, "protected by", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeSecurityGroup}, false},
 	{RelMounts, "mounts", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeBlockStorage}, false},
-	{RelReadsFrom, "reads from", nil, []ResourceType{TypeObjectStorage, TypeFileShare}, false},
+	// Documents data access today; becomes a role assignment with batch C.
+	{RelReadsFrom, "reads from", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeObjectStorage, TypeFileShare}, false},
 	{RelRoutesTo, "routes to", []ResourceType{TypeLoadBalancer}, []ResourceType{TypeVirtualMachine}, false},
 }
 
@@ -131,15 +137,20 @@ var diskSKUs = opts(
 	"StandardSSD_ZRS", "Standard SSD (ZRS)",
 )
 
+var (
+	inRG     = []ResourceType{TypeResourceGroup}
+	inSubnet = []ResourceType{TypeSubnet}
+)
+
 var types = []TypeInfo{
 	{Type: TypeResourceGroup, Label: "Resource group", Category: "Management", Container: true},
-	{Type: TypeVPC, Label: "Virtual network", Category: "Networking", Container: true, Fields: []Field{
+	{Type: TypeVPC, Label: "Virtual network", Category: "Networking", Container: true, Parents: inRG, Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address space", Kind: KindCIDR, Required: true, Placeholder: "10.0.0.0/16"},
 		{Path: "properties.additional_cidrs", Label: "More address spaces", Kind: KindCIDRList, Advanced: true},
 		{Path: "properties.dns_servers", Label: "DNS servers", Kind: KindList, Advanced: true,
 			Help: "Blank uses Azure-provided DNS."},
 	}},
-	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Fields: []Field{
+	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Parents: []ResourceType{TypeVPC}, Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address range", Kind: KindCIDR, Required: true, Placeholder: "10.0.1.0/24",
 			Help: "Must sit inside the virtual network's address space. Azure keeps 5 addresses per subnet."},
 		{Path: "properties.service_endpoints", Label: "Service endpoints", Kind: KindList, Advanced: true,
@@ -148,13 +159,13 @@ var types = []TypeInfo{
 		{Path: "properties.private_endpoint_network_policies", Label: "Private endpoint network policies", Kind: KindEnum, Advanced: true,
 			Options: opts("Enabled", "Enabled", "Disabled", "Disabled")},
 	}},
-	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Fields: []Field{
+	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Parents: inRG, Fields: []Field{
 		{Path: "properties.description", Label: "Description", Kind: KindText, Required: true},
 		{Path: "properties.ingress", Label: "Inbound rules", Kind: KindRules,
 			Help: "Azure checks rules in priority order (lowest first); the first match wins."},
 		{Path: "properties.egress", Label: "Outbound rules", Kind: KindRules},
 	}},
-	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Fields: []Field{
+	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, Fields: []Field{
 		{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,
 			Options: opts("network", "Network (layer 4)", "application", "Application (layer 7)")},
 		{Path: "properties.lb_sku", Label: "SKU", Kind: KindEnum, Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
@@ -163,7 +174,7 @@ var types = []TypeInfo{
 		{Path: "properties.health_check_path", Label: "Health check path", Kind: KindText, Placeholder: "/healthz",
 			Help: "Blank probes the TCP port instead of an HTTP path."},
 	}},
-	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Fields: []Field{
+	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Parents: inSubnet, Fields: []Field{
 		{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: opts(
 			"tiny", "Tiny · Standard_B1ls", "small", "Small · Standard_B1s", "medium", "Medium · Standard_B2s",
 			"large", "Large · Standard_B4ms", "xlarge", "X-large · Standard_B8ms")},
@@ -193,7 +204,7 @@ var types = []TypeInfo{
 			Options: opts("system_assigned", "System-assigned")},
 		{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 	}},
-	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Fields: []Field{
+	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Parents: inRG, Fields: []Field{
 		{Path: "properties.size_gb", Label: "Size (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(65536)},
 		{Path: "properties.disk_type", Label: "Disk type", Kind: KindEnum, Required: true, Options: opts(
 			"premium", "Premium SSD", "ssd", "SSD (premium)", "hdd", "Standard HDD", "ultra", "Ultra disk")},
@@ -203,7 +214,7 @@ var types = []TypeInfo{
 		{Path: "properties.throughput_mbps", Label: "Throughput (MB/s)", Kind: KindNumber, Min: num(1), Advanced: true,
 			Help: "Ultra disks only."},
 	}},
-	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", Fields: []Field{
+	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", Parents: inRG, Fields: []Field{
 		{Path: "properties.storage_class", Label: "Access tier", Kind: KindEnum,
 			Options: opts("standard", "Hot", "infrequent", "Cool", "archive", "Archive")},
 		{Path: "properties.account_replication", Label: "Redundancy", Kind: KindEnum, Options: opts(
@@ -218,7 +229,7 @@ var types = []TypeInfo{
 		{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
 			Options: opts("TLS1_2", "TLS 1.2")},
 	}},
-	{Type: TypeFileShare, Label: "File share", Category: "Storage", Fields: []Field{
+	{Type: TypeFileShare, Label: "File share", Category: "Storage", Parents: inRG, Fields: []Field{
 		{Path: "properties.file_share_size_gb", Label: "Quota (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(102400)},
 		{Path: "properties.file_share_protocol", Label: "Protocol", Kind: KindEnum, Required: true,
 			Options: opts("NFS", "NFS (Linux, needs Premium)", "SMB", "SMB")},

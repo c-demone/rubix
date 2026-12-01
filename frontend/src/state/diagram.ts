@@ -2,8 +2,9 @@ import type { Edge, Node, OnNodesChange } from "@xyflow/react"
 import { create } from "zustand"
 import type { ResourceData } from "../components/canvas/nodes"
 import * as hist from "../lib/history"
+import * as ops from "../lib/ops"
 import { applyLayout, toFlow } from "../lib/irConvert"
-import type { Diagram, Resource } from "../types/ir"
+import type { Diagram, Relationship, Resource } from "../types/ir"
 
 interface DiagramState {
   /** The diagram as loaded or last edited. Layout lives in `nodes` until snapshot(). */
@@ -32,9 +33,18 @@ interface DiagramState {
   removeEdge: (id: string) => void
   /** Selects one box (or none). */
   select: (id: string | null) => void
+  /** Copies a box next to itself and selects the copy. */
+  duplicate: (id: string) => void
+  /** Deletes a box, everything inside it and its connections. */
+  remove: (id: string) => void
+  connect: (source: string, target: string, relationship: Relationship) => void
+  /** Moves a box into another resource group, VNet or subnet. */
+  moveTo: (id: string, parentId: string) => void
   undo: () => void
   redo: () => void
 }
+
+const nameOf = (d: Diagram | null, id: string) => d?.resources.find((r) => r.id === id)?.name || id
 
 /**
  * Replaces the canvas with a diagram, keeping its saved layout. Nodes that
@@ -108,6 +118,34 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     const name = (rid: string) => d.resources.find((r) => r.id === rid)?.name ?? rid
     get().edit(`Remove ${name(e.source)} ${e.relationship.replace("_", " ")} ${name(e.target)}`,
       (x) => ({ ...x, edges: x.edges.filter((y) => y.id !== id) }))
+  },
+
+  duplicate: (id) => {
+    const name = nameOf(get().diagram, id)
+    let copy = ""
+    get().edit(`Duplicate ${name}`, (d) => {
+      const r = ops.duplicate(d, id)
+      copy = r.id
+      return r.diagram
+    })
+    if (copy) get().select(copy)
+  },
+
+  remove: (id) => {
+    const d = get().diagram
+    if (!d) return
+    const inside = ops.descendants(d, id).length
+    get().edit(`Delete ${nameOf(d, id)}${inside ? ` and ${inside} inside` : ""}`, (x) => ops.remove(x, id))
+  },
+
+  connect: (source, target, relationship) => {
+    const d = get().diagram
+    get().edit(`Connect ${nameOf(d, source)} to ${nameOf(d, target)}`, (x) => ops.connect(x, source, target, relationship))
+  },
+
+  moveTo: (id, parentId) => {
+    const d = get().diagram
+    get().edit(`Move ${nameOf(d, id)} to ${nameOf(d, parentId)}`, (x) => ops.moveTo(x, id, parentId))
   },
 
   select: (id) => set((s) => ({ nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })) })),

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Background, BackgroundVariant, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react"
+import { ContextMenu, type MenuAt } from "./components/canvas/ContextMenu"
 import { nodeTypes } from "./components/canvas/nodeTypes"
 import { AssistantPanel } from "./components/assistant/AssistantPanel"
 import { ConfirmDestroy } from "./components/deploy/ConfirmDestroy"
@@ -19,7 +20,7 @@ import { getBackend, getStatus, type TemplateInfo } from "./lib/api"
 import { useMoney } from "./lib/money"
 import type { Action } from "./lib/events"
 import { cancelCurrent, runAction } from "./lib/runner"
-import { useUndoKeys } from "./lib/useUndoKeys"
+import { useEditKeys } from "./lib/useEditKeys"
 import { playMockRun } from "./dev/mockRun"
 import { useDeploy } from "./state/deploy"
 import { useDiagram, useUndoLabels } from "./state/diagram"
@@ -98,7 +99,15 @@ export default function App() {
   }
 
   const canRun = !!diagram && !active && (backend === "down" || !!conn)
-  useUndoKeys(page === "design" && !picker && !settings && !confirm)
+  const [menu, setMenu] = useState<MenuAt | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+  /** Keyboard route to the menu: open it at the selected box. */
+  const menuFor = useCallback((id: string) => {
+    const el = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)
+    const r = el?.getBoundingClientRect()
+    if (r) setMenu({ id, x: r.left + 24, y: r.top + 24 })
+  }, [])
+  useEditKeys(page === "design" && !picker && !settings && !confirm && !menu, menuFor)
   const layoutKey = !open ? "none" : minimized ? "bar" : String(height)
 
   function navigate(id: PageId) {
@@ -153,7 +162,9 @@ export default function App() {
                   <ReactFlowProvider>
                     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} key={diagram?.metadata.id}
                       fitView fitViewOptions={{ padding: 0.16 }} nodesConnectable={false} proOptions={{ hideAttribution: true }}
-                      onNodeDoubleClick={(_, n) => select(n.id)} deleteKeyCode={null}>
+                      onNodeDoubleClick={(_, n) => select(n.id)} deleteKeyCode={null}
+                      onNodeContextMenu={(e, n) => { e.preventDefault(); select(n.id); setMenu({ id: n.id, x: e.clientX, y: e.clientY }) }}
+                      onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={closeMenu}>
                       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
                       <Controls showInteractive={false} />
                       <FitOnResize layoutKey={layoutKey} />
@@ -181,6 +192,7 @@ export default function App() {
         </div>
       </div>
 
+      {menu && <ContextMenu at={menu} onClose={closeMenu} />}
       {picker && <TemplatePicker onPick={pick} onClose={diagram ? () => setPicker(false) : undefined} />}
       {settings && <SettingsDialog onClose={() => setSettings(false)} onOpenConnections={() => { setSettings(false); setPage("connections") }} />}
       {confirm && conn?.scope && (

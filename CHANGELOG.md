@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Right-click menu on a box: Edit, Duplicate, Connect to…, Move to…, Delete. Connect and
+  Move list only what the schema allows; moving swaps the structural edge and grows the
+  new container, pushing its neighbours aside. Shortcuts: ⌘D / Ctrl+D duplicate,
+  Delete or Backspace delete, Shift+F10 or the menu key open the menu. All undoable.
 - Inspector: select (or double-click) a box to edit it in a form built from the editor
   schema. Advanced fields are folded away; NSG rules get their own editor with port
   ranges and a warning for rules open to the internet; connections can be removed.
@@ -32,6 +36,9 @@ All notable changes to Rubix are recorded here. The format follows
 - Settings › Currency: CAD (default) or USD for every cost in the app.
 
 ### Changed
+- `protected_by` and `reads_from` must start at a VM. The compiler only attaches an NSG to a
+  VM's network interface, so an NSG "protecting" anything else was accepted but did nothing.
+- The editor schema says which containers each resource type may sit in (`parents`).
 - SSH public keys are set per connection on the Connections page. Settings › Deploy now
   points there; an existing key is copied to connections that have none.
 - A missing Azure CLI is reported with an install link instead of an `exec` error.

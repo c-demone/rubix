@@ -155,3 +155,40 @@ func TestCheckLocatesIssues(t *testing.T) {
 		t.Fatalf("valid diagram: %v", got)
 	}
 }
+
+// protected_by and reads_from start at a VM: that is all the compiler uses.
+func TestRelationshipSourcesAreVMs(t *testing.T) {
+	d := Diagram{Version: Version, Metadata: Metadata{ID: "d", Name: "d", Provider: ProviderAzure, Region: "r"},
+		Resources: []Resource{
+			{ID: "snet", Type: TypeSubnet, Name: "s", Provider: ProviderAzure, Properties: Properties{CIDRBlock: "10.0.0.0/24"}},
+			{ID: "nsg", Type: TypeSecurityGroup, Name: "n", Provider: ProviderAzure, Properties: Properties{SecurityGroupDescription: "x"}},
+			{ID: "st", Type: TypeObjectStorage, Name: "st", Provider: ProviderAzure},
+		},
+		Edges: []Edge{
+			{ID: "e1", Source: "snet", Target: "nsg", Relationship: RelProtectedBy},
+			{ID: "e2", Source: "nsg", Target: "st", Relationship: RelReadsFrom},
+		}}
+	got := map[string]bool{}
+	for _, is := range Check(&d) {
+		if is.Field == "source" {
+			got[is.Edge] = true
+		}
+	}
+	if !got["e1"] || !got["e2"] {
+		t.Fatalf("want source errors on e1 and e2, got %v", Check(&d))
+	}
+}
+
+// Every non-container type says where it may live, and every parent is a container.
+func TestParentsAreContainers(t *testing.T) {
+	for _, ti := range EditorSchema().Types {
+		if ti.Type != TypeResourceGroup && len(ti.Parents) == 0 {
+			t.Errorf("%s has no parents", ti.Type)
+		}
+		for _, p := range ti.Parents {
+			if !IsContainer(p) {
+				t.Errorf("%s: parent %s is not a container", ti.Type, p)
+			}
+		}
+	}
+}

@@ -121,3 +121,33 @@ func TestTemplatesHaveCostEstimates(t *testing.T) {
 		t.Error("HPC template should carry a cost estimate")
 	}
 }
+
+// Templates place every resource in a container its type allows.
+func TestTemplateParentsMatchSchema(t *testing.T) {
+	parents := map[ir.ResourceType][]ir.ResourceType{}
+	for _, ti := range ir.EditorSchema().Types {
+		parents[ti.Type] = ti.Parents
+	}
+	all, err := templates.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tpl := range all {
+		byID := map[string]ir.Resource{}
+		for _, r := range tpl.Diagram.Resources {
+			byID[r.ID] = r
+		}
+		for _, r := range tpl.Diagram.Resources {
+			if r.ContainerID == "" {
+				continue
+			}
+			ok := false
+			for _, p := range parents[r.Type] {
+				ok = ok || byID[r.ContainerID].Type == p
+			}
+			if !ok {
+				t.Errorf("%s: %s (%s) sits in %s", tpl.ID, r.ID, r.Type, byID[r.ContainerID].Type)
+			}
+		}
+	}
+}
