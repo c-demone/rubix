@@ -8,7 +8,7 @@
     "flagship"
   ],
   "needs": [
-    "SSH public key (taken from Settings › Deploy)",
+    "SSH public key (set on the connection)",
     "NSG source range"
   ],
   "approx_monthly_usd": 900,

@@ -68,6 +68,7 @@ function ConnectionCard({ c, index }: { c: Connection; index: number }) {
       </div>
       {deleteError && <p className="rx-err">{deleteError}</p>}
 
+      {isDemo && <p className="dim">Demo runs use a built-in throwaway SSH key. Nothing is created, so you don't need one.</p>}
       {!isDemo && (
         <details className="rx-conn__ssh">
           <summary>SSH key {sshKeys[c.id] ? <span className="rx-ok">set</span> : <span className="rx-warn">not set</span>}</summary>

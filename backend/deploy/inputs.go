@@ -30,23 +30,29 @@ func ValidSSHPublicKey(s string) bool {
 }
 
 // inputEnv turns the compiler's required Terraform variables into TF_VAR_
-// entries from the request. A missing input fails the run before Terraform
-// starts, with a message that says where to fix it.
-func inputEnv(req Request, inputs []string) ([]string, error) {
-	var env []string
+// entries: from the request first, then from what the connection's method
+// supplies (demo mode). A missing input fails the run before Terraform
+// starts, with a message that says where to fix it. It also returns a log
+// line saying where each value came from.
+func inputEnv(req Request, sessionInputs map[string]string, inputs []string) ([]string, []string, error) {
+	var env, notes []string
 	for _, name := range inputs {
 		switch name {
 		case compiler.InputSSHPublicKey:
-			key := strings.TrimSpace(req.SSHPublicKey)
+			key, from := strings.TrimSpace(req.SSHPublicKey), "this connection"
 			if key == "" {
-				return nil, fmt.Errorf("this diagram has Linux VMs without an SSH key; add your SSH public key in Settings › Deploy")
+				key, from = strings.TrimSpace(sessionInputs[name]), "demo mode (a throwaway key; nothing is created)"
+			}
+			if key == "" {
+				return nil, nil, fmt.Errorf("this diagram has Linux VMs without an SSH key; add your SSH public key to this connection on the Connections page")
 			}
 			env = append(env, "TF_VAR_"+name+"="+key)
+			notes = append(notes, "using the SSH public key from "+from+" ("+keySummary(key)+")")
 		default:
-			return nil, fmt.Errorf("the compiled config needs Terraform variable %q, which Rubix cannot supply yet", name)
+			return nil, nil, fmt.Errorf("the compiled config needs Terraform variable %q, which Rubix cannot supply yet", name)
 		}
 	}
-	return env, nil
+	return env, notes, nil
 }
 
 // keySummary shortens a public key for the log: type and comment, no key body.

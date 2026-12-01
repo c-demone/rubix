@@ -94,7 +94,7 @@ func TestEmitForTerraformCI(t *testing.T) {
 }
 
 // Templates with Linux VMs and placeholder keys must ask the deploy for the
-// SSH key from Settings, so a real deploy gets TF_VAR_admin_ssh_public_key.
+// SSH key from the connection, so a real deploy gets TF_VAR_admin_ssh_public_key.
 func TestLinuxTemplatesRequestSSHKey(t *testing.T) {
 	for _, id := range []string{"hpc-cluster", "web-tier"} {
 		tp, _ := templates.Get(id)

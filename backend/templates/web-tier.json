@@ -7,7 +7,7 @@
     "load balancer"
   ],
   "needs": [
-    "SSH public key (taken from Settings › Deploy)"
+    "SSH public key (set on the connection)"
   ],
   "approx_monthly_usd": 80,
   "diagram": {

@@ -239,7 +239,7 @@ type runRequest struct {
 	Connection string        `json:"connection"`
 	Action     deploy.Action `json:"action"`
 	Confirm    string        `json:"confirm"`
-	// SSHPublicKey comes from Settings; see deploy.Request.SSHPublicKey.
+	// SSHPublicKey is the connection's key; see deploy.Request.SSHPublicKey.
 	SSHPublicKey string `json:"ssh_public_key"`
 }
 

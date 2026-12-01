@@ -56,6 +56,9 @@ All notable changes to Rubix are recorded here. The format follows
   build-time file globbing.
 
 ### Fixed
+- Demo deploys of templates with Linux VMs stopped at compile asking for an SSH key. The
+  demo connection now supplies a throwaway public key (nothing is created), and a missing
+  key on a real connection points at the Connections page instead of Settings.
 - NSG rules now honour `from_port`: a rule for ports 8000–8100 compiled to port 8100 only.
 - The top-bar connection picker shows the selected connection's real status at startup
   instead of "not checked" until the Connections page is opened.
