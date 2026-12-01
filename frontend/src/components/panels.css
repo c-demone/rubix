@@ -15,7 +15,7 @@
 .rx-radio span:nth-child(2){display:flex;flex-direction:column}.rx-radio small{color:var(--text-dim)}
 .rx-prev{margin-left:auto;display:flex;gap:6px;color:var(--azure-light)}.rx-prev svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .rx-field{display:flex;flex-direction:column;gap:4px;margin:8px 0;color:var(--text-dim)}
-.rx-field input,.rx-field select,.rx-assist textarea,.rx-confirm input{background:var(--field);border:1px solid var(--glass-border);color:var(--text-bright);border-radius:8px;padding:7px 9px;font:inherit}
+.rx-field input,.rx-field select,.rx-field textarea,.rx-assist textarea,.rx-confirm input{background:var(--field);border:1px solid var(--glass-border);color:var(--text-bright);border-radius:8px;padding:7px 9px;font:inherit}
 .rx-confirm p{margin:8px 0}.rx-confirm input{width:100%;box-sizing:border-box}.rx-confirm footer{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .rx-assist{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius);overflow:hidden;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);font-size:12px;color:var(--text);animation:rx-rise .4s var(--ease-out) both}
 .rx-assist header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text-bright)}.rx-assist .sp{flex:1}
@@ -26,3 +26,6 @@
 .rx-msg.proposal{border:1px solid var(--terraform);display:flex;flex-direction:column;gap:8px}
 .rx-assist__in{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);align-items:flex-end}.rx-assist__in textarea{flex:1;resize:none}
 @media (max-width:900px){.rx-assist{position:absolute;right:0;top:0;bottom:0;z-index:20}}
+.rx-key{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;resize:vertical;min-height:64px;word-break:break-all}
+.rx-key__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rx-key__row .rx-btn{height:28px;padding:0 10px;font-size:12px}
+.rx-ok{color:var(--ok-text);font-size:12px}

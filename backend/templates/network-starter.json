@@ -8,7 +8,7 @@
     "free"
   ],
   "needs": [],
-  "approx_cost": "free",
+  "approx_monthly_usd": 0,
   "diagram": {
     "version": "1.0.0",
     "metadata": {

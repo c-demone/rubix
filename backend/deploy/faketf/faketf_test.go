@@ -45,7 +45,8 @@ func TestDemoDeployOfHPCTemplate(t *testing.T) {
 	tp, _ := templates.Get("hpc-cluster")
 	d := tp.Diagram
 	d.Metadata.Target = &ir.Target{Connection: c.ID, Tenant: demo.Tenant, Scope: demo.Scope}
-	run, err := svc.Start(deploy.Request{Diagram: &d, Connection: c.ID, Action: deploy.ActionApply})
+	run, err := svc.Start(deploy.Request{Diagram: &d, Connection: c.ID, Action: deploy.ActionApply,
+		SSHPublicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq7lL1tqm1cJrTqJ0pS0bK4sM2v8F8xYw3s9a2k1BcD demo@rubix"})
 	if err != nil {
 		t.Fatal(err)
 	}

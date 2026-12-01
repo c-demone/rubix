@@ -6,6 +6,19 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Settings › Deploy: SSH public key, prefilled on first launch from `~/.ssh/id_ed25519.pub`
+  (then `id_ecdsa.pub`, `id_rsa.pub`). New endpoint `GET /ssh/default-key`; only `.pub` files are read.
+- Settings › Currency: CAD (default) or USD for every cost in the app.
+
+### Changed
+- Deploys pass the SSH key to Terraform as `TF_VAR_admin_ssh_public_key`, so the HPC and
+  web-tier templates deploy for real. A missing key fails the compile step with a pointer to
+  Settings; an invalid key is refused before the run starts.
+- `compiler.Result` gains `Inputs`, the Terraform variables a deploy must supply.
+- Templates carry `approx_monthly_usd` (a number) instead of the `approx_cost` string.
+- `docs/demo.md` points at `master`.
+
 ## [0.1.0] - first tagged release
 
 ### Added

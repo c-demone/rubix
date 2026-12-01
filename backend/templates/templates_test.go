@@ -92,3 +92,32 @@ func TestEmitForTerraformCI(t *testing.T) {
 		}
 	}
 }
+
+// Templates with Linux VMs and placeholder keys must ask the deploy for the
+// SSH key from Settings, so a real deploy gets TF_VAR_admin_ssh_public_key.
+func TestLinuxTemplatesRequestSSHKey(t *testing.T) {
+	for _, id := range []string{"hpc-cluster", "web-tier"} {
+		tp, _ := templates.Get(id)
+		d := tp.Diagram
+		c, _ := compiler.New(d.Metadata.Provider)
+		res, err := c.Compile(&d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Inputs) != 1 || res.Inputs[0] != compiler.InputSSHPublicKey {
+			t.Errorf("%s: inputs = %v, want [%s]", id, res.Inputs, compiler.InputSSHPublicKey)
+		}
+	}
+}
+
+func TestTemplatesHaveCostEstimates(t *testing.T) {
+	all, _ := templates.All()
+	for _, tp := range all {
+		if tp.ApproxMonthlyUSD < 0 {
+			t.Errorf("%s: negative cost", tp.ID)
+		}
+	}
+	if tp, _ := templates.Get("hpc-cluster"); tp.ApproxMonthlyUSD == 0 {
+		t.Error("HPC template should carry a cost estimate")
+	}
+}

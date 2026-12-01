@@ -7,9 +7,9 @@
     "load balancer"
   ],
   "needs": [
-    "Your SSH public key"
+    "SSH public key (taken from Settings › Deploy)"
   ],
-  "approx_cost": "~$80/mo",
+  "approx_monthly_usd": 80,
   "diagram": {
     "version": "1.0.0",
     "metadata": {

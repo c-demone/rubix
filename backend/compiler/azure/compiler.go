@@ -47,10 +47,12 @@ func (Compiler) Compile(diagram *ir.Diagram) (*base.Result, error) {
 		return nil, err
 	}
 	files := map[string]string{"main.tf": mainTF, "providers.tf": c.generateProviders()}
+	res := &base.Result{Files: files, Index: c.addressIndex()}
 	if v := c.generateVariables(); v != "" {
 		files["variables.tf"] = v
+		res.Inputs = []string{sshKeyVar}
 	}
-	return &base.Result{Files: files, Index: c.addressIndex()}, nil
+	return res, nil
 }
 
 // addressIndex maps every Terraform address a resource produces to its IR id.

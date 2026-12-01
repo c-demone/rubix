@@ -12,7 +12,8 @@ import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
-import { getBackend, getStatus, listConnections, type Connection, type TemplateInfo } from "./lib/api"
+import { getBackend, getDefaultSshKey, getStatus, listConnections, type Connection, type TemplateInfo } from "./lib/api"
+import { useMoney } from "./lib/money"
 import type { Action } from "./lib/events"
 import { cancelCurrent, runAction } from "./lib/runner"
 import { playMockRun } from "./dev/mockRun"
@@ -35,6 +36,7 @@ export default function App() {
   const { open, active, minimized, height } = useDeploy()
   const { nodes, edges, diagram, load, onNodesChange } = useDiagram()
   const { assistantOpen, toggleAssistant, theme } = useSettings()
+  const money = useMoney()
   const [page, setPage] = useState<PageId>("design")
 
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
@@ -42,7 +44,8 @@ export default function App() {
   const [backend, setBackend] = useState<"checking" | "up" | "down">("checking")
   const [conns, setConns] = useState<Connection[]>([])
   const [connId, setConnId] = useState("")
-  const [cost, setCost] = useState("")
+  /** Template estimate in USD; shown in the currency from Settings. */
+  const [costUsd, setCostUsd] = useState<number>()
   const [picker, setPicker] = useState(true)
   const [settings, setSettings] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -55,6 +58,10 @@ export default function App() {
         setConns(cs)
         setConnId((id) => id || cs[0]?.id || "")
         setBackend("up")
+        // First run: prefill the SSH key from ~/.ssh so a real deploy just works.
+        if (!useSettings.getState().sshPublicKey) {
+          getDefaultSshKey(b).then(({ key }) => useSettings.getState().setSshPublicKey(key)).catch(() => {})
+        }
       })
       .catch(() => setBackend("down"))
   }, [])
@@ -64,7 +71,7 @@ export default function App() {
 
   function pick(t: TemplateInfo) {
     load(t.diagram)
-    setCost(t.approx_cost)
+    setCostUsd(t.approx_monthly_usd || undefined)
     setPicker(false)
     useDeploy.getState().reset()
     useDeploy.getState().toggle(false)
@@ -113,7 +120,7 @@ export default function App() {
           )}
           {page === "design" && (
             <>
-              {cost && <span className="rx-cost" title="Estimated monthly cost">{cost}<small>/mo est.</small></span>}
+              {costUsd !== undefined && <span className="rx-cost" title="Estimated monthly cost">{money(costUsd)}<small>/mo est.</small></span>}
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
               <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>
               <button className="rx-btn destroy" disabled={!canRun} onClick={() => (backend === "up" ? setConfirm(true) : run("destroy"))}>Destroy</button>
@@ -141,7 +148,7 @@ export default function App() {
                 ) : (
                   <div className="rx-dockslot" style={{ height }}>
                     <DockResizeHandle />
-                    <DeployDock target={conn ? { tenant: conn.tenant, scope: conn.scope } : undefined} estimatedMonthly={cost || undefined} onCancel={cancel} />
+                    <DeployDock target={conn ? { tenant: conn.tenant, scope: conn.scope } : undefined} estimatedMonthly={costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
                   </div>
                 ))}
               </div>

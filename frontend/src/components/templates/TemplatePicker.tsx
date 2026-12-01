@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { getBackend, listTemplates, type TemplateInfo } from "../../lib/api"
+import { useMoney } from "../../lib/money"
 import "../panels.css"
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 export function TemplatePicker({ onPick, onClose }: Props) {
   const [items, setItems] = useState<TemplateInfo[]>()
   const [error, setError] = useState<string>()
+  const money = useMoney()
 
   useEffect(() => {
     getBackend().then(listTemplates).then(setItems).catch((e) => setError(String(e.message ?? e)))
@@ -32,7 +34,7 @@ export function TemplatePicker({ onPick, onClose }: Props) {
               <b>{t.name}</b>
               <span>{t.description}</span>
               <small>
-                {t.diagram.resources.length} resources · {t.approx_cost}
+                {t.diagram.resources.length} resources · {t.approx_monthly_usd ? `~${money(t.approx_monthly_usd)}/mo` : "free"}
                 {t.needs.length > 0 && <> · you fill in: {t.needs.join(", ")}</>}
               </small>
               <em>{t.tags.map((g) => `#${g}`).join(" ")}</em>
