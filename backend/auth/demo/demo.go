@@ -28,6 +28,11 @@ func (Method) Open(context.Context, auth.Env) (*auth.Session, error) {
 	return &auth.Session{Identity: auth.Identity{Principal: "demo@rubix.local", Tenant: Tenant, Scope: Scope}}, nil
 }
 
+// Check always succeeds: the demo identity is fixed.
+func (Method) Check(context.Context, auth.Env) (auth.Identity, error) {
+	return auth.Identity{Principal: "demo@rubix.local", Tenant: Tenant, Scope: Scope}, nil
+}
+
 // EnsureConnection returns the demo connection, creating it on first use.
 func EnsureConnection(m *auth.Manager) (auth.Connection, error) {
 	cs, err := m.List()

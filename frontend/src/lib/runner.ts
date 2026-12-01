@@ -2,7 +2,7 @@ import { cancelRun, getBackend, startRun, watchRun, type Connection } from "./ap
 import type { Action } from "./events"
 import { useDeploy } from "../state/deploy"
 import { useDiagram } from "../state/diagram"
-import { useSettings } from "../state/settings"
+import { useConnections } from "../state/connections"
 
 let stop: () => void = () => {}
 let runId: string | undefined
@@ -23,7 +23,7 @@ export async function runAction(action: Action, conn: Connection, confirm?: stri
     const b = await getBackend()
     const { id } = await startRun(b, {
       diagram: d, connection: conn.id, action, confirm,
-      ssh_public_key: useSettings.getState().sshPublicKey || undefined,
+      ssh_public_key: useConnections.getState().sshKeys[conn.id] || undefined,
     })
     runId = id
     stop = watchRun(b, id, (e) => useDeploy.getState().apply(e))

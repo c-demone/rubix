@@ -1,0 +1,59 @@
+# Connections
+
+A connection is how Rubix signs in to a cloud subscription. Plan, Deploy and Destroy
+run against the connection picked in the top bar. Diagrams never hold credentials:
+they name a tenant and subscription, and every run checks that the connection's
+signed-in identity matches them before anything starts.
+
+## Add a connection
+
+1. Open **Connections** in the left rail (or the link icon next to the picker in the top bar).
+2. Click **Add connection**.
+3. Choose how to sign in. Methods are listed safest first:
+
+   | Method | What is stored | When to use it |
+   |---|---|---|
+   | **Sign in with Azure** (recommended) | nothing secret | Your own account. MFA, Conditional Access and PIM apply. |
+   | Managed identity | nothing | Rubix running on an Azure VM or runner with an identity attached. |
+   | Federated identity (OIDC) | nothing | CI or a workload identity trusted by your identity provider. |
+   | Service principal (certificate) | PFX in the OS keychain | Enterprise service principals. |
+   | Service principal (client secret) | secret in the OS keychain | Discouraged: a leaked secret works until it expires. |
+
+4. Give it a name and enter the **tenant ID** and **subscription ID**. `az account show`
+   prints both, or find them in the Azure portal under *Subscriptions*.
+5. Fill in the method's fields and click **Add**. Browser sign-in opens your browser
+   straight away; other methods are tested right after they are saved.
+
+Secret fields (client secret, certificate, certificate password) are sent once to the
+local Rubix backend, which stores them in the OS keychain. They are never written to
+disk or kept by the app.
+
+## Status
+
+| Status | Meaning |
+|---|---|
+| Signed in | Azure confirmed the identity just now. |
+| Ready | Everything the method needs is stored. Azure confirms the identity when a run starts. |
+| Sign-in needed | Never signed in, or the session expired. Click **Sign in**. |
+| Error | Anything else, such as a tenant or subscription that doesn't match, or a missing Azure CLI. |
+
+**Test** is read-only: it never deploys anything and never runs Terraform.
+
+## SSH key
+
+Each connection has its own SSH public key, used for Linux VMs whose diagram has no key
+of its own. Open **SSH key** on a connection card to set it, or click **Use ~/.ssh key**.
+Only public keys (`.pub`) are ever read.
+
+## Where things are kept
+
+- `connection.json` (no secrets), mode `0600`, in a per-connection folder (`0700`) under
+  the Rubix data directory.
+- Azure CLI sign-in state in that folder (`AZURE_CONFIG_DIR`), so tenants never mix.
+- Secrets in the OS keychain (macOS Keychain, Linux Secret Service).
+
+Deleting a connection removes its folder and its keychain entries.
+
+## Requirements
+
+**Sign in with Azure** needs the [Azure CLI](https://aka.ms/installazurecli).

@@ -1,0 +1,55 @@
+/* Connections page and the Add connection dialog. Colours come from tokens.css. */
+.rx-page__head .sp{flex:1}
+.rx-page code,.rx-addconn code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em;color:var(--text-bright)}
+
+.rx-conn__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px;align-items:start}
+.rx-conn{display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--text);transition:border-color .25s,box-shadow .25s}
+.rx-conn header{margin-bottom:0;align-items:flex-start}
+.rx-conn.in-use{border-color:color-mix(in srgb,var(--azure-light) 55%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--azure-light) 25%,transparent)}
+.rx-conn p{margin:0;line-height:1.5}
+
+.rx-conn__facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.rx-conn__facts dt{color:var(--text-dim);font-size:11px;letter-spacing:.06em;text-transform:uppercase;align-self:center}
+.rx-conn__facts dd{margin:0;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;color:var(--text-bright);overflow-wrap:anywhere}
+
+.rx-conn__actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rx-conn__actions .sp{flex:1}
+.rx-conn__actions .rx-btn{height:30px;padding:0 12px;font-size:12px}
+.rx-conn__confirm{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--danger);animation:rx-fade .2s ease both}
+
+.rx-conn__ssh{border-top:1px solid var(--glass-border);padding-top:8px}
+.rx-conn__ssh summary{cursor:pointer;color:var(--text-dim);font-size:12px;display:flex;gap:8px;align-items:center}
+.rx-conn__ssh[open] summary{margin-bottom:4px}
+
+/* Status pill: same shape as the top-bar status, tone by state. */
+.rx-pill{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:999px;font-size:11px;white-space:nowrap;
+  color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent)}
+.rx-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.rx-pill.ok{--c:var(--ok-text)}.rx-pill.warn{--c:var(--warn-text)}.rx-pill.err{--c:var(--danger)}.rx-pill.dim{--c:var(--text-dim)}
+.rx-pill.ok i{animation:rx-ping 1.8s ease-out infinite}
+
+.rx-link{background:none;border:0;padding:0;color:var(--azure-text);font:inherit;cursor:pointer;text-decoration:underline}
+
+/* Add connection dialog */
+.rx-addconn{width:min(680px,94vw)}
+.rx-addconn__clouds{display:flex;gap:8px}
+.rx-addconn__clouds .rx-chip:not(.on){opacity:.5}
+.rx-method{align-items:flex-start;padding:8px 10px;margin:2px 0;border:1px solid transparent;border-radius:10px;transition:border-color .2s,background .2s}
+.rx-method.on{border-color:var(--glass-border);background:var(--field)}
+.rx-method input{margin-top:3px}
+.rx-method b{display:flex;align-items:center;gap:8px;color:var(--text-bright)}
+.rx-mbadge{flex:none;white-space:nowrap;font-style:normal;font-weight:500;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:0 7px;line-height:18px;
+  color:var(--c,var(--text-dim));border:1px solid color-mix(in srgb,var(--c,var(--text-dim)) 40%,transparent)}
+.rx-mbadge.ok{--c:var(--ok-text)}.rx-mbadge.warn{--c:var(--warn-text)}
+.rx-addconn__two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rx-addconn input[aria-invalid="true"]{border-color:var(--danger)}
+.rx-addconn__foot{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px}
+.rx-addconn__foot .sp{flex:1}
+@media (max-width:640px){.rx-addconn__two{grid-template-columns:1fr}.rx-conn__grid{grid-template-columns:1fr}}
+
+/* Top-bar connection picker: .rx-status is ok-coloured by default; warn lives in shell.css */
+.rx-connpick{display:inline-flex;align-items:center;gap:6px}
+.rx-connpick .rx-status.err{--c:var(--danger)}.rx-connpick .rx-status.dim{--c:var(--text-dim)}
+.rx-connpick .rx-status.err,.rx-connpick .rx-status.dim{color:var(--c);border-color:color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent)}
+.rx-connpick .rx-status.err i,.rx-connpick .rx-status.dim i{animation:none}
+.rx-connpick .rx-iconbtn{width:30px;height:30px}

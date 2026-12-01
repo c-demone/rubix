@@ -12,13 +12,16 @@ import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
-import { getBackend, getDefaultSshKey, getStatus, listConnections, type Connection, type TemplateInfo } from "./lib/api"
+import { ConnectionPicker } from "./components/connections/ConnectionPicker"
+import { ConnectionsPage } from "./pages/ConnectionsPage"
+import { getBackend, getStatus, type TemplateInfo } from "./lib/api"
 import { useMoney } from "./lib/money"
 import type { Action } from "./lib/events"
 import { cancelCurrent, runAction } from "./lib/runner"
 import { playMockRun } from "./dev/mockRun"
 import { useDeploy } from "./state/deploy"
 import { useDiagram } from "./state/diagram"
+import { useConnections, useSelectedConnection } from "./state/connections"
 import { useSettings } from "./state/settings"
 
 /** Re-fits the diagram whenever the layout around the canvas changes. */
@@ -42,8 +45,6 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
 
   const [backend, setBackend] = useState<"checking" | "up" | "down">("checking")
-  const [conns, setConns] = useState<Connection[]>([])
-  const [connId, setConnId] = useState("")
   /** Template estimate in USD; shown in the currency from Settings. */
   const [costUsd, setCostUsd] = useState<number>()
   const [picker, setPicker] = useState(true)
@@ -54,19 +55,14 @@ export default function App() {
     getBackend()
       .then(async (b) => {
         await getStatus(b)
-        const cs = await listConnections(b)
-        setConns(cs)
-        setConnId((id) => id || cs[0]?.id || "")
+        // Loads connections and gives each one an SSH key (from ~/.ssh) if it has none.
+        await useConnections.getState().refresh()
         setBackend("up")
-        // First run: prefill the SSH key from ~/.ssh so a real deploy just works.
-        if (!useSettings.getState().sshPublicKey) {
-          getDefaultSshKey(b).then(({ key }) => useSettings.getState().setSshPublicKey(key)).catch(() => {})
-        }
       })
       .catch(() => setBackend("down"))
   }, [])
 
-  const conn = conns.find((c) => c.id === connId)
+  const conn = useSelectedConnection()
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])
 
   function pick(t: TemplateInfo) {
@@ -105,19 +101,15 @@ export default function App() {
 
       <div className="rx-main">
         <header className="rx-top glass">
-          <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram?.metadata.name ?? "no diagram"}</b></span>
-          <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>{diagram?.metadata.provider ?? "azure"}</span>
+          {page === "connections" ? <span className="rx-crumbs"><b>Connections</b></span> : (
+            <>
+              <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram?.metadata.name ?? "no diagram"}</b></span>
+              <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>{diagram?.metadata.provider ?? "azure"}</span>
+            </>
+          )}
           <span className="sp" />
           {backend === "down" && <span className="rx-status warn" title="Start rubixd (make demo). Runs are scripted previews until then."><i />backend offline · preview mode</span>}
-          {backend === "up" && (
-            conns.length ? (
-              <label className="rx-status"><i />
-                <select value={connId} onChange={(e) => setConnId(e.target.value)} aria-label="Connection">
-                  {conns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-            ) : <span className="rx-status warn"><i />no connection yet</span>
-          )}
+          {backend === "up" && <ConnectionPicker onManage={() => navigate("connections")} />}
           {page === "design" && (
             <>
               {costUsd !== undefined && <span className="rx-cost" title="Estimated monthly cost">{money(costUsd)}<small>/mo est.</small></span>}
@@ -159,14 +151,12 @@ export default function App() {
           {page === "deployments" && (
             <ComingSoon title="Deployments" text="Every plan, apply and destroy as a board (planned, applying, live, failed), with logs and the Terraform diff for each run." />
           )}
-          {page === "connections" && (
-            <ComingSoon title="Connections" text="Sign in to Azure in the app, pick tenants and subscriptions, and choose which one each diagram deploys to. AWS and GCP plug in the same way." />
-          )}
+          {page === "connections" && <ConnectionsPage />}
         </div>
       </div>
 
       {picker && <TemplatePicker onPick={pick} onClose={diagram ? () => setPicker(false) : undefined} />}
-      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
+      {settings && <SettingsDialog onClose={() => setSettings(false)} onOpenConnections={() => { setSettings(false); setPage("connections") }} />}
       {confirm && conn?.scope && (
         <ConfirmDestroy expected={conn.scope} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); run("destroy", conn.scope) }} />
       )}

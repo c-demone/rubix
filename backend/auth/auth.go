@@ -337,6 +337,74 @@ func (m *Manager) Login(ctx context.Context, id string) error {
 	return mt.Login(ctx, m.env(c))
 }
 
+// ErrSignInRequired means the connection needs an interactive sign-in (never
+// signed in, or the cached session has expired). The UI offers "Sign in".
+var ErrSignInRequired = errors.New("sign-in required")
+
+// Checker is optional. A method implements it when it can prove the live
+// identity cheaply (for example by refreshing a token) without opening a run.
+// Methods without it are checked by building a session and closing it again.
+type Checker interface {
+	Check(ctx context.Context, e Env) (Identity, error)
+}
+
+// CheckStatus is the outcome of Manager.Check, as shown on the Connections page.
+type CheckStatus string
+
+const (
+	// StatusSignedIn: the cloud confirmed who we are.
+	StatusSignedIn CheckStatus = "signed_in"
+	// StatusReady: everything the method needs is stored; the identity itself is
+	// confirmed by the cloud when a run starts.
+	StatusReady CheckStatus = "ready"
+	// StatusSignInRequired: run Login first (or again, after expiry).
+	StatusSignInRequired CheckStatus = "sign_in_required"
+	// StatusError: anything else, including a tenant or subscription mismatch.
+	StatusError CheckStatus = "error"
+)
+
+// CheckResult is returned by POST /connections/{id}/test. It never holds secrets.
+type CheckResult struct {
+	Status   CheckStatus `json:"status"`
+	Identity *Identity   `json:"identity,omitempty"`
+	Error    string      `json:"error,omitempty"`
+}
+
+// Check reports whether a connection can be used right now and who it acts as.
+// It is read-only: nothing is deployed and no Terraform runs.
+func (m *Manager) Check(ctx context.Context, id string) (CheckResult, error) {
+	c, mt, err := m.load(id)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	fail := func(err error) CheckResult {
+		if errors.Is(err, ErrSignInRequired) {
+			return CheckResult{Status: StatusSignInRequired, Error: err.Error()}
+		}
+		return CheckResult{Status: StatusError, Error: err.Error()}
+	}
+	var who Identity
+	status := StatusSignedIn
+	if ck, ok := mt.(Checker); ok {
+		if who, err = ck.Check(ctx, m.env(c)); err != nil {
+			return fail(err), nil
+		}
+	} else {
+		s, err := mt.Open(ctx, m.env(c))
+		if err != nil {
+			return fail(err), nil
+		}
+		who = s.Identity
+		s.Close()
+		status = StatusReady
+	}
+	// The live identity must be the one this connection was created for.
+	if err := c.Matches(ir.Target{Tenant: who.Tenant, Scope: who.Scope}); err != nil {
+		return CheckResult{Status: StatusError, Identity: &who, Error: err.Error()}, nil
+	}
+	return CheckResult{Status: status, Identity: &who}, nil
+}
+
 // Open builds a deploy session for a diagram target. It fails closed: if the
 // connection or the live identity does not match the target, nothing runs.
 func (m *Manager) Open(ctx context.Context, id string, target ir.Target) (*Session, error) {

@@ -7,11 +7,23 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Connections page: list of connections with a live status (signed in, ready, sign-in
+  needed, error), Add connection form generated from `GET /auth/methods` (browser sign-in
+  recommended, client secret marked discouraged), Sign in, Test and Delete. Secret fields are
+  posted once to rubixd and kept in the OS keychain; the app never stores them.
+- `POST /connections/{id}/test`: read-only check that reports who a connection acts as, or
+  why it cannot be used. Azure sign-in refreshes its token to catch an expired session and
+  never prints the token.
+- Top bar: connection picker shows the status of the selected connection and links to
+  the Connections page.
 - Settings › Deploy: SSH public key, prefilled on first launch from `~/.ssh/id_ed25519.pub`
   (then `id_ecdsa.pub`, `id_rsa.pub`). New endpoint `GET /ssh/default-key`; only `.pub` files are read.
 - Settings › Currency: CAD (default) or USD for every cost in the app.
 
 ### Changed
+- SSH public keys are set per connection on the Connections page. Settings › Deploy now
+  points there; an existing key is copied to connections that have none.
+- A missing Azure CLI is reported with an install link instead of an `exec` error.
 - Deploys pass the SSH key to Terraform as `TF_VAR_admin_ssh_public_key`, so the HPC and
   web-tier templates deploy for real. A missing key fails the compile step with a pointer to
   Settings; an invalid key is refused before the run starts.

@@ -187,3 +187,30 @@ func TestUnknownRun(t *testing.T) {
 		t.Fatal(r.StatusCode)
 	}
 }
+
+func TestTestConnection(t *testing.T) {
+	ts, _ := server(t)
+	_, cb := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "p", Provider: ir.ProviderAzure, Method: "sp-secret",
+		Tenant: "t", Scope: "s", Params: map[string]string{"client_id": "a", "client_secret": "never-echo-me"}}, token)
+	var c auth.Connection
+	_ = json.Unmarshal(cb, &c)
+
+	resp, b := do(t, "POST", ts.URL+"/connections/"+c.ID+"/test", nil, token)
+	if resp.StatusCode != 200 {
+		t.Fatalf("status %d: %s", resp.StatusCode, b)
+	}
+	var res auth.CheckResult
+	_ = json.Unmarshal(b, &res)
+	if res.Status != auth.StatusReady || res.Identity == nil || res.Identity.Scope != "s" {
+		t.Fatalf("got %s", b)
+	}
+	if strings.Contains(string(b), "never-echo-me") {
+		t.Fatal("secret in response")
+	}
+	if resp, _ := do(t, "POST", ts.URL+"/connections/0123abcd/test", nil, token); resp.StatusCode != 404 {
+		t.Fatalf("unknown connection: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, "POST", ts.URL+"/connections/"+c.ID+"/test", nil, ""); resp.StatusCode != 401 {
+		t.Fatalf("no token: %d", resp.StatusCode)
+	}
+}

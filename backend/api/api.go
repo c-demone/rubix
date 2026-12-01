@@ -55,6 +55,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /connections", s.createConnection)
 	mux.HandleFunc("DELETE /connections/{id}", s.deleteConnection)
 	mux.HandleFunc("POST /connections/{id}/login", s.login)
+	mux.HandleFunc("POST /connections/{id}/test", s.testConnection)
 
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.events)
@@ -202,6 +203,17 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// testConnection is read-only: it reports who the connection acts as, or why
+// it cannot be used. A failed check is a normal answer (200), not an error.
+func (s *server) testConnection(w http.ResponseWriter, r *http.Request) {
+	res, err := s.cfg.Auth.Check(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	writeJSON(w, 200, res)
 }
 
 type runRequest struct {

@@ -82,18 +82,65 @@ export interface TemplateInfo {
   approx_monthly_usd: number
   diagram: Diagram
 }
+
+export type Provider = "azure" | "aws" | "gcp"
+
+/** A saved connection. Holds no secrets: those live in the OS keychain. */
 export interface Connection {
   id: string
   name: string
-  provider: "azure" | "aws" | "gcp"
+  provider: Provider
   method: string
   tenant?: string
   scope?: string
+  /** Non-secret method parameters only. */
+  params?: Record<string, string>
+  created_at?: string
 }
+
+/** One input an auth method needs. Secret values go to the keychain, never to disk. */
+export interface MethodParam { key: string; label: string; secret?: boolean; required?: boolean; help?: string }
+
+export type Strength = "no-stored-secret" | "stored-key" | "stored-secret"
+
+/** From GET /auth/methods, safest first. */
+export interface MethodInfo {
+  provider: Provider
+  name: string
+  label: string
+  description: string
+  strength: Strength
+  recommended?: boolean
+  /** Needs Sign in before first use. */
+  interactive?: boolean
+  params: MethodParam[]
+}
+
+export interface NewConnection {
+  name: string
+  provider: Provider
+  method: string
+  tenant: string
+  scope: string
+  params: Record<string, string>
+}
+
+export interface Identity { principal: string; tenant?: string; scope?: string }
+export type CheckStatus = "signed_in" | "ready" | "sign_in_required" | "error"
+export interface CheckResult { status: CheckStatus; identity?: Identity; error?: string }
 
 export const getStatus = (b: Backend) => call<{ status: string; version: string }>(b, "GET", "/status")
 export const listTemplates = (b: Backend) => call<TemplateInfo[]>(b, "GET", "/templates")
 export const listConnections = (b: Backend) => call<Connection[]>(b, "GET", "/connections")
+export const listMethods = (b: Backend, provider?: Provider) =>
+  call<MethodInfo[]>(b, "GET", "/auth/methods" + (provider ? `?provider=${provider}` : ""))
+/** Secret params are passed straight through to the backend, which puts them in the keychain. */
+export const createConnection = (b: Backend, c: NewConnection) => call<Connection>(b, "POST", "/connections", c)
+export const deleteConnection = (b: Backend, id: string) => call<void>(b, "DELETE", `/connections/${id}`)
+/** Runs the method's interactive step (Azure opens the browser). Resolves when sign-in completes. */
+export const loginConnection = (b: Backend, id: string) => call<{ ok: boolean }>(b, "POST", `/connections/${id}/login`)
+/** Read-only: who this connection acts as, or why it cannot be used. */
+export const testConnection = (b: Backend, id: string) => call<CheckResult>(b, "POST", `/connections/${id}/test`)
 
 /** The first public key in ~/.ssh (ed25519, then ecdsa, then rsa). Rejects when there is none. */
 export const getDefaultSshKey = (b: Backend) => call<{ path: string; key: string }>(b, "GET", "/ssh/default-key")

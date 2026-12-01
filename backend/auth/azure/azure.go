@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/c-demone/rubix/backend/auth"
@@ -59,6 +60,18 @@ func (interactive) Info() auth.MethodInfo {
 		auth.Param{Key: "device_code", Label: "Use device code (for remote or headless machines)", Help: "set to true to enable"})
 }
 
+// errNoCLI explains a missing Azure CLI instead of surfacing exec's message.
+var errNoCLI = errors.New("the Azure CLI (az) is not installed or not on PATH; install it from https://aka.ms/installazurecli and try again")
+
+// az runs the Azure CLI with this connection's private config directory.
+func az(ctx context.Context, e auth.Env, args ...string) ([]byte, error) {
+	out, err := e.Run.Run(ctx, cfg(e), "az", args...)
+	if errors.Is(err, exec.ErrNotFound) {
+		return out, errNoCLI
+	}
+	return out, err
+}
+
 func cfg(e auth.Env) []string { return []string{"AZURE_CONFIG_DIR=" + filepath.Join(e.Dir, "azure")} }
 
 func (interactive) Login(ctx context.Context, e auth.Env) error {
@@ -69,20 +82,40 @@ func (interactive) Login(ctx context.Context, e auth.Env) error {
 	if e.Conn.Params["device_code"] == "true" {
 		args = append(args, "--use-device-code")
 	}
-	if _, err := e.Run.Run(ctx, cfg(e), "az", args...); err != nil {
+	if _, err := az(ctx, e, args...); err != nil {
 		return fmt.Errorf("azure sign-in failed: %w", err)
 	}
-	_, err := e.Run.Run(ctx, cfg(e), "az", "account", "set", "--subscription", e.Conn.Scope)
+	_, err := az(ctx, e, "account", "set", "--subscription", e.Conn.Scope)
 	return err
+}
+
+// Check proves the cached sign-in still works: account show names the user,
+// and get-access-token makes the CLI refresh its token, which fails once the
+// refresh token has expired. Only the expiry time is read; the token itself is
+// never printed.
+func (i interactive) Check(ctx context.Context, e auth.Env) (auth.Identity, error) {
+	s, err := i.Open(ctx, e)
+	if err != nil {
+		return auth.Identity{}, err
+	}
+	defer s.Close()
+	if _, err := az(ctx, e, "account", "get-access-token",
+		"--subscription", e.Conn.Scope, "--query", "expiresOn", "-o", "tsv"); err != nil {
+		return auth.Identity{}, fmt.Errorf("%w: the Azure session has expired: %v", auth.ErrSignInRequired, err)
+	}
+	return s.Identity, nil
 }
 
 func (interactive) Open(ctx context.Context, e auth.Env) (*auth.Session, error) {
 	if err := target(e); err != nil {
 		return nil, err
 	}
-	out, err := e.Run.Run(ctx, cfg(e), "az", "account", "show", "-o", "json")
+	out, err := az(ctx, e, "account", "show", "-o", "json")
+	if errors.Is(err, errNoCLI) {
+		return nil, err
+	}
 	if err != nil {
-		return nil, fmt.Errorf("not signed in to Azure for this connection; sign in first: %w", err)
+		return nil, fmt.Errorf("%w: not signed in to Azure for this connection; sign in first: %v", auth.ErrSignInRequired, err)
 	}
 	var acct struct {
 		ID       string `json:"id"`

@@ -11,6 +11,11 @@ user's shell (`ARM_*`, `AWS_*`, `GOOGLE_*`) are stripped before every run.
 identity matches the diagram's target. A mismatch stops the run before anything compiles.
 Destroy additionally requires typing the target scope.
 
+**Check without running.** `POST /connections/{id}/test` reports who a connection acts as
+(`signed_in`), that it is fully configured (`ready`), that it needs a sign-in
+(`sign_in_required`), or why it cannot be used (`error`). It is read-only. The user guide
+for the Connections page is [connections.md](connections.md).
+
 ## Methods (strongest first)
 
 | Cloud | Method | Stored secret |
