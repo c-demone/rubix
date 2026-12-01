@@ -10,11 +10,24 @@ import (
 // VALIDATION ERROR
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Issue is one validation problem, located precisely enough for the UI to put
+// it next to the right field: a resource (or edge) id plus a field path such
+// as "properties.cidr_block" or "properties.ingress[0].to_port".
+type Issue struct {
+	Resource string `json:"resource,omitempty"`
+	Edge     string `json:"edge,omitempty"`
+	Field    string `json:"field,omitempty"`
+	Message  string `json:"message"`
+}
+
 // ValidationError holds all errors found during IR validation.
 // We collect all errors rather than stopping at the first one so the
 // user sees everything wrong with their diagram in one pass.
 type ValidationError struct {
+	// Errors are the same problems as Issues, prefixed with where they are
+	// ("resources[3] (vm1): ..."), for logs and the deploy dock.
 	Errors []string
+	Issues []Issue
 }
 
 func (e *ValidationError) Error() string {
@@ -44,6 +57,18 @@ func Validate(d *Diagram) error {
 	return nil
 }
 
+// Check returns every problem in a diagram as located Issues. It never
+// fails: an empty slice means the diagram is valid. The inspector calls it
+// (through POST /validate) after every edit.
+func Check(d *Diagram) []Issue {
+	v := &validator{diagram: d}
+	v.run()
+	if v.errors.Issues == nil {
+		return []Issue{}
+	}
+	return v.errors.Issues
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // INTERNAL VALIDATOR
 // ─────────────────────────────────────────────────────────────────────────────
@@ -59,8 +84,33 @@ func (v *validator) run() {
 	v.checkEdges()
 }
 
+// addError records a diagram-level problem (metadata, missing ids).
 func (v *validator) addError(format string, args ...any) {
-	v.errors.Errors = append(v.errors.Errors, fmt.Sprintf(format, args...))
+	msg := fmt.Sprintf(format, args...)
+	v.errors.Errors = append(v.errors.Errors, msg)
+	v.errors.Issues = append(v.errors.Issues, Issue{Message: msg})
+}
+
+// metaError records a problem with the diagram's metadata.
+func (v *validator) metaError(field, format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	v.errors.Errors = append(v.errors.Errors, msg)
+	v.errors.Issues = append(v.errors.Issues, Issue{Field: "metadata." + field, Message: msg})
+}
+
+// resError records a problem with one field of one resource. prefix keeps the
+// long form ("resources[3] (vm1)") used in Errors.
+func (v *validator) resError(prefix, id, field, format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	v.errors.Errors = append(v.errors.Errors, prefix+": "+msg)
+	v.errors.Issues = append(v.errors.Issues, Issue{Resource: id, Field: field, Message: msg})
+}
+
+// edgeError records a problem with one edge.
+func (v *validator) edgeError(prefix, id, field, format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	v.errors.Errors = append(v.errors.Errors, prefix+": "+msg)
+	v.errors.Issues = append(v.errors.Issues, Issue{Edge: id, Field: field, Message: msg})
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,18 +120,18 @@ func (v *validator) addError(format string, args ...any) {
 func (v *validator) checkMetadata() {
 	m := v.diagram.Metadata
 	if m.ID == "" {
-		v.addError("metadata.id is required")
+		v.metaError("id", "metadata.id is required")
 	}
 	if m.Name == "" {
-		v.addError("metadata.name is required")
+		v.metaError("name", "metadata.name is required")
 	}
 	if m.Provider == "" {
-		v.addError("metadata.provider is required")
+		v.metaError("provider", "metadata.provider is required")
 	} else if !isValidProvider(m.Provider) {
-		v.addError("metadata.provider %q is not supported (use: azure, aws, gcp)", m.Provider)
+		v.metaError("provider", "metadata.provider %q is not supported (use: azure, aws, gcp)", m.Provider)
 	}
 	if m.Region == "" {
-		v.addError("metadata.region is required")
+		v.metaError("region", "metadata.region is required")
 	}
 }
 
@@ -99,25 +149,25 @@ func (v *validator) checkResources() {
 		if r.ID == "" {
 			v.addError("resources[%d].id is required", i)
 		} else if _, exists := ids[r.ID]; exists {
-			v.addError("%s: duplicate id - every resource must have a unique id", prefix)
+			v.resError(prefix, r.ID, "id", "duplicate id - every resource must have a unique id")
 		} else {
 			ids[r.ID] = r.Type
 		}
 
 		if r.Type == "" {
-			v.addError("%s: type is required", prefix)
+			v.resError(prefix, r.ID, "type", "type is required")
 		} else if !isValidResourceType(r.Type) {
-			v.addError("%s: type %q is not supported", prefix, r.Type)
+			v.resError(prefix, r.ID, "type", "type %q is not supported", r.Type)
 		}
 
 		if r.Name == "" {
-			v.addError("%s: name is required", prefix)
+			v.resError(prefix, r.ID, "name", "name is required")
 		}
 
 		if r.Provider == "" {
-			v.addError("%s: provider is required", prefix)
+			v.resError(prefix, r.ID, "provider", "provider is required")
 		} else if !isValidProvider(r.Provider) {
-			v.addError("%s: provider %q is not supported", prefix, r.Provider)
+			v.resError(prefix, r.ID, "provider", "provider %q is not supported", r.Provider)
 		}
 
 		v.checkResourceProperties(prefix, r)
@@ -131,11 +181,11 @@ func (v *validator) checkResources() {
 		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
 		containerType, exists := ids[r.ContainerID]
 		if !exists {
-			v.addError("%s: container_id %q references a non-existent resource", prefix, r.ContainerID)
+			v.resError(prefix, r.ID, "container_id", "container_id %q references a non-existent resource", r.ContainerID)
 		} else if !IsContainer(containerType) {
-			v.addError(
-				"%s: container_id %q references %s which is not a container type",
-				prefix, r.ContainerID, containerType,
+			v.resError(prefix, r.ID, "container_id",
+				"container_id %q references %s which is not a container type",
+				r.ContainerID, containerType,
 			)
 		}
 	}
@@ -143,134 +193,106 @@ func (v *validator) checkResources() {
 
 func (v *validator) checkResourceProperties(prefix string, r Resource) {
 	p := r.Properties
+	// fail records a problem with one property of r.
+	fail := func(field, format string, args ...any) {
+		v.resError(prefix, r.ID, "properties."+field, format, args...)
+	}
 
 	switch r.Type {
 
 	case TypeVirtualMachine:
 		if p.Size == "" {
-			v.addError("%s: compute.virtual_machine requires properties.size", prefix)
+			fail("size", "compute.virtual_machine requires properties.size")
 		} else if !isValidVMSize(p.Size) {
-			v.addError(
-				"%s: properties.size %q is invalid (use: tiny/small/medium/large/xlarge)",
-				prefix, p.Size,
-			)
+			fail("size", "properties.size %q is invalid (use: tiny/small/medium/large/xlarge)", p.Size)
 		}
 		if p.OS == "" {
-			v.addError("%s: compute.virtual_machine requires properties.os", prefix)
+			fail("os", "compute.virtual_machine requires properties.os")
 		}
 		if p.SSHKey == "" && p.AdminPassword == "" {
-			v.addError(
-				"%s: compute.virtual_machine requires either properties.ssh_key or properties.admin_password",
-				prefix,
-			)
+			fail("ssh_key", "compute.virtual_machine requires either properties.ssh_key or properties.admin_password")
 		}
 		if p.AvailabilityZone != "" && p.AvailabilitySet != "" {
-			v.addError(
-				"%s: properties.availability_zone and properties.availability_set are mutually exclusive",
-				prefix,
-			)
+			fail("availability_zone", "properties.availability_zone and properties.availability_set are mutually exclusive")
 		}
 		if p.UltraSSDEnabled && p.DiskType != DiskTypeUltra {
-			v.addError(
-				"%s: properties.ultra_ssd_enabled requires properties.disk_type to be %q",
-				prefix, DiskTypeUltra,
-			)
+			fail("ultra_ssd_enabled", "properties.ultra_ssd_enabled requires properties.disk_type to be %q", DiskTypeUltra)
 		}
 
 	case TypeVPC:
 		if p.CIDRBlock == "" {
-			v.addError("%s: network.vpc requires properties.cidr_block", prefix)
+			fail("cidr_block", "network.vpc requires properties.cidr_block")
 		} else if err := validateCIDR(p.CIDRBlock); err != nil {
-			v.addError("%s: properties.cidr_block is invalid: %s", prefix, err)
+			fail("cidr_block", "properties.cidr_block is invalid: %s", err)
 		}
 		for i, cidr := range p.AdditionalCIDRs {
 			if err := validateCIDR(cidr); err != nil {
-				v.addError("%s: properties.additional_cidrs[%d] is invalid: %s", prefix, i, err)
+				fail(fmt.Sprintf("additional_cidrs[%d]", i), "properties.additional_cidrs[%d] is invalid: %s", i, err)
 			}
 		}
 
 	case TypeSubnet:
 		if p.CIDRBlock == "" {
-			v.addError("%s: network.subnet requires properties.cidr_block", prefix)
+			fail("cidr_block", "network.subnet requires properties.cidr_block")
 		} else if err := validateCIDR(p.CIDRBlock); err != nil {
-			v.addError("%s: properties.cidr_block is invalid: %s", prefix, err)
+			fail("cidr_block", "properties.cidr_block is invalid: %s", err)
 		}
 
 	case TypeSecurityGroup:
 		if p.SecurityGroupDescription == "" {
-			v.addError("%s: network.security_group requires properties.description", prefix)
+			fail("description", "network.security_group requires properties.description")
 		}
 		for i, rule := range p.IngressRules {
-			v.checkSecurityRule(fmt.Sprintf("%s ingress[%d]", prefix, i), rule)
+			v.checkSecurityRule(prefix, r.ID, fmt.Sprintf("ingress[%d]", i), rule)
 		}
 		for i, rule := range p.EgressRules {
-			v.checkSecurityRule(fmt.Sprintf("%s egress[%d]", prefix, i), rule)
+			v.checkSecurityRule(prefix, r.ID, fmt.Sprintf("egress[%d]", i), rule)
 		}
 
 	case TypeLoadBalancer:
 		if p.LBType == "" {
-			v.addError("%s: network.load_balancer requires properties.lb_type", prefix)
+			fail("lb_type", "network.load_balancer requires properties.lb_type")
 		} else if !isValidLBType(p.LBType) {
-			v.addError(
-				"%s: properties.lb_type %q is invalid (use: application/network)",
-				prefix, p.LBType,
-			)
+			fail("lb_type", "properties.lb_type %q is invalid (use: application/network)", p.LBType)
 		}
 
 	case TypeBlockStorage:
 		if p.SizeGB <= 0 {
-			v.addError("%s: storage.block requires properties.size_gb > 0", prefix)
+			fail("size_gb", "storage.block requires properties.size_gb > 0")
 		}
 		if p.DiskType == "" && p.DiskSKU == "" {
-			v.addError(
-				"%s: storage.block requires either properties.disk_type or properties.disk_sku",
-				prefix,
-			)
+			fail("disk_type", "storage.block requires either properties.disk_type or properties.disk_sku")
 		}
 		if p.DiskType != "" && !isValidDiskType(p.DiskType) {
-			v.addError(
-				"%s: properties.disk_type %q is invalid (use: ssd/hdd/premium/ultra/archive)",
-				prefix, p.DiskType,
-			)
+			fail("disk_type", "properties.disk_type %q is invalid (use: ssd/hdd/premium/ultra/archive)", p.DiskType)
 		}
 		if (p.IOPS > 0 || p.ThroughputMBps > 0) && p.DiskType != DiskTypeUltra {
-			v.addError(
-				"%s: properties.iops and properties.throughput_mbps are only valid for disk_type %q",
-				prefix, DiskTypeUltra,
-			)
+			field := "iops"
+			if p.IOPS == 0 {
+				field = "throughput_mbps"
+			}
+			fail(field, "properties.iops and properties.throughput_mbps are only valid for disk_type %q", DiskTypeUltra)
 		}
 
 	case TypeObjectStorage:
 		if p.StorageClass != "" && !isValidStorageClass(p.StorageClass) {
-			v.addError(
-				"%s: properties.storage_class %q is invalid (use: standard/infrequent/cold/archive)",
-				prefix, p.StorageClass,
-			)
+			fail("storage_class", "properties.storage_class %q is invalid (use: standard/infrequent/cold/archive)", p.StorageClass)
 		}
 		if p.AccountReplication != "" && !isValidStorageReplication(p.AccountReplication) {
-			v.addError(
-				"%s: properties.account_replication %q is invalid",
-				prefix, p.AccountReplication,
-			)
+			fail("account_replication", "properties.account_replication %q is invalid", p.AccountReplication)
 		}
 
 	case TypeFileShare:
 		if p.FileShareSizeGB <= 0 {
-			v.addError("%s: storage.fileshare requires properties.file_share_size_gb > 0", prefix)
+			fail("file_share_size_gb", "storage.fileshare requires properties.file_share_size_gb > 0")
 		}
 		if p.FileShareProtocol == "" {
-			v.addError("%s: storage.fileshare requires properties.file_share_protocol", prefix)
+			fail("file_share_protocol", "storage.fileshare requires properties.file_share_protocol")
 		} else if !isValidFileShareProtocol(p.FileShareProtocol) {
-			v.addError(
-				"%s: properties.file_share_protocol %q is invalid (use: SMB/NFS)",
-				prefix, p.FileShareProtocol,
-			)
+			fail("file_share_protocol", "properties.file_share_protocol %q is invalid (use: SMB/NFS)", p.FileShareProtocol)
 		}
 		if p.FileShareProtocol == FileShareProtocolNFS && p.FileShareSKU != FileShareSKUPremium {
-			v.addError(
-				"%s: NFS protocol requires properties.file_share_sku to be %q (Azure requirement)",
-				prefix, FileShareSKUPremium,
-			)
+			fail("file_share_sku", "NFS protocol requires properties.file_share_sku to be %q (Azure requirement)", FileShareSKUPremium)
 		}
 
 	case TypeResourceGroup:
@@ -278,23 +300,29 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 	}
 }
 
-func (v *validator) checkSecurityRule(prefix string, rule SecurityRule) {
+// checkSecurityRule validates one NSG rule. list is "ingress[i]" or "egress[i]".
+func (v *validator) checkSecurityRule(prefix, id, list string, rule SecurityRule) {
+	fail := func(field, format string, args ...any) {
+		msg := fmt.Sprintf(format, args...)
+		v.errors.Errors = append(v.errors.Errors, prefix+" "+list+": "+msg)
+		v.errors.Issues = append(v.errors.Issues, Issue{Resource: id, Field: "properties." + list + "." + field, Message: msg})
+	}
 	if rule.Protocol == "" {
-		v.addError("%s: protocol is required", prefix)
+		fail("protocol", "protocol is required")
 	}
 	if rule.CIDR != "" {
 		if err := validateCIDRorIP(rule.CIDR); err != nil {
-			v.addError("%s: cidr %q is invalid: %s", prefix, rule.CIDR, err)
+			fail("cidr", "cidr %q is invalid: %s", rule.CIDR, err)
 		}
 	}
 	if rule.FromPort < 0 || rule.FromPort > 65535 {
-		v.addError("%s: from_port must be between 0 and 65535", prefix)
+		fail("from_port", "from_port must be between 0 and 65535")
 	}
 	if rule.ToPort < 0 || rule.ToPort > 65535 {
-		v.addError("%s: to_port must be between 0 and 65535", prefix)
+		fail("to_port", "to_port must be between 0 and 65535")
 	}
 	if rule.ToPort < rule.FromPort {
-		v.addError("%s: to_port must be >= from_port", prefix)
+		fail("to_port", "to_port must be >= from_port")
 	}
 }
 
@@ -316,109 +344,56 @@ func (v *validator) checkEdges() {
 		if e.ID == "" {
 			v.addError("edges[%d].id is required", i)
 		} else if edgeIDs[e.ID] {
-			v.addError("%s: duplicate id - every edge must have a unique id", prefix)
+			v.edgeError(prefix, e.ID, "id", "duplicate id - every edge must have a unique id")
 		} else {
 			edgeIDs[e.ID] = true
 		}
 
 		if e.Source == "" {
-			v.addError("%s: source is required", prefix)
+			v.edgeError(prefix, e.ID, "source", "source is required")
 		} else if _, ok := resourceIDs[e.Source]; !ok {
-			v.addError("%s: source %q references a non-existent resource", prefix, e.Source)
+			v.edgeError(prefix, e.ID, "source", "source %q references a non-existent resource", e.Source)
 		}
 
 		if e.Target == "" {
-			v.addError("%s: target is required", prefix)
+			v.edgeError(prefix, e.ID, "target", "target is required")
 		} else if _, ok := resourceIDs[e.Target]; !ok {
-			v.addError("%s: target %q references a non-existent resource", prefix, e.Target)
+			v.edgeError(prefix, e.ID, "target", "target %q references a non-existent resource", e.Target)
 		}
 
 		if e.Relationship == "" {
-			v.addError("%s: relationship is required", prefix)
+			v.edgeError(prefix, e.ID, "relationship", "relationship is required")
 		} else if !isValidRelationship(e.Relationship) {
-			v.addError("%s: relationship %q is not valid", prefix, e.Relationship)
+			v.edgeError(prefix, e.ID, "relationship", "relationship %q is not valid", e.Relationship)
 		}
 
 		if e.Source != "" && e.Target != "" {
-			v.checkRelationshipSemantics(
-				prefix,
-				e.Relationship,
-				resourceIDs[e.Source],
-				resourceIDs[e.Target],
-			)
+			v.checkRelationshipSemantics(prefix, e.ID, e.Relationship, resourceIDs[e.Source], resourceIDs[e.Target])
 		}
 	}
 }
 
-func (v *validator) checkRelationshipSemantics(
-	prefix string,
-	rel Relationship,
-	source, target ResourceType,
-) {
-	switch rel {
-
-	case RelBelongsTo:
-		validTargets := []ResourceType{TypeVPC, TypeResourceGroup}
-		if !containsType(validTargets, target) {
-			v.addError(
-				"%s: belongs_to target must be network.vpc or management.resource_group (got %s)",
-				prefix, target,
-			)
-		}
-
-	case RelDeployedIn:
-		if target != TypeSubnet {
-			v.addError(
-				"%s: deployed_in target must be network.subnet (got %s)",
-				prefix, target,
-			)
-		}
-
-	case RelProtectedBy:
-		if target != TypeSecurityGroup {
-			v.addError(
-				"%s: protected_by target must be network.security_group (got %s)",
-				prefix, target,
-			)
-		}
-
-	case RelMounts:
-		if source != TypeVirtualMachine {
-			v.addError(
-				"%s: mounts source must be compute.virtual_machine (got %s)",
-				prefix, source,
-			)
-		}
-		if target != TypeBlockStorage {
-			v.addError(
-				"%s: mounts target must be storage.block (got %s)",
-				prefix, target,
-			)
-		}
-
-	case RelReadsFrom:
-		validTargets := []ResourceType{TypeObjectStorage, TypeFileShare}
-		if !containsType(validTargets, target) {
-			v.addError(
-				"%s: reads_from target must be storage.object or storage.fileshare (got %s)",
-				prefix, target,
-			)
-		}
-
-	case RelRoutesTo:
-		if source != TypeLoadBalancer {
-			v.addError(
-				"%s: routes_to source must be network.load_balancer (got %s)",
-				prefix, source,
-			)
-		}
-		if target != TypeVirtualMachine {
-			v.addError(
-				"%s: routes_to target must be compute.virtual_machine (got %s)",
-				prefix, target,
-			)
-		}
+// checkRelationshipSemantics applies the Relationships table: which resource
+// types each relationship may start and end at.
+func (v *validator) checkRelationshipSemantics(prefix, id string, rel Relationship, source, target ResourceType) {
+	rule, ok := RelationshipRuleFor(rel)
+	if !ok {
+		return
 	}
+	if len(rule.Sources) > 0 && !containsType(rule.Sources, source) {
+		v.edgeError(prefix, id, "source", "%s source must be %s (got %s)", rel, joinTypes(rule.Sources), source)
+	}
+	if len(rule.Targets) > 0 && !containsType(rule.Targets, target) {
+		v.edgeError(prefix, id, "target", "%s target must be %s (got %s)", rel, joinTypes(rule.Targets), target)
+	}
+}
+
+func joinTypes(ts []ResourceType) string {
+	s := make([]string, len(ts))
+	for i, t := range ts {
+		s[i] = string(t)
+	}
+	return strings.Join(s, " or ")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -144,11 +144,11 @@ func (c *compiler) genSecurityGroup(r ir.Resource) string {
     access                     = %q
     protocol                   = %q
     source_port_range          = "*"
-    destination_port_range     = "%d"
+    destination_port_range     = %q
     source_address_prefix      = %q
     destination_address_prefix = "*"
   }
-`, ruleName, priority, action, titleCase(rule.Protocol), rule.ToPort, rule.CIDR)
+`, ruleName, priority, action, titleCase(rule.Protocol), portRange(rule.FromPort, rule.ToPort), rule.CIDR)
 		priority += 10
 	}
 
@@ -173,11 +173,11 @@ func (c *compiler) genSecurityGroup(r ir.Resource) string {
     access                     = %q
     protocol                   = %q
     source_port_range          = "*"
-    destination_port_range     = "%d"
+    destination_port_range     = %q
     source_address_prefix      = "*"
     destination_address_prefix = %q
   }
-`, ruleName, priority, action, titleCase(rule.Protocol), rule.ToPort, rule.CIDR)
+`, ruleName, priority, action, titleCase(rule.Protocol), portRange(rule.FromPort, rule.ToPort), rule.CIDR)
 		priority += 10
 	}
 
@@ -335,4 +335,17 @@ func quoteAll(in []string) []string {
 		out[i] = fmt.Sprintf("%q", s)
 	}
 	return out
+}
+
+// portRange renders an NSG destination port range. from 0 (or equal to to)
+// means the single port to; both 0 means any port.
+func portRange(from, to int) string {
+	switch {
+	case from == 0 && to == 0:
+		return "*"
+	case from == 0 || from == to:
+		return fmt.Sprint(to)
+	default:
+		return fmt.Sprintf("%d-%d", from, to)
+	}
 }
