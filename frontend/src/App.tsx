@@ -8,6 +8,7 @@ import { DockBar } from "./components/deploy/DockBar"
 import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
 import { SettingsDialog } from "./components/settings/SettingsDialog"
 import { TemplatePicker } from "./components/templates/TemplatePicker"
+import { Inspector } from "./components/inspector/Inspector"
 import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
@@ -23,6 +24,7 @@ import { playMockRun } from "./dev/mockRun"
 import { useDeploy } from "./state/deploy"
 import { useDiagram, useUndoLabels } from "./state/diagram"
 import { useConnections, useSelectedConnection } from "./state/connections"
+import { useSchema } from "./state/schema"
 import { useSettings } from "./state/settings"
 
 /** Shortcut prefix for tooltips: ⌘ on macOS, Ctrl+ elsewhere. */
@@ -41,7 +43,7 @@ function FitOnResize({ layoutKey }: { layoutKey: string }) {
 export default function App() {
   const stopMock = useRef<() => void>(() => {})
   const { open, active, minimized, height } = useDeploy()
-  const { nodes, edges, diagram, load, onNodesChange, undo, redo } = useDiagram()
+  const { nodes, edges, diagram, load, onNodesChange, undo, redo, select } = useDiagram()
   const undoLabels = useUndoLabels()
   const { assistantOpen, toggleAssistant, theme } = useSettings()
   const money = useMoney()
@@ -60,6 +62,7 @@ export default function App() {
     getBackend()
       .then(async (b) => {
         await getStatus(b)
+        void useSchema.getState().load()
         // Loads connections and gives each one an SSH key (from ~/.ssh) if it has none.
         await useConnections.getState().refresh()
         setBackend("up")
@@ -71,6 +74,8 @@ export default function App() {
   }, [])
 
   const conn = useSelectedConnection()
+  // Re-check the diagram after every change; the inspector shows the results.
+  useEffect(() => { if (diagram && backend === "up") useSchema.getState().validate(diagram) }, [diagram, backend])
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])
 
   function pick(t: TemplateInfo) {
@@ -147,7 +152,8 @@ export default function App() {
                 <main className="rx-canvas glass">
                   <ReactFlowProvider>
                     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} key={diagram?.metadata.id}
-                      fitView fitViewOptions={{ padding: 0.16 }} nodesConnectable={false} proOptions={{ hideAttribution: true }}>
+                      fitView fitViewOptions={{ padding: 0.16 }} nodesConnectable={false} proOptions={{ hideAttribution: true }}
+                      onNodeDoubleClick={(_, n) => select(n.id)} deleteKeyCode={null}>
                       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
                       <Controls showInteractive={false} />
                       <FitOnResize layoutKey={layoutKey} />
@@ -163,6 +169,7 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              <Inspector />
               {assistantOpen && <AssistantPanel onOpenSettings={() => setSettings(true)} />}
             </div>
           )}

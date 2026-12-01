@@ -1,0 +1,112 @@
+import { useEffect, useRef } from "react"
+import type { FieldSpec } from "../../lib/api"
+import { getAt, setAt } from "../../lib/paths"
+import { useDiagram, useSelectedResource } from "../../state/diagram"
+import { issuesFor, useSchema } from "../../state/schema"
+import { KIND_BY_TYPE } from "../canvas/iconKinds"
+import { ResourceIcon } from "../canvas/ResourceIcon"
+import { FieldControl } from "./FieldControl"
+import "./inspector.css"
+
+/** Messages for one field: "" holds its own, "[0].to_port" etc. hold sub-fields. */
+function fieldErrors(all: Map<string, string[]>, path: string): Map<string, string[]> {
+  const m = new Map<string, string[]>()
+  for (const [k, v] of all) {
+    if (k === path) m.set("", v)
+    else if (k.startsWith(path + "[") || k.startsWith(path + ".")) m.set(k.slice(path.length), v)
+  }
+  return m
+}
+
+/**
+ * Inspector: the form for the selected box, built from GET /schema. Every
+ * change is one undoable edit (typing in a field merges into one step), and
+ * POST /validate runs after each change so problems show next to the field.
+ */
+export function Inspector() {
+  const r = useSelectedResource()
+  const diagram = useDiagram((s) => s.diagram)
+  const { editResource, removeEdge, select } = useDiagram()
+  const { byType, schema, issues, validated } = useSchema()
+  const root = useRef<HTMLElement>(null)
+
+  // Escape closes the inspector, unless a field inside it is being edited.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      const t = e.target as HTMLElement
+      if (root.current?.contains(t) && t.matches("input,textarea,select")) return t.blur()
+      select(null)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [select])
+
+  if (!r || !diagram) return null
+  const info = byType[r.type]
+  const errs = issuesFor(issues, r.id)
+  const fieldPaths = new Set(info?.fields.map((f) => f.path) ?? [])
+  // Problems that belong to no field in the form (e.g. container_id).
+  const loose = [...errs.entries()].filter(([k]) => !fieldPaths.has(k) && ![...fieldPaths].some((p) => k.startsWith(p + "["))).flatMap(([, m]) => m)
+  const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
+  const parent = r.container_id ? diagram.resources.find((x) => x.id === r.container_id) : undefined
+  const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in")
+  const relLabel = (rel: string) => schema?.relationships.find((x) => x.relationship === rel)?.label ?? rel.replace("_", " ")
+
+  const change = (f: FieldSpec) => (value: unknown, group?: boolean) =>
+    editResource(r.id, `Change ${f.label.toLowerCase()} of ${r.name || r.id}`, (x) => setAt(x, f.path, value), group ? `${r.id}:${f.path}` : undefined)
+
+  const field = (f: FieldSpec) => (
+    <FieldControl key={f.path} spec={f} value={getAt(r, f.path)} onChange={change(f)} errors={fieldErrors(errs, f.path)}
+      sshFromConnection={schema?.ssh_key_from_connection ?? ""} />
+  )
+  const basic = info?.fields.filter((f) => !f.advanced) ?? []
+  const advanced = info?.fields.filter((f) => f.advanced) ?? []
+  const count = [...errs.values()].reduce((n, m) => n + m.length, 0)
+
+  return (
+    <aside ref={root} className="rx-insp" aria-label={`Inspector: ${r.name}`} data-rx-undo key={r.id}>
+      <header>
+        <ResourceIcon kind={KIND_BY_TYPE[r.type] ?? "rg"} size={30} />
+        <div>
+          <b>{r.name || <span className="dim">unnamed</span>}</b>
+          <small>{info?.label ?? r.type}</small>
+        </div>
+        <span className="sp" />
+        {validated && (count ? <span className="rx-pill err" title="Problems in this resource"><i />{count}</span>
+          : <span className="rx-pill ok" title="No problems found"><i />OK</span>)}
+        <button className="rx-x" onClick={() => select(null)} aria-label="Close inspector">✕</button>
+      </header>
+
+      <div className="rx-insp__body">
+        {!info && (
+          <p className="rx-warn">Editing needs rubixd running. Start it with <code>make demo</code>; until then the inspector is read-only.</p>
+        )}
+        {loose.map((m) => <p key={m} className="rx-err">{m}</p>)}
+
+        {basic.map(field)}
+        {advanced.length > 0 && (
+          <details className="rx-insp__adv">
+            <summary>Advanced <small>{advanced.length}</small></summary>
+            {advanced.map(field)}
+          </details>
+        )}
+
+        <h3>Placement</h3>
+        <p className="dim">{parent ? <>Inside <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
+
+        <h3>Connections</h3>
+        {links.length === 0 && <p className="dim">None. Drag from this box to another to connect them.</p>}
+        <ul className="rx-insp__links">
+          {links.map((e) => (
+            <li key={e.id}>
+              {e.source === r.id ? <>{relLabel(e.relationship)} <b>{name(e.target)}</b></> : <><b>{name(e.source)}</b> {relLabel(e.relationship)} this</>}
+              <button className="rx-x" aria-label={`Remove connection to ${name(e.source === r.id ? e.target : e.source)}`} onClick={() => removeEdge(e.id)}>✕</button>
+            </li>
+          ))}
+        </ul>
+        {!validated && info && <p className="dim">Checking needs rubixd; problems will show here once it answers.</p>}
+      </div>
+    </aside>
+  )
+}

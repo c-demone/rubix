@@ -7,6 +7,13 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Inspector: select (or double-click) a box to edit it in a form built from the editor
+  schema. Advanced fields are folded away; NSG rules get their own editor with port
+  ranges and a warning for rules open to the internet; connections can be removed.
+  Every change is one undo step (typing merges), and problems show next to the field
+  as you type.
+- `GET /schema` (resource types, editable fields, allowed relationships) and
+  `POST /validate` (problems located on a resource or edge field).
 - Undo and redo on the Design canvas: toolbar buttons and ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y).
   A whole drag is one step, and every later edit (inspector, delete, connect) goes
   through the same stack.
@@ -42,6 +49,7 @@ All notable changes to Rubix are recorded here. The format follows
   build-time file globbing.
 
 ### Fixed
+- NSG rules now honour `from_port`: a rule for ports 8000–8100 compiled to port 8100 only.
 - The top-bar connection picker shows the selected connection's real status at startup
   instead of "not checked" until the Connections page is opened.
 

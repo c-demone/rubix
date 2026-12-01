@@ -3,7 +3,7 @@ import { create } from "zustand"
 import type { ResourceData } from "../components/canvas/nodes"
 import * as hist from "../lib/history"
 import { applyLayout, toFlow } from "../lib/irConvert"
-import type { Diagram } from "../types/ir"
+import type { Diagram, Resource } from "../types/ir"
 
 interface DiagramState {
   /** The diagram as loaded or last edited. Layout lives in `nodes` until snapshot(). */
@@ -26,12 +26,25 @@ interface DiagramState {
    * step. Pass `group` (e.g. "name:vm1") to merge rapid edits like typing.
    */
   edit: (label: string, fn: (d: Diagram) => Diagram, group?: string) => void
+  /** edit() for one resource. */
+  editResource: (id: string, label: string, fn: (r: Resource) => Resource, group?: string) => void
+  /** Removes a drawn connection (edge) by id. */
+  removeEdge: (id: string) => void
+  /** Selects one box (or none). */
+  select: (id: string | null) => void
   undo: () => void
   redo: () => void
 }
 
-/** Replaces the canvas with a diagram, keeping its saved layout. */
-const show = (d: Diagram) => ({ diagram: d, ...toFlow(d) })
+/**
+ * Replaces the canvas with a diagram, keeping its saved layout. Nodes that
+ * were selected stay selected, so the inspector stays open across edits.
+ */
+function show(d: Diagram, prev: Node<ResourceData>[] = []) {
+  const { nodes, edges } = toFlow(d)
+  const sel = new Set(prev.filter((n) => n.selected).map((n) => n.id))
+  return { diagram: d, edges, nodes: sel.size ? nodes.map((n) => (sel.has(n.id) ? { ...n, selected: true } : n)) : nodes }
+}
 
 export const useDiagram = create<DiagramState>((set, get) => ({
   diagram: null,
@@ -82,19 +95,40 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     const before = get().snapshot()
     if (!before) return
     const after = fn(structuredClone(before))
-    set((s) => ({ ...show(after), dirty: true, history: hist.record(s.history, label, before, after, group) }))
+    set((s) => ({ ...show(after, s.nodes), dirty: true, history: hist.record(s.history, label, before, after, group) }))
   },
+
+  editResource: (id, label, fn, group) =>
+    get().edit(label, (d) => ({ ...d, resources: d.resources.map((r) => (r.id === id ? fn(r) : r)) }), group),
+
+  removeEdge: (id) => {
+    const d = get().diagram
+    const e = d?.edges.find((x) => x.id === id)
+    if (!d || !e) return
+    const name = (rid: string) => d.resources.find((r) => r.id === rid)?.name ?? rid
+    get().edit(`Remove ${name(e.source)} ${e.relationship.replace("_", " ")} ${name(e.target)}`,
+      (x) => ({ ...x, edges: x.edges.filter((y) => y.id !== id) }))
+  },
+
+  select: (id) => set((s) => ({ nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })) })),
 
   undo: () => {
     const r = hist.undo(get().history)
-    if (r) set({ ...show(r.state), history: r.history, dirty: true, dragStart: null })
+    if (r) set((s) => ({ ...show(r.state, s.nodes), history: r.history, dirty: true, dragStart: null }))
   },
 
   redo: () => {
     const r = hist.redo(get().history)
-    if (r) set({ ...show(r.state), history: r.history, dirty: true, dragStart: null })
+    if (r) set((s) => ({ ...show(r.state, s.nodes), history: r.history, dirty: true, dragStart: null }))
   },
 }))
+
+/** The one selected resource, if exactly one box is selected. */
+export const useSelectedResource = () =>
+  useDiagram((s) => {
+    const sel = s.nodes.filter((n) => n.selected)
+    return sel.length === 1 ? s.diagram?.resources.find((r) => r.id === sel[0].id) : undefined
+  })
 
 /** Labels for the Undo/Redo buttons and menu items; undefined when unavailable. */
 export const useUndoLabels = () => ({

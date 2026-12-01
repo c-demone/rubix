@@ -1,10 +1,14 @@
 import { useEffect } from "react"
 import { useDiagram } from "../state/diagram"
 
-/** True when the key press belongs to a text field, which keeps its own undo. */
+/**
+ * True when the key press belongs to a text field that keeps its own undo.
+ * Fields inside [data-rx-undo] (the inspector) edit the diagram directly, so
+ * there ⌘Z undoes the diagram edit instead.
+ */
 function typing(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null
-  if (!el) return false
+  if (!el || el.closest("[data-rx-undo]")) return false
   return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)
 }
 

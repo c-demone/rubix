@@ -118,7 +118,7 @@ func opts(pairs ...string) []Option {
 // Fields every resource has.
 var commonFields = []Field{
 	{Path: "name", Label: "Name", Kind: KindText, Required: true,
-		Help: "Becomes the Azure resource name. Storage account names: 3–24 lowercase letters and digits."},
+		Help: "Becomes the Azure resource name."},
 	{Path: "region", Label: "Region", Kind: KindText, Placeholder: "same as the diagram", Advanced: true,
 		Help: "Azure region, e.g. canadacentral. Blank uses the diagram's region."},
 }

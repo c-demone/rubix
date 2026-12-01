@@ -29,3 +29,11 @@
 .rx-key{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;resize:vertical;min-height:64px;word-break:break-all}
 .rx-key__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rx-key__row .rx-btn{height:28px;padding:0 10px;font-size:12px}
 .rx-ok{color:var(--ok-text);font-size:12px}
+
+/* Status pill: same shape as the top-bar status, tone by state. */
+.rx-pill{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:999px;font-size:11px;white-space:nowrap;
+  color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent)}
+.rx-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.rx-pill.ok{--c:var(--ok-text)}.rx-pill.warn{--c:var(--warn-text)}.rx-pill.err{--c:var(--danger)}.rx-pill.dim{--c:var(--text-dim)}
+.rx-pill.ok i{animation:rx-ping 1.8s ease-out infinite}
+
