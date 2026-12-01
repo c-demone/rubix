@@ -18,11 +18,15 @@ import { getBackend, getStatus, type TemplateInfo } from "./lib/api"
 import { useMoney } from "./lib/money"
 import type { Action } from "./lib/events"
 import { cancelCurrent, runAction } from "./lib/runner"
+import { useUndoKeys } from "./lib/useUndoKeys"
 import { playMockRun } from "./dev/mockRun"
 import { useDeploy } from "./state/deploy"
-import { useDiagram } from "./state/diagram"
+import { useDiagram, useUndoLabels } from "./state/diagram"
 import { useConnections, useSelectedConnection } from "./state/connections"
 import { useSettings } from "./state/settings"
+
+/** Shortcut prefix for tooltips: ⌘ on macOS, Ctrl+ elsewhere. */
+const MOD = /darwin|mac/i.test(window.rubix?.platform ?? navigator.platform) ? "⌘" : "Ctrl+"
 
 /** Re-fits the diagram whenever the layout around the canvas changes. */
 function FitOnResize({ layoutKey }: { layoutKey: string }) {
@@ -37,7 +41,8 @@ function FitOnResize({ layoutKey }: { layoutKey: string }) {
 export default function App() {
   const stopMock = useRef<() => void>(() => {})
   const { open, active, minimized, height } = useDeploy()
-  const { nodes, edges, diagram, load, onNodesChange } = useDiagram()
+  const { nodes, edges, diagram, load, onNodesChange, undo, redo } = useDiagram()
+  const undoLabels = useUndoLabels()
   const { assistantOpen, toggleAssistant, theme } = useSettings()
   const money = useMoney()
   const [page, setPage] = useState<PageId>("design")
@@ -58,6 +63,9 @@ export default function App() {
         // Loads connections and gives each one an SSH key (from ~/.ssh) if it has none.
         await useConnections.getState().refresh()
         setBackend("up")
+        // Show the real status of the selected connection in the top bar right away.
+        const sel = useConnections.getState().selected
+        if (sel) void useConnections.getState().test(sel)
       })
       .catch(() => setBackend("down"))
   }, [])
@@ -85,6 +93,7 @@ export default function App() {
   }
 
   const canRun = !!diagram && !active && (backend === "down" || !!conn)
+  useUndoKeys(page === "design" && !picker && !settings && !confirm)
   const layoutKey = !open ? "none" : minimized ? "bar" : String(height)
 
   function navigate(id: PageId) {
@@ -112,6 +121,16 @@ export default function App() {
           {backend === "up" && <ConnectionPicker onManage={() => navigate("connections")} />}
           {page === "design" && (
             <>
+              <span className="rx-undo">
+                <button className="rx-iconbtn" disabled={!undoLabels.undo} onClick={undo}
+                  aria-label={undoLabels.undo ? `Undo ${undoLabels.undo}` : "Undo"} title={undoLabels.undo ? `Undo ${undoLabels.undo} (${MOD}Z)` : "Nothing to undo"}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+                </button>
+                <button className="rx-iconbtn" disabled={!undoLabels.redo} onClick={redo}
+                  aria-label={undoLabels.redo ? `Redo ${undoLabels.redo}` : "Redo"} title={undoLabels.redo ? `Redo ${undoLabels.redo} (${MOD}⇧Z)` : "Nothing to redo"}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg>
+                </button>
+              </span>
               {costUsd !== undefined && <span className="rx-cost" title="Estimated monthly cost">{money(costUsd)}<small>/mo est.</small></span>}
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
               <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>

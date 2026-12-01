@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Undo and redo on the Design canvas: toolbar buttons and ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y).
+  A whole drag is one step, and every later edit (inspector, delete, connect) goes
+  through the same stack.
+- Frontend unit tests with Vitest (`npm test`), run in CI and `make test`.
 - Connections page: list of connections with a live status (signed in, ready, sign-in
   needed, error), Add connection form generated from `GET /auth/methods` (browser sign-in
   recommended, client secret marked discouraged), Sign in, Test and Delete. Secret fields are
@@ -30,6 +34,10 @@ All notable changes to Rubix are recorded here. The format follows
 - `compiler.Result` gains `Inputs`, the Terraform variables a deploy must supply.
 - Templates carry `approx_monthly_usd` (a number) instead of the `approx_cost` string.
 - `docs/demo.md` points at `master`.
+
+### Fixed
+- The top-bar connection picker shows the selected connection's real status at startup
+  instead of "not checked" until the Connections page is opened.
 
 ## [0.1.0] - first tagged release
 
