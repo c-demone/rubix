@@ -14,10 +14,11 @@ import path from "node:path"
  *   recent.json             last 10 files
  *   recovery.json           unsaved work, for restore after a crash
  *   templates/index.json    user templates (name, description, tags)
- *   templates/<id>.rubix.json
+ *   templates/<id>.rbx
  */
 
-const EXT = ".rubix.json"
+/** Rubix diagrams: JSON inside. Opening also accepts .rubix.json and .json. */
+const EXT = ".rbx"
 const MAX_RECENT = 10
 const MAX_BYTES = 20 * 1024 * 1024 // a diagram is a few hundred KB at most
 
@@ -32,8 +33,8 @@ const file = (...p: string[]) => path.join(dir(), ...p)
 /** Paths the renderer may write to: picked, opened or saved this session, or recent. */
 const allowed = new Set<string>()
 
-const baseName = (p: string) => path.basename(p).replace(/\.rubix\.json$|\.json$/i, "")
-/** ~/designs/web.rubix.json instead of the full home path. */
+const baseName = (p: string) => path.basename(p).replace(/\.rbx$|\.rubix\.json$|\.json$/i, "")
+/** ~/designs/web.rbx instead of the full home path. */
 const where = (p: string) => (p.startsWith(os.homedir()) ? "~" + p.slice(os.homedir().length) : p)
 const ref = (p: string, openedAt?: string): DocRef => ({ ref: p, name: baseName(p), where: where(path.dirname(p)), openedAt })
 
@@ -69,8 +70,10 @@ function countResources(text: string): number {
   }
 }
 
-/** Ensures the .rubix.json extension (dialogs on Linux don't always add it). */
-const withExt = (p: string) => (p.toLowerCase().endsWith(EXT) ? p : p.replace(/\.json$/i, "") + EXT)
+/** Ensures the .rbx extension (dialogs on Linux don't always add it). */
+const withExt = (p: string) => (p.toLowerCase().endsWith(EXT) ? p : p.replace(/\.rubix\.json$|\.json$/i, "") + EXT)
+/** Files Rubix will write over: .rbx, and the older .rubix.json / .json it can open. */
+const isDiagramFile = (p: string) => /\.(rbx|json)$/i.test(p)
 
 // ---- recent ------------------------------------------------------------------
 
@@ -129,7 +132,8 @@ export interface DocState { name: string; dirty: boolean; ref?: string }
  * and the title); `onRecentChange` rebuilds the File › Open Recent menu.
  */
 export function registerFileHandlers(win: () => BrowserWindow | null, doc: { state: DocState }, onRecentChange: () => void) {
-  const filters = [{ name: "Rubix diagram", extensions: ["rubix.json", "json"] }]
+  const filters = [{ name: "Rubix diagram", extensions: ["rbx", "json"] }]
+  const saveFilters = [{ name: "Rubix diagram", extensions: ["rbx"] }]
 
   ipcMain.handle("files:open", async () => {
     const w = win()
@@ -152,7 +156,7 @@ export function registerFileHandlers(win: () => BrowserWindow | null, doc: { sta
 
   ipcMain.handle("files:save", async (_e, p: string, text: string) => {
     if (!allowed.has(p)) await recent()
-    if (!allowed.has(p) || !p.toLowerCase().endsWith(".json")) throw new Error("Rubix can only save to a file you opened or picked.")
+    if (!allowed.has(p) || !isDiagramFile(p)) throw new Error("Rubix can only save to a file you opened or picked.")
     await atomicWrite(p, String(text))
     await touchRecent(p, onRecentChange)
     return ref(p)
@@ -161,7 +165,7 @@ export function registerFileHandlers(win: () => BrowserWindow | null, doc: { sta
   ipcMain.handle("files:saveAs", async (_e, text: string, suggested: string) => {
     const w = win()
     const def = path.join(app.getPath("documents"), `${String(suggested).replace(/[\\/:*?"<>|]+/g, "-") || "diagram"}${EXT}`)
-    const r = w ? await dialog.showSaveDialog(w, { title: "Save diagram", defaultPath: def, filters }) : null
+    const r = w ? await dialog.showSaveDialog(w, { title: "Save diagram", defaultPath: def, filters: saveFilters }) : null
     if (!r || r.canceled || !r.filePath) return null
     const p = withExt(r.filePath)
     allowed.add(p)
@@ -205,7 +209,7 @@ export function registerFileHandlers(win: () => BrowserWindow | null, doc: { sta
     // The template's name and description travel inside the file.
     d.metadata = { ...d.metadata, name: t.name, description: t.description }
     const w = win()
-    const r = w ? await dialog.showSaveDialog(w, { title: "Export template", defaultPath: path.join(app.getPath("documents"), `${id.replace(/-[0-9a-f]{6}$/, "")}${EXT}`), filters }) : null
+    const r = w ? await dialog.showSaveDialog(w, { title: "Export template", defaultPath: path.join(app.getPath("documents"), `${id.replace(/-[0-9a-f]{6}$/, "")}${EXT}`), filters: saveFilters }) : null
     if (!r || r.canceled || !r.filePath) return null
     const p = withExt(r.filePath)
     await atomicWrite(p, JSON.stringify(d, null, 2) + "\n")

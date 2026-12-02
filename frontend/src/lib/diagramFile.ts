@@ -1,12 +1,12 @@
 import type { Diagram } from "../types/ir"
 
 /**
- * The .rubix.json file format: the IR diagram as pretty-printed JSON, with
+ * The .rbx file format: the IR diagram as pretty-printed JSON, with
  * the canvas layout written in. One format for saved diagrams, recovery
  * copies and user templates, so any of them opens anywhere.
  */
 
-export const EXT = ".rubix.json"
+export const EXT = ".rbx"
 export const IR_VERSION = "1.0.0"
 
 export function toText(d: Diagram): string {
@@ -36,8 +36,8 @@ export function slug(name: string): string {
   return name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "diagram"
 }
 
-/** "web-tier.rubix.json" → "web-tier". */
-export const baseName = (file: string) => file.replace(/^.*[\\/]/, "").replace(/\.rubix\.json$|\.json$/i, "")
+/** "web-tier.rbx" → "web-tier"; older .rubix.json and plain .json files too. */
+export const baseName = (file: string) => file.replace(/^.*[\\/]/, "").replace(/\.rbx$|\.rubix\.json$|\.json$/i, "")
 
 function uuid(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto

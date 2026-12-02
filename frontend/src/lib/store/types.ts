@@ -47,7 +47,7 @@ export interface DiagramStore {
 /** A file the store knows: `ref` is opaque to the UI (a path on desktop). */
 export interface DocRef {
   ref: string
-  /** File name without the .rubix.json extension. */
+  /** File name without the .rbx extension. */
   name: string
   /** Where it is, for display (a shortened path on desktop). */
   where?: string

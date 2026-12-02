@@ -1,7 +1,8 @@
 # Saving and opening
 
-Diagrams are saved as `.rubix.json` files: the diagram with its layout, readable JSON you
-can keep in git next to your other infrastructure code.
+Diagrams are saved as `.rbx` files: the diagram with its layout. Inside it's readable JSON,
+so you can keep diagrams in git next to your other infrastructure code and diff them.
+Rubix also opens `.json` diagram files.
 
 ## The start screen
 
@@ -9,7 +10,7 @@ When Rubix opens (and from **File › New from Template…**, ++cmd+shift+n++ / 
 
 - **Blank diagram:** an empty canvas. Open the toolbox (++cmd+k++ / ++ctrl+k++) to add a
   resource group first.
-- **Open…:** a `.rubix.json` file.
+- **Open…:** a `.rbx` file.
 - **Recent:** the last files you opened or saved.
 - **My templates:** your own starting points (below).
 - **Built-in:** the templates that ship with Rubix.
@@ -48,8 +49,8 @@ or choosing **Don't Save** removes the copy.
 a description and tags. Templates appear under **My templates** on the start screen;
 picking one opens a new, unsaved copy, so the template itself never changes.
 
-Hover a template for **Rename**, **Export…** (a `.rubix.json` file to share) and **✕**
-(delete). **Import…** adds a template from a `.rubix.json` file someone shared with you.
+Hover a template for **Rename**, **Export…** (a `.rbx` file to share) and **✕**
+(delete). **Import…** adds a template from a `.rbx` file someone shared with you.
 
 ## Where things are kept (desktop)
 

@@ -8,7 +8,7 @@ All notable changes to Rubix are recorded here. The format follows
 
 ### Added
 - Files: File › New, Open…, Open Recent, Save, Save As… and Save as Template…, saving
-  `.rubix.json` (the diagram with its layout). The desktop app has a native menu; a browser
+  `.rbx` files (the diagram with its layout, as JSON). The desktop app has a native menu; a browser
   gets a File menu in the top bar. Unsaved changes show as a dot in the top bar and the
   window title, and Rubix asks before closing, opening or starting over on top of them.
 - Autosave: unsaved work is copied every few seconds; after a crash Rubix offers to

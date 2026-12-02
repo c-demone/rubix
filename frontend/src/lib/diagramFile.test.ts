@@ -23,8 +23,10 @@ describe("diagram files", () => {
   it("makes names and copies", () => {
     expect(slug("HPC cluster (Slurm-style)")).toBe("hpc-cluster-slurm-style")
     expect(slug("***")).toBe("diagram")
-    expect(baseName("/home/c/designs/web-tier.rubix.json")).toBe("web-tier")
-    expect(baseName("C:\\Users\\c\\hpc.rubix.json")).toBe("hpc")
+    expect(baseName("/home/c/designs/web-tier.rbx")).toBe("web-tier")
+    expect(baseName("C:\\Users\\c\\hpc.rbx")).toBe("hpc")
+    expect(baseName("old.rubix.json")).toBe("old")
+    expect(baseName("export.json")).toBe("export")
     const d = blank()
     const c = asNew(d, "Copy")
     expect(c.metadata.id).not.toBe(d.metadata.id)
