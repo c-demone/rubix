@@ -1,4 +1,4 @@
-.PHONY: test backend frontend dev golden demo app
+.PHONY: test backend frontend dev golden demo app docs docs-build
 test:            ## run every test
 	cd backend && go vet ./... && go test -race -count=1 ./...
 	cd frontend && npm run lint && npm test && npm run build
@@ -15,3 +15,9 @@ app: backend     ## build Rubix.app locally (named Rubix in the Dock) and open i
 	cd frontend && npm run app:package
 	@if [ "$$(uname)" = Darwin ]; then open "$$(ls -d frontend/release/mac*/Rubix.app | head -1)"; \
 	else echo "Built: $$(ls -d frontend/release/*-unpacked)"; fi
+
+docs:            ## preview the docs site at http://127.0.0.1:8000 (pip install -r docs/requirements.txt)
+	mkdocs serve
+
+docs-build:      ## build the docs site strictly, as CI does
+	mkdocs build --strict
