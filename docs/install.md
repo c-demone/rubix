@@ -63,10 +63,8 @@ don't need either to try demo mode.
 | [Azure CLI](https://aka.ms/installazurecli) | **Sign in with Azure** connections | `brew install azure-cli`, `winget install Microsoft.AzureCLI` |
 | `secret-tool` (Linux only) | Storing connection secrets in the keychain | `sudo apt install libsecret-tools` |
 
-!!! warning "Windows: demo mode only for now"
-    Rubix keeps connection secrets in the OS keychain. macOS (Keychain) and Linux (Secret
-    Service) are supported; Windows Credential Manager support is still to come, so on
-    Windows the app currently starts in demo mode only.
+Connection secrets go to the OS keychain: Keychain on macOS, Credential Manager on
+Windows, Secret Service on Linux. See [Connections](connections.md#where-things-are-kept).
 
 ## Next
 
