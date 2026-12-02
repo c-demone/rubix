@@ -99,7 +99,11 @@ export default function App() {
     return () => clearInterval(t)
   }, [])
   // File and Edit menu (desktop app).
-  useEffect(() => window.rubix?.onMenu?.((a) => menuAction(a)), [])
+  useEffect(() => {
+    const off = window.rubix?.onMenu?.((a) => menuAction(a))
+    window.rubix?.ready?.() // now files double-clicked in Finder/Explorer can be opened
+    return off
+  }, [])
 
   function run(a: Action, confirmText?: string) {
     stopMock.current()

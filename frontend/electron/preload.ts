@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld("rubix", {
     setDocument: (s: unknown) => ipcRenderer.send("files:setDocument", s),
     closeAfterSave: () => ipcRenderer.send("files:closeAfterSave"),
   },
+  /** Tells the main process the page is listening, so files the OS asked to open can follow. */
+  ready: () => ipcRenderer.send("rubix:rendererReady"),
   /** File and Edit menu actions; returns an unsubscribe function. */
   onMenu: (cb: (action: string) => void) => {
     const h = (_: unknown, a: string) => cb(a)

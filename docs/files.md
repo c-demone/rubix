@@ -36,6 +36,17 @@ unsaved changes. Rubix asks before anything would replace them: closing the wind
     file and recent files are kept in the browser's storage. The **File** button in the top
     bar has the same commands as the desktop menu.
 
+## Opening from Finder or File Explorer
+
+Installing Rubix registers `.rbx` files with it: they show the Rubix document icon, and
+double-clicking one (or **Open With › Rubix**, or dropping it on the Rubix icon in the Dock)
+opens it in Rubix. If Rubix is already running, the file opens in that window; unsaved
+changes there get the usual **Save / Don't Save / Cancel** first.
+
+!!! note "Linux"
+    Double-clicking works once the `.deb` is installed. The file icon is the desktop's
+    generic document icon for now.
+
 ## Autosave and recovery
 
 While there are unsaved changes, Rubix copies your work every few seconds. If it closes

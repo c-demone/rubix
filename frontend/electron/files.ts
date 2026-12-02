@@ -21,6 +21,8 @@ import path from "node:path"
 const EXT = ".rbx"
 const MAX_RECENT = 10
 const MAX_BYTES = 20 * 1024 * 1024 // a diagram is a few hundred KB at most
+/** Diagrams the user saves: rw-r--r-- (less the umask), like any document. */
+const USER_FILE = 0o644
 
 interface DocRef { ref: string; name: string; where?: string; openedAt?: string }
 interface Recovery { text: string; ref?: string; name: string; savedAt: string }
@@ -38,11 +40,15 @@ const baseName = (p: string) => path.basename(p).replace(/\.rbx$|\.rubix\.json$|
 const where = (p: string) => (p.startsWith(os.homedir()) ? "~" + p.slice(os.homedir().length) : p)
 const ref = (p: string, openedAt?: string): DocRef => ({ ref: p, name: baseName(p), where: where(path.dirname(p)), openedAt })
 
-/** Write-then-rename, so a crash mid-write never leaves half a file. */
-async function atomicWrite(p: string, text: string) {
+/**
+ * Write-then-rename, so a crash mid-write never leaves half a file. Rubix's
+ * own files (recovery, recent, templates) are private to the user; diagrams
+ * the user saves get normal permissions, so they can be shared.
+ */
+async function atomicWrite(p: string, text: string, mode = 0o600) {
   await mkdir(path.dirname(p), { recursive: true })
   const tmp = `${p}.${randomBytes(4).toString("hex")}.tmp`
-  await writeFile(tmp, text, { encoding: "utf8", mode: 0o600 })
+  await writeFile(tmp, text, { encoding: "utf8", mode })
   await rename(tmp, p)
 }
 
@@ -157,7 +163,7 @@ export function registerFileHandlers(win: () => BrowserWindow | null, doc: { sta
   ipcMain.handle("files:save", async (_e, p: string, text: string) => {
     if (!allowed.has(p)) await recent()
     if (!allowed.has(p) || !isDiagramFile(p)) throw new Error("Rubix can only save to a file you opened or picked.")
-    await atomicWrite(p, String(text))
+    await atomicWrite(p, String(text), USER_FILE)
     await touchRecent(p, onRecentChange)
     return ref(p)
   })
@@ -169,7 +175,7 @@ export function registerFileHandlers(win: () => BrowserWindow | null, doc: { sta
     if (!r || r.canceled || !r.filePath) return null
     const p = withExt(r.filePath)
     allowed.add(p)
-    await atomicWrite(p, String(text))
+    await atomicWrite(p, String(text), USER_FILE)
     await touchRecent(p, onRecentChange)
     return ref(p)
   })
@@ -212,7 +218,7 @@ export function registerFileHandlers(win: () => BrowserWindow | null, doc: { sta
     const r = w ? await dialog.showSaveDialog(w, { title: "Export template", defaultPath: path.join(app.getPath("documents"), `${id.replace(/-[0-9a-f]{6}$/, "")}${EXT}`), filters: saveFilters }) : null
     if (!r || r.canceled || !r.filePath) return null
     const p = withExt(r.filePath)
-    await atomicWrite(p, JSON.stringify(d, null, 2) + "\n")
+    await atomicWrite(p, JSON.stringify(d, null, 2) + "\n", USER_FILE)
     return ref(p)
   })
   ipcMain.handle("files:importTemplate", async () => {
@@ -238,3 +244,6 @@ export function registerFileHandlers(win: () => BrowserWindow | null, doc: { sta
 }
 
 export { recent as recentFiles }
+
+/** Lets the renderer open a file the OS handed to Rubix (double-click, Open With). */
+export function allowPath(p: string) { allowed.add(p) }

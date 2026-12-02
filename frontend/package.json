@@ -81,7 +81,26 @@
         "zip"
       ],
       "category": "public.app-category.developer-tools",
-      "identity": null
+      "identity": null,
+      "extendInfo": {
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "io.github.c-demone.rubix.diagram",
+            "UTTypeDescription": "Rubix Diagram",
+            "UTTypeConformsTo": [
+              "public.json",
+              "public.data"
+            ],
+            "UTTypeIconFile": "rbx.icns",
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "rbx"
+              ],
+              "public.mime-type": "application/x-rubix-diagram"
+            }
+          }
+        ]
+      }
     },
     "win": {
       "target": [
@@ -99,6 +118,17 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": "rbx",
+        "name": "Rubix Diagram",
+        "description": "Rubix diagram",
+        "role": "Editor",
+        "rank": "Owner",
+        "mimeType": "application/x-rubix-diagram",
+        "icon": "rbx"
+      }
+    ]
   }
 }

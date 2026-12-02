@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import path from "node:path"
-import { recentFiles, registerFileHandlers, type DocState } from "./files"
+import { allowPath, recentFiles, registerFileHandlers, type DocState } from "./files"
 import { buildMenu } from "./menu"
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL // set by `npm run app:dev`
@@ -24,6 +24,37 @@ let quitting = false
 const doc: { state: DocState } = { state: { name: "Untitled", dirty: false } }
 /** Set once the user chose Save or Don't Save, so the next close goes through. */
 let closeConfirmed = false
+
+// ---- Files the OS asks Rubix to open -----------------------------------------
+// Double-clicking a .rbx file, "Open With", or dropping it on the dock icon.
+// They can arrive before the window exists, so they wait until the renderer
+// says it's listening, then open like a recent file (unsaved-changes prompt
+// included).
+const pendingOpen: string[] = []
+let rendererReady = false
+const isDiagramArg = (a: string) => /\.(rbx|json)$/i.test(a) && existsSync(a)
+
+function openFromOS(p: string) {
+  const abs = path.resolve(p)
+  allowPath(abs)
+  if (!rendererReady || !main) { pendingOpen.push(abs); return }
+  main.webContents.send("rubix:menu", `recent:${abs}`)
+  if (main.isMinimized()) main.restore()
+  main.focus()
+}
+
+// One running Rubix: on Windows and Linux, double-clicking another file starts
+// a second copy, which hands its file to this one and quits.
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) app.quit()
+app.on("second-instance", (_e, argv) => {
+  argv.slice(1).filter(isDiagramArg).forEach(openFromOS)
+  if (main) { if (main.isMinimized()) main.restore(); main.focus() }
+})
+// macOS sends files as events, even before the app is ready.
+app.on("open-file", (e, p) => { e.preventDefault(); openFromOS(p) })
+// Windows and Linux pass the file on the command line at first launch.
+process.argv.slice(1).filter(isDiagramArg).forEach(openFromOS)
 
 const rebuildMenu = () => { recentFiles().then((r) => buildMenu(() => main, r, !!DEV_URL)).catch(() => {}) }
 
@@ -136,7 +167,12 @@ function createMain() {
 }
 
 app.whenReady().then(async () => {
+  if (!gotLock) return
   ipcMain.handle("rubix:backend", () => info)
+  ipcMain.on("rubix:rendererReady", () => {
+    rendererReady = true
+    pendingOpen.splice(0).forEach(openFromOS)
+  })
   registerFileHandlers(() => main, doc, rebuildMenu)
   ipcMain.on("files:closeAfterSave", () => { closeConfirmed = true; main?.close() })
   rebuildMenu()
