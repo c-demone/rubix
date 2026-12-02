@@ -192,3 +192,21 @@ func TestParentsAreContainers(t *testing.T) {
 		}
 	}
 }
+
+// A new resource built from the schema's defaults passes validation, once the
+// editor has filled in an address range (VNet and subnet only).
+func TestDefaultsValidate(t *testing.T) {
+	for _, ti := range EditorSchema().Types {
+		r := Resource{ID: "x", Type: ti.Type, Name: ti.NamePrefix + "-1", Provider: ProviderAzure, Properties: ti.Defaults}
+		if ti.Type == TypeVPC || ti.Type == TypeSubnet {
+			r.Properties.CIDRBlock = "10.0.0.0/24"
+		}
+		if ti.NamePrefix == "" {
+			t.Errorf("%s has no name prefix", ti.Type)
+		}
+		d := Diagram{Version: Version, Metadata: Metadata{ID: "d", Name: "d", Provider: ProviderAzure, Region: "r"}, Resources: []Resource{r}}
+		for _, is := range Check(&d) {
+			t.Errorf("%s defaults: %s %s", ti.Type, is.Field, is.Message)
+		}
+	}
+}
