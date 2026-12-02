@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Documentation site (MkDocs Material) at https://c-demone.github.io/rubix/: home, install
+  (downloads, checksums, first launch per OS, requirements), quickstart, connections and
+  editing, plus the developer pages. `mkdocs build --strict` runs on every PR that touches
+  the docs; `master` publishes to GitHub Pages. `make docs` previews it locally.
 - Toolbox: "+" in the top bar or ⌘K / Ctrl+K opens a panel of every resource type by
   category, with search. Drag an item onto the canvas (the containers it may go in light
   up; it lands in the innermost one under the pointer), or click it / press Enter to add

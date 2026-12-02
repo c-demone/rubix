@@ -1,0 +1,79 @@
+site_name: Rubix
+site_description: Draw your architecture. See what it costs. Deploy it.
+site_url: https://c-demone.github.io/rubix/
+repo_url: https://github.com/c-demone/rubix
+repo_name: c-demone/rubix
+edit_uri: edit/master/docs/
+copyright: Rubix is developed by Chris Demone
+
+docs_dir: docs
+# Older planning notes kept in the repo but not published.
+exclude_docs: |
+  rubix_context.md
+  roadmap.md
+  rubix_architecture.html
+  examples/
+
+theme:
+  name: material
+  logo: assets/images/rubix-logo.png
+  favicon: assets/images/rubix-logo.png
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Light mode }
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Dark mode }
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+
+extra_css:
+  - assets/stylesheets/rubix.css
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Install: install.md
+      - Quickstart: quickstart.md
+  - User guide:
+      - Connections: connections.md
+      - Editing a diagram: editing.md
+  - Develop:
+      - Run from source: demo.md
+      - Auth and credentials: auth.md
+      - Assistant design: assistant.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.highlight: { anchor_linenums: true }
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.keys
+  - pymdownx.tabbed: { alternate_style: true }
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn

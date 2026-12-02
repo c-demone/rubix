@@ -5,3 +5,6 @@ release/
 # Patches passed around while working; never part of the repo.
 *.patch
 *.batch
+
+# Built docs site (mkdocs build)
+/site/

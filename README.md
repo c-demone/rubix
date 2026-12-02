@@ -5,12 +5,15 @@
 
 <p align=center>
 <a href="https://github.com/c-demone/rubix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/c-demone/rubix/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+<a href="https://c-demone.github.io/rubix/"><img alt="Docs" src="https://github.com/c-demone/rubix/actions/workflows/docs.yml/badge.svg?branch=master"></a>
 <a href="https://github.com/c-demone/rubix/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/c-demone/rubix?include_prereleases&sort=semver"></a>
 <img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/c-demone/rubix?filename=backend%2Fgo.mod">
 <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-0078d4">
 </p>
 
 Draw your architecture. See what it costs. Deploy it.
+
+**Documentation: [c-demone.github.io/rubix](https://c-demone.github.io/rubix/)**
 
 Rubix is a desktop app (Electron + React) with a Go backend that compiles a visual
 diagram to Terraform and deploys it. Azure first; AWS and GCP plug in behind the same
@@ -34,7 +37,8 @@ docs/              architecture, roadmap, auth design
 ```
 
 ```sh
-make test      # backend (race) + frontend lint/build
+make test      # backend (race) + frontend lint/tests/build
+make docs      # preview the docs site (pip install -r docs/requirements.txt)
 make backend   # builds bin/rubixd
 cd frontend && npm run dev
 ```

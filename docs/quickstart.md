@@ -1,0 +1,58 @@
+# Quickstart
+
+This walks through a first diagram in about ten minutes: explore with demo mode, then
+plan for real against your own subscription. Planning is read-only and costs nothing.
+
+## 1. Pick a template
+
+When Rubix opens, choose a template:
+
+| Template | What it is |
+|---|---|
+| **Network starter** | A resource group, a virtual network and a subnet. Free to deploy: the safest first real run. |
+| **Web tier** | A load balancer in front of two web servers, with a storage account for assets. |
+| **HPC cluster (Slurm-style)** | Login node, Slurm controller and four compute nodes on a private network, with shared storage. |
+
+The template opens on the **Design** canvas. Click any box to see and change its settings
+in the inspector on the right.
+
+## 2. Try a simulated deploy
+
+Pick **Demo (simulated)** in the connection picker at the top, then click **Plan**, then
+**Deploy**. The deploy dock at the bottom shows each step (validate, sign in, compile,
+init, plan, apply) with live progress. Nothing is created: demo mode replays a scripted run.
+
+## 3. Change something
+
+- Open the toolbox with **+** (or ++cmd+k++ / ++ctrl+k++) and drag a **Virtual machine**
+  into a subnet.
+- Drag from the new VM to the NSG to protect it.
+- Right-click a box for **Duplicate**, **Move to** and **Delete**.
+
+Problems show up under the field as you type. ++cmd+z++ / ++ctrl+z++ undoes anything. See
+[Editing a diagram](editing.md) for the details.
+
+## 4. Connect your subscription
+
+Open **Connections** from the link icon next to the picker, then **Add connection**:
+
+1. Choose **Sign in with Azure** (recommended: nothing secret is stored).
+2. Enter a name, your **tenant ID** and your **subscription ID**. `az account show` prints
+   both.
+3. Click **Add and sign in** and finish signing in in your browser.
+4. Open **SSH key** on the connection card and check it shows your public key. Rubix fills
+   it from `~/.ssh` when it can.
+
+The card shows **Signed in** and the account it acts as. Details in
+[Connections](connections.md).
+
+## 5. Plan for real
+
+Pick your connection in the top bar, open **Network starter**, and click **Plan**. Rubix
+compiles the diagram to Terraform and runs `terraform plan` against your subscription.
+The dock lists what would be created. Nothing is created until you click **Deploy**.
+
+!!! tip "Your first real deploy"
+    **Network starter** has no hourly-charged resources (a resource group, a virtual
+    network and a subnet), which makes it a safe first **Deploy** and **Destroy**. Templates with VMs cost
+    money while they run, shown as the estimate in the top bar.
