@@ -31,6 +31,29 @@ type Compiler interface {
 	Compile(d *ir.Diagram) (*Result, error)
 }
 
+// Checker is implemented by compilers that can find problems ir.Check cannot
+// see, because they depend on what the generated code references (for
+// example dependency loops). POST /validate adds these issues to ir.Check's.
+type Checker interface {
+	Check(d *ir.Diagram) []ir.Issue
+}
+
+// Issues returns ir.Check's issues plus the provider compiler's own, if it
+// has any. Provider-specific checks only run on an otherwise valid diagram,
+// so a half-built diagram is not reported twice.
+func Issues(d *ir.Diagram) []ir.Issue {
+	issues := ir.Check(d)
+	if len(issues) > 0 {
+		return issues
+	}
+	if c, err := New(d.Metadata.Provider); err == nil {
+		if ck, ok := c.(Checker); ok {
+			issues = append(issues, ck.Check(d)...)
+		}
+	}
+	return issues
+}
+
 // Factory builds a Compiler.
 type Factory func() Compiler
 

@@ -8,22 +8,20 @@ package azure
 // to a dedicated generator function. Generators return HCL blocks as strings
 // which are assembled into a single main.tf file alongside a providers.tf.
 //
-// Compile order matters for Terraform references:
-//  1. Resource Group   — everything else references this
-//  2. VNet             — subnets reference this
-//  3. Subnets          — VMs/LBs reference these
-//  4. Security Groups  — VMs reference these via edges
-//  5. Load Balancers
-//  6. Virtual Machines
-//  7. Block Storage    — disk attachments reference VM + disk
-//  8. Object Storage
-//  9. File Shares
+// Resources are written in dependency order, worked out by package graph:
+// a resource comes after its container, after the targets of its structural
+// edges (belongs_to, deployed_in), and after whatever its emitter declares it
+// references (see each type's register call: a VM after its NSG, a load
+// balancer after the VMs it routes to, a disk after the VM it attaches to).
+// Terraform itself does not care about block order; the order keeps main.tf
+// readable and stable, and the same graph drives later features.
 
 import (
 	"fmt"
 	"strings"
 
 	base "github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
 )
 
@@ -34,6 +32,50 @@ func init() {
 // Compiler is the Azure implementation of compiler.Compiler.
 type Compiler struct{}
 
+// Check reports problems ir.Check cannot see because they depend on what the
+// Azure code references: today, dependency loops.
+func (Compiler) Check(diagram *ir.Diagram) []ir.Issue {
+	if _, err := graph.Build(diagram, specs()).Order(); err != nil {
+		if loop, ok := err.(*graph.CycleError); ok {
+			return loop.Issues()
+		}
+	}
+	return nil
+}
+
+// ── Emitters ──────────────────────────────────────────────────────────────────
+
+// emitter is what each resource type registers, next to its generator: the
+// generator, its rank (where it sits in main.tf among resources that are
+// ready at the same time) and what its generated code references beyond its
+// container and structural edges.
+type emitter struct {
+	rank  int
+	needs graph.Needs
+	gen   func(c *compiler, r ir.Resource) (string, error)
+}
+
+var emitters = map[ir.ResourceType]emitter{}
+
+// register adds a resource type's emitter. Called from each file's init.
+func register(t ir.ResourceType, rank int, needs graph.Needs, gen func(c *compiler, r ir.Resource) (string, error)) {
+	emitters[t] = emitter{rank: rank, needs: needs, gen: gen}
+}
+
+// plain adapts a generator that cannot fail.
+func plain(f func(c *compiler, r ir.Resource) string) func(*compiler, ir.Resource) (string, error) {
+	return func(c *compiler, r ir.Resource) (string, error) { return f(c, r), nil }
+}
+
+// specs gives package graph each type's rank and declared dependencies.
+func specs() graph.Specs {
+	out := graph.Specs{}
+	for t, e := range emitters {
+		out[t] = graph.Spec{Rank: e.rank, Needs: e.needs}
+	}
+	return out
+}
+
 // Compile validates the diagram and generates Terraform files plus an index
 // from Terraform address to IR resource id. Credentials never appear in the
 // output: the deploy pipeline supplies them as ARM_* environment variables.
@@ -41,8 +83,12 @@ func (Compiler) Compile(diagram *ir.Diagram) (*base.Result, error) {
 	if err := ir.Validate(diagram); err != nil {
 		return nil, fmt.Errorf("IR validation failed: %w", err)
 	}
+	order, err := graph.Build(diagram, specs()).Order()
+	if err != nil {
+		return nil, err
+	}
 	c := &compiler{diagram: *diagram, edges: buildEdgeIndex(diagram.Edges)}
-	mainTF, err := c.generateMain()
+	mainTF, err := c.generateMain(order)
 	if err != nil {
 		return nil, err
 	}
@@ -164,67 +210,23 @@ func tfName(name string) string {
 	return strings.ToLower(r.Replace(name))
 }
 
-// generateMain generates the full main.tf content by iterating resources
-// in dependency order.
-func (c *compiler) generateMain() (string, error) {
+// generateMain writes main.tf with resources in dependency order.
+func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 	var b strings.Builder
-
 	b.WriteString(hclHeader(c.diagram.Metadata.Name))
-
-	// Process in dependency order
-	order := []ir.ResourceType{
-		ir.TypeResourceGroup,
-		ir.TypeVPC,
-		ir.TypeSubnet,
-		ir.TypeSecurityGroup,
-		ir.TypeLoadBalancer,
-		ir.TypeVirtualMachine,
-		ir.TypeBlockStorage,
-		ir.TypeObjectStorage,
-		ir.TypeFileShare,
-	}
-
-	for _, resourceType := range order {
-		for _, resource := range c.diagram.Resources {
-			if resource.Type != resourceType {
-				continue
-			}
-			hcl, err := c.generateResource(resource)
-			if err != nil {
-				return "", fmt.Errorf("resource %s (%s): %w", resource.ID, resource.Name, err)
-			}
-			b.WriteString(hcl)
-			b.WriteString("\n")
+	for _, resource := range order {
+		e, ok := emitters[resource.Type]
+		if !ok {
+			return "", fmt.Errorf("resource %s (%s): unsupported resource type: %s", resource.ID, resource.Name, resource.Type)
 		}
+		hcl, err := e.gen(c, resource)
+		if err != nil {
+			return "", fmt.Errorf("resource %s (%s): %w", resource.ID, resource.Name, err)
+		}
+		b.WriteString(hcl)
+		b.WriteString("\n")
 	}
-
 	return b.String(), nil
-}
-
-// generateResource dispatches to the correct generator for each resource type.
-func (c *compiler) generateResource(r ir.Resource) (string, error) {
-	switch r.Type {
-	case ir.TypeResourceGroup:
-		return c.genResourceGroup(r), nil
-	case ir.TypeVPC:
-		return c.genVNet(r), nil
-	case ir.TypeSubnet:
-		return c.genSubnet(r), nil
-	case ir.TypeSecurityGroup:
-		return c.genSecurityGroup(r), nil
-	case ir.TypeLoadBalancer:
-		return c.genLoadBalancer(r), nil
-	case ir.TypeVirtualMachine:
-		return c.genVirtualMachine(r)
-	case ir.TypeBlockStorage:
-		return c.genManagedDisk(r), nil
-	case ir.TypeObjectStorage:
-		return c.genStorageAccount(r), nil
-	case ir.TypeFileShare:
-		return c.genFileShare(r), nil
-	default:
-		return "", fmt.Errorf("unsupported resource type: %s", r.Type)
-	}
 }
 
 // generateProviders generates providers.tf with azurerm + required_providers.

@@ -4,8 +4,16 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
 )
+
+func init() {
+	// A disk's attachment uses the VM that mounts it.
+	register(ir.TypeBlockStorage, 70, graph.In(ir.RelMounts, "attaches to"), plain((*compiler).genManagedDisk))
+	register(ir.TypeObjectStorage, 80, nil, plain((*compiler).genStorageAccount))
+	register(ir.TypeFileShare, 90, nil, plain((*compiler).genFileShare))
+}
 
 // diskSKUMap maps abstract DiskType to Azure managed disk SKUs.
 var diskSKUMap = map[ir.DiskType]string{

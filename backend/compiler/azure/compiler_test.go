@@ -217,3 +217,38 @@ func TestNSGPortRange(t *testing.T) {
 		}
 	}
 }
+
+// A loop must stop the compile with a readable error. Before the resource
+// graph, a VNet that belonged to itself sent the resource group lookup round
+// forever and crashed rubixd with a stack overflow.
+func TestCompileRejectsDependencyLoop(t *testing.T) {
+	self := fullDiagram()
+	self.Edges[0] = edge("e1", "vnet", "vnet", ir.RelBelongsTo)
+	if _, err := (Compiler{}).Compile(self); err == nil || err.Error() != "dependency loop: vnet-hub belongs to vnet-hub" {
+		t.Fatalf("self loop: %v", err)
+	}
+
+	d := fullDiagram()
+	d.Resources[0].ContainerID = "vnet" // rg inside vnet, vnet inside rg
+	_, err := Compiler{}.Compile(d)
+	if err == nil || err.Error() != "dependency loop: rg-hpc-dev is inside vnet-hub, which is inside rg-hpc-dev" {
+		t.Fatalf("got %v", err)
+	}
+	issues := Compiler{}.Check(d)
+	if len(issues) != 2 || issues[0].Resource != "rg" || issues[1].Resource != "vnet" {
+		t.Fatalf("check: %+v", issues)
+	}
+	if issues := (Compiler{}).Check(fullDiagram()); len(issues) != 0 {
+		t.Fatalf("valid diagram: %+v", issues)
+	}
+}
+
+// Every resource type the IR knows has an emitter, so none is dropped from
+// main.tf or reported as unsupported.
+func TestEveryTypeRegistered(t *testing.T) {
+	for _, ti := range ir.EditorSchema().Types {
+		if _, ok := emitters[ti.Type]; !ok {
+			t.Errorf("%s has no emitter", ti.Type)
+		}
+	}
+}

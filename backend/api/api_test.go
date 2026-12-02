@@ -241,6 +241,16 @@ func TestSchemaAndValidate(t *testing.T) {
 	if string(bytes.TrimSpace(b)) != `{"issues":[]}` {
 		t.Fatalf("valid diagram: %s", b)
 	}
+	// A dependency loop is reported on every resource in it.
+	d.Resources = append(d.Resources, ir.Resource{ID: "vnet", Type: ir.TypeVPC, Name: "vnet", Provider: ir.ProviderAzure, Properties: ir.Properties{CIDRBlock: "10.0.0.0/16"}})
+	d.Resources[0].ContainerID = "vnet"
+	d.Edges = []ir.Edge{{ID: "e1", Source: "vnet", Target: "vnet", Relationship: ir.RelBelongsTo}}
+	_, b = do(t, "POST", ts.URL+"/validate", d, token)
+	out.Issues = nil
+	_ = json.Unmarshal(b, &out)
+	if len(out.Issues) != 1 || out.Issues[0].Resource != "vnet" || !strings.Contains(out.Issues[0].Message, "vnet belongs to vnet") {
+		t.Fatalf("loop: %s", b)
+	}
 	if resp, _ := do(t, "POST", ts.URL+"/validate", nil, ""); resp.StatusCode != 401 {
 		t.Fatalf("no token: %d", resp.StatusCode)
 	}

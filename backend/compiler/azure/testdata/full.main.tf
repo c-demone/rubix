@@ -60,6 +60,58 @@ resource "azurerm_network_security_group" "nsg_compute" {
   tags = local.common_tags
 }
 
+resource "azurerm_linux_virtual_machine" "vm_login" {
+  name                = "vm-login"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  size                = "Standard_B1s"
+  admin_username = "azureuser"
+
+  network_interface_ids = [
+    azurerm_network_interface.vm_login_nic.id,
+  ]
+
+  os_disk {
+    caching              = "ReadWrite"
+    storage_account_type = "Premium_LRS"
+    disk_size_gb         = 30
+  }
+
+  source_image_reference {
+    publisher = "Canonical"
+    offer     = "0001-com-ubuntu-server-jammy"
+    sku       = "22_04-lts-gen2"
+    version   = "latest"
+  }
+
+  admin_ssh_key {
+    username   = "azureuser"
+    public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
+  }
+
+  tags = local.common_tags
+}
+
+resource "azurerm_network_interface" "vm_login_nic" {
+  name                = "vm-login-nic"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+
+  ip_configuration {
+    name                          = "internal"
+    subnet_id                     = azurerm_subnet.snet_compute.id
+    private_ip_address_allocation = "Dynamic"
+    public_ip_address_id          = null
+  }
+
+  tags = local.common_tags
+}
+
+resource "azurerm_network_interface_security_group_association" "vm_login_nsg_compute" {
+  network_interface_id      = azurerm_network_interface.vm_login_nic.id
+  network_security_group_id = azurerm_network_security_group.nsg_compute.id
+}
+
 resource "azurerm_public_ip" "lb_front_pip" {
   name                = "lb-front-pip"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -111,58 +163,6 @@ resource "azurerm_network_interface_backend_address_pool_association" "lb_front_
   network_interface_id    = azurerm_network_interface.vm_login_nic.id
   ip_configuration_name   = "internal"
   backend_address_pool_id = azurerm_lb_backend_address_pool.lb_front_pool.id
-}
-
-resource "azurerm_linux_virtual_machine" "vm_login" {
-  name                = "vm-login"
-  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
-  location            = "canadacentral"
-  size                = "Standard_B1s"
-  admin_username = "azureuser"
-
-  network_interface_ids = [
-    azurerm_network_interface.vm_login_nic.id,
-  ]
-
-  os_disk {
-    caching              = "ReadWrite"
-    storage_account_type = "Premium_LRS"
-    disk_size_gb         = 30
-  }
-
-  source_image_reference {
-    publisher = "Canonical"
-    offer     = "0001-com-ubuntu-server-jammy"
-    sku       = "22_04-lts-gen2"
-    version   = "latest"
-  }
-
-  admin_ssh_key {
-    username   = "azureuser"
-    public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
-  }
-
-  tags = local.common_tags
-}
-
-resource "azurerm_network_interface" "vm_login_nic" {
-  name                = "vm-login-nic"
-  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
-  location            = "canadacentral"
-
-  ip_configuration {
-    name                          = "internal"
-    subnet_id                     = azurerm_subnet.snet_compute.id
-    private_ip_address_allocation = "Dynamic"
-    public_ip_address_id          = null
-  }
-
-  tags = local.common_tags
-}
-
-resource "azurerm_network_interface_security_group_association" "vm_login_nsg_compute" {
-  network_interface_id      = azurerm_network_interface.vm_login_nic.id
-  network_security_group_id = azurerm_network_security_group.nsg_compute.id
 }
 
 resource "azurerm_managed_disk" "disk_scratch" {

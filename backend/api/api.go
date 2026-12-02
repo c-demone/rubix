@@ -175,7 +175,7 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &d) {
 		return
 	}
-	writeJSON(w, 200, map[string][]ir.Issue{"issues": ir.Check(&d)})
+	writeJSON(w, 200, map[string][]ir.Issue{"issues": compiler.Issues(&d)})
 }
 
 func (s *server) methods(w http.ResponseWriter, r *http.Request) {
