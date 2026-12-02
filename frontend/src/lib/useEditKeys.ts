@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { useDiagram } from "../state/diagram"
 import { useSchema } from "../state/schema"
+import { useToolbox } from "../state/toolbox"
 
 /**
  * True when the key press belongs to a text field that keeps its own undo.
@@ -31,6 +32,8 @@ function selectedId(): string | undefined {
  *  - ⌘D / Ctrl+D duplicate the selected box
  *  - Delete or Backspace delete the selected box
  *  - Shift+F10 or the menu key open the right-click menu for it
+ *  - ⌘K / Ctrl+K open or close the toolbox
+ *  - Delete or Backspace on a selected line remove it
  */
 export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
   useEffect(() => {
@@ -43,7 +46,19 @@ export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
         if (k === "z" && !e.shiftKey) { e.preventDefault(); d.undo(); return }
         if ((k === "z" && e.shiftKey) || (k === "y" && !e.metaKey)) { e.preventDefault(); d.redo(); return }
       }
+      if (mod && k === "k" && !e.shiftKey && !e.altKey) {
+        e.preventDefault()
+        useToolbox.getState().toggle()
+        return
+      }
       if (inField(e.target)) return
+      // A selected line: Delete removes it.
+      const line = d.edges.find((x) => x.selected)
+      if (line && !mod && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault()
+        d.removeEdge(line.id)
+        return
+      }
       const id = selectedId()
       if (!id) return
       if (mod && k === "d") {

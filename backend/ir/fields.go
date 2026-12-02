@@ -60,7 +60,13 @@ type TypeInfo struct {
 	// structural edge follows from the parent: deployed_in for a subnet,
 	// belongs_to otherwise.
 	Parents []ResourceType `json:"parents,omitempty"`
-	Fields  []Field        `json:"fields"`
+	// NamePrefix starts the name of a new resource ("vm" → vm-1, "st" → st1).
+	NamePrefix string `json:"name_prefix"`
+	// Defaults are the properties a new resource starts with: enough to pass
+	// validation, except address ranges, which the editor picks so they don't
+	// overlap what is already in the diagram.
+	Defaults Properties `json:"defaults"`
+	Fields   []Field    `json:"fields"`
 }
 
 // RelationshipRule says which resource types a relationship may connect.
@@ -143,14 +149,14 @@ var (
 )
 
 var types = []TypeInfo{
-	{Type: TypeResourceGroup, Label: "Resource group", Category: "Management", Container: true},
-	{Type: TypeVPC, Label: "Virtual network", Category: "Networking", Container: true, Parents: inRG, Fields: []Field{
+	{Type: TypeResourceGroup, Label: "Resource group", Category: "Management", Container: true, NamePrefix: "rg"},
+	{Type: TypeVPC, Label: "Virtual network", Category: "Networking", Container: true, Parents: inRG, NamePrefix: "vnet", Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address space", Kind: KindCIDR, Required: true, Placeholder: "10.0.0.0/16"},
 		{Path: "properties.additional_cidrs", Label: "More address spaces", Kind: KindCIDRList, Advanced: true},
 		{Path: "properties.dns_servers", Label: "DNS servers", Kind: KindList, Advanced: true,
 			Help: "Blank uses Azure-provided DNS."},
 	}},
-	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Parents: []ResourceType{TypeVPC}, Fields: []Field{
+	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Parents: []ResourceType{TypeVPC}, NamePrefix: "snet", Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address range", Kind: KindCIDR, Required: true, Placeholder: "10.0.1.0/24",
 			Help: "Must sit inside the virtual network's address space. Azure keeps 5 addresses per subnet."},
 		{Path: "properties.service_endpoints", Label: "Service endpoints", Kind: KindList, Advanced: true,
@@ -159,84 +165,90 @@ var types = []TypeInfo{
 		{Path: "properties.private_endpoint_network_policies", Label: "Private endpoint network policies", Kind: KindEnum, Advanced: true,
 			Options: opts("Enabled", "Enabled", "Disabled", "Disabled")},
 	}},
-	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Parents: inRG, Fields: []Field{
-		{Path: "properties.description", Label: "Description", Kind: KindText, Required: true},
-		{Path: "properties.ingress", Label: "Inbound rules", Kind: KindRules,
-			Help: "Azure checks rules in priority order (lowest first); the first match wins."},
-		{Path: "properties.egress", Label: "Outbound rules", Kind: KindRules},
-	}},
-	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, Fields: []Field{
-		{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,
-			Options: opts("network", "Network (layer 4)", "application", "Application (layer 7)")},
-		{Path: "properties.lb_sku", Label: "SKU", Kind: KindEnum, Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
-		{Path: "properties.protocol", Label: "Protocol", Kind: KindEnum, Options: opts("tcp", "TCP", "udp", "UDP")},
-		{Path: "properties.port", Label: "Port", Kind: KindNumber, Min: num(1), Max: num(65535), Placeholder: "80"},
-		{Path: "properties.health_check_path", Label: "Health check path", Kind: KindText, Placeholder: "/healthz",
-			Help: "Blank probes the TCP port instead of an HTTP path."},
-	}},
-	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Parents: inSubnet, Fields: []Field{
-		{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: opts(
-			"tiny", "Tiny · Standard_B1ls", "small", "Small · Standard_B1s", "medium", "Medium · Standard_B2s",
-			"large", "Large · Standard_B4ms", "xlarge", "X-large · Standard_B8ms")},
-		{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3",
-			Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
-		{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: opts(
-			"ubuntu-22.04", "Ubuntu 22.04 LTS", "ubuntu-20.04", "Ubuntu 20.04 LTS", "debian-12", "Debian 12",
-			"rhel-9", "Red Hat Enterprise Linux 9", "windows-2022", "Windows Server 2022", "windows-2019", "Windows Server 2019")},
-		{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
-			Help: "Linux only. The connection's key is set on the Connections page."},
-		{Path: "properties.admin_username", Label: "Admin username", Kind: KindText, Placeholder: "azureuser"},
-		{Path: "properties.public_ip", Label: "Public IP address", Kind: KindBool,
-			Help: "Reachable from the internet. Prefer a bastion or VPN for admin access."},
-		{Path: "properties.public_ip_sku", Label: "Public IP SKU", Kind: KindEnum, Advanced: true,
-			Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
-		{Path: "properties.availability_zone", Label: "Availability zone", Kind: KindEnum, Advanced: true,
-			Options: opts("1", "Zone 1", "2", "Zone 2", "3", "Zone 3")},
-		{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
-			Placeholder: "image default"},
-		{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true},
-		{Path: "properties.accelerated_networking", Label: "Accelerated networking", Kind: KindBool, Advanced: true,
-			Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
-		{Path: "properties.boot_diagnostics", Label: "Boot diagnostics", Kind: KindBool, Advanced: true},
-		{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
-			Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
-		{Path: "properties.identity_type", Label: "Managed identity", Kind: KindEnum, Advanced: true,
-			Options: opts("system_assigned", "System-assigned")},
-		{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
-	}},
-	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Parents: inRG, Fields: []Field{
-		{Path: "properties.size_gb", Label: "Size (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(65536)},
-		{Path: "properties.disk_type", Label: "Disk type", Kind: KindEnum, Required: true, Options: opts(
-			"premium", "Premium SSD", "ssd", "SSD (premium)", "hdd", "Standard HDD", "ultra", "Ultra disk")},
-		{Path: "properties.disk_sku", Label: "Exact SKU", Kind: KindEnum, Options: diskSKUs, Advanced: true,
-			Help: "Overrides Disk type."},
-		{Path: "properties.iops", Label: "IOPS", Kind: KindNumber, Min: num(100), Advanced: true, Help: "Ultra disks only."},
-		{Path: "properties.throughput_mbps", Label: "Throughput (MB/s)", Kind: KindNumber, Min: num(1), Advanced: true,
-			Help: "Ultra disks only."},
-	}},
-	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", Parents: inRG, Fields: []Field{
-		{Path: "properties.storage_class", Label: "Access tier", Kind: KindEnum,
-			Options: opts("standard", "Hot", "infrequent", "Cool", "archive", "Archive")},
-		{Path: "properties.account_replication", Label: "Redundancy", Kind: KindEnum, Options: opts(
-			"LRS", "Locally redundant (LRS)", "ZRS", "Zone redundant (ZRS)", "GRS", "Geo redundant (GRS)",
-			"RAGRS", "Geo redundant, read access (RA-GRS)", "GZRS", "Geo-zone redundant (GZRS)")},
-		{Path: "properties.account_kind", Label: "Account kind", Kind: KindEnum, Advanced: true, Options: opts(
-			"StorageV2", "General purpose v2", "BlockBlobStorage", "Premium block blobs", "FileStorage", "Premium files")},
-		{Path: "properties.versioning", Label: "Blob versioning", Kind: KindBool, Advanced: true},
-		{Path: "properties.allow_blob_public_access", Label: "Allow anonymous blob access", Kind: KindBool, Advanced: true,
-			Help: "Lets anyone read blobs in public containers. Leave off unless you host public files."},
-		{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
-		{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
-			Options: opts("TLS1_2", "TLS 1.2")},
-	}},
-	{Type: TypeFileShare, Label: "File share", Category: "Storage", Parents: inRG, Fields: []Field{
-		{Path: "properties.file_share_size_gb", Label: "Quota (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(102400)},
-		{Path: "properties.file_share_protocol", Label: "Protocol", Kind: KindEnum, Required: true,
-			Options: opts("NFS", "NFS (Linux, needs Premium)", "SMB", "SMB")},
-		{Path: "properties.file_share_sku", Label: "Tier", Kind: KindEnum, Options: opts("premium", "Premium", "standard", "Standard")},
-		{Path: "properties.file_share_access_tier", Label: "Access tier", Kind: KindEnum, Advanced: true, Options: opts(
-			"transaction_optimized", "Transaction optimized", "hot", "Hot", "cool", "Cool", "premium", "Premium")},
-	}},
+	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Parents: inRG, NamePrefix: "nsg",
+		Defaults: Properties{SecurityGroupDescription: "Network security group"}, Fields: []Field{
+			{Path: "properties.description", Label: "Description", Kind: KindText, Required: true},
+			{Path: "properties.ingress", Label: "Inbound rules", Kind: KindRules,
+				Help: "Azure checks rules in priority order (lowest first); the first match wins."},
+			{Path: "properties.egress", Label: "Outbound rules", Kind: KindRules},
+		}},
+	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, NamePrefix: "lb",
+		Defaults: Properties{LBType: LBTypeNetwork, LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{
+			{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,
+				Options: opts("network", "Network (layer 4)", "application", "Application (layer 7)")},
+			{Path: "properties.lb_sku", Label: "SKU", Kind: KindEnum, Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
+			{Path: "properties.protocol", Label: "Protocol", Kind: KindEnum, Options: opts("tcp", "TCP", "udp", "UDP")},
+			{Path: "properties.port", Label: "Port", Kind: KindNumber, Min: num(1), Max: num(65535), Placeholder: "80"},
+			{Path: "properties.health_check_path", Label: "Health check path", Kind: KindText, Placeholder: "/healthz",
+				Help: "Blank probes the TCP port instead of an HTTP path."},
+		}},
+	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Parents: inSubnet, NamePrefix: "vm",
+		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection}, Fields: []Field{
+			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: opts(
+				"tiny", "Tiny · Standard_B1ls", "small", "Small · Standard_B1s", "medium", "Medium · Standard_B2s",
+				"large", "Large · Standard_B4ms", "xlarge", "X-large · Standard_B8ms")},
+			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3",
+				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
+			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: opts(
+				"ubuntu-22.04", "Ubuntu 22.04 LTS", "ubuntu-20.04", "Ubuntu 20.04 LTS", "debian-12", "Debian 12",
+				"rhel-9", "Red Hat Enterprise Linux 9", "windows-2022", "Windows Server 2022", "windows-2019", "Windows Server 2019")},
+			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
+				Help: "Linux only. The connection's key is set on the Connections page."},
+			{Path: "properties.admin_username", Label: "Admin username", Kind: KindText, Placeholder: "azureuser"},
+			{Path: "properties.public_ip", Label: "Public IP address", Kind: KindBool,
+				Help: "Reachable from the internet. Prefer a bastion or VPN for admin access."},
+			{Path: "properties.public_ip_sku", Label: "Public IP SKU", Kind: KindEnum, Advanced: true,
+				Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
+			{Path: "properties.availability_zone", Label: "Availability zone", Kind: KindEnum, Advanced: true,
+				Options: opts("1", "Zone 1", "2", "Zone 2", "3", "Zone 3")},
+			{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
+				Placeholder: "image default"},
+			{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true},
+			{Path: "properties.accelerated_networking", Label: "Accelerated networking", Kind: KindBool, Advanced: true,
+				Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
+			{Path: "properties.boot_diagnostics", Label: "Boot diagnostics", Kind: KindBool, Advanced: true},
+			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
+				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
+			{Path: "properties.identity_type", Label: "Managed identity", Kind: KindEnum, Advanced: true,
+				Options: opts("system_assigned", "System-assigned")},
+			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
+		}},
+	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Parents: inRG, NamePrefix: "disk",
+		Defaults: Properties{SizeGB: 128, DiskType: DiskTypePremium}, Fields: []Field{
+			{Path: "properties.size_gb", Label: "Size (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(65536)},
+			{Path: "properties.disk_type", Label: "Disk type", Kind: KindEnum, Required: true, Options: opts(
+				"premium", "Premium SSD", "ssd", "SSD (premium)", "hdd", "Standard HDD", "ultra", "Ultra disk")},
+			{Path: "properties.disk_sku", Label: "Exact SKU", Kind: KindEnum, Options: diskSKUs, Advanced: true,
+				Help: "Overrides Disk type."},
+			{Path: "properties.iops", Label: "IOPS", Kind: KindNumber, Min: num(100), Advanced: true, Help: "Ultra disks only."},
+			{Path: "properties.throughput_mbps", Label: "Throughput (MB/s)", Kind: KindNumber, Min: num(1), Advanced: true,
+				Help: "Ultra disks only."},
+		}},
+	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", Parents: inRG, NamePrefix: "st",
+		Defaults: Properties{StorageClass: StorageClassStandard, AccountReplication: "LRS", MinTLSVersion: "TLS1_2"}, Fields: []Field{
+			{Path: "properties.storage_class", Label: "Access tier", Kind: KindEnum,
+				Options: opts("standard", "Hot", "infrequent", "Cool", "archive", "Archive")},
+			{Path: "properties.account_replication", Label: "Redundancy", Kind: KindEnum, Options: opts(
+				"LRS", "Locally redundant (LRS)", "ZRS", "Zone redundant (ZRS)", "GRS", "Geo redundant (GRS)",
+				"RAGRS", "Geo redundant, read access (RA-GRS)", "GZRS", "Geo-zone redundant (GZRS)")},
+			{Path: "properties.account_kind", Label: "Account kind", Kind: KindEnum, Advanced: true, Options: opts(
+				"StorageV2", "General purpose v2", "BlockBlobStorage", "Premium block blobs", "FileStorage", "Premium files")},
+			{Path: "properties.versioning", Label: "Blob versioning", Kind: KindBool, Advanced: true},
+			{Path: "properties.allow_blob_public_access", Label: "Allow anonymous blob access", Kind: KindBool, Advanced: true,
+				Help: "Lets anyone read blobs in public containers. Leave off unless you host public files."},
+			{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
+			{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
+				Options: opts("TLS1_2", "TLS 1.2")},
+		}},
+	{Type: TypeFileShare, Label: "File share", Category: "Storage", Parents: inRG, NamePrefix: "share",
+		Defaults: Properties{FileShareSizeGB: 100, FileShareProtocol: FileShareProtocolSMB, FileShareSKU: FileShareSKUStandard}, Fields: []Field{
+			{Path: "properties.file_share_size_gb", Label: "Quota (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(102400)},
+			{Path: "properties.file_share_protocol", Label: "Protocol", Kind: KindEnum, Required: true,
+				Options: opts("NFS", "NFS (Linux, needs Premium)", "SMB", "SMB")},
+			{Path: "properties.file_share_sku", Label: "Tier", Kind: KindEnum, Options: opts("premium", "Premium", "standard", "Standard")},
+			{Path: "properties.file_share_access_tier", Label: "Access tier", Kind: KindEnum, Advanced: true, Options: opts(
+				"transaction_optimized", "Transaction optimized", "hot", "Hot", "cool", "Cool", "premium", "Premium")},
+		}},
 }
 
 // EditorSchema returns the schema served at GET /schema.
