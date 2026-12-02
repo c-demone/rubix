@@ -2,6 +2,8 @@ import { useEffect } from "react"
 import { useDiagram } from "../state/diagram"
 import { useSchema } from "../state/schema"
 import { useToolbox } from "../state/toolbox"
+import { menuAction } from "./menuActions"
+import { hasNativeMenu } from "./store"
 
 /**
  * True when the key press belongs to a text field that keeps its own undo.
@@ -33,6 +35,7 @@ function selectedId(): string | undefined {
  *  - Delete or Backspace delete the selected box
  *  - Shift+F10 or the menu key open the right-click menu for it
  *  - ⌘K / Ctrl+K open or close the toolbox
+ *  - ⌘S save, ⇧⌘S save as, ⌘O open, ⌘N new (browser only; the desktop menu has them)
  *  - Delete or Backspace on a selected line remove it
  */
 export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
@@ -42,14 +45,16 @@ export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
       const d = useDiagram.getState()
       const mod = e.metaKey || e.ctrlKey
       const k = e.key.toLowerCase()
-      if (mod && !e.altKey && !typing(e.target)) {
-        if (k === "z" && !e.shiftKey) { e.preventDefault(); d.undo(); return }
-        if ((k === "z" && e.shiftKey) || (k === "y" && !e.metaKey)) { e.preventDefault(); d.redo(); return }
-      }
-      if (mod && k === "k" && !e.shiftKey && !e.altKey) {
-        e.preventDefault()
-        useToolbox.getState().toggle()
-        return
+      // In the desktop app the native menu owns these shortcuts (File, Edit);
+      // handling them here too would run each one twice.
+      if (mod && !e.altKey && !hasNativeMenu()) {
+        const file = k === "s" ? (e.shiftKey ? "saveAs" : "save") : k === "o" && !e.shiftKey ? "open" : k === "n" && !e.shiftKey ? "new" : null
+        if (file) { e.preventDefault(); menuAction(file); return }
+        if (!typing(e.target)) {
+          if (k === "z" && !e.shiftKey) { e.preventDefault(); d.undo(); return }
+          if ((k === "z" && e.shiftKey) || (k === "y" && !e.metaKey)) { e.preventDefault(); d.redo(); return }
+        }
+        if (k === "k" && !e.shiftKey) { e.preventDefault(); useToolbox.getState().toggle(); return }
       }
       if (inField(e.target)) return
       // A selected line: Delete removes it.

@@ -51,6 +51,7 @@ nav:
   - User guide:
       - Connections: connections.md
       - Editing a diagram: editing.md
+      - Saving and opening: files.md
   - Develop:
       - Run from source: demo.md
       - Auth and credentials: auth.md

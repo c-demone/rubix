@@ -30,7 +30,8 @@ init, plan, apply) with live progress. Nothing is created: demo mode replays a s
 - Right-click a box for **Duplicate**, **Move to** and **Delete**.
 
 Problems show up under the field as you type. ++cmd+z++ / ++ctrl+z++ undoes anything. See
-[Editing a diagram](editing.md) for the details.
+[Editing a diagram](editing.md) for the details. Save with ++cmd+s++ / ++ctrl+s++: see
+[Saving and opening](files.md).
 
 ## 4. Connect your subscription
 

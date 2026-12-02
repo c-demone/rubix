@@ -10,6 +10,11 @@ import { DockBar } from "./components/deploy/DockBar"
 import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
 import { SettingsDialog } from "./components/settings/SettingsDialog"
 import { TemplatePicker } from "./components/templates/TemplatePicker"
+import { FileToast, RecoveryDialog, SaveTemplateDialog, UnsavedDialog } from "./components/files/FileDialogs"
+import { getStore, hasNativeMenu } from "./lib/store"
+import { FileMenu } from "./components/files/FileMenu"
+import { useDocument } from "./state/document"
+import { menuAction } from "./lib/menuActions"
 import { Inspector } from "./components/inspector/Inspector"
 import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
@@ -17,7 +22,7 @@ import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
 import { ConnectionPicker } from "./components/connections/ConnectionPicker"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
-import { getBackend, getStatus, type TemplateInfo } from "./lib/api"
+import { getBackend, getStatus } from "./lib/api"
 import { useMoney } from "./lib/money"
 import type { Action } from "./lib/events"
 import { cancelCurrent, runAction } from "./lib/runner"
@@ -46,7 +51,7 @@ function FitOnResize({ layoutKey }: { layoutKey: string }) {
 export default function App() {
   const stopMock = useRef<() => void>(() => {})
   const { open, active, minimized, height } = useDeploy()
-  const { diagram, load, undo, redo } = useDiagram()
+  const { diagram, undo, redo } = useDiagram()
   const { open: toolboxOpen, toggle: toggleToolbox, hint } = useToolbox()
   const undoLabels = useUndoLabels()
   const { assistantOpen, toggleAssistant, theme } = useSettings()
@@ -56,9 +61,11 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
 
   const [backend, setBackend] = useState<"checking" | "up" | "down">("checking")
+  const doc = useDocument()
+  const picker = doc.pickerOpen
   /** Template estimate in USD; shown in the currency from Settings. */
-  const [costUsd, setCostUsd] = useState<number>()
-  const [picker, setPicker] = useState(true)
+  const costUsd = doc.costUsd
+  const dirty = useDiagram((s) => s.dirty)
   const [settings, setSettings] = useState(false)
   const [confirm, setConfirm] = useState(false)
 
@@ -82,13 +89,17 @@ export default function App() {
   useEffect(() => { if (diagram && backend === "up") useSchema.getState().validate(diagram) }, [diagram, backend])
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])
 
-  function pick(t: TemplateInfo) {
-    load(t.diagram)
-    setCostUsd(t.approx_monthly_usd || undefined)
-    setPicker(false)
-    useDeploy.getState().reset()
-    useDeploy.getState().toggle(false)
-  }
+  // Recent files, user templates and any unsaved work from last time.
+  useEffect(() => { void useDocument.getState().init() }, [])
+  // Window title, the macOS "edited" dot and the close guard follow the document.
+  useEffect(() => { getStore().setDocument({ name: doc.name, dirty, ref: doc.ref }) }, [doc.name, dirty, doc.ref])
+  // Unsaved work is copied to the recovery file every few seconds.
+  useEffect(() => {
+    const t = setInterval(() => void useDocument.getState().autosave(), 5000)
+    return () => clearInterval(t)
+  }, [])
+  // File and Edit menu (desktop app).
+  useEffect(() => window.rubix?.onMenu?.((a) => menuAction(a)), [])
 
   function run(a: Action, confirmText?: string) {
     stopMock.current()
@@ -115,7 +126,7 @@ export default function App() {
   const layoutKey = `${!open ? "none" : minimized ? "bar" : height}:${toolboxOpen ? "tb" : ""}`
 
   function navigate(id: PageId) {
-    if (id === "templates") return setPicker(true)
+    if (id === "templates") return doc.setPicker(true)
     if (id === "settings") return setSettings(true)
     if (id === "assistant") { setPage("design"); return toggleAssistant(true) }
     setPage(id)
@@ -128,9 +139,10 @@ export default function App() {
 
       <div className="rx-main">
         <header className="rx-top glass">
+          {!hasNativeMenu() && <FileMenu />}
           {page === "connections" ? <span className="rx-crumbs"><b>Connections</b></span> : (
             <>
-              <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram?.metadata.name ?? "no diagram"}</b></span>
+              <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram ? doc.name : "no diagram"}</b>{dirty && diagram && <i className="rx-dirty" title="Unsaved changes" aria-label="unsaved changes" />}</span>
               <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>{diagram?.metadata.provider ?? "azure"}</span>
             </>
           )}
@@ -197,7 +209,11 @@ export default function App() {
       </div>
 
       {menu && <ContextMenu at={menu} onClose={closeMenu} />}
-      {picker && <TemplatePicker onPick={pick} onClose={diagram ? () => setPicker(false) : undefined} />}
+      {picker && <TemplatePicker canClose={!!diagram} />}
+      <SaveTemplateDialog />
+      <UnsavedDialog />
+      <RecoveryDialog />
+      <FileToast />
       {settings && <SettingsDialog onClose={() => setSettings(false)} onOpenConnections={() => { setSettings(false); setPage("connections") }} />}
       {confirm && conn?.scope && (
         <ConfirmDestroy expected={conn.scope} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); run("destroy", conn.scope) }} />
