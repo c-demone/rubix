@@ -2,7 +2,8 @@
 //
 // macOS uses the `security` tool in interactive mode and Linux uses libsecret
 // through `secret-tool`. Both receive the secret on stdin, so it never appears
-// in a process listing. Windows is not implemented yet; use Memory in tests.
+// in a process listing. Windows uses Credential Manager through advapi32
+// (windows.go). Use Memory in tests.
 package keystore
 
 import (
@@ -31,7 +32,7 @@ func New() (auth.Secrets, error) {
 		}
 		return &linux{}, nil
 	}
-	return nil, fmt.Errorf("no keychain implementation for %s yet", runtime.GOOS)
+	return newPlatform()
 }
 
 // Memory is an in-process store for tests. Nothing persists.

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -139,6 +140,9 @@ func TestCompileEndpoint(t *testing.T) {
 }
 
 func TestRunStreamsEventsOverSSE(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake terraform; on Windows the pipeline is covered by deploy/faketf")
+	}
 	ts, _ := server(t)
 	_, cb := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "p", Provider: ir.ProviderAzure, Method: "sp-secret",
 		Tenant: "t", Scope: "s", Params: map[string]string{"client_id": "cid", "client_secret": "hunter2-hunter2"}}, token)

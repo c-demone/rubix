@@ -1,0 +1,5 @@
+# Golden files and templates are compared byte for byte: keep LF everywhere,
+# including Windows checkouts (core.autocrlf would otherwise add CRs).
+backend/**/testdata/** text eol=lf
+backend/templates/*.json text eol=lf
+*.tf text eol=lf
