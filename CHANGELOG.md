@@ -10,7 +10,7 @@ All notable changes to Rubix are recorded here. The format follows
 - `.rbx` files get the Rubix document icon on macOS and Windows, and double-clicking one (or
   Open With, or dropping it on the Dock icon) opens it in Rubix; a running Rubix takes the
   file instead of starting a second copy. The icon artwork and the script that draws it
-  are in `frontend/build/file-icons/` (a dark variant is kept there for later).
+  are in `frontend/build/file-icons/` (dark page in use; a light variant is kept there too).
 - Files: File › New, Open…, Open Recent, Save, Save As… and Save as Template…, saving
   `.rbx` files (the diagram with its layout, as JSON). The desktop app has a native menu; a browser
   gets a File menu in the top bar. Unsaved changes show as a dot in the top bar and the

@@ -4,8 +4,8 @@ Draws the .rbx document icons from the app icon (build/icon.png).
     python3 build/file-icons/make_file_icons.py      # from frontend/
 
 Writes, in build/file-icons/:
-  rbx-light.png, rbx-light-small.png   option A (in use): light page, "RBX" label
-  rbx-dark.png,  rbx-dark-small.png    option B (kept for later): dark page, ".rbx"
+  rbx-light.png, rbx-light-small.png   option A (kept): light page, "RBX" label
+  rbx-dark.png,  rbx-dark-small.png    option B (in use): dark page, ".rbx"
 and the files the installers use, made from option A:
   build/rbx.icns   macOS document icon
   build/rbx.ico    Windows document icon
@@ -92,7 +92,7 @@ def label(im, text, cy, fg, bg=None, size=120, f=BOLD):
 
 
 LIGHT = dict(fill=(247, 248, 250, 255), border=(196, 201, 210, 255), fold_fill=(226, 230, 236, 255))
-DARK = dict(fill=(20, 27, 38, 255), border=(52, 64, 82, 255), fold_fill=(40, 50, 66, 255), grad=((27, 35, 50), (12, 16, 24)))
+DARK = dict(fill=(20, 27, 38, 255), border=(84, 99, 122, 255), fold_fill=(40, 50, 66, 255), grad=((27, 35, 50), (12, 16, 24)))
 
 light = page(**LIGHT); put_logo(light, 380, 430); label(light, "RBX", 790, (255, 255, 255, 255), (22, 32, 46, 255), 118)
 light_small = page(**LIGHT); put_logo(light_small, 520, 520)
@@ -104,7 +104,7 @@ for name, im in (("rbx-light", light), ("rbx-light-small", light_small), ("rbx-d
 
 def sized(px: int) -> Image.Image:
     """Option A at one size: the plain small variant up to 32 px, the labelled one above."""
-    return (light_small if px <= 32 else light).resize((px, px), Image.LANCZOS)
+    return (dark_small if px <= 32 else dark).resize((px, px), Image.LANCZOS)
 
 # Windows: one .ico with every size Explorer asks for.
 ico_sizes = [16, 24, 32, 48, 64, 128, 256]
