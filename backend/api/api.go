@@ -46,6 +46,8 @@ func New(cfg Config) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", s.status)
 	mux.HandleFunc("POST /compile", s.compile)
+	mux.HandleFunc("GET /schema", s.schema)
+	mux.HandleFunc("POST /validate", s.validate)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -160,6 +162,22 @@ func (s *server) compile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, res)
 }
 
+// schema describes resource types, their editable fields and the allowed
+// relationships. The inspector and the connect tool are built from it.
+func (s *server) schema(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, 200, ir.EditorSchema())
+}
+
+// validate returns every problem in a diagram, each located on a resource or
+// edge field. An invalid diagram is a normal answer (200), not an error.
+func (s *server) validate(w http.ResponseWriter, r *http.Request) {
+	var d ir.Diagram
+	if !decode(w, r, &d) {
+		return
+	}
+	writeJSON(w, 200, map[string][]ir.Issue{"issues": ir.Check(&d)})
+}
+
 func (s *server) methods(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.cfg.Auth.Methods(ir.Provider(r.URL.Query().Get("provider"))))
 }
@@ -221,7 +239,7 @@ type runRequest struct {
 	Connection string        `json:"connection"`
 	Action     deploy.Action `json:"action"`
 	Confirm    string        `json:"confirm"`
-	// SSHPublicKey comes from Settings; see deploy.Request.SSHPublicKey.
+	// SSHPublicKey is the connection's key; see deploy.Request.SSHPublicKey.
 	SSHPublicKey string `json:"ssh_public_key"`
 }
 

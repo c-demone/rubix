@@ -74,7 +74,11 @@ type Identity struct {
 type Session struct {
 	Env      []string
 	Identity Identity
-	cleanup  []func()
+	// Inputs are Terraform variables the method supplies when the run request
+	// has none, keyed by variable name. Demo mode uses it for a throwaway SSH
+	// key so a simulated deploy needs nothing from the user.
+	Inputs  map[string]string
+	cleanup []func()
 }
 
 // OnClose registers cleanup, such as deleting a temporary key file.

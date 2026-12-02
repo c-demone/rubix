@@ -1,4 +1,4 @@
-import type { Diagram } from "../types/ir"
+import type { Diagram, Relationship, ResourceType } from "../types/ir"
 import type { Action, DeployEvent } from "./events"
 
 /** Electron's preload script injects these; the dev server falls back to env vars. */
@@ -128,6 +128,32 @@ export interface NewConnection {
 export interface Identity { principal: string; tenant?: string; scope?: string }
 export type CheckStatus = "signed_in" | "ready" | "sign_in_required" | "error"
 export interface CheckResult { status: CheckStatus; identity?: Identity; error?: string }
+
+// ---- editor schema and validation --------------------------------------------
+
+export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "sshkey"
+export interface FieldOption { value: string; label: string }
+/** One editable value of a resource. `path` is "name", "properties.cidr_block", "provider_override.size"… */
+export interface FieldSpec {
+  path: string
+  label: string
+  kind: FieldKind
+  required?: boolean
+  options?: FieldOption[]
+  min?: number
+  max?: number
+  placeholder?: string
+  help?: string
+  advanced?: boolean
+}
+export interface TypeInfo { type: ResourceType; label: string; category: string; container?: boolean; parents?: ResourceType[]; fields: FieldSpec[] }
+export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean }
+export interface EditorSchema { version: string; types: TypeInfo[]; relationships: RelationshipRule[]; ssh_key_from_connection: string }
+/** One validation problem, located on a resource or edge field. */
+export interface Issue { resource?: string; edge?: string; field?: string; message: string }
+
+export const getSchema = (b: Backend) => call<EditorSchema>(b, "GET", "/schema")
+export const validateDiagram = (b: Backend, d: Diagram) => call<{ issues: Issue[] }>(b, "POST", "/validate", d)
 
 export const getStatus = (b: Backend) => call<{ status: string; version: string }>(b, "GET", "/status")
 export const listTemplates = (b: Backend) => call<TemplateInfo[]>(b, "GET", "/templates")

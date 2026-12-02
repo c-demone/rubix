@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/c-demone/rubix/backend/auth"
+	"github.com/c-demone/rubix/backend/auth/demo"
+	"github.com/c-demone/rubix/backend/auth/keystore"
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/ir"
 )
@@ -75,8 +78,8 @@ func TestMissingSSHKeyFailsAtCompile(t *testing.T) {
 	if stepStatus(ev, StepCompile) != Failed || stepStatus(ev, StepInit) != "" {
 		t.Fatalf("compile=%q init=%q, want compile to fail before terraform runs", stepStatus(ev, StepCompile), stepStatus(ev, StepInit))
 	}
-	if end := ev[len(ev)-1]; !strings.Contains(end.Message, "Settings") {
-		t.Fatalf("error should point at Settings: %q", end.Message)
+	if end := ev[len(ev)-1]; !strings.Contains(end.Message, "Connections page") {
+		t.Fatalf("error should point at the Connections page: %q", end.Message)
 	}
 }
 
@@ -86,5 +89,43 @@ func TestInvalidSSHKeyRejectedAtStart(t *testing.T) {
 		if _, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionPlan, SSHPublicKey: k}); err == nil {
 			t.Errorf("accepted %q", k)
 		}
+	}
+}
+
+// Demo connections supply a throwaway key, so a simulated deploy of a
+// template with Linux VMs needs nothing from the user. A key the user did
+// set still wins.
+func TestDemoSuppliesSSHKey(t *testing.T) {
+	svc, _, d := setupSSH(t)
+	m, err := auth.NewManager(t.TempDir(), &keystore.Memory{}, nil, demo.Method{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := demo.EnsureConnection(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Auth = m
+	d.Metadata.Target = &ir.Target{Tenant: demo.Tenant, Scope: demo.Scope}
+
+	for _, tc := range []struct{ req, want string }{{"", demo.SSHPublicKey}, {testKey, testKey}} {
+		run, err := svc.Start(Request{Diagram: d, Connection: c.ID, Action: ActionPlan, SSHPublicKey: tc.req})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := wait(t, run)
+		if end := ev[len(ev)-1]; end.Status != Done {
+			t.Fatalf("demo run failed: %+v", end)
+		}
+		var got bool
+		for _, e := range ev {
+			got = got || (e.Kind == KindLog && e.Message == "got key: "+tc.want)
+		}
+		if !got {
+			t.Fatalf("want key %.30s… to reach terraform", tc.want)
+		}
+	}
+	if !ValidSSHPublicKey(demo.SSHPublicKey) {
+		t.Fatal("demo key is not a valid public key")
 	}
 }

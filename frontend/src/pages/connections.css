@@ -21,13 +21,6 @@
 .rx-conn__ssh summary{cursor:pointer;color:var(--text-dim);font-size:12px;display:flex;gap:8px;align-items:center}
 .rx-conn__ssh[open] summary{margin-bottom:4px}
 
-/* Status pill: same shape as the top-bar status, tone by state. */
-.rx-pill{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:999px;font-size:11px;white-space:nowrap;
-  color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent)}
-.rx-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
-.rx-pill.ok{--c:var(--ok-text)}.rx-pill.warn{--c:var(--warn-text)}.rx-pill.err{--c:var(--danger)}.rx-pill.dim{--c:var(--text-dim)}
-.rx-pill.ok i{animation:rx-ping 1.8s ease-out infinite}
-
 .rx-link{background:none;border:0;padding:0;color:var(--azure-text);font:inherit;cursor:pointer;text-decoration:underline}
 
 /* Add connection dialog */

@@ -202,3 +202,18 @@ func TestSSHKeyPlaceholderUsesVariable(t *testing.T) {
 		t.Fatal("variables.tf should declare admin_ssh_public_key")
 	}
 }
+
+func TestNSGPortRange(t *testing.T) {
+	cases := map[[2]int]string{{0, 22}: `"22"`, {22, 22}: `"22"`, {8000, 8100}: `"8000-8100"`, {0, 0}: `"*"`}
+	for ports, want := range cases {
+		d := fullDiagram()
+		for i := range d.Resources {
+			if d.Resources[i].ID == "nsg" {
+				d.Resources[i].Properties.IngressRules = []ir.SecurityRule{{Name: "r", Protocol: "tcp", FromPort: ports[0], ToPort: ports[1], CIDR: "10.0.0.0/8"}}
+			}
+		}
+		if !strings.Contains(compile(t, d).Files["main.tf"], "destination_port_range     = "+want) {
+			t.Errorf("ports %v: want destination_port_range %s", ports, want)
+		}
+	}
+}

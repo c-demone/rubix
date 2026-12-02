@@ -1,0 +1,64 @@
+import { useEffect } from "react"
+import { useDiagram } from "../state/diagram"
+import { useSchema } from "../state/schema"
+
+/**
+ * True when the key press belongs to a text field that keeps its own undo.
+ * Fields inside [data-rx-undo] (the inspector) edit the diagram directly, so
+ * there ⌘Z undoes the diagram edit instead.
+ */
+function typing(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null
+  if (!el) return false
+  const field = el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)
+  return field && !el.closest("[data-rx-undo]")
+}
+
+/** True for any text field, including the inspector's. */
+const inField = (t: EventTarget | null) => {
+  const el = t as HTMLElement | null
+  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
+}
+
+function selectedId(): string | undefined {
+  const sel = useDiagram.getState().nodes.filter((n) => n.selected)
+  return sel.length === 1 ? sel[0].id : undefined
+}
+
+/**
+ * Canvas shortcuts, active while `enabled` (Design page, no dialog open):
+ *  - ⌘Z / Ctrl+Z undo; ⇧⌘Z, Ctrl+Shift+Z or Ctrl+Y redo
+ *  - ⌘D / Ctrl+D duplicate the selected box
+ *  - Delete or Backspace delete the selected box
+ *  - Shift+F10 or the menu key open the right-click menu for it
+ */
+export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
+  useEffect(() => {
+    if (!enabled) return
+    const onKey = (e: KeyboardEvent) => {
+      const d = useDiagram.getState()
+      const mod = e.metaKey || e.ctrlKey
+      const k = e.key.toLowerCase()
+      if (mod && !e.altKey && !typing(e.target)) {
+        if (k === "z" && !e.shiftKey) { e.preventDefault(); d.undo(); return }
+        if ((k === "z" && e.shiftKey) || (k === "y" && !e.metaKey)) { e.preventDefault(); d.redo(); return }
+      }
+      if (inField(e.target)) return
+      const id = selectedId()
+      if (!id) return
+      if (mod && k === "d") {
+        e.preventDefault()
+        const r = d.diagram?.resources.find((x) => x.id === id)
+        if (r && !useSchema.getState().byType[r.type]?.container) d.duplicate(id)
+      } else if (!mod && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault()
+        d.remove(id)
+      } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+        e.preventDefault()
+        openMenu(id)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [enabled, openMenu])
+}

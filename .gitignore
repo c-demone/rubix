@@ -2,3 +2,6 @@ bin/
 *.tfstate*
 .DS_Store
 release/
+# Patches passed around while working; never part of the repo.
+*.patch
+*.batch

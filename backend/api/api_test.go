@@ -214,3 +214,30 @@ func TestTestConnection(t *testing.T) {
 		t.Fatalf("no token: %d", resp.StatusCode)
 	}
 }
+
+func TestSchemaAndValidate(t *testing.T) {
+	ts, _ := server(t)
+	resp, b := do(t, "GET", ts.URL+"/schema", nil, token)
+	var sc ir.Schema
+	if resp.StatusCode != 200 || json.Unmarshal(b, &sc) != nil || len(sc.Types) == 0 || len(sc.Relationships) == 0 {
+		t.Fatalf("schema: %d %.200s", resp.StatusCode, b)
+	}
+
+	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{{ID: "snet", Type: ir.TypeSubnet, Name: "snet", Provider: ir.ProviderAzure, Properties: ir.Properties{CIDRBlock: "10.0.0.0/30"}}}}
+	resp, b = do(t, "POST", ts.URL+"/validate", d, token)
+	var out struct{ Issues []ir.Issue }
+	_ = json.Unmarshal(b, &out)
+	if resp.StatusCode != 200 || len(out.Issues) != 1 || out.Issues[0].Field != "properties.cidr_block" || out.Issues[0].Resource != "snet" {
+		t.Fatalf("validate: %d %s", resp.StatusCode, b)
+	}
+
+	d.Resources[0].Properties.CIDRBlock = "10.0.0.0/24"
+	_, b = do(t, "POST", ts.URL+"/validate", d, token)
+	if string(bytes.TrimSpace(b)) != `{"issues":[]}` {
+		t.Fatalf("valid diagram: %s", b)
+	}
+	if resp, _ := do(t, "POST", ts.URL+"/validate", nil, ""); resp.StatusCode != 401 {
+		t.Fatalf("no token: %d", resp.StatusCode)
+	}
+}

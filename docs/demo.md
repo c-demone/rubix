@@ -40,11 +40,15 @@ the dock will show. Expect to find bugs on the first run; send me the output.
 ## Deploying a template from the app
 
 Plan, Deploy and Destroy in the top bar run against the connection chosen next to them.
-Templates with Linux VMs (HPC cluster, web tier) use the SSH public key from
-**Settings › Deploy**. On first launch Rubix fills it from `~/.ssh/id_ed25519.pub`
-(then `id_ecdsa.pub`, then `id_rsa.pub`); only `.pub` files are read. The key reaches
-Terraform as `TF_VAR_admin_ssh_public_key`. With no key set, the run stops at the
-compile step and says so.
+Templates with Linux VMs (HPC cluster, web tier) use the SSH public key set on the
+connection (**Connections** page, **SSH key** on the card). Rubix fills it from
+`~/.ssh/id_ed25519.pub` (then `id_ecdsa.pub`, then `id_rsa.pub`) when a connection is
+added; only `.pub` files are read. The key reaches Terraform as
+`TF_VAR_admin_ssh_public_key`. With no key set, the run stops at the compile step and
+says where to add one.
+
+The **Demo** connection needs no key: it supplies a throwaway public key, because demo
+runs create nothing.
 
 Costs are shown in the currency chosen in **Settings › Currency** (CAD by default).
 Template estimates are USD list prices converted at a fixed rate until live pricing lands.

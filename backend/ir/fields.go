@@ -1,0 +1,250 @@
+package ir
+
+// This file describes the IR for editors: which resource types exist, which
+// fields each one offers and how relationships may connect them. The frontend
+// builds the inspector form from it (GET /schema), and the validator uses the
+// same relationship table, so the two can never disagree.
+//
+// Only fields the Azure compiler actually emits are listed. Fields that would
+// produce a Terraform TODO today (DDoS plan, Key Vault encryption, backup
+// vaults, user-assigned identities, VM extensions) are left out until the
+// resources they depend on exist (see the roadmap, batches B and C).
+// Secrets never appear here: admin_password is deliberately absent.
+
+// FieldKind tells the editor which control to draw.
+type FieldKind string
+
+const (
+	KindText     FieldKind = "text"     // one line
+	KindTextArea FieldKind = "textarea" // several lines (cloud-init)
+	KindNumber   FieldKind = "number"
+	KindBool     FieldKind = "bool"
+	KindEnum     FieldKind = "enum"     // one of Options
+	KindCIDR     FieldKind = "cidr"     // address space, e.g. 10.0.0.0/16
+	KindCIDRList FieldKind = "cidrlist" // several address spaces
+	KindList     FieldKind = "list"     // several strings (Options, when set, are suggestions)
+	KindRules    FieldKind = "rules"    // NSG security rules
+	KindSSHKey   FieldKind = "sshkey"   // public key, or the connection's key
+)
+
+// Option is one choice of an enum (or a suggestion for a list).
+type Option struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// Field is one editable value of a resource. Path is where it lives in the
+// resource JSON: "name", "region", "properties.cidr_block" or
+// "provider_override.size". Validation issues use the same paths.
+type Field struct {
+	Path        string    `json:"path"`
+	Label       string    `json:"label"`
+	Kind        FieldKind `json:"kind"`
+	Required    bool      `json:"required,omitempty"`
+	Options     []Option  `json:"options,omitempty"`
+	Min         *float64  `json:"min,omitempty"`
+	Max         *float64  `json:"max,omitempty"`
+	Placeholder string    `json:"placeholder,omitempty"`
+	Help        string    `json:"help,omitempty"`
+	// Advanced fields start collapsed in the inspector.
+	Advanced bool `json:"advanced,omitempty"`
+}
+
+// TypeInfo describes one resource type for editors.
+type TypeInfo struct {
+	Type      ResourceType `json:"type"`
+	Label     string       `json:"label"`
+	Category  string       `json:"category"`
+	Container bool         `json:"container,omitempty"`
+	// Parents are the container types this type may be placed in. The
+	// structural edge follows from the parent: deployed_in for a subnet,
+	// belongs_to otherwise.
+	Parents []ResourceType `json:"parents,omitempty"`
+	Fields  []Field        `json:"fields"`
+}
+
+// RelationshipRule says which resource types a relationship may connect.
+// An empty Sources list means any source.
+type RelationshipRule struct {
+	Relationship Relationship   `json:"relationship"`
+	Label        string         `json:"label"`
+	Sources      []ResourceType `json:"sources,omitempty"`
+	Targets      []ResourceType `json:"targets"`
+	// Structural relationships are drawn by nesting boxes, not as lines.
+	Structural bool `json:"structural,omitempty"`
+}
+
+// Schema is what GET /schema returns.
+type Schema struct {
+	Version       string             `json:"version"`
+	Types         []TypeInfo         `json:"types"`
+	Relationships []RelationshipRule `json:"relationships"`
+	// SSHKeyFromConnection is the ssh_key value meaning "use the key set on the
+	// deploying connection" (sent to Terraform as admin_ssh_public_key).
+	SSHKeyFromConnection string `json:"ssh_key_from_connection"`
+}
+
+// SSHKeyFromConnection is the placeholder templates use for ssh_key. Anything
+// that is not public key text makes the compiler use var.admin_ssh_public_key.
+const SSHKeyFromConnection = "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+
+// Relationships is the single table of allowed connections. The validator
+// enforces it and the editor only offers connections it allows.
+var Relationships = []RelationshipRule{
+	{RelBelongsTo, "belongs to", nil, []ResourceType{TypeVPC, TypeResourceGroup}, true},
+	{RelDeployedIn, "deployed in", nil, []ResourceType{TypeSubnet}, true},
+	// Only VMs: the compiler attaches the NSG to the VM's network interface.
+	{RelProtectedBy, "protected by", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeSecurityGroup}, false},
+	{RelMounts, "mounts", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeBlockStorage}, false},
+	// Documents data access today; becomes a role assignment with batch C.
+	{RelReadsFrom, "reads from", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeObjectStorage, TypeFileShare}, false},
+	{RelRoutesTo, "routes to", []ResourceType{TypeLoadBalancer}, []ResourceType{TypeVirtualMachine}, false},
+}
+
+// RelationshipRuleFor looks up one relationship's rule.
+func RelationshipRuleFor(r Relationship) (RelationshipRule, bool) {
+	for _, rule := range Relationships {
+		if rule.Relationship == r {
+			return rule, true
+		}
+	}
+	return RelationshipRule{}, false
+}
+
+func num(f float64) *float64 { return &f }
+
+func opts(pairs ...string) []Option {
+	out := make([]Option, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		out = append(out, Option{Value: pairs[i], Label: pairs[i+1]})
+	}
+	return out
+}
+
+// Fields every resource has.
+var commonFields = []Field{
+	{Path: "name", Label: "Name", Kind: KindText, Required: true,
+		Help: "Becomes the Azure resource name."},
+	{Path: "region", Label: "Region", Kind: KindText, Placeholder: "same as the diagram", Advanced: true,
+		Help: "Azure region, e.g. canadacentral. Blank uses the diagram's region."},
+}
+
+var diskSKUs = opts(
+	"Premium_LRS", "Premium SSD (LRS)",
+	"StandardSSD_LRS", "Standard SSD (LRS)",
+	"Standard_LRS", "Standard HDD (LRS)",
+	"Premium_ZRS", "Premium SSD (ZRS)",
+	"StandardSSD_ZRS", "Standard SSD (ZRS)",
+)
+
+var (
+	inRG     = []ResourceType{TypeResourceGroup}
+	inSubnet = []ResourceType{TypeSubnet}
+)
+
+var types = []TypeInfo{
+	{Type: TypeResourceGroup, Label: "Resource group", Category: "Management", Container: true},
+	{Type: TypeVPC, Label: "Virtual network", Category: "Networking", Container: true, Parents: inRG, Fields: []Field{
+		{Path: "properties.cidr_block", Label: "Address space", Kind: KindCIDR, Required: true, Placeholder: "10.0.0.0/16"},
+		{Path: "properties.additional_cidrs", Label: "More address spaces", Kind: KindCIDRList, Advanced: true},
+		{Path: "properties.dns_servers", Label: "DNS servers", Kind: KindList, Advanced: true,
+			Help: "Blank uses Azure-provided DNS."},
+	}},
+	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Parents: []ResourceType{TypeVPC}, Fields: []Field{
+		{Path: "properties.cidr_block", Label: "Address range", Kind: KindCIDR, Required: true, Placeholder: "10.0.1.0/24",
+			Help: "Must sit inside the virtual network's address space. Azure keeps 5 addresses per subnet."},
+		{Path: "properties.service_endpoints", Label: "Service endpoints", Kind: KindList, Advanced: true,
+			Options: opts("Microsoft.Storage", "Storage", "Microsoft.KeyVault", "Key Vault", "Microsoft.Sql", "SQL",
+				"Microsoft.ContainerRegistry", "Container Registry")},
+		{Path: "properties.private_endpoint_network_policies", Label: "Private endpoint network policies", Kind: KindEnum, Advanced: true,
+			Options: opts("Enabled", "Enabled", "Disabled", "Disabled")},
+	}},
+	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Parents: inRG, Fields: []Field{
+		{Path: "properties.description", Label: "Description", Kind: KindText, Required: true},
+		{Path: "properties.ingress", Label: "Inbound rules", Kind: KindRules,
+			Help: "Azure checks rules in priority order (lowest first); the first match wins."},
+		{Path: "properties.egress", Label: "Outbound rules", Kind: KindRules},
+	}},
+	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, Fields: []Field{
+		{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,
+			Options: opts("network", "Network (layer 4)", "application", "Application (layer 7)")},
+		{Path: "properties.lb_sku", Label: "SKU", Kind: KindEnum, Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
+		{Path: "properties.protocol", Label: "Protocol", Kind: KindEnum, Options: opts("tcp", "TCP", "udp", "UDP")},
+		{Path: "properties.port", Label: "Port", Kind: KindNumber, Min: num(1), Max: num(65535), Placeholder: "80"},
+		{Path: "properties.health_check_path", Label: "Health check path", Kind: KindText, Placeholder: "/healthz",
+			Help: "Blank probes the TCP port instead of an HTTP path."},
+	}},
+	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Parents: inSubnet, Fields: []Field{
+		{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: opts(
+			"tiny", "Tiny · Standard_B1ls", "small", "Small · Standard_B1s", "medium", "Medium · Standard_B2s",
+			"large", "Large · Standard_B4ms", "xlarge", "X-large · Standard_B8ms")},
+		{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3",
+			Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
+		{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: opts(
+			"ubuntu-22.04", "Ubuntu 22.04 LTS", "ubuntu-20.04", "Ubuntu 20.04 LTS", "debian-12", "Debian 12",
+			"rhel-9", "Red Hat Enterprise Linux 9", "windows-2022", "Windows Server 2022", "windows-2019", "Windows Server 2019")},
+		{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
+			Help: "Linux only. The connection's key is set on the Connections page."},
+		{Path: "properties.admin_username", Label: "Admin username", Kind: KindText, Placeholder: "azureuser"},
+		{Path: "properties.public_ip", Label: "Public IP address", Kind: KindBool,
+			Help: "Reachable from the internet. Prefer a bastion or VPN for admin access."},
+		{Path: "properties.public_ip_sku", Label: "Public IP SKU", Kind: KindEnum, Advanced: true,
+			Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
+		{Path: "properties.availability_zone", Label: "Availability zone", Kind: KindEnum, Advanced: true,
+			Options: opts("1", "Zone 1", "2", "Zone 2", "3", "Zone 3")},
+		{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
+			Placeholder: "image default"},
+		{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true},
+		{Path: "properties.accelerated_networking", Label: "Accelerated networking", Kind: KindBool, Advanced: true,
+			Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
+		{Path: "properties.boot_diagnostics", Label: "Boot diagnostics", Kind: KindBool, Advanced: true},
+		{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
+			Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
+		{Path: "properties.identity_type", Label: "Managed identity", Kind: KindEnum, Advanced: true,
+			Options: opts("system_assigned", "System-assigned")},
+		{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
+	}},
+	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Parents: inRG, Fields: []Field{
+		{Path: "properties.size_gb", Label: "Size (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(65536)},
+		{Path: "properties.disk_type", Label: "Disk type", Kind: KindEnum, Required: true, Options: opts(
+			"premium", "Premium SSD", "ssd", "SSD (premium)", "hdd", "Standard HDD", "ultra", "Ultra disk")},
+		{Path: "properties.disk_sku", Label: "Exact SKU", Kind: KindEnum, Options: diskSKUs, Advanced: true,
+			Help: "Overrides Disk type."},
+		{Path: "properties.iops", Label: "IOPS", Kind: KindNumber, Min: num(100), Advanced: true, Help: "Ultra disks only."},
+		{Path: "properties.throughput_mbps", Label: "Throughput (MB/s)", Kind: KindNumber, Min: num(1), Advanced: true,
+			Help: "Ultra disks only."},
+	}},
+	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", Parents: inRG, Fields: []Field{
+		{Path: "properties.storage_class", Label: "Access tier", Kind: KindEnum,
+			Options: opts("standard", "Hot", "infrequent", "Cool", "archive", "Archive")},
+		{Path: "properties.account_replication", Label: "Redundancy", Kind: KindEnum, Options: opts(
+			"LRS", "Locally redundant (LRS)", "ZRS", "Zone redundant (ZRS)", "GRS", "Geo redundant (GRS)",
+			"RAGRS", "Geo redundant, read access (RA-GRS)", "GZRS", "Geo-zone redundant (GZRS)")},
+		{Path: "properties.account_kind", Label: "Account kind", Kind: KindEnum, Advanced: true, Options: opts(
+			"StorageV2", "General purpose v2", "BlockBlobStorage", "Premium block blobs", "FileStorage", "Premium files")},
+		{Path: "properties.versioning", Label: "Blob versioning", Kind: KindBool, Advanced: true},
+		{Path: "properties.allow_blob_public_access", Label: "Allow anonymous blob access", Kind: KindBool, Advanced: true,
+			Help: "Lets anyone read blobs in public containers. Leave off unless you host public files."},
+		{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
+		{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
+			Options: opts("TLS1_2", "TLS 1.2")},
+	}},
+	{Type: TypeFileShare, Label: "File share", Category: "Storage", Parents: inRG, Fields: []Field{
+		{Path: "properties.file_share_size_gb", Label: "Quota (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(102400)},
+		{Path: "properties.file_share_protocol", Label: "Protocol", Kind: KindEnum, Required: true,
+			Options: opts("NFS", "NFS (Linux, needs Premium)", "SMB", "SMB")},
+		{Path: "properties.file_share_sku", Label: "Tier", Kind: KindEnum, Options: opts("premium", "Premium", "standard", "Standard")},
+		{Path: "properties.file_share_access_tier", Label: "Access tier", Kind: KindEnum, Advanced: true, Options: opts(
+			"transaction_optimized", "Transaction optimized", "hot", "Hot", "cool", "Cool", "premium", "Premium")},
+	}},
+}
+
+// EditorSchema returns the schema served at GET /schema.
+func EditorSchema() Schema {
+	out := make([]TypeInfo, len(types))
+	for i, t := range types {
+		t.Fields = append(append([]Field{}, commonFields...), t.Fields...)
+		out[i] = t
+	}
+	return Schema{Version: Version, Types: out, Relationships: Relationships, SSHKeyFromConnection: SSHKeyFromConnection}
+}

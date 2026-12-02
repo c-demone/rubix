@@ -1,0 +1,62 @@
+/* Inspector panel: right of the canvas, same glass as the assistant panel. */
+.rx-insp{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--glass);border:1px solid var(--glass-border);
+  border-radius:var(--radius);overflow:hidden;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);font-size:12px;color:var(--text);
+  animation:rx-rise .35s var(--ease-out) both}
+.rx-insp header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--glass-border)}
+.rx-insp header div{display:flex;flex-direction:column;min-width:0}
+.rx-insp header b{font-size:14px;color:var(--text-bright);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-insp header small{color:var(--text-dim)}
+.rx-insp header .sp{flex:1}
+.rx-insp__body{flex:1;min-height:0;overflow:auto;padding:6px 14px 16px}
+.rx-insp h3{margin:16px 0 6px;font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim)}
+.rx-insp p{margin:6px 0;line-height:1.5}
+.rx-insp code{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+.rx-insp__field{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.rx-insp__label{color:var(--text-dim)}
+.rx-insp__label i{color:var(--danger);font-style:normal;margin-left:3px}
+.rx-insp input,.rx-insp select,.rx-insp textarea{background:var(--field);border:1px solid var(--glass-border);color:var(--text-bright);
+  border-radius:8px;padding:6px 8px;font:inherit;min-width:0;transition:border-color .15s}
+.rx-insp input:focus,.rx-insp select:focus,.rx-insp textarea:focus{outline:none;border-color:var(--azure-light)}
+.rx-insp [aria-invalid="true"]{border-color:var(--danger)}
+.rx-insp .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px}
+.rx-insp textarea{resize:vertical}
+.rx-insp .rx-err{font-size:11.5px;line-height:1.4}
+.rx-insp small.dim{font-size:11px;line-height:1.4}
+
+.rx-insp__check{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:start;margin:10px 0;cursor:pointer}
+.rx-insp__check input{margin-top:2px}
+.rx-insp__check span{display:flex;flex-direction:column}
+.rx-insp__check b{font-weight:500;color:var(--text-bright)}
+.rx-insp__check small{color:var(--text-dim);font-size:11px;line-height:1.4}
+.rx-insp__check em{grid-column:2;font-style:normal}
+
+.rx-insp__chips{display:flex;flex-wrap:wrap;gap:6px}
+.rx-insp__chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border:1px solid var(--glass-border);border-radius:999px;cursor:pointer;color:var(--text-dim)}
+.rx-insp__chip input{display:none}
+.rx-insp__chip.on{color:var(--azure-text);border-color:color-mix(in srgb,var(--azure-light) 55%,transparent);background:color-mix(in srgb,var(--azure-light) 10%,transparent)}
+
+.rx-insp__adv{margin-top:8px;border-top:1px solid var(--glass-border);padding-top:6px}
+.rx-insp__adv summary{cursor:pointer;color:var(--text-dim);padding:4px 0}
+.rx-insp__adv summary small{opacity:.7;margin-left:4px}
+
+.rx-insp__links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.rx-insp__links li{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--glass-border);border-radius:8px}
+.rx-insp__links b{color:var(--text-bright);font-weight:500}
+.rx-insp__links .rx-x{margin-left:auto;padding:0 6px;font-size:10px}
+
+/* NSG rules: one card per rule */
+.rx-rules{display:flex;flex-direction:column;gap:6px}
+.rx-rules__rule{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--glass-border);border-radius:10px;background:color-mix(in srgb,var(--field) 60%,transparent)}
+.rx-rules__rule.bad{border-color:color-mix(in srgb,var(--danger) 55%,transparent)}
+.rx-rules__top{display:grid;grid-template-columns:1fr 84px auto;gap:6px;align-items:center}
+.rx-rules__bottom{display:grid;grid-template-columns:70px 76px 1fr 62px;gap:6px}
+.rx-rules__bottom label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rx-rules__bottom label span{font-size:10px;color:var(--text-dim);letter-spacing:.03em}
+.rx-rules__rule input,.rx-rules__rule select{padding:4px 6px;font-size:11.5px;width:100%;box-sizing:border-box}
+.rx-rules__rule select.deny{color:var(--danger)}
+.rx-rules__rule .rx-x{padding:0 7px;font-size:10px;height:24px}
+.rx-rules__rule small{font-size:11px;line-height:1.35}
+.rx-rules__add{height:26px;font-size:11px;align-self:flex-start;margin-top:2px}
+
+@media (max-width:1100px){.rx-insp{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-12px 0 40px rgba(0,0,0,.3)}}

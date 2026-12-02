@@ -7,6 +7,21 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Right-click menu on a box: Edit, Duplicate, Connect to…, Move to…, Delete. Connect and
+  Move list only what the schema allows; moving swaps the structural edge and grows the
+  new container, pushing its neighbours aside. Shortcuts: ⌘D / Ctrl+D duplicate,
+  Delete or Backspace delete, Shift+F10 or the menu key open the menu. All undoable.
+- Inspector: select (or double-click) a box to edit it in a form built from the editor
+  schema. Advanced fields are folded away; NSG rules get their own editor with port
+  ranges and a warning for rules open to the internet; connections can be removed.
+  Every change is one undo step (typing merges), and problems show next to the field
+  as you type.
+- `GET /schema` (resource types, editable fields, allowed relationships) and
+  `POST /validate` (problems located on a resource or edge field).
+- Undo and redo on the Design canvas: toolbar buttons and ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y).
+  A whole drag is one step, and every later edit (inspector, delete, connect) goes
+  through the same stack.
+- Frontend unit tests with Vitest (`npm test`), run in CI and `make test`.
 - Connections page: list of connections with a live status (signed in, ready, sign-in
   needed, error), Add connection form generated from `GET /auth/methods` (browser sign-in
   recommended, client secret marked discouraged), Sign in, Test and Delete. Secret fields are
@@ -21,6 +36,9 @@ All notable changes to Rubix are recorded here. The format follows
 - Settings › Currency: CAD (default) or USD for every cost in the app.
 
 ### Changed
+- `protected_by` and `reads_from` must start at a VM. The compiler only attaches an NSG to a
+  VM's network interface, so an NSG "protecting" anything else was accepted but did nothing.
+- The editor schema says which containers each resource type may sit in (`parents`).
 - SSH public keys are set per connection on the Connections page. Settings › Deploy now
   points there; an existing key is copied to connections that have none.
 - A missing Azure CLI is reported with an install link instead of an `exec` error.
@@ -30,6 +48,20 @@ All notable changes to Rubix are recorded here. The format follows
 - `compiler.Result` gains `Inputs`, the Terraform variables a deploy must supply.
 - Templates carry `approx_monthly_usd` (a number) instead of the `approx_cost` string.
 - `docs/demo.md` points at `master`.
+
+### Security
+- Frontend dev dependencies updated (`npm audit fix`, Vitest 5): clears the critical and
+  high advisories in Vite, Vitest, cross-spawn, PostCSS and others. The shipped app has no
+  known advisories (`npm audit --omit=dev`); what remains is inside electron-builder's
+  build-time file globbing.
+
+### Fixed
+- Demo deploys of templates with Linux VMs stopped at compile asking for an SSH key. The
+  demo connection now supplies a throwaway public key (nothing is created), and a missing
+  key on a real connection points at the Connections page instead of Settings.
+- NSG rules now honour `from_port`: a rule for ports 8000–8100 compiled to port 8100 only.
+- The top-bar connection picker shows the selected connection's real status at startup
+  instead of "not checked" until the Connections page is opened.
 
 ## [0.1.0] - first tagged release
 

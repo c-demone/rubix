@@ -33,7 +33,7 @@ type Request struct {
 	// Confirm must equal the target scope (subscription, account or project)
 	// for destroy. It makes the user type the thing they are about to wipe.
 	Confirm string
-	// SSHPublicKey is the user's public key from Settings. It is used for
+	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
 	SSHPublicKey string
 }
@@ -170,12 +170,12 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		if res, err = c.Compile(d); err != nil {
 			return err
 		}
-		inputs, err := inputEnv(run.Req, res.Inputs)
+		inputs, notes, err := inputEnv(run.Req, sess.Inputs, res.Inputs)
 		if err != nil {
 			return err
 		}
-		if len(inputs) > 0 {
-			h.Log("info", "using your SSH public key from Settings ("+keySummary(run.Req.SSHPublicKey)+")")
+		for _, n := range notes {
+			h.Log("info", n)
 		}
 		env = append(env, inputs...)
 		return writeFiles(run.Dir, res.Files)

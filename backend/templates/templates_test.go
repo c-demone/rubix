@@ -94,7 +94,7 @@ func TestEmitForTerraformCI(t *testing.T) {
 }
 
 // Templates with Linux VMs and placeholder keys must ask the deploy for the
-// SSH key from Settings, so a real deploy gets TF_VAR_admin_ssh_public_key.
+// SSH key from the connection, so a real deploy gets TF_VAR_admin_ssh_public_key.
 func TestLinuxTemplatesRequestSSHKey(t *testing.T) {
 	for _, id := range []string{"hpc-cluster", "web-tier"} {
 		tp, _ := templates.Get(id)
@@ -119,5 +119,35 @@ func TestTemplatesHaveCostEstimates(t *testing.T) {
 	}
 	if tp, _ := templates.Get("hpc-cluster"); tp.ApproxMonthlyUSD == 0 {
 		t.Error("HPC template should carry a cost estimate")
+	}
+}
+
+// Templates place every resource in a container its type allows.
+func TestTemplateParentsMatchSchema(t *testing.T) {
+	parents := map[ir.ResourceType][]ir.ResourceType{}
+	for _, ti := range ir.EditorSchema().Types {
+		parents[ti.Type] = ti.Parents
+	}
+	all, err := templates.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tpl := range all {
+		byID := map[string]ir.Resource{}
+		for _, r := range tpl.Diagram.Resources {
+			byID[r.ID] = r
+		}
+		for _, r := range tpl.Diagram.Resources {
+			if r.ContainerID == "" {
+				continue
+			}
+			ok := false
+			for _, p := range parents[r.Type] {
+				ok = ok || byID[r.ContainerID].Type == p
+			}
+			if !ok {
+				t.Errorf("%s: %s (%s) sits in %s", tpl.ID, r.ID, r.Type, byID[r.ContainerID].Type)
+			}
+		}
 	}
 }

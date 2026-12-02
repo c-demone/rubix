@@ -75,3 +75,8 @@
   .rx-app::before,.rx-app::after,.rx-rise,.grow-x,.grow-y,.pop,.rx-status i,.rx-theme-ico{animation:none}
   .rx-rail__pill,.rx-seg__pill,.rx-rail__btn svg,.rx-rail__mark{transition:none}
 }
+
+/* Undo / redo in the Design top bar */
+.rx-undo{display:inline-flex;gap:4px}
+.rx-undo .rx-iconbtn{width:30px;height:30px}
+.rx-undo .rx-iconbtn:disabled{opacity:.35;cursor:default;transform:none;border-color:var(--glass-border)}
