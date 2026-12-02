@@ -1,4 +1,4 @@
-import type { Diagram, Relationship, ResourceType } from "../types/ir"
+import type { Diagram, Properties, Relationship, ResourceType } from "../types/ir"
 import type { Action, DeployEvent } from "./events"
 
 /** Electron's preload script injects these; the dev server falls back to env vars. */
@@ -146,7 +146,19 @@ export interface FieldSpec {
   help?: string
   advanced?: boolean
 }
-export interface TypeInfo { type: ResourceType; label: string; category: string; container?: boolean; parents?: ResourceType[]; fields: FieldSpec[] }
+export interface TypeInfo {
+  type: ResourceType
+  label: string
+  category: string
+  container?: boolean
+  /** Container types this type may sit in. */
+  parents?: ResourceType[]
+  /** New resources are named prefix-1, prefix-2… (storage accounts: prefix1). */
+  name_prefix: string
+  /** Properties a new resource starts with. */
+  defaults: Properties
+  fields: FieldSpec[]
+}
 export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean }
 export interface EditorSchema { version: string; types: TypeInfo[]; relationships: RelationshipRule[]; ssh_key_from_connection: string }
 /** One validation problem, located on a resource or edge field. */

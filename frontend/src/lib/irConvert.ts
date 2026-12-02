@@ -47,13 +47,13 @@ export function toFlow(d: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[]
       position: box ? { x: box.x, y: box.y } : { x: r.canvas.x, y: r.canvas.y },
       ...(container ? { style: { width: box?.w ?? r.canvas.width, height: box?.h ?? r.canvas.height } } : { width: LEAF_W, height: LEAF_H }),
       ...(parent ? { parentId: parent, extent: "parent" as const } : {}),
-      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", name: r.name, subtitle: subtitle(r) },
+      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r) },
     }
   })
 
   const edges: Edge[] = d.edges
     .filter((e) => !STRUCTURAL.has(e.relationship))
-    .map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.relationship }))
+    .map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.relationship.replace("_", " ") }))
   return { nodes, edges }
 }
 

@@ -1,0 +1,85 @@
+import { Background, BackgroundVariant, ConnectionMode, Controls, ReactFlow, useReactFlow, type Connection, type IsValidConnection, type OnConnectEnd } from "@xyflow/react"
+import { useCallback, type DragEvent, type ReactNode } from "react"
+import { dropTarget, linkBetween } from "../../lib/ops"
+import { useDiagram } from "../../state/diagram"
+import { useSchema } from "../../state/schema"
+import { useToolbox } from "../../state/toolbox"
+import type { ResourceType } from "../../types/ir"
+import { DRAG_MIME, placementHint } from "../../lib/toolbox"
+import { nodeTypes } from "./nodeTypes"
+import type { MenuAt } from "./ContextMenu"
+
+/**
+ * The design canvas. On top of showing the diagram it handles:
+ *  - drag from one box's handle to another to connect them; only connections
+ *    the schema allows are accepted, in either direction
+ *  - drops from the toolbox: the new box goes in the innermost container
+ *    under the pointer that its type may sit in
+ *  - right-click, double-click and line selection
+ */
+export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) => void; onCloseMenu: () => void; children?: ReactNode }) {
+  const { nodes, edges, diagram, onNodesChange, onEdgesChange, select, connect, add } = useDiagram()
+  const flow = useReactFlow()
+
+  const valid: IsValidConnection = useCallback((c) => {
+    const d = useDiagram.getState().diagram
+    const schema = useSchema.getState().schema
+    return !!d && !!schema && !!linkBetween(d, schema, c.source, c.target)
+  }, [])
+
+  const onConnect = useCallback((c: Connection) => {
+    const d = useDiagram.getState().diagram
+    const schema = useSchema.getState().schema
+    const link = d && schema ? linkBetween(d, schema, c.source, c.target) : null
+    if (link) connect(link.source, link.target, link.relationship)
+  }, [connect])
+
+  /**
+   * React Flow only connects when the line is released near a handle. People
+   * release anywhere on the box, so a release over a valid box connects too.
+   */
+  const onConnectEnd: OnConnectEnd = useCallback((e, state) => {
+    if (state.isValid || !state.fromNode) return
+    const p = "changedTouches" in e ? e.changedTouches[0] : e
+    const el = document.elementFromPoint(p.clientX, p.clientY)?.closest<HTMLElement>(".react-flow__node")
+    const to = el?.dataset.id
+    if (to) onConnect({ source: state.fromNode.id, target: to, sourceHandle: null, targetHandle: null })
+  }, [onConnect])
+
+  const onDragOver = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes(DRAG_MIME)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = "copy"
+  }
+
+  const onDrop = (e: DragEvent) => {
+    const type = e.dataTransfer.getData(DRAG_MIME) as ResourceType
+    const tb = useToolbox.getState()
+    tb.setDragging(null)
+    const schema = useSchema.getState().schema
+    const info = schema?.types.find((t) => t.type === type)
+    // The diagram with the canvas layout written in: right after a template
+    // loads, positions and sizes exist only on the canvas.
+    const current = useDiagram.getState().snapshot()
+    if (!type || !current || !schema || !info) return
+    e.preventDefault()
+    const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+    const parent = dropTarget(current, schema, type, at)
+    if (info.parents?.length && !parent) return tb.say(placementHint(info))
+    add(schema, type, parent, at)
+  }
+
+  return (
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+      key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
+      nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnect={onConnect} onConnectEnd={onConnectEnd} connectionRadius={36}
+      onDragOver={onDragOver} onDrop={onDrop}
+      onNodeDoubleClick={(_, n) => select(n.id)} deleteKeyCode={null}
+      onNodeContextMenu={(e, n) => { e.preventDefault(); select(n.id); onMenu({ id: n.id, x: e.clientX, y: e.clientY }) }}
+      onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={onCloseMenu}>
+      <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
+      <Controls showInteractive={false} />
+      {children}
+    </ReactFlow>
+  )
+}

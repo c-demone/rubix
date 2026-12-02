@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Background, BackgroundVariant, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react"
+import { ReactFlowProvider, useReactFlow } from "@xyflow/react"
+import { Canvas } from "./components/canvas/Canvas"
 import { ContextMenu, type MenuAt } from "./components/canvas/ContextMenu"
-import { nodeTypes } from "./components/canvas/nodeTypes"
+import { Toolbox } from "./components/toolbox/Toolbox"
 import { AssistantPanel } from "./components/assistant/AssistantPanel"
 import { ConfirmDestroy } from "./components/deploy/ConfirmDestroy"
 import { DeployDock } from "./components/deploy/DeployDock"
@@ -26,6 +27,7 @@ import { useDeploy } from "./state/deploy"
 import { useDiagram, useUndoLabels } from "./state/diagram"
 import { useConnections, useSelectedConnection } from "./state/connections"
 import { useSchema } from "./state/schema"
+import { useToolbox } from "./state/toolbox"
 import { useSettings } from "./state/settings"
 
 /** Shortcut prefix for tooltips: ⌘ on macOS, Ctrl+ elsewhere. */
@@ -44,7 +46,8 @@ function FitOnResize({ layoutKey }: { layoutKey: string }) {
 export default function App() {
   const stopMock = useRef<() => void>(() => {})
   const { open, active, minimized, height } = useDeploy()
-  const { nodes, edges, diagram, load, onNodesChange, undo, redo, select } = useDiagram()
+  const { diagram, load, undo, redo } = useDiagram()
+  const { open: toolboxOpen, toggle: toggleToolbox, hint } = useToolbox()
   const undoLabels = useUndoLabels()
   const { assistantOpen, toggleAssistant, theme } = useSettings()
   const money = useMoney()
@@ -108,7 +111,8 @@ export default function App() {
     if (r) setMenu({ id, x: r.left + 24, y: r.top + 24 })
   }, [])
   useEditKeys(page === "design" && !picker && !settings && !confirm && !menu, menuFor)
-  const layoutKey = !open ? "none" : minimized ? "bar" : String(height)
+  // Refit the diagram when the space around the canvas changes: dock, toolbox.
+  const layoutKey = `${!open ? "none" : minimized ? "bar" : height}:${toolboxOpen ? "tb" : ""}`
 
   function navigate(id: PageId) {
     if (id === "templates") return setPicker(true)
@@ -135,6 +139,10 @@ export default function App() {
           {backend === "up" && <ConnectionPicker onManage={() => navigate("connections")} />}
           {page === "design" && (
             <>
+              <button className={"rx-iconbtn rx-addbtn" + (toolboxOpen ? " on" : "")} onClick={toggleToolbox}
+                aria-label="Add resource" aria-pressed={toolboxOpen} title={`Add resource (${MOD}K)`}>
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+              </button>
               <span className="rx-undo">
                 <button className="rx-iconbtn" disabled={!undoLabels.undo} onClick={undo}
                   aria-label={undoLabels.undo ? `Undo ${undoLabels.undo}` : "Undo"} title={undoLabels.undo ? `Undo ${undoLabels.undo} (${MOD}Z)` : "Nothing to undo"}>
@@ -157,18 +165,14 @@ export default function App() {
         <div className="rx-view">
           {page === "design" && (
             <div className="rx-body">
+              <Toolbox />
               <div className="rx-center">
                 <main className="rx-canvas glass">
+                  {hint && <div className="rx-hint" role="status">{hint}</div>}
                   <ReactFlowProvider>
-                    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} key={diagram?.metadata.id}
-                      fitView fitViewOptions={{ padding: 0.16 }} nodesConnectable={false} proOptions={{ hideAttribution: true }}
-                      onNodeDoubleClick={(_, n) => select(n.id)} deleteKeyCode={null}
-                      onNodeContextMenu={(e, n) => { e.preventDefault(); select(n.id); setMenu({ id: n.id, x: e.clientX, y: e.clientY }) }}
-                      onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={closeMenu}>
-                      <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
-                      <Controls showInteractive={false} />
+                    <Canvas onMenu={setMenu} onCloseMenu={closeMenu}>
                       <FitOnResize layoutKey={layoutKey} />
-                    </ReactFlow>
+                    </Canvas>
                   </ReactFlowProvider>
                 </main>
                 {open && (minimized ? (

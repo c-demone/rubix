@@ -7,6 +7,14 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Toolbox: "+" in the top bar or ⌘K / Ctrl+K opens a panel of every resource type by
+  category, with search. Drag an item onto the canvas (the containers it may go in light
+  up; it lands in the innermost one under the pointer), or click it / press Enter to add
+  it to the selected container. New resources start valid: sensible defaults from the
+  schema, a free name, and for VNets and subnets an address range that doesn't overlap.
+- Drag from one box to another to connect them. Boxes the line may connect to glow and the
+  rest fade; only allowed connections are made, in whichever direction is valid. Click a
+  line and press Delete to remove it. All undoable.
 - Right-click menu on a box: Edit, Duplicate, Connect to…, Move to…, Delete. Connect and
   Move list only what the schema allows; moving swaps the structural edge and grows the
   new container, pushing its neighbours aside. Shortcuts: ⌘D / Ctrl+D duplicate,
@@ -38,7 +46,8 @@ All notable changes to Rubix are recorded here. The format follows
 ### Changed
 - `protected_by` and `reads_from` must start at a VM. The compiler only attaches an NSG to a
   VM's network interface, so an NSG "protecting" anything else was accepted but did nothing.
-- The editor schema says which containers each resource type may sit in (`parents`).
+- The editor schema says which containers each resource type may sit in (`parents`), and
+  gives each type a name prefix and default properties for new resources.
 - SSH public keys are set per connection on the Connections page. Settings › Deploy now
   points there; an existing key is copied to connections that have none.
 - A missing Azure CLI is reported with an install link instead of an `exec` error.
