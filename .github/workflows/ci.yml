@@ -16,6 +16,19 @@ jobs:
       - run: go vet ./...
       - run: go test -race -count=1 ./...
 
+  # Windows: the keychain (Credential Manager) round trip runs for real here,
+  # plus the whole backend suite, since the app ships a Windows build.
+  backend-windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - run: go build -o rubixd.exe ./cmd/rubixd
+
   # The real test of a compiler: does Terraform accept what it generates?
   terraform-validate:
     runs-on: ubuntu-latest

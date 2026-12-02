@@ -50,7 +50,8 @@ Only public keys (`.pub`) are ever read.
 - `connection.json` (no secrets), mode `0600`, in a per-connection folder (`0700`) under
   the Rubix data directory.
 - Azure CLI sign-in state in that folder (`AZURE_CONFIG_DIR`), so tenants never mix.
-- Secrets in the OS keychain (macOS Keychain, Linux Secret Service).
+- Secrets in the OS keychain: macOS Keychain, Windows Credential Manager (entries named
+  `app.rubix:…`), or Linux Secret Service.
 
 Deleting a connection removes its folder and its keychain entries.
 

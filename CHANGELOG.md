@@ -36,6 +36,8 @@ All notable changes to Rubix are recorded here. The format follows
 - Settings › Currency: CAD (default) or USD for every cost in the app.
 
 ### Changed
+- CI runs the backend suite on Windows too, including a real Credential Manager round
+  trip. Golden files and templates keep LF line endings on every checkout.
 - `protected_by` and `reads_from` must start at a VM. The compiler only attaches an NSG to a
   VM's network interface, so an NSG "protecting" anything else was accepted but did nothing.
 - The editor schema says which containers each resource type may sit in (`parents`).
@@ -56,6 +58,10 @@ All notable changes to Rubix are recorded here. The format follows
   build-time file globbing.
 
 ### Fixed
+- Windows: connection secrets are stored in Windows Credential Manager. Before, the Windows
+  build had no keychain and rubixd only started in demo mode, so a real subscription
+  couldn't be used. Secrets larger than one credential (a base64 PFX certificate) are
+  split across several entries.
 - Demo deploys of templates with Linux VMs stopped at compile asking for an SSH key. The
   demo connection now supplies a throwaway public key (nothing is created), and a missing
   key on a real connection points at the Connections page instead of Settings.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -135,8 +136,18 @@ case "$1" in
 esac
 `
 
+// needShell skips tests whose fake terraform is a #!/bin/sh script. On
+// Windows the pipeline is covered end to end by deploy/faketf, a Go fake.
+func needShell(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake terraform; on Windows the pipeline is covered by deploy/faketf")
+	}
+}
+
 func setup(t *testing.T) (*Service, string, *ir.Diagram) {
 	t.Helper()
+	needShell(t)
 	compiler.Register(ir.ProviderAzure, func() compiler.Compiler { return fakeCompiler{} })
 	bin := filepath.Join(t.TempDir(), "terraform")
 	if err := os.WriteFile(bin, []byte(fakeTF), 0o755); err != nil {

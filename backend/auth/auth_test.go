@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -176,7 +177,9 @@ func TestSPCertWritesPrivateFileAndCleansUp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cert file not written: %v", err)
 	}
-	if st.Mode().Perm() != 0o600 {
+	// Windows has no Unix modes; the file sits in the user's profile, which
+	// only that user can read by default.
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Fatalf("cert file mode %v, want 0600", st.Mode().Perm())
 	}
 	s.Close()
