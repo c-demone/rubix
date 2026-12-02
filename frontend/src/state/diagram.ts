@@ -1,4 +1,5 @@
-import type { Edge, Node, OnNodesChange } from "@xyflow/react"
+import type { Edge, Node, OnEdgesChange, OnNodesChange } from "@xyflow/react"
+import type { EditorSchema } from "../lib/api"
 import { create } from "zustand"
 import type { ResourceData } from "../components/canvas/nodes"
 import * as hist from "../lib/history"
@@ -19,6 +20,8 @@ interface DiagramState {
 
   load: (d: Diagram) => void
   onNodesChange: OnNodesChange<Node<ResourceData>>
+  /** Only selection reaches here: lines are added and removed through edit(). */
+  onEdgesChange: OnEdgesChange
   /** The diagram with current canvas positions and sizes written back in. */
   snapshot: () => Diagram | null
   /**
@@ -40,6 +43,8 @@ interface DiagramState {
   connect: (source: string, target: string, relationship: Relationship) => void
   /** Moves a box into another resource group, VNet or subnet. */
   moveTo: (id: string, parentId: string) => void
+  /** Adds a new resource from the schema's defaults and selects it. */
+  add: (schema: EditorSchema, type: Resource["type"], parentId?: string, at?: { x: number; y: number }) => void
   undo: () => void
   redo: () => void
 }
@@ -96,6 +101,8 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     }
   },
 
+  onEdgesChange: (changes) => set((s) => ({ edges: changes.applyTo(s.edges) })),
+
   snapshot: () => {
     const { diagram, nodes } = get()
     return diagram ? applyLayout(diagram, nodes) : null
@@ -148,7 +155,21 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     get().edit(`Move ${nameOf(d, id)} to ${nameOf(d, parentId)}`, (x) => ops.moveTo(x, id, parentId))
   },
 
-  select: (id) => set((s) => ({ nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })) })),
+  add: (schema, type, parentId, at) => {
+    const label = schema.types.find((t) => t.type === type)?.label.toLowerCase() ?? type
+    let id = ""
+    get().edit(`Add ${label}`, (d) => {
+      const r = ops.addResource(d, schema, type, parentId, at)
+      id = r.id
+      return r.diagram
+    })
+    if (id) get().select(id)
+  },
+
+  select: (id) => set((s) => ({
+    nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })),
+    edges: s.edges.some((e) => e.selected) ? s.edges.map((e) => ({ ...e, selected: false })) : s.edges,
+  })),
 
   undo: () => {
     const r = hist.undo(get().history)

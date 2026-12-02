@@ -1,5 +1,30 @@
 # Editing a diagram
 
+## Add resources
+
+Click **+** in the top bar, or press **⌘K** (Ctrl+K), to open the **toolbox**. It lists every
+resource Rubix can deploy, grouped by category; type to search.
+
+- **Drag** an item onto the canvas. While you drag, the containers it may go in are
+  outlined: VMs and load balancers go in a subnet, subnets in a virtual network, everything
+  else in a resource group. It lands in the innermost one under the pointer. Dropped
+  somewhere it can't go, Rubix says where it belongs.
+- **Click** an item (or press **Enter** in the search box for the first match) to add it to
+  the selected container, or the first one it fits in.
+
+New resources start valid: a free name (`vm-1`, `vm-2`…), sensible settings (for example a
+small Ubuntu VM using the connection's SSH key), and for virtual networks and subnets an
+address range that doesn't overlap the ones already there. The new box is selected, so the
+inspector is open to change anything.
+
+## Connect resources
+
+Hover a box to show its connection dots, then drag from it to another box. While you drag,
+the boxes it may connect to glow and the rest fade. Release anywhere on a glowing box.
+Direction doesn't matter: dragging from an NSG to a VM still makes *VM protected by NSG*.
+
+To remove a connection, click the line and press **Delete**, or use ✕ in the inspector.
+
 ## Select and inspect
 
 Click a box to select it; the **inspector** opens on the right. Double-click works too.
@@ -67,8 +92,8 @@ use **Move to** to change them.
 
 ## Undo and redo
 
-Every change is one step you can undo: a field edit, a menu action, removing a
-connection, or a whole drag on the canvas. Typing in one field counts as one step.
+Every change is one step you can undo: adding from the toolbox, connecting, a field edit,
+a menu action, removing a connection, or a whole drag on the canvas. Typing in one field counts as one step.
 
 | | macOS | Windows / Linux |
 |---|---|---|

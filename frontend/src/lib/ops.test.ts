@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { connect, connectOptions, descendants, duplicate, moveOptions, moveTo, nextName, remove } from "./ops"
+import { addResource, connect, connectOptions, descendants, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -37,9 +37,10 @@ const schema: EditorSchema = {
   version: "1.0.0",
   ssh_key_from_connection: "X",
   types: [
-    { type: vm, label: "VM", category: "Compute", fields: [], parents: ["network.subnet"] },
-    { type: "network.subnet", label: "Subnet", category: "Networking", container: true, fields: [], parents: ["network.vpc"] },
-    { type: "storage.object", label: "Storage", category: "Storage", fields: [], parents: ["management.resource_group"] },
+    { type: vm, label: "VM", category: "Compute", fields: [], parents: ["network.subnet"], name_prefix: "vm", defaults: { size: "small", os: "ubuntu-22.04" } },
+    { type: "network.subnet", label: "Subnet", category: "Networking", container: true, fields: [], parents: ["network.vpc"], name_prefix: "snet", defaults: {} },
+    { type: "network.vpc", label: "VNet", category: "Networking", container: true, fields: [], parents: ["management.resource_group"], name_prefix: "vnet", defaults: {} },
+    { type: "storage.object", label: "Storage", category: "Storage", fields: [], parents: ["management.resource_group"], name_prefix: "st", defaults: {} },
   ],
   relationships: [
     { relationship: "deployed_in", label: "deployed in", targets: ["network.subnet"], structural: true },
@@ -112,7 +113,58 @@ describe("ops", () => {
   })
 
   it("never offers moving a container into itself", () => {
-    const s: EditorSchema = { ...schema, types: [...schema.types, { type: "network.vpc", label: "VNet", category: "Networking", container: true, fields: [], parents: ["network.vpc"] }] }
+    const s: EditorSchema = { ...schema, types: schema.types.map((t) => (t.type === "network.vpc" ? { ...t, parents: ["network.vpc"] } : t)) }
     expect(moveOptions(diagram(), "vnet", s)).toEqual([])
+  })
+
+  it("finds the connection two boxes allow, in either drag direction", () => {
+    expect(linkBetween(diagram(), schema, "vm-1", "disk")).toEqual({ source: "vm-1", target: "disk", relationship: "mounts" })
+    // Dragged from the storage account to the VM: still "VM reads from storage".
+    expect(linkBetween(diagram(), schema, "st", "vm-1")).toEqual({ source: "vm-1", target: "st", relationship: "reads_from" })
+    expect(linkBetween(diagram(), schema, "vm-1", "nsg")).toBeNull() // already connected
+    expect(linkBetween(diagram(), schema, "disk", "st")).toBeNull() // nothing allowed
+    expect(linkBetween(diagram(), schema, "vm-1", "snet-b")).toBeNull() // structural: use Move to
+  })
+
+  it("picks address ranges that don't overlap", () => {
+    const d = diagram()
+    d.resources.find((r) => r.id === "vnet")!.properties.cidr_block = "10.0.0.0/16"
+    d.resources.find((r) => r.id === "snet-a")!.properties.cidr_block = "10.0.0.0/24"
+    d.resources.find((r) => r.id === "snet-b")!.properties.cidr_block = "10.0.2.0/24"
+    expect(nextCidr(d, "network.subnet", "vnet")).toBe("10.0.1.0/24")
+    expect(nextCidr(d, "network.vpc")).toBe("10.1.0.0/16")
+    d.resources.find((r) => r.id === "vnet")!.properties.cidr_block = "192.168.5.0/26"
+    expect(nextCidr(d, "network.subnet", "vnet")).toBe("192.168.5.0/26") // smaller than a /24: use it whole
+    expect(nextCidr(d, "network.subnet", "nope")).toBeUndefined()
+  })
+
+  it("finds the innermost container a new box may be dropped in", () => {
+    // snet-a spans absolute x 48..348, y 112..312 (rg 0,0 + vnet 24,56 + snet 24,56).
+    expect(dropTarget(diagram(), schema, vm, { x: 100, y: 150 })).toBe("snet-a")
+    expect(dropTarget(diagram(), schema, vm, { x: 10, y: 10 })).toBeUndefined() // in the RG, not a subnet
+    expect(dropTarget(diagram(), schema, "storage.object", { x: 100, y: 150 })).toBe("rg") // storage goes in the RG
+  })
+
+  it("adds a resource from defaults, with a structural edge and a free name", () => {
+    const { diagram: d, id } = addResource(diagram(), schema, vm, "snet-a")
+    expect(id).toBe("vm-2") // vm-1 exists
+    const r = d.resources.find((x) => x.id === id)!
+    expect(r).toMatchObject({ name: "vm-2", container_id: "snet-a", properties: { size: "small", os: "ubuntu-22.04" } })
+    expect(d.edges.at(-1)).toMatchObject({ source: id, target: "snet-a", relationship: "deployed_in" })
+
+    const s1 = addResource(diagram(), schema, "storage.object", "rg")
+    expect(s1.id).toBe("st1")
+    expect(s1.diagram.edges.at(-1)).toMatchObject({ relationship: "belongs_to", target: "rg" })
+
+    // Dropped at a point: centred there. Dropped on vm-1 (snet-a at 48,112; vm-1 at +24,+56): free spot below it.
+    const at = addResource(diagram(), schema, vm, "snet-a", { x: 48 + 200, y: 112 + 250 })
+    expect(at.diagram.resources.find((x) => x.id === at.id)!.canvas).toMatchObject({ x: 90, y: 208 })
+    const onTop = addResource(diagram(), schema, vm, "snet-a", { x: 48 + 24 + 100, y: 112 + 56 + 40 })
+    expect(onTop.diagram.resources.find((x) => x.id === onTop.id)!.canvas).toMatchObject({ x: 24, y: 164 })
+
+    const base = diagram()
+    base.resources.find((r) => r.id === "vnet")!.properties.cidr_block = "10.0.0.0/16"
+    const sn = addResource(base, schema, "network.subnet", "vnet")
+    expect(sn.diagram.resources.find((x) => x.id === sn.id)).toMatchObject({ properties: { cidr_block: "10.0.0.0/24" }, canvas: { width: 300, height: 180 } })
   })
 })

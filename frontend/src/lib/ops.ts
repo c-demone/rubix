@@ -159,3 +159,163 @@ export function moveTo(d: Diagram, id: string, parentId: string): Diagram {
   const edge = structuralEdge(moved, parent, new Set(edges.map((e) => e.id)))
   return fit({ ...d, resources: d.resources.map((x) => (x.id === id ? moved : x)), edges: [...edges, edge] }, parentId)
 }
+
+// ---- connecting by drag -------------------------------------------------------
+
+export interface Link { source: string; target: string; relationship: Relationship }
+
+/**
+ * The connection the schema allows between two boxes, in whichever direction
+ * is valid (dragging from an NSG to a VM still makes "VM protected by NSG").
+ * Null when none is allowed or it already exists.
+ */
+export function linkBetween(d: Diagram, schema: EditorSchema, a: string, b: string): Link | null {
+  if (a === b) return null
+  const all = byId(d)
+  const ra = all.get(a)
+  const rb = all.get(b)
+  if (!ra || !rb) return null
+  for (const [src, tgt] of [[ra, rb], [rb, ra]]) {
+    for (const rule of schema.relationships) {
+      if (rule.structural || !rule.targets.includes(tgt.type)) continue
+      if (rule.sources?.length && !rule.sources.includes(src.type)) continue
+      if (d.edges.some((e) => e.source === src.id && e.target === tgt.id && e.relationship === rule.relationship)) return null
+      return { source: src.id, target: tgt.id, relationship: rule.relationship }
+    }
+  }
+  return null
+}
+
+// ---- address ranges -------------------------------------------------------------
+
+type Range = [number, number]
+
+function parseCidr(c?: string): Range | null {
+  const m = c?.trim().match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/)
+  if (!m) return null
+  const ip = ((+m[1] << 24) >>> 0) + (+m[2] << 16) + (+m[3] << 8) + +m[4]
+  const size = 2 ** (32 - +m[5])
+  const start = ip - (ip % size)
+  return [start, start + size - 1]
+}
+
+const toCidr = (start: number, bits: number) =>
+  `${start >>> 24}.${(start >> 16) & 255}.${(start >> 8) & 255}.${start & 255}/${bits}`
+
+const overlaps = (a: Range, b: Range) => a[0] <= b[1] && b[0] <= a[1]
+
+/** First free block of `bits` inside `within`, avoiding `used`. */
+function firstFree(within: Range, bits: number, used: Range[]): string | undefined {
+  const size = 2 ** (32 - bits)
+  for (let s = within[0]; s + size - 1 <= within[1]; s += size) {
+    const r: Range = [s, s + size - 1]
+    if (!used.some((u) => overlaps(u, r))) return toCidr(s, bits)
+  }
+}
+
+/**
+ * An address range for a new VNet (the first free 10.x.0.0/16) or subnet (the
+ * first free /24 inside its VNet), so new boxes start valid and never overlap.
+ */
+export function nextCidr(d: Diagram, type: Resource["type"], parentId?: string): string | undefined {
+  const cidrs = (rs: Resource[]) => rs.flatMap((r) => {
+    const own = [r.properties.cidr_block, ...((r.properties.additional_cidrs as string[] | undefined) ?? [])]
+    return own.map(parseCidr).filter((x): x is Range => !!x)
+  })
+  if (type === "network.vpc") {
+    return firstFree(parseCidr("10.0.0.0/8")!, 16, cidrs(d.resources.filter((r) => r.type === "network.vpc")))
+  }
+  if (type === "network.subnet") {
+    const vnet = d.resources.find((r) => r.id === parentId)
+    const space = parseCidr(vnet?.properties.cidr_block)
+    if (!space) return undefined
+    // A /24, or the whole VNet when it is smaller than that.
+    const bits = Math.max(24, 32 - Math.log2(space[1] - space[0] + 1))
+    return firstFree(space, bits, cidrs(d.resources.filter((r) => r.type === "network.subnet" && r.container_id === parentId)))
+  }
+}
+
+// ---- adding from the toolbox ------------------------------------------------------
+
+/** Starting sizes for new containers. */
+const NEW_BOX: Partial<Record<Resource["type"], { width: number; height: number }>> = {
+  "management.resource_group": { width: 640, height: 420 },
+  "network.vpc": { width: 520, height: 300 },
+  "network.subnet": { width: 300, height: 180 },
+}
+
+/** Absolute canvas position of a box (its own x/y plus every container's). */
+export function absolute(d: Diagram, id: string): { x: number; y: number } {
+  const all = byId(d)
+  let x = 0, y = 0
+  for (let r = all.get(id); r; r = r.container_id ? all.get(r.container_id) : undefined) {
+    x += r.canvas.x
+    y += r.canvas.y
+  }
+  return { x, y }
+}
+
+/**
+ * The innermost container under a point (absolute canvas coordinates) that a
+ * new box of `type` may go in; undefined when there is none.
+ */
+export function dropTarget(d: Diagram, schema: EditorSchema, type: Resource["type"], at: { x: number; y: number }): string | undefined {
+  const parents = schema.types.find((t) => t.type === type)?.parents ?? []
+  let best: { id: string; depth: number } | undefined
+  for (const r of d.resources) {
+    if (!parents.includes(r.type) || !r.canvas.width || !r.canvas.height) continue
+    const p = absolute(d, r.id)
+    if (at.x < p.x || at.y < p.y || at.x > p.x + r.canvas.width || at.y > p.y + r.canvas.height) continue
+    let depth = 0
+    for (let c = r.container_id; c; c = d.resources.find((x) => x.id === c)?.container_id) depth++
+    if (!best || depth > best.depth) best = { id: r.id, depth }
+  }
+  return best?.id
+}
+
+/**
+ * Adds a new resource of `type` from the schema's defaults. In a container,
+ * it goes at `at` (absolute) when given, else in free space; the structural
+ * edge is added and the container grows to fit. Returns the new id.
+ */
+export function addResource(d: Diagram, schema: EditorSchema, type: Resource["type"], parentId?: string, at?: { x: number; y: number }): { diagram: Diagram; id: string } {
+  const info = schema.types.find((t) => t.type === type)
+  const prefix = info?.name_prefix ?? "res"
+  const ids = new Set(d.resources.map((r) => r.id))
+  const names = new Set(d.resources.map((r) => r.name))
+  const hyphen = type !== "storage.object"
+  const first = hyphen ? `${prefix}-1` : `${prefix}1`
+  const name = names.has(first) ? nextName(names, first, hyphen) : first
+  const id = ids.has(name) ? nextName(ids, name) : name
+
+  const properties = structuredClone(info?.defaults ?? {})
+  const cidr = nextCidr(d, type, parentId)
+  if (cidr) properties.cidr_block = cidr
+
+  const parent = parentId ? d.resources.find((r) => r.id === parentId) : undefined
+  let pos: { x: number; y: number }
+  const size = NEW_BOX[type] ?? { width: LEAF_W, height: LEAF_H }
+  if (parent && at) {
+    const p = absolute(d, parent.id)
+    pos = { x: Math.max(PAD / 2, Math.round(at.x - p.x - size.width / 2)), y: Math.max(HEAD, Math.round(at.y - p.y - size.height / 2)) }
+    // Dropped on top of something already there: use the free spot instead.
+    const hit = d.resources.some((s) => s.container_id === parent.id &&
+      pos.x < s.canvas.x + (s.canvas.width ?? LEAF_W) && s.canvas.x < pos.x + size.width &&
+      pos.y < s.canvas.y + (s.canvas.height ?? LEAF_H) && s.canvas.y < pos.y + size.height)
+    if (hit) pos = freeSpot(d, parent.id)
+  } else if (parent) {
+    pos = freeSpot(d, parent.id)
+  } else {
+    const bottom = Math.max(0, ...d.resources.filter((r) => !r.container_id).map((r) => r.canvas.y + (r.canvas.height ?? LEAF_H) + 40))
+    pos = at ? { x: Math.round(at.x), y: Math.round(at.y) } : { x: 0, y: bottom }
+  }
+
+  const r: Resource = {
+    id, type, name, provider: d.metadata.provider, properties,
+    canvas: { ...pos, ...NEW_BOX[type] },
+    ...(parent ? { container_id: parent.id } : {}),
+  }
+  let next: Diagram = { ...d, resources: [...d.resources, r] }
+  if (parent) next = { ...next, edges: [...next.edges, structuralEdge(r, parent, new Set(next.edges.map((e) => e.id)))] }
+  return { diagram: fit(next, parent?.id), id }
+}
