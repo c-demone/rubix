@@ -33,6 +33,13 @@ resource "azurerm_virtual_network" "vnet_hub" {
   tags = local.common_tags
 }
 
+resource "azurerm_subnet" "azurefirewallsubnet" {
+  name                 = "AzureFirewallSubnet"
+  resource_group_name  = azurerm_resource_group.rg_hpc_dev.name
+  virtual_network_name = azurerm_virtual_network.vnet_hub.name
+  address_prefixes     = ["10.0.2.0/26"]
+}
+
 resource "azurerm_network_security_group" "nsg_compute" {
   name                = "nsg-compute"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -63,6 +70,96 @@ resource "azurerm_subnet" "snet_compute" {
 resource "azurerm_subnet_network_security_group_association" "snet_compute_nsg_compute" {
   subnet_id                 = azurerm_subnet.snet_compute.id
   network_security_group_id = azurerm_network_security_group.nsg_compute.id
+}
+
+resource "azurerm_public_ip" "afw_hub_pip" {
+  name                = "afw-hub-pip"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  allocation_method   = "Static"
+  sku                 = "Standard"
+
+  tags = local.common_tags
+}
+
+resource "azurerm_firewall_policy" "afw_hub_policy" {
+  name                     = "afw-hub-policy"
+  resource_group_name      = azurerm_resource_group.rg_hpc_dev.name
+  location                 = "canadacentral"
+  sku                      = "Standard"
+  threat_intelligence_mode = "Deny"
+
+  tags = local.common_tags
+}
+
+resource "azurerm_firewall" "afw_hub" {
+  name                = "afw-hub"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  sku_name            = "AZFW_VNet"
+  sku_tier            = "Standard"
+  firewall_policy_id  = azurerm_firewall_policy.afw_hub_policy.id
+
+  ip_configuration {
+    name                 = "configuration"
+    subnet_id            = azurerm_subnet.azurefirewallsubnet.id
+    public_ip_address_id = azurerm_public_ip.afw_hub_pip.id
+  }
+
+  tags = local.common_tags
+}
+
+resource "azurerm_firewall_policy_rule_collection_group" "afw_hub_rules" {
+  name               = "afw-hub-rules"
+  firewall_policy_id = azurerm_firewall_policy.afw_hub_policy.id
+  priority           = 100
+
+  nat_rule_collection {
+    name     = "dnat"
+    priority = 100
+    action   = "Dnat"
+
+    rule {
+      name                = "ssh-in"
+      protocols           = ["TCP"]
+      source_addresses    = ["203.0.113.0/24"]
+      destination_address = azurerm_public_ip.afw_hub_pip.ip_address
+      destination_ports   = ["2222"]
+      translated_address  = "10.0.1.4"
+      translated_port     = 22
+    }
+  }
+
+  network_rule_collection {
+    name     = "network"
+    priority = 200
+    action   = "Allow"
+
+    rule {
+      name                  = "dns"
+      protocols             = ["UDP"]
+      source_addresses      = ["10.0.0.0/16"]
+      destination_addresses = ["*"]
+      destination_ports     = ["53"]
+    }
+  }
+
+  application_rule_collection {
+    name     = "application"
+    priority = 300
+    action   = "Allow"
+
+    rule {
+      name              = "updates"
+      source_addresses  = ["10.0.0.0/16"]
+      destination_fqdns = ["*.ubuntu.com", "packages.microsoft.com"]
+
+      protocols {
+        type = "Https"
+        port = 443
+      }
+    }
+  }
 }
 
 resource "azurerm_public_ip" "nat_hub_pip" {
@@ -111,6 +208,13 @@ resource "azurerm_route_table" "rt_compute" {
     name           = "drop-onprem"
     address_prefix = "192.168.0.0/16"
     next_hop_type  = "None"
+  }
+
+  route {
+    name                   = "to-azfw"
+    address_prefix         = "10.50.0.0/16"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = azurerm_firewall.afw_hub.ip_configuration[0].private_ip_address
   }
 
   tags = local.common_tags

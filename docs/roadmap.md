@@ -114,7 +114,7 @@ environments have landing zones with pre-existing structure:
 - Naming convention enforcement (e.g. `rg-<workload>-<env>-<region>`)
 - Tag policy enforcement (required tags per resource)
 - Private endpoint support for storage resources
-- Azure Firewall / Route Table integration
+- ~~Azure Firewall / Route Table integration~~ — done in v0.4
 
 **Why deferred:** Requires significant Azure Resource Graph querying and
 per-customer configuration. Not needed to prove the core thesis.

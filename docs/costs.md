@@ -15,12 +15,13 @@ which needs no account or sign-in, in the currency chosen in **Settings** (CAD o
 | Managed disk | Its tier per month. Azure bills the smallest tier the size fits in: a 200 GB Premium SSD is billed as P15 (256 GB) |
 | Load balancer | Standard: the hourly charge for the first five rules, plus its public IP |
 | NAT gateway | Its hourly charge, plus its public IP |
+| Azure Firewall | The tier's hourly deployment charge, plus its public IP (two for Basic). Usually the biggest networking line in a design |
 | File share | Premium: provisioned size × price per GB. Standard: billed by use |
 | Storage account | Billed by use (data stored and operations), so it's listed but not added up |
 | Resource group, VNet, subnet, NSG, route table | Free |
 
 The estimate is **list price**: no discounts, reservations, savings plans or tax.
-Charges that depend on use (data stored, data processed by a load balancer or NAT gateway, traffic over VNet peering, disk
+Charges that depend on use (data stored, data processed by a load balancer, NAT gateway or firewall, traffic over VNet peering, disk
 operations, outbound traffic) aren't included. Ultra disks are priced by provisioned
 performance and aren't estimated yet; they show as *no price*.
 

@@ -26,7 +26,8 @@ func TestBuiltinPack(t *testing.T) {
 		ids[r.ID] = true
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
-		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.appliance-no-forwarding"} {
+		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.appliance-no-forwarding",
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -347,5 +348,51 @@ func TestApplianceForwarding(t *testing.T) {
 	d.Resources[4].Properties.IPForwarding = true
 	if _, ok := byRule(builtinEngine(t).Check(d))["net.appliance-no-forwarding@vm"]; ok {
 		t.Error("IP forwarding is on")
+	}
+}
+
+// webWithFirewall: vm-web loses its public IP and is reached through an
+// Azure Firewall DNAT rule instead.
+func webWithFirewall(rules ...ir.FirewallRule) *ir.Diagram {
+	d := web()
+	d.Resources[4].Properties.PublicIP = false
+	d.Resources[4].Properties.PrivateIP = "10.30.1.10"
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "afwsnet", Type: ir.TypeSubnet, Name: "AzureFirewallSubnet", Provider: ir.ProviderAzure, ContainerID: "vnet",
+			Properties: ir.Properties{CIDRBlock: "10.30.2.0/26"}},
+		ir.Resource{ID: "afw", Type: ir.TypeFirewall, Name: "afw-web", Provider: ir.ProviderAzure, ContainerID: "afwsnet",
+			Properties: ir.Properties{FirewallTier: "standard", FirewallRules: rules}})
+	return d
+}
+
+func TestFirewallRules(t *testing.T) {
+	d := webWithFirewall(
+		ir.FirewallRule{Name: "ssh", Kind: ir.FirewallRuleDNAT, Protocol: "tcp", Source: "*", Ports: "2222", TranslatedAddress: "10.30.1.10", TranslatedPort: 22},
+		ir.FirewallRule{Name: "everything", Kind: ir.FirewallRuleNetwork, Protocol: "any", Source: "*", Destination: "*", Ports: "*"},
+	)
+	got := byRule(builtinEngine(t).Check(d))
+	ssh, ok := got["net.ssh-from-internet@vm"]
+	if !ok || ssh.Fix == nil || ssh.Fix.Label != "Remove DNAT rule ssh from afw-web" {
+		t.Errorf("ssh through DNAT: %+v", ssh)
+	} else if keep := ssh.Fix.Ops[0].Value.([]ir.FirewallRule); len(keep) != 1 || keep[0].Name != "everything" {
+		t.Errorf("fix keeps %+v", keep)
+	}
+	if _, ok := got["fw.allow-all@afw"]; !ok {
+		t.Error("want fw.allow-all")
+	}
+	for _, k := range []string{"net.subnet-no-nsg@afwsnet", "naming.caf-prefix@afwsnet", "fw.threat-intel-off@afw", "fw.basic-throughput@afw"} {
+		if _, ok := got[k]; ok {
+			t.Errorf("unexpected %s", k)
+		}
+	}
+
+	d.Resources[7].Properties.ThreatIntelMode = "Off"
+	d.Resources[7].Properties.FirewallTier = "basic"
+	got = byRule(builtinEngine(t).Check(d))
+	if f, ok := got["fw.threat-intel-off@afw"]; !ok || f.Fix == nil || f.Fix.Ops[0].Path != "properties.threat_intel_mode" {
+		t.Errorf("threat intel: %+v", f)
+	}
+	if _, ok := got["fw.basic-throughput@afw"]; !ok {
+		t.Error("want fw.basic-throughput")
 	}
 }

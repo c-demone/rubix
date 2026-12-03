@@ -43,7 +43,9 @@ type Model struct {
 	lbs     map[string]*lb
 	ids     []string // hosts in diagram order, for stable output
 	peered  []peering
-	byIP    map[netip.Addr]*host // VMs with a fixed private address
+	byIP    map[netip.Addr]*host // VMs with a fixed private address, and Azure Firewalls
+	fws     map[string]*host     // Azure Firewalls, by id (not in hosts: they aren't VMs)
+	fwIDs   []string
 }
 
 type vnet struct {
@@ -76,6 +78,7 @@ type host struct {
 	basicIP  bool
 	ip       netip.Addr // fixed private address, if set
 	forwards bool       // IP forwarding: passes on traffic for others
+	fw       bool       // an Azure Firewall: its rules filter instead of NSGs
 }
 
 type lb struct {
@@ -91,7 +94,7 @@ type lb struct {
 func Build(d *ir.Diagram) *Model {
 	ix := graph.NewIndex(d)
 	m := &Model{ix: ix, vnets: map[string]*vnet{}, subnets: map[string]*subnet{}, hosts: map[string]*host{}, lbs: map[string]*lb{},
-		byIP: map[netip.Addr]*host{}}
+		byIP: map[netip.Addr]*host{}, fws: map[string]*host{}}
 
 	for _, r := range d.Resources {
 		if r.Type != ir.TypeVPC {
@@ -157,6 +160,23 @@ func Build(d *ir.Diagram) *Model {
 			}
 			m.hosts[r.ID] = h
 			m.ids = append(m.ids, r.ID)
+		case ir.TypeFirewall:
+			// Azure gives the firewall the first free address of its subnet:
+			// the fifth, after the four Azure keeps.
+			h := &host{res: r, forwards: true, fw: true, publicIP: true}
+			h.subnet = m.subnets[m.parent(r, ir.RelDeployedIn, ir.TypeSubnet)]
+			if h.subnet != nil && h.subnet.net.IsValid() {
+				a := h.subnet.net.Masked().Addr()
+				for i := 0; i < 4; i++ {
+					a = a.Next()
+				}
+				h.ip = a
+				if m.byIP[a] == nil {
+					m.byIP[a] = h
+				}
+			}
+			m.fws[r.ID] = h
+			m.fwIDs = append(m.fwIDs, r.ID)
 		case ir.TypeLoadBalancer:
 			p := r.Properties
 			l := &lb{res: r, basic: p.LBSKU == ir.LBSKUBasic, proto: "Tcp", port: p.Port}
@@ -299,7 +319,7 @@ var noneRanges = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.
 // system routes, with the subnet's route table on top. A user route for the
 // same range as a system route replaces it.
 func (m *Model) EffectiveRoutes(vmID string) []Route {
-	h := m.hosts[vmID]
+	h := m.anyHost(vmID)
 	if h == nil {
 		return nil
 	}
@@ -318,6 +338,9 @@ func (m *Model) EffectiveRoutes(vmID string) []Route {
 		p = p.Masked()
 		ur := Route{Prefix: p, NextHop: r.NextHopType, Source: "User", Table: rt.Name, Name: r.Name}
 		ur.NextHopIP, _ = netip.ParseAddr(r.NextHopIP)
+		if fw := m.fws[r.NextHopFirewall]; fw != nil {
+			ur.NextHopIP = fw.ip
+		}
 		user = append(user, ur)
 		mine[p] = true
 	}
@@ -410,6 +433,9 @@ func (m *Model) EgressIP(vmID string) Egress {
 			eg := Egress{Kind: "virtual_appliance", Note: "through the virtual appliance at " + rt.NextHopIP.String()}
 			if app := m.byIP[rt.NextHopIP]; app != nil {
 				eg.Via, eg.Note = app.res.ID, "through the virtual appliance "+app.res.Name
+				if app.fw {
+					eg.Note = "through the firewall " + app.res.Name
+				}
 			}
 			return eg
 		case "None", "VnetLocal":
@@ -446,6 +472,10 @@ type Result struct {
 	// Decided is the NSG rule that settled the flow, if a rule did (no rule
 	// decides "no public IP", for example).
 	Decided *Rule
+	// Firewall and DNAT name the Azure Firewall a flow passed through and, for
+	// traffic from the internet, the DNAT rule that let it in.
+	Firewall string
+	DNAT     string
 }
 
 // Reachable says whether traffic from src can reach dst on a port. src is a
@@ -556,6 +586,14 @@ func (m *Model) viaAppliance(at, origin *host, rt Route, dst addr, proto string,
 		(at.subnet.vnet != app.subnet.vnet && !at.subnet.vnet.peeredWith(app.subnet.vnet)):
 		return Result{Reason: fmt.Sprintf("%s: %s isn't in %s's network or one peered with it", rt, app.res.Name, at.subnet.res.Name), Path: path}
 	}
+	if app.fw {
+		rule, ok := m.firewallAllows(app, origin.private(), dst, proto, port)
+		if !ok {
+			return Result{Reason: fmt.Sprintf("%s blocks it: no firewall rule allows %s/%s (Azure Firewall denies by default)", app.res.Name, strings.ToLower(proto), portText(port)),
+				Path: append(path, m.step(app.res.ID, "no rule allows it")), Firewall: app.res.ID}
+		}
+		return next(app, append(path, m.step(app.res.ID, "allowed by "+rule)))
+	}
 	if r, ok := m.filter(app, Inbound, origin.private(), dst, proto, port); !ok {
 		return Result{Reason: fmt.Sprintf("%s blocks it arriving at %s", r, app.res.Name), Path: append(path, m.step(app.res.ID, "")), Decided: r}
 	}
@@ -661,6 +699,9 @@ func (m *Model) toInternet(h *host, port int, proto string) Result {
 	}
 	return m.exit(h, h, proto, port, path, 0, func(exit *host, path []Step) Result {
 		eg := m.EgressIP(exit.res.ID)
+		if exit.fw {
+			eg = Egress{Kind: "firewall", Via: exit.res.ID, Note: "through " + exit.res.Name + "'s public IP (the firewall translates outgoing addresses to its own)"}
+		}
 		path = append(path, Step{At: Internet, Name: "the internet", Note: "route 0.0.0.0/0 → Internet; " + eg.Note})
 		reason := "it leaves " + eg.Note
 		if exit != h {
@@ -723,10 +764,17 @@ func (m *Model) fromInternetPath(d *host, port int, proto string, start Step) Re
 			return r
 		}
 	}
+	for _, id := range m.fwIDs {
+		for _, r := range m.dnatTo(m.fws[id], d, port, proto) {
+			if try(r) {
+				return r
+			}
+		}
+	}
 	if first != nil {
 		return *first
 	}
-	return Result{Reason: fmt.Sprintf("%s has no public IP and no public load balancer sends %s/%d to it", d.res.Name, strings.ToLower(proto), port),
+	return Result{Reason: fmt.Sprintf("%s has no public IP, and no public load balancer or firewall DNAT rule sends %s/%d to it", d.res.Name, strings.ToLower(proto), port),
 		Path: []Step{start}}
 }
 

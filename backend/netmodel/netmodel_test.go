@@ -85,7 +85,7 @@ func TestReachable(t *testing.T) {
 		// From the internet through vm-a's Standard public IP.
 		{Internet, "vm-a", 443, "tcp", true, "nsg rule https (110) allows it"},
 		{Internet, "vm-a", 22, "tcp", false, "DenyAllInBound"}, // only the office range may SSH
-		{Internet, "vm-b", 22, "tcp", false, "vm-b has no public IP and no public load balancer"},
+		{Internet, "vm-b", 22, "tcp", false, "vm-b has no public IP, and no public load balancer or firewall DNAT rule"},
 		// Inside the VNet: vm-a's NSG denies snet-b, the default rule allows the rest.
 		{"vm-b", "vm-a", 8080, "tcp", false, "nsg rule no-b (120) blocks it arriving at vm-a"},
 		// 0.0.0.0/0 covers private addresses too, so https (110) wins before no-b (120).
@@ -721,5 +721,83 @@ func TestRouteTableFailures(t *testing.T) {
 	d.Edges = append(d.Edges, edge("snet-a", "rt-two", ir.RelRoutedBy))
 	if p := Build(d).Problems(); len(p) != 1 || p[0].Rule != "net.one-route-table" || p[0].Resource != "snet-a" {
 		t.Errorf("problems: %+v", p)
+	}
+}
+
+// withAzureFirewall puts an Azure Firewall (10.0.3.4) in the hub and routes
+// both spokes' internet and private traffic through it by name.
+func withAzureFirewall(rules ...ir.FirewallRule) *ir.Diagram {
+	d := hubSpoke()
+	d.Resources[10].Properties.PrivateIP = "10.2.1.10" // vm-b
+	d.Resources = append(d.Resources,
+		res("afwsnet", ir.TypeSubnet, "hub", ir.Properties{CIDRBlock: "10.0.3.0/26"}),
+		res("afw", ir.TypeFirewall, "afwsnet", ir.Properties{FirewallTier: "standard", FirewallRules: rules}),
+		res("rt-spokes", ir.TypeRouteTable, "rg", ir.Properties{Routes: []ir.RouteEntry{
+			{Name: "internet", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopVirtualAppliance, NextHopFirewall: "afw"},
+			{Name: "private", AddressPrefix: "10.0.0.0/8", NextHopType: ir.NextHopVirtualAppliance, NextHopFirewall: "afw"},
+		}}))
+	d.Edges = append(d.Edges, edge("snet-a", "rt-spokes", ir.RelRoutedBy), edge("snet-b", "rt-spokes", ir.RelRoutedBy))
+	return d
+}
+
+var fwRules = []ir.FirewallRule{
+	{Name: "ssh-a-to-b", Kind: ir.FirewallRuleNetwork, Protocol: "tcp", Source: "10.1.0.0/16", Destination: "10.2.0.0/16", Ports: "22"},
+	{Name: "updates", Kind: ir.FirewallRuleApplication, Protocol: "https", Source: "10.0.0.0/8", FQDNs: []string{"*.ubuntu.com"}},
+	{Name: "ssh-b", Kind: ir.FirewallRuleDNAT, Protocol: "tcp", Source: "*", Ports: "2222", TranslatedAddress: "10.2.1.10", TranslatedPort: 22},
+}
+
+func TestAzureFirewall(t *testing.T) {
+	m := Build(withAzureFirewall(fwRules...))
+	cases := []struct {
+		src, dst string
+		port     int
+		allowed  bool
+		reason   string
+	}{
+		{"vm-a", "vm-b", 22, true, "vm-b has no NSG"},
+		{"vm-a", "vm-b", 80, false, "afw blocks it: no firewall rule allows tcp/80 (Azure Firewall denies by default)"},
+		{"vm-b", "vm-a", 22, false, "afw blocks it"},
+		{"vm-a", Internet, 443, true, "it leaves through afw, then through afw's public IP"},
+		{"vm-a", Internet, 80, false, "afw blocks it"},
+		// DNAT: public port 2222 reaches vm-b:22, which sees the firewall's address.
+		{Internet, "vm-b", 22, true, "afw's DNAT rule ssh-b forwards public port 2222 to it"},
+		{Internet, "vm-a", 22, false, "no public load balancer or firewall DNAT rule"},
+	}
+	for _, c := range cases {
+		r := m.Reachable(c.src, c.dst, c.port, "tcp")
+		if r.Allowed != c.allowed || !strings.Contains(r.Reason, c.reason) {
+			t.Errorf("%s → %s:%d: allowed=%v %q; want %v containing %q", c.src, c.dst, c.port, r.Allowed, r.Reason, c.allowed, c.reason)
+		}
+	}
+	r := m.Reachable("vm-a", "vm-b", 22, "tcp")
+	if r.Path[2].Note != "allowed by afw network rule ssh-a-to-b" || r.Path[1].Note != "route 10.0.0.0/8 → VirtualAppliance 10.0.3.4 (rt-spokes/private)" {
+		t.Errorf("path: %+v", r.Path)
+	}
+	if r := m.Reachable("vm-a", Internet, 443, "tcp"); !strings.Contains(r.Path[2].Note, "application rule updates (to *.ubuntu.com only)") {
+		t.Errorf("path: %+v", r.Path)
+	}
+	if e := m.EgressIP("vm-a"); e.Kind != "virtual_appliance" || e.Via != "afw" || e.Note != "through the firewall afw" {
+		t.Errorf("egress: %+v", e)
+	}
+	var exp []string
+	for _, e := range m.ExposedToInternet() {
+		exp = append(exp, e.String())
+	}
+	if strings.Join(exp, "; ") != "vm-b tcp/22 via afw DNAT rule ssh-b" {
+		t.Errorf("exposed: %v", exp)
+	}
+}
+
+// A DNAT rule for one public range isn't internet exposure, like an NSG rule
+// for one range.
+func TestAzureFirewallDNATSource(t *testing.T) {
+	rules := append([]ir.FirewallRule{}, fwRules...)
+	rules[2].Source = "203.0.113.0/24"
+	m := Build(withAzureFirewall(rules...))
+	if r := m.Reachable(Internet, "vm-b", 22, "tcp"); r.Allowed {
+		t.Errorf("internet → vm-b: %+v", r)
+	}
+	if e := m.ExposedToInternet(); len(e) != 0 {
+		t.Errorf("exposed: %v", e)
 	}
 }

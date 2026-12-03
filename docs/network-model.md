@@ -59,6 +59,16 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   answer with *Rubix can't follow it*; a route that comes back to the same appliance is
   reported as a routing loop. Peerings allow forwarded traffic, so a hub firewall can
   route spoke to spoke.
+- **Azure Firewall** is a virtual appliance at its subnet's fifth address (the first one
+  Azure doesn't keep), which routes can name directly. Instead of NSGs it applies its own
+  rules and denies everything they don't allow: network rules by protocol, source,
+  destination and port; application rules for HTTP(S) to the internet on 80/443 (Rubix
+  can't resolve domain names, so it reports *allowed to the listed domains only*).
+  Internet traffic that passes it leaves from the firewall's public IP. **DNAT** rules
+  open to every address count as ways in from the internet: they forward a public port to
+  a VM's fixed address, and Azure also translates the source to the firewall's private
+  address, so the VM's NSGs see the firewall, not the internet. A DNAT rule for one public
+  range lets that range in without counting as internet exposure, the same as an NSG rule.
 - **Peering.** A *peered with* connection between two VNets peers them both ways: the
   compiler writes a peering on each VNet, and each gets a `VNetPeering` route to the
   other's address space. Peering isn't transitive: if spokes A and B are both peered with
@@ -83,8 +93,8 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 |---|---|---|---|
 | VNets, subnets | Address spaces, subnet inside VNet, overlaps, overlap between peered VNets | — | — |
 | NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
-| Routes | System routes, VNet peering (not transitive), route tables, virtual appliances (VMs with IP forwarding) | Gateway routes and BGP (no VPN or ExpressRoute gateways yet); Azure Firewall as a resource; source NAT on an appliance | v1.1 |
-| Egress | Route table `0.0.0.0/0` (appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; asymmetric routing (replies to a public IP sent to a firewall instead) isn't flagged yet | v1.1 |
+| Routes | System routes, VNet peering (not transitive), route tables, virtual appliances (VMs with IP forwarding), Azure Firewall (network, application and DNAT rules) | Gateway routes and BGP (no VPN or ExpressRoute gateways yet); source NAT on a VM appliance; firewall IP groups, deny rules and rule collection priorities | v1.1 |
+| Egress | Route table `0.0.0.0/0` (Azure Firewall, appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; asymmetric routing (replies to a public IP sent to a firewall instead) isn't flagged yet | v1.1 |
 | Load balancers | Public, one frontend and rule | Internal load balancers (the `internal` setting isn't emitted yet), several rules, NAT rules | v1.1 |
 | Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |
 | Calibration | n/a | Checking the model against Network Watcher on test deploys | v1.1 |

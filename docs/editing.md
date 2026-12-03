@@ -77,13 +77,38 @@ route has a name, a destination range and a next hop:
 - **Destination:** the range it applies to, such as `0.0.0.0/0` (the internet) or a
   spoke's `10.2.0.0/16`. The most specific matching route wins, and a route here replaces
   Azure's own route for exactly the same range.
-- **Next hop:** *Virtual appliance* (a firewall or router VM, by its fixed private IP),
+- **Next hop:** *Azure Firewall* (pick one from the diagram; Rubix fills in its private
+  address), *Virtual appliance (IP)* (a firewall or router VM, by its fixed private IP),
   *Internet*, *Virtual network* (stay in the subnet's VNet) or *Drop*.
 
-Connect each subnet that should use it (*uses routes from*). The VM you route through
+Connect each subnet that should use it (*uses routes from*). A VM you route through
 needs a fixed **Private IP address** and **IP forwarding** turned on (both under the VM's
 advanced fields); Review warns if forwarding is off. A fixed address must be inside the
 VM's subnet and not one of the five Azure keeps (the first four and the last).
+
+### Azure Firewall
+
+An Azure Firewall sits in a subnet that Azure requires to be named `AzureFirewallSubnet`,
+at least a /26, holding nothing else and with no NSG. Add that subnet to your hub
+network, select it, then add the firewall. A **Basic** firewall also needs a subnet named
+`AzureFirewallManagementSubnet` (at least a /26) in the same network; Rubix gives it its
+own management IP. Choose **Standard** for anything with real traffic: Basic tops out at
+250 Mbps.
+
+The firewall blocks everything no rule allows. Each rule has a kind:
+
+- **Network:** protocol (TCP, UDP, ICMP or any), from and to address ranges (`*` for
+  any) and ports.
+- **Application:** HTTPS or HTTP to a list of domain names, such as `*.ubuntu.com,
+  packages.microsoft.com`. Use these for updates and package mirrors instead of opening
+  ports to the whole internet.
+- **DNAT:** forwards one port of the firewall's public IP to a private address and port,
+  such as public `2222` to a VM's `10.0.1.10:22`. The VM needs a fixed private IP. Limit
+  **From** to the addresses that need it; `*` opens it to the whole internet, and Review
+  treats it like a public IP on the VM.
+
+Send subnets' traffic through it with a route table whose next hop is *Azure Firewall*.
+Threat intelligence (advanced) defaults to alert and deny; Basic can only alert.
 
 ### Connections
 

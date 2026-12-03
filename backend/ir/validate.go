@@ -276,16 +276,49 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			}
 			switch rt.NextHopType {
 			case NextHopVirtualAppliance:
-				if a, err := netip.ParseAddr(rt.NextHopIP); err != nil || !a.Is4() {
+				if rt.NextHopFirewall != "" {
+					if rt.NextHopIP != "" {
+						fail(at+".next_hop_ip", "route %s: give the firewall or an IP address, not both", rt.Name)
+					}
+				} else if a, err := netip.ParseAddr(rt.NextHopIP); err != nil || !a.Is4() {
 					fail(at+".next_hop_ip", "route %s: a virtual appliance needs its private IPv4 address", rt.Name)
 				}
 			case NextHopInternet, NextHopVnetLocal, NextHopNone:
-				if rt.NextHopIP != "" {
-					fail(at+".next_hop_ip", "route %s: only a virtual appliance next hop takes an IP address", rt.Name)
+				if rt.NextHopIP != "" || rt.NextHopFirewall != "" {
+					fail(at+".next_hop_ip", "route %s: only a virtual appliance next hop takes an IP address or firewall", rt.Name)
 				}
 			default:
 				fail(at+".next_hop_type", "route %s: next hop must be VirtualAppliance, Internet, VnetLocal or None", rt.Name)
 			}
+		}
+
+	case TypeFirewall:
+		switch p.FirewallTier {
+		case "", "basic", "standard", "premium":
+		default:
+			fail("firewall_tier", "tier must be basic, standard or premium")
+		}
+		switch p.ThreatIntelMode {
+		case "", "Alert", "Off":
+		case "Deny":
+			if p.FirewallTier == "basic" {
+				fail("threat_intel_mode", "Basic firewalls can only alert on threat intelligence, not deny")
+			}
+		default:
+			fail("threat_intel_mode", "threat intelligence mode must be Alert, Deny or Off")
+		}
+		names := map[string]bool{}
+		for i, fr := range p.FirewallRules {
+			at := fmt.Sprintf("firewall_rules[%d]", i)
+			if fr.Name == "" {
+				fail(at+".name", "firewall rule %d needs a name", i+1)
+			} else if names[fr.Name] {
+				fail(at+".name", "firewall rule name %q is used twice", fr.Name)
+			}
+			names[fr.Name] = true
+			checkFirewallRule(fr, func(field, format string, args ...any) {
+				fail(at+"."+field, "firewall rule %s: "+format, append([]any{fr.Name}, args...)...)
+			})
 		}
 
 	case TypeNATGateway:
@@ -417,6 +450,180 @@ func (v *validator) checkEdges() {
 	}
 	v.validatePeerings()
 	v.validatePrivateIPs()
+	v.validateFirewalls()
+}
+
+// checkFirewallRule checks one rule's fields for its kind.
+func checkFirewallRule(r FirewallRule, fail func(field, format string, args ...any)) {
+	addr := func(field, s string) {
+		if s == "" {
+			fail(field, "needs an address range, or * for any")
+		} else if s != "*" {
+			if err := validateCIDRorIP(s); err != nil {
+				fail(field, "%s", err)
+			}
+		}
+	}
+	addr("source", r.Source)
+	switch r.Kind {
+	case FirewallRuleNetwork:
+		switch r.Protocol {
+		case "tcp", "udp", "any":
+			if _, _, err := ParsePorts(r.Ports); err != nil {
+				fail("ports", "%s", err)
+			}
+		case "icmp":
+			if r.Ports != "" && r.Ports != "*" {
+				fail("ports", "ICMP has no ports; use *")
+			}
+		default:
+			fail("protocol", "protocol must be tcp, udp, icmp or any")
+		}
+		addr("destination", r.Destination)
+	case FirewallRuleApplication:
+		if r.Protocol != "https" && r.Protocol != "http" {
+			fail("protocol", "protocol must be https or http")
+		}
+		if len(r.FQDNs) == 0 {
+			fail("fqdns", "needs at least one domain name, such as *.ubuntu.com")
+		}
+		for _, f := range r.FQDNs {
+			if !validFQDN(f) {
+				fail("fqdns", "%q isn't a domain name (a leading *. is allowed)", f)
+			}
+		}
+	case FirewallRuleDNAT:
+		if r.Protocol != "tcp" && r.Protocol != "udp" {
+			fail("protocol", "protocol must be tcp or udp")
+		}
+		if from, to, err := ParsePorts(r.Ports); err != nil || from != to || from == 0 {
+			fail("ports", "a DNAT rule forwards one public port, such as 2222")
+		}
+		if a, err := netip.ParseAddr(r.TranslatedAddress); err != nil || !a.Is4() {
+			fail("translated_address", "needs the private IPv4 address to forward to")
+		}
+		if r.TranslatedPort < 1 || r.TranslatedPort > 65535 {
+			fail("translated_port", "needs the port to forward to (1-65535)")
+		}
+	default:
+		fail("kind", "kind must be network, application or dnat")
+	}
+}
+
+// ParsePorts reads "443", "8000-8100", or "*" (or "") for any port, which
+// comes back as 0, 0.
+func ParsePorts(s string) (from, to int, err error) {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "*" {
+		return 0, 0, nil
+	}
+	a, b, isRange := strings.Cut(s, "-")
+	if _, err := fmt.Sscanf(strings.TrimSpace(a), "%d", &from); err != nil {
+		return 0, 0, fmt.Errorf("%q isn't a port, a range like 8000-8100, or *", s)
+	}
+	to = from
+	if isRange {
+		if _, err := fmt.Sscanf(strings.TrimSpace(b), "%d", &to); err != nil {
+			return 0, 0, fmt.Errorf("%q isn't a port, a range like 8000-8100, or *", s)
+		}
+	}
+	if from < 1 || to > 65535 || to < from {
+		return 0, 0, fmt.Errorf("ports must be 1-65535, low to high")
+	}
+	return from, to, nil
+}
+
+func validFQDN(s string) bool {
+	s = strings.TrimPrefix(s, "*.")
+	if s == "" || len(s) > 253 || !strings.Contains(s, ".") {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '.') {
+			return false
+		}
+	}
+	return true
+}
+
+// validateFirewalls checks what Azure requires around an Azure Firewall: its
+// own subnet named AzureFirewallSubnet, at least a /26, holding nothing else
+// and with no NSG; one more such subnet for a Basic firewall's management
+// traffic; and routes that name a firewall name one that exists.
+func (v *validator) validateFirewalls() {
+	byID := map[string]Resource{}
+	for _, r := range v.diagram.Resources {
+		byID[r.ID] = r
+	}
+	parentVNet := func(s Resource) string {
+		for _, e := range v.diagram.Edges {
+			if e.Source == s.ID && e.Relationship == RelBelongsTo {
+				return e.Target
+			}
+		}
+		return s.ContainerID
+	}
+	big := func(s Resource) bool {
+		p, err := netip.ParsePrefix(s.Properties.CIDRBlock)
+		return err == nil && p.Bits() <= 26
+	}
+	fwIn := map[string]string{} // firewall subnet id → firewall id
+	for i, r := range v.diagram.Resources {
+		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
+		switch r.Type {
+		case TypeFirewall:
+			s, ok := byID[r.ContainerID]
+			if !ok || s.Type != TypeSubnet {
+				continue // container errors are reported elsewhere
+			}
+			if s.Name != FirewallSubnetName {
+				v.resError(prefix, r.ID, "container_id", "an Azure Firewall must sit in a subnet named %s (this one is %s)", FirewallSubnetName, s.Name)
+			} else if !big(s) {
+				v.resError(prefix, r.ID, "container_id", "%s must be at least a /26 (64 addresses)", FirewallSubnetName)
+			}
+			if other, taken := fwIn[s.ID]; taken {
+				v.resError(prefix, r.ID, "container_id", "%s already holds %s; one firewall per subnet", s.Name, byID[other].Name)
+			}
+			fwIn[s.ID] = r.ID
+			if r.Properties.FirewallTier == "basic" {
+				found := false
+				for _, o := range v.diagram.Resources {
+					if o.Type == TypeSubnet && o.Name == FirewallManagementSubnetName && parentVNet(o) == parentVNet(s) && big(o) {
+						found = true
+					}
+				}
+				if !found {
+					v.resError(prefix, r.ID, "properties.firewall_tier",
+						"a Basic firewall also needs a subnet named %s (at least a /26) in the same virtual network", FirewallManagementSubnetName)
+				}
+			}
+		case TypeRouteTable:
+			for j, rt := range r.Properties.Routes {
+				if rt.NextHopFirewall == "" {
+					continue
+				}
+				if fw, ok := byID[rt.NextHopFirewall]; !ok || fw.Type != TypeFirewall {
+					v.resError(prefix, r.ID, fmt.Sprintf("properties.routes[%d].next_hop_firewall", j),
+						"route %s: next_hop_firewall %q isn't an Azure Firewall in the diagram", rt.Name, rt.NextHopFirewall)
+				}
+			}
+		}
+	}
+	// Nothing else may sit in the firewall's subnet, and it can't have an NSG.
+	for i, r := range v.diagram.Resources {
+		if r.Type == TypeFirewall {
+			continue
+		}
+		if s, ok := byID[r.ContainerID]; ok && s.Type == TypeSubnet && (s.Name == FirewallSubnetName || s.Name == FirewallManagementSubnetName) {
+			v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "container_id", "%s is reserved for the firewall; move %s to another subnet", s.Name, r.Name)
+		}
+	}
+	for i, e := range v.diagram.Edges {
+		if s, ok := byID[e.Source]; ok && e.Relationship == RelProtectedBy && s.Type == TypeSubnet &&
+			(s.Name == FirewallSubnetName || s.Name == FirewallManagementSubnetName) {
+			v.edgeError(fmt.Sprintf("edges[%d] (%s)", i, e.ID), e.ID, "source", "Azure doesn't allow an NSG on %s; the firewall's own rules filter its traffic", s.Name)
+		}
+	}
 }
 
 // validatePrivateIPs: a VM's fixed private address must be a usable address
@@ -660,6 +867,7 @@ func isValidResourceType(t ResourceType) bool {
 		TypeLoadBalancer,
 		TypeNATGateway,
 		TypeRouteTable,
+		TypeFirewall,
 		TypeBlockStorage,
 		TypeObjectStorage,
 		TypeFileShare:

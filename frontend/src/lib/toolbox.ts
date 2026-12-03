@@ -14,6 +14,7 @@ export const BLURB: Record<string, string> = {
   "network.load_balancer": "Spreads traffic across VMs",
   "network.nat_gateway": "Fixed outbound IP for a subnet",
   "network.route_table": "Send traffic through a firewall",
+  "network.firewall": "Managed firewall for a hub network",
   "compute.virtual_machine": "Linux or Windows server",
   "storage.block": "Extra disk for a VM",
   "storage.object": "Blobs, datasets, backups",

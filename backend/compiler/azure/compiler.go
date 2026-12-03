@@ -122,6 +122,14 @@ func (c *compiler) addressIndex() map[string]string {
 		switch r.Type {
 		case ir.TypeResourceGroup:
 			add("azurerm_resource_group", n)
+		case ir.TypeFirewall:
+			add("azurerm_public_ip", n+"_pip")
+			if firewallTier(r.Properties) == "Basic" && c.firewallMgmtSubnet(r) != nil {
+				add("azurerm_public_ip", n+"_mgmt_pip")
+			}
+			add("azurerm_firewall_policy", n+"_policy")
+			add("azurerm_firewall", n)
+			add("azurerm_firewall_policy_rule_collection_group", n+"_rules")
 		case ir.TypeRouteTable:
 			add("azurerm_route_table", n)
 			for _, e := range c.edgesTo(r.ID) {
