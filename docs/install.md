@@ -34,9 +34,24 @@ confirm the first launch.
 
 === "macOS"
 
-    Open the `.dmg` and drag **Rubix** to Applications. The first time, right-click
-    **Rubix** in Applications and choose **Open**, then **Open** again in the dialog.
-    After that it opens normally.
+    Open the `.dmg` and drag **Rubix** to Applications, then open it. Rubix isn't
+    signed with an Apple Developer certificate yet, so the first time macOS blocks it:
+
+    1. In the dialog, choose **Done** (not **Move to Trash**).
+    2. Open **System Settings › Privacy & Security**, scroll to **Security** and choose
+       **Open Anyway** next to the message about Rubix. Confirm with your password.
+
+    After that it opens normally. On macOS 14 and earlier, right-clicking **Rubix** in
+    Applications and choosing **Open** also works.
+
+    !!! warning "\"Rubix is damaged and can't be opened\""
+        `v0.2.0-rc.1` was built without any signature, which macOS on Apple silicon
+        reports as damaged. Later builds are ad-hoc signed and get the steps above
+        instead. To run rc.1 anyway, after dragging it to Applications:
+
+        ```sh
+        xattr -cr /Applications/Rubix.app
+        ```
 
 === "Windows"
 
