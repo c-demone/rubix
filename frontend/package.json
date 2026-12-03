@@ -81,7 +81,8 @@
         "zip"
       ],
       "category": "public.app-category.developer-tools",
-      "identity": null,
+      "identity": "-",
+      "hardenedRuntime": false,
       "extendInfo": {
         "UTExportedTypeDeclarations": [
           {

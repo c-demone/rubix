@@ -46,6 +46,16 @@ jobs:
           npm run electron:build
           npx electron-builder --${{ matrix.platform }} --publish never
 
+      # An unsigned Apple silicon app is reported as "damaged" by macOS. The app
+      # is ad-hoc signed (mac.identity "-"); fail here if the signature is not
+      # valid for the whole bundle, including the rubixd sidecar.
+      - name: Check the macOS signature
+        if: matrix.platform == 'mac'
+        run: |
+          app=$(find frontend/release -maxdepth 2 -name '*.app' -type d | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --verify --strict --verbose=2 "$app/Contents/Resources/rubixd"
+
       - name: Archive the standalone backend
         run: |
           name="rubixd-$VERSION-${{ matrix.platform }}-$(uname -m)"

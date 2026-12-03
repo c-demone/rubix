@@ -89,6 +89,12 @@ All notable changes to Rubix are recorded here. The format follows
   build-time file globbing.
 
 ### Fixed
+- macOS: the app opened from the `.dmg` was reported as "damaged" and macOS offered to
+  move it to the Trash, because it had no signature at all. It's now ad-hoc signed, so
+  macOS treats it as an app from an unidentified developer (**Open Anyway** in Privacy &
+  Security), and the release fails if the signature doesn't verify. The install page has
+  the first-launch steps for current macOS. Signing with an Apple Developer certificate
+  and notarization are planned for v1.3.
 - The built docs site (`site/`) was committed by mistake; it's removed and ignored.
 - Quitting and then choosing Cancel at a prompt no longer leaves the backend stopped
   (rubixd now stops on `will-quit`).
