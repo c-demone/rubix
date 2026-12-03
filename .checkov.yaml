@@ -1,0 +1,7 @@
+# Checkov configuration for the Terraform Rubix generates (CI tier 3).
+# Every skipped check needs a reason and, where it applies, the release that
+# removes the need for it.
+compact: true
+quiet: true
+# First run: report only, to collect the findings. Replaced by a skip list.
+soft-fail: true
