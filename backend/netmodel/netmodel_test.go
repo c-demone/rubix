@@ -1,0 +1,381 @@
+package netmodel
+
+import (
+	"fmt"
+	"math/rand"
+	"net/netip"
+	"strings"
+	"testing"
+
+	"github.com/c-demone/rubix/backend/ir"
+)
+
+func res(id string, t ir.ResourceType, container string, p ir.Properties) ir.Resource {
+	return ir.Resource{ID: id, Type: t, Name: id, Provider: ir.ProviderAzure, ContainerID: container, Properties: p}
+}
+
+func edge(src, dst string, rel ir.Relationship) ir.Edge {
+	return ir.Edge{ID: src + "-" + dst, Source: src, Target: dst, Relationship: rel}
+}
+
+func rule(name, proto string, port int, cidr, action string) ir.SecurityRule {
+	return ir.SecurityRule{Name: name, Protocol: proto, ToPort: port, CIDR: cidr, Action: action}
+}
+
+// net1: one VNet, two subnets, an NSG'd VM with a public IP, a plain VM, and
+// a second VNet with no peering.
+func net1() *ir.Diagram {
+	return &ir.Diagram{
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "", ir.Properties{}),
+			res("vnet", ir.TypeVPC, "rg", ir.Properties{CIDRBlock: "10.0.0.0/16"}),
+			res("snet-a", ir.TypeSubnet, "vnet", ir.Properties{CIDRBlock: "10.0.1.0/24"}),
+			res("snet-b", ir.TypeSubnet, "vnet", ir.Properties{CIDRBlock: "10.0.2.0/24"}),
+			res("nsg", ir.TypeSecurityGroup, "rg", ir.Properties{
+				IngressRules: []ir.SecurityRule{
+					rule("ssh-office", "tcp", 22, "203.0.113.0/24", "allow"),
+					rule("https", "tcp", 443, "0.0.0.0/0", "allow"),
+					rule("no-b", "*", 0, "10.0.2.0/24", "deny"),
+				},
+				EgressRules: []ir.SecurityRule{rule("no-smtp", "tcp", 25, "0.0.0.0/0", "deny")},
+			}),
+			res("vm-a", ir.TypeVirtualMachine, "snet-a", ir.Properties{PublicIP: true}),
+			res("vm-b", ir.TypeVirtualMachine, "snet-b", ir.Properties{}),
+			res("vnet2", ir.TypeVPC, "rg", ir.Properties{CIDRBlock: "10.9.0.0/16"}),
+			res("snet-x", ir.TypeSubnet, "vnet2", ir.Properties{CIDRBlock: "10.9.1.0/24"}),
+			res("vm-x", ir.TypeVirtualMachine, "snet-x", ir.Properties{}),
+		},
+		Edges: []ir.Edge{edge("vm-a", "nsg", ir.RelProtectedBy)},
+	}
+}
+
+func TestCustomRulesNumbering(t *testing.T) {
+	nsg := res("n", ir.TypeSecurityGroup, "", ir.Properties{
+		IngressRules: []ir.SecurityRule{
+			{Protocol: "tcp", ToPort: 22, CIDR: "10.0.0.0/8"},
+			{Protocol: "TCP", FromPort: 8000, ToPort: 8080, CIDR: "*", Priority: 300, Action: "Deny"},
+			{Protocol: "*", CIDR: "*"},
+		},
+		EgressRules: []ir.SecurityRule{{Protocol: "udp", ToPort: 53, CIDR: "10.0.0.4"}},
+	})
+	var got []string
+	for _, r := range CustomRules(nsg) {
+		got = append(got, fmt.Sprintf("%s %d %s %v %s %s %s>%s", r.Name, r.Priority, r.Direction, r.Allow, r.Protocol, r.Ports(), r.Source, r.Dest))
+	}
+	want := []string{
+		"inbound-100 100 Inbound true Tcp 22 10.0.0.0/8>*",
+		"inbound-110 300 Inbound false Tcp 8000-8080 *>*",
+		"inbound-310 310 Inbound true * * *>*",
+		"outbound-100 100 Outbound true Udp 53 *>10.0.0.4",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestReachable(t *testing.T) {
+	m := Build(net1())
+	cases := []struct {
+		src, dst string
+		port     int
+		proto    string
+		allowed  bool
+		reason   string // substring
+	}{
+		// From the internet through vm-a's Standard public IP.
+		{Internet, "vm-a", 443, "tcp", true, "nsg rule https (110) allows it"},
+		{Internet, "vm-a", 22, "tcp", false, "DenyAllInBound"}, // only the office range may SSH
+		{Internet, "vm-b", 22, "tcp", false, "vm-b has no public IP and no public load balancer"},
+		// Inside the VNet: vm-a's NSG denies snet-b, the default rule allows the rest.
+		{"vm-b", "vm-a", 8080, "tcp", false, "nsg rule no-b (120) blocks it arriving at vm-a"},
+		// 0.0.0.0/0 covers private addresses too, so https (110) wins before no-b (120).
+		{"vm-b", "vm-a", 443, "tcp", true, "nsg rule https (110) allows it"},
+		{"vm-a", "vm-b", 8080, "tcp", true, "vm-b has no NSG"},
+		// Outbound: SMTP blocked by vm-a's egress rule; HTTPS out allowed.
+		{"vm-a", Internet, 25, "tcp", false, "nsg rule no-smtp (100) blocks it leaving vm-a"},
+		{"vm-a", Internet, 443, "tcp", true, "own public IP"},
+		{"vm-b", Internet, 443, "tcp", true, "default outbound"},
+		// Different VNet, no peering: private route is None, and vm-x has no public side.
+		{"vm-a", "vm-x", 22, "tcp", false, "different networks with no peering (route 10.0.0.0/8 → None)"},
+		{"vm-x", "vm-a", 443, "tcp", true, "reached its public IP"},
+	}
+	for _, c := range cases {
+		r := m.Reachable(c.src, c.dst, c.port, c.proto)
+		if r.Allowed != c.allowed || !strings.Contains(r.Reason, c.reason) {
+			t.Errorf("%s → %s %s/%d: allowed=%v %q; want allowed=%v containing %q", c.src, c.dst, c.proto, c.port, r.Allowed, r.Reason, c.allowed, c.reason)
+		}
+	}
+}
+
+func TestPathAndDecidingRule(t *testing.T) {
+	r := Build(net1()).Reachable(Internet, "vm-a", 443, "tcp")
+	if r.Decided == nil || r.Decided.Name != "https" || r.Decided.NSGName != "nsg" {
+		t.Fatalf("decided: %+v", r.Decided)
+	}
+	var steps []string
+	for _, s := range r.Path {
+		steps = append(steps, s.Name)
+	}
+	if got := strings.Join(steps, " → "); got != "the internet → vm-a public IP → vm-a" {
+		t.Fatalf("path %s", got)
+	}
+}
+
+func TestPublicIPWithoutNSG(t *testing.T) {
+	d := net1()
+	d.Edges = nil // vm-a loses its NSG
+	m := Build(d)
+	if r := m.Reachable(Internet, "vm-a", 22, "tcp"); r.Allowed || !strings.Contains(r.Reason, "Standard public IPs and load balancers block inbound") {
+		t.Fatalf("standard: %+v", r)
+	}
+	d.Resources[5].Properties.PublicIPSKU = ir.PublicIPSKUBasic
+	m = Build(d)
+	if r := m.Reachable(Internet, "vm-a", 22, "tcp"); !r.Allowed || !strings.Contains(r.Reason, "no NSG") {
+		t.Fatalf("basic: %+v", r)
+	}
+	if ex := m.ExposedToInternet(); len(ex) != 1 || ex[0].String() != "vm-a */all ports via vm-a public IP" {
+		t.Fatalf("exposure: %v", ex)
+	}
+}
+
+func TestLoadBalancer(t *testing.T) {
+	d := &ir.Diagram{
+		Resources: []ir.Resource{
+			res("vnet", ir.TypeVPC, "", ir.Properties{CIDRBlock: "10.30.0.0/16"}),
+			res("snet", ir.TypeSubnet, "vnet", ir.Properties{CIDRBlock: "10.30.1.0/24"}),
+			res("nsg", ir.TypeSecurityGroup, "", ir.Properties{IngressRules: []ir.SecurityRule{
+				rule("http", "tcp", 80, "0.0.0.0/0", "allow"), rule("https", "tcp", 443, "0.0.0.0/0", "allow")}}),
+			res("lb", ir.TypeLoadBalancer, "snet", ir.Properties{LBType: ir.LBTypeApplication, Port: 80}),
+			res("web1", ir.TypeVirtualMachine, "snet", ir.Properties{}),
+			res("web2", ir.TypeVirtualMachine, "snet", ir.Properties{}),
+		},
+		Edges: []ir.Edge{edge("web1", "nsg", ir.RelProtectedBy), edge("lb", "web1", ir.RelRoutesTo), edge("lb", "web2", ir.RelRoutesTo)},
+	}
+	m := Build(d)
+	if r := m.Reachable(Internet, "lb", 80, "tcp"); !r.Allowed || !strings.Contains(r.Reason, "reached through lb") {
+		t.Fatalf("lb 80: %+v", r)
+	}
+	if r := m.Reachable(Internet, "web1", 443, "tcp"); r.Allowed || !strings.Contains(r.Reason, "only forwards tcp/80") {
+		t.Fatalf("443 isn't forwarded even though the NSG allows it: %+v", r)
+	}
+	// web2 has no NSG behind a Standard LB: closed.
+	if r := m.Reachable(Internet, "web2", 80, "tcp"); r.Allowed {
+		t.Fatalf("web2: %+v", r)
+	}
+	ex := m.ExposedToInternet()
+	if len(ex) != 1 || ex[0].String() != "web1 tcp/80 via lb" || ex[0].Rule.Name != "http" {
+		t.Fatalf("exposure: %v", ex)
+	}
+}
+
+func TestExposureRanges(t *testing.T) {
+	d := net1()
+	d.Resources[4].Properties.IngressRules = []ir.SecurityRule{
+		{Name: "deny-mgmt", Protocol: "tcp", FromPort: 8000, ToPort: 8100, CIDR: "*", Action: "deny"},
+		{Name: "web", Protocol: "tcp", FromPort: 7000, ToPort: 9000, CIDR: "0.0.0.0/0", Action: "allow"},
+		{Name: "dns", Protocol: "udp", ToPort: 53, CIDR: "Internet"},
+	}
+	var got []string
+	for _, e := range Build(d).ExposedToInternet() {
+		got = append(got, e.String()+" ("+e.Rule.Name+")")
+	}
+	want := "vm-a tcp/7000-7999 via vm-a public IP (web), vm-a tcp/8101-9000 via vm-a public IP (web), vm-a udp/53 via vm-a public IP (dns)"
+	if strings.Join(got, ", ") != want {
+		t.Fatalf("got  %s\nwant %s", strings.Join(got, ", "), want)
+	}
+}
+
+func TestRoutesAndEgress(t *testing.T) {
+	m := Build(net1())
+	var got []string
+	for _, r := range m.EffectiveRoutes("vm-b") {
+		got = append(got, r.Prefix.String()+"→"+r.NextHop)
+	}
+	if strings.Join(got, " ") != "10.0.0.0/16→VnetLocal 0.0.0.0/0→Internet 10.0.0.0/8→None 172.16.0.0/12→None 192.168.0.0/16→None 100.64.0.0/10→None" {
+		t.Fatalf("routes: %v", got)
+	}
+	if e := m.EgressIP("vm-a"); e.Kind != "public_ip" {
+		t.Fatalf("vm-a: %+v", e)
+	}
+	if e := m.EgressIP("vm-b"); e.Kind != "default_outbound" {
+		t.Fatalf("vm-b: %+v", e)
+	}
+	rules := m.EffectiveRules("vm-a")
+	if len(rules) != 3+3+1+3 || rules[3].Name != "AllowVnetInBound" || rules[3].NSGName != "nsg" {
+		t.Fatalf("effective rules: %+v", rules)
+	}
+	if m.EffectiveRules("vm-b") != nil {
+		t.Fatal("vm-b has no NSG")
+	}
+}
+
+func TestProblems(t *testing.T) {
+	d := net1()
+	d.Resources = append(d.Resources,
+		res("snet-c", ir.TypeSubnet, "vnet", ir.Properties{CIDRBlock: "10.0.2.128/25"}), // overlaps snet-b
+		res("snet-d", ir.TypeSubnet, "vnet", ir.Properties{CIDRBlock: "10.1.0.0/24"}),   // outside the VNet
+		res("nsg2", ir.TypeSecurityGroup, "rg", ir.Properties{IngressRules: []ir.SecurityRule{
+			{Protocol: "tcp", ToPort: 1, CIDR: "*", Priority: 200}, {Protocol: "tcp", ToPort: 2, CIDR: "*", Priority: 200},
+			{Protocol: "tcp", ToPort: 3, CIDR: "*", Priority: 5000}}}),
+	)
+	d.Edges = append(d.Edges, edge("vm-a", "nsg2", ir.RelProtectedBy))
+	var got []string
+	for _, p := range Build(d).Problems() {
+		got = append(got, p.Resource+" "+p.Field+": "+p.Message)
+	}
+	want := []string{
+		"snet-c properties.cidr_block: 10.0.2.128/25 overlaps snet-b (10.0.2.0/24) in the same network",
+		"snet-d properties.cidr_block: 10.1.0.0/24 isn't inside vnet's address space (10.0.0.0/16)",
+		"vm-a : A network interface can have only one NSG, but vm-a is protected by nsg and nsg2. Merge the rules into one NSG.",
+		"nsg2 properties.ingress[1].priority: Priority 200 is already used by another inbound rule; each rule needs its own",
+		"nsg2 properties.ingress[2].priority: Priority 5000 is outside 100-4096, the range Azure allows for NSG rules",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if p := Build(net1()).Problems(); len(p) != 0 {
+		t.Fatalf("clean diagram: %v", p)
+	}
+}
+
+// ── Property tests ────────────────────────────────────────────────────────────
+
+// Subnets are reported as overlapping exactly when they share an address.
+func TestPropertyOverlaps(t *testing.T) {
+	rng := rand.New(rand.NewSource(3))
+	for trial := 0; trial < 300; trial++ {
+		d := &ir.Diagram{Resources: []ir.Resource{res("vnet", ir.TypeVPC, "", ir.Properties{CIDRBlock: "10.0.0.0/16"})}}
+		var nets []netip.Prefix
+		for i := 0; i < 2+rng.Intn(5); i++ {
+			bits := 20 + rng.Intn(9)
+			p := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 0, byte(rng.Intn(256)), byte(rng.Intn(256))}), bits).Masked()
+			nets = append(nets, p)
+			d.Resources = append(d.Resources, res(fmt.Sprintf("s%d", i), ir.TypeSubnet, "vnet", ir.Properties{CIDRBlock: p.String()}))
+		}
+		want := 0
+		for i := range nets {
+			for j := 0; j < i; j++ {
+				if nets[i].Overlaps(nets[j]) {
+					want++
+				}
+			}
+		}
+		got := 0
+		for _, p := range Build(d).Problems() {
+			if strings.Contains(p.Message, "overlaps") {
+				got++
+			}
+		}
+		if got != want {
+			t.Fatalf("trial %d: %d overlaps reported, %d real in %v", trial, got, want, nets)
+		}
+	}
+}
+
+// randomNSG builds rules over a small space of ports and sources, so random
+// queries often hit them.
+func randomRules(rng *rand.Rand, n int) []ir.SecurityRule {
+	srcs := []string{"0.0.0.0/0", "*", "10.0.0.0/8", "10.0.2.0/24", "203.0.113.0/24", "Internet", "VirtualNetwork"}
+	protos := []string{"tcp", "udp", "*"}
+	var out []ir.SecurityRule
+	for i := 0; i < n; i++ {
+		from := rng.Intn(30)
+		out = append(out, ir.SecurityRule{
+			Name: fmt.Sprintf("r%d", i), Protocol: protos[rng.Intn(3)], FromPort: from, ToPort: from + rng.Intn(10),
+			CIDR: srcs[rng.Intn(len(srcs))], Action: []string{"allow", "deny"}[rng.Intn(2)], Priority: 100 + 10*rng.Intn(40),
+		})
+	}
+	return out
+}
+
+type query struct {
+	src, dst string
+	port     int
+	proto    string
+}
+
+func randomQuery(rng *rand.Rand) query {
+	srcs := []string{Internet, "vm-b", "vm-x"}
+	return query{srcs[rng.Intn(3)], "vm-a", rng.Intn(40), []string{"tcp", "udp"}[rng.Intn(2)]}
+}
+
+// Removing an allow rule never lets more traffic through.
+func TestPropertyRemovingAllowNeverOpens(t *testing.T) {
+	rng := rand.New(rand.NewSource(4))
+	for trial := 0; trial < 500; trial++ {
+		d := net1()
+		rules := randomRules(rng, 1+rng.Intn(8))
+		d.Resources[4].Properties.IngressRules = rules
+		before := Build(d)
+		var allows []int
+		for i, r := range rules {
+			if r.Action == "allow" {
+				allows = append(allows, i)
+			}
+		}
+		if len(allows) == 0 {
+			continue
+		}
+		k := allows[rng.Intn(len(allows))]
+		d.Resources[4].Properties.IngressRules = append(append([]ir.SecurityRule{}, rules[:k]...), rules[k+1:]...)
+		after := Build(d)
+		for q := 0; q < 20; q++ {
+			x := randomQuery(rng)
+			if after.Reachable(x.src, x.dst, x.port, x.proto).Allowed && !before.Reachable(x.src, x.dst, x.port, x.proto).Allowed {
+				t.Fatalf("trial %d: removing %+v opened %+v", trial, rules[k], x)
+			}
+		}
+	}
+}
+
+// A deny at a lower priority number than a matching allow always wins.
+func TestPropertyLowerPriorityDenyWins(t *testing.T) {
+	rng := rand.New(rand.NewSource(5))
+	for trial := 0; trial < 300; trial++ {
+		d := net1()
+		rules := randomRules(rng, rng.Intn(6))
+		port := rng.Intn(40)
+		p := 100 + rng.Intn(3000)
+		rules = append(rules,
+			ir.SecurityRule{Name: "deny", Protocol: "*", ToPort: port, CIDR: "*", Action: "deny", Priority: p},
+			ir.SecurityRule{Name: "allow", Protocol: "*", ToPort: port, CIDR: "*", Action: "allow", Priority: p + 1 + rng.Intn(500)},
+		)
+		d.Resources[4].Properties.IngressRules = rules
+		m := Build(d)
+		for _, src := range []string{Internet, "vm-b"} {
+			r := m.Reachable(src, "vm-a", port, "tcp")
+			if r.Allowed && r.Decided != nil && r.Decided.Name == "allow" {
+				t.Fatalf("trial %d: allow at %d beat deny at %d", trial, r.Decided.Priority, p)
+			}
+		}
+	}
+}
+
+// Every exposure ExposedToInternet reports is reachable, and a port it
+// doesn't report isn't.
+func TestPropertyExposureAgreesWithReachable(t *testing.T) {
+	rng := rand.New(rand.NewSource(6))
+	for trial := 0; trial < 300; trial++ {
+		d := net1()
+		d.Resources[4].Properties.IngressRules = randomRules(rng, 1+rng.Intn(8))
+		m := Build(d)
+		open := map[string]bool{}
+		for _, e := range m.ExposedToInternet() {
+			for port := e.FromPort; port <= min(e.ToPort, 45); port++ {
+				for _, p := range []string{"Tcp", "Udp"} {
+					if protoMatches(e.Protocol, p) {
+						open[fmt.Sprintf("%s/%d", p, port)] = true
+					}
+				}
+			}
+		}
+		for port := 0; port <= 45; port++ {
+			for _, p := range []string{"tcp", "udp"} {
+				got := m.Reachable(Internet, "vm-a", port, p).Allowed
+				if got != open[fmt.Sprintf("%s/%d", protocol(p), port)] {
+					t.Fatalf("trial %d: %s/%d reachable=%v exposure=%v", trial, p, port, got, !got)
+				}
+			}
+		}
+	}
+}

@@ -37,6 +37,12 @@ Problems are checked as you type and shown under the field, for example an addre
 range with host bits set or a disk with no size. The badge in the inspector header
 counts the problems in the selected resource; **OK** means none.
 
+Network settings Azure would reject are caught the same way: a subnet outside its VNet's
+address range, two subnets that overlap, a virtual machine protected by more than one NSG
+(Azure allows one per network interface), and NSG rules with the same priority or a
+priority outside 100–4096. Every NSG rule also needs an address: use `0.0.0.0/0` for any
+address.
+
 Some problems involve more than one resource. If resources end up needing each other,
 for example a VNet that belongs to itself, none of them can be created first. Each
 resource in the loop shows a message naming the whole loop, such as *vnet-a belongs to

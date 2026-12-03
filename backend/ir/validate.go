@@ -310,10 +310,10 @@ func (v *validator) checkSecurityRule(prefix, id, list string, rule SecurityRule
 	if rule.Protocol == "" {
 		fail("protocol", "protocol is required")
 	}
-	if rule.CIDR != "" {
-		if err := validateCIDRorIP(rule.CIDR); err != nil {
-			fail("cidr", "cidr %q is invalid: %s", rule.CIDR, err)
-		}
+	if rule.CIDR == "" {
+		fail("cidr", "an address is required: a CIDR such as 10.0.0.0/8, an IP, or 0.0.0.0/0 for any address")
+	} else if err := validateCIDRorIP(rule.CIDR); err != nil {
+		fail("cidr", "cidr %q is invalid: %s", rule.CIDR, err)
 	}
 	if rule.FromPort < 0 || rule.FromPort > 65535 {
 		fail("from_port", "from_port must be between 0 and 65535")

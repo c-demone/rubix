@@ -6,6 +6,7 @@ import (
 
 	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/netmodel"
 )
 
 func init() {
@@ -123,7 +124,6 @@ func (c *compiler) genSubnet(r ir.Resource) string {
 // genSecurityGroup generates azurerm_network_security_group + rules.
 func (c *compiler) genSecurityGroup(r ir.Resource) string {
 	name := tfName(r.Name)
-	p := r.Properties
 
 	var b strings.Builder
 	fmt.Fprintf(&b, `resource "azurerm_network_security_group" %q {
@@ -132,63 +132,27 @@ func (c *compiler) genSecurityGroup(r ir.Resource) string {
   location            = %q
 `, name, r.Name, c.resolveResourceGroup(r), c.resolveRegion(r))
 
-	// Inline security rules
-	priority := 100
-	for _, rule := range p.IngressRules {
-		ruleName := rule.Name
-		if ruleName == "" {
-			ruleName = fmt.Sprintf("inbound-%d", priority)
-		}
-		action := "Allow"
-		if strings.EqualFold(rule.Action, "deny") {
-			action = "Deny"
-		}
-		if rule.Priority > 0 {
-			priority = rule.Priority
+	// Inline security rules. netmodel.CustomRules is the one place that
+	// turns diagram rules into Azure rules (names, priorities, prefixes), so
+	// what is deployed is exactly what the network model evaluates.
+	for _, rule := range netmodel.CustomRules(r) {
+		access := "Deny"
+		if rule.Allow {
+			access = "Allow"
 		}
 		fmt.Fprintf(&b, `
   security_rule {
     name                       = %q
     priority                   = %d
-    direction                  = "Inbound"
+    direction                  = %q
     access                     = %q
     protocol                   = %q
     source_port_range          = "*"
     destination_port_range     = %q
     source_address_prefix      = %q
-    destination_address_prefix = "*"
-  }
-`, ruleName, priority, action, titleCase(rule.Protocol), portRange(rule.FromPort, rule.ToPort), rule.CIDR)
-		priority += 10
-	}
-
-	priority = 100
-	for _, rule := range p.EgressRules {
-		ruleName := rule.Name
-		if ruleName == "" {
-			ruleName = fmt.Sprintf("outbound-%d", priority)
-		}
-		action := "Allow"
-		if strings.EqualFold(rule.Action, "deny") {
-			action = "Deny"
-		}
-		if rule.Priority > 0 {
-			priority = rule.Priority
-		}
-		fmt.Fprintf(&b, `
-  security_rule {
-    name                       = %q
-    priority                   = %d
-    direction                  = "Outbound"
-    access                     = %q
-    protocol                   = %q
-    source_port_range          = "*"
-    destination_port_range     = %q
-    source_address_prefix      = "*"
     destination_address_prefix = %q
   }
-`, ruleName, priority, action, titleCase(rule.Protocol), portRange(rule.FromPort, rule.ToPort), rule.CIDR)
-		priority += 10
+`, rule.Name, rule.Priority, rule.Direction, access, rule.Protocol, rule.Ports(), rule.Source, rule.Dest)
 	}
 
 	fmt.Fprintf(&b, "\n  tags = local.common_tags\n}\n")
@@ -345,17 +309,4 @@ func quoteAll(in []string) []string {
 		out[i] = fmt.Sprintf("%q", s)
 	}
 	return out
-}
-
-// portRange renders an NSG destination port range. from 0 (or equal to to)
-// means the single port to; both 0 means any port.
-func portRange(from, to int) string {
-	switch {
-	case from == 0 && to == 0:
-		return "*"
-	case from == 0 || from == to:
-		return fmt.Sprint(to)
-	default:
-		return fmt.Sprintf("%d-%d", from, to)
-	}
 }

@@ -11,6 +11,16 @@ All notable changes to Rubix are recorded here. The format follows
   every template and the golden diagram. Accepted Checkov findings are listed in
   `.checkov.yaml`, each with its reason and the release that removes it; anything else
   fails the build. New developer page: Testing.
+- Network model (`backend/netmodel`): works out from the diagram what Azure would do with
+  traffic: whether A can reach B on a port (with the path and the NSG rule that decides
+  it), what the internet can reach, effective rules and routes, and how each VM reaches
+  the internet. Covers NIC NSGs with Azure's default rules and service tags, system
+  routes, public IPs (Standard closed without an NSG, Basic open) and public load
+  balancers. Each shipped template has connectivity tests. New developer page: Network
+  model.
+- Network checks while editing, also enforced by the compiler: subnet outside its VNet,
+  overlapping subnets, more than one NSG on a VM, NSG rules with the same priority or a
+  priority outside 100–4096.
 - `.rbx` files get the Rubix document icon on macOS and Windows, and double-clicking one (or
   Open With, or dropping it on the Dock icon) opens it in Rubix; a running Rubix takes the
   file instead of starting a second copy. The icon artwork and the script that draws it
@@ -72,6 +82,10 @@ All notable changes to Rubix are recorded here. The format follows
 - Safer defaults in the generated Terraform, found by the new scan: the storage account
   behind a file share now requires TLS 1.2 and blocks anonymous blob access (like other
   storage accounts already did), and managed disks have public network access turned off.
+- NSG rules need an address (`cidr`); an empty one was accepted and emitted as an empty
+  prefix. Use `0.0.0.0/0` for any address. The compiler now writes NSG rules through the
+  network model's `CustomRules`, so what is checked is what is deployed (generated
+  Terraform unchanged for every template).
 - Diagrams are read and written through a `DiagramStore` interface: on the desktop the
   Electron main process does it (only to files you picked or opened); a plain browser uses
   downloads and local storage. Rubix Server (v3) will add an API-backed store.

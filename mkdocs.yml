@@ -57,6 +57,7 @@ nav:
       - Auth and credentials: auth.md
       - Resource graph: resource-graph.md
       - Testing: testing.md
+      - Network model: network-model.md
       - Assistant design: assistant.md
 
 markdown_extensions:

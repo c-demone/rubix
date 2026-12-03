@@ -252,3 +252,17 @@ func TestEveryTypeRegistered(t *testing.T) {
 		}
 	}
 }
+
+// Network settings Azure would reject stop the compile and show up in Check,
+// on the field to fix.
+func TestCompileRejectsNetworkProblems(t *testing.T) {
+	d := fullDiagram()
+	d.Resources[2].Properties.CIDRBlock = "10.2.0.0/24" // snet-compute outside vnet-hub (10.0.0.0/16, 10.1.0.0/16)
+	if _, err := (Compiler{}).Compile(d); err == nil || !strings.Contains(err.Error(), "isn't inside vnet-hub's address space") {
+		t.Fatalf("compile: %v", err)
+	}
+	issues := Compiler{}.Check(d)
+	if len(issues) != 1 || issues[0].Resource != "snet" || issues[0].Field != "properties.cidr_block" {
+		t.Fatalf("check: %+v", issues)
+	}
+}
