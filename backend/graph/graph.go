@@ -367,7 +367,7 @@ func (e *CycleError) Issues() []ir.Issue {
 	msg := "These resources need each other, so none can be created first: " + e.describe() + ". Remove one of the links."
 	out := make([]ir.Issue, len(e.Loop))
 	for i, s := range e.Loop {
-		out[i] = ir.Issue{Resource: s.ID, Message: msg}
+		out[i] = ir.Issue{Rule: "graph.loop", Resource: s.ID, Message: msg}
 	}
 	return out
 }

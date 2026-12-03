@@ -14,6 +14,9 @@ import (
 // it next to the right field: a resource (or edge) id plus a field path such
 // as "properties.cidr_block" or "properties.ingress[0].to_port".
 type Issue struct {
+	// Rule names the check that found it: "schema" for the validator,
+	// "graph.loop", "net.subnet-overlap" and so on for later checks.
+	Rule     string `json:"rule,omitempty"`
 	Resource string `json:"resource,omitempty"`
 	Edge     string `json:"edge,omitempty"`
 	Field    string `json:"field,omitempty"`
@@ -65,6 +68,9 @@ func Check(d *Diagram) []Issue {
 	v.run()
 	if v.errors.Issues == nil {
 		return []Issue{}
+	}
+	for i := range v.errors.Issues {
+		v.errors.Issues[i].Rule = "schema"
 	}
 	return v.errors.Issues
 }

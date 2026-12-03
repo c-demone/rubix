@@ -19,6 +19,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/review"
 	"github.com/c-demone/rubix/backend/templates"
 )
 
@@ -48,6 +49,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /compile", s.compile)
 	mux.HandleFunc("GET /schema", s.schema)
 	mux.HandleFunc("POST /validate", s.validate)
+	mux.HandleFunc("POST /review", s.review)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -176,6 +178,16 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string][]ir.Issue{"issues": compiler.Issues(&d)})
+}
+
+// review returns the validation issues plus every finding for the Review
+// panel, in one request per edit.
+func (s *server) review(w http.ResponseWriter, r *http.Request) {
+	var d ir.Diagram
+	if !decode(w, r, &d) {
+		return
+	}
+	writeJSON(w, 200, review.Run(&d))
 }
 
 func (s *server) methods(w http.ResponseWriter, r *http.Request) {

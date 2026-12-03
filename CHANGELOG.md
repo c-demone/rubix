@@ -21,6 +21,14 @@ All notable changes to Rubix are recorded here. The format follows
 - Network checks while editing, also enforced by the compiler: subnet outside its VNet,
   overlapping subnets, more than one NSG on a VM, NSG rules with the same priority or a
   priority outside 100–4096.
+- Review: a shield badge in the top bar counts errors and warnings as you edit (green
+  check when clean) and opens the Review panel in the inspector's place. Findings are
+  grouped by severity and Well-Architected pillar, with hints, network paths, the rule
+  that found them and, where Rubix knows it, a Fix you can undo. Click one to zoom to its
+  box; boxes with problems get a marker. Plan and Deploy open the panel instead of
+  starting while there are errors. Export saves the review as Markdown. Backed by
+  `POST /review`, which also returns the issues `POST /validate` does, so each edit is
+  checked with one request. New user guide page: Review.
 - `.rbx` files get the Rubix document icon on macOS and Windows, and double-clicking one (or
   Open With, or dropping it on the Dock icon) opens it in Rubix; a running Rubix takes the
   file instead of starting a second copy. The icon artwork and the script that draws it

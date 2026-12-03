@@ -1,12 +1,13 @@
 import { create } from "zustand"
-import { getBackend, getSchema, validateDiagram, type EditorSchema, type Issue, type TypeInfo } from "../lib/api"
+import { getBackend, getSchema, reviewDiagram, type EditorSchema, type Issue, type TypeInfo } from "../lib/api"
+import { useReview } from "./review"
 import type { Diagram, ResourceType } from "../types/ir"
 
 interface SchemaState {
   /** From GET /schema; null until loaded or when rubixd is not running. */
   schema: EditorSchema | null
   byType: Partial<Record<ResourceType, TypeInfo>>
-  /** Problems in the current diagram, from POST /validate. */
+  /** Problems in the current diagram, from POST /review. */
   issues: Issue[]
   /** False when the last validation could not reach rubixd. */
   validated: boolean
@@ -38,10 +39,16 @@ export const useSchema = create<SchemaState>()((set) => ({
     const mine = ++seq
     timer = setTimeout(async () => {
       try {
-        const { issues } = await validateDiagram(await getBackend(), d)
-        if (mine === seq) set({ issues, validated: true })
+        // One request per pause gives the inspector its field messages and
+        // the Review panel its findings.
+        const { issues, findings, counts } = await reviewDiagram(await getBackend(), d)
+        if (mine !== seq) return
+        set({ issues, validated: true })
+        useReview.getState().setReport(findings, counts)
       } catch {
-        if (mine === seq) set({ issues: [], validated: false })
+        if (mine !== seq) return
+        set({ issues: [], validated: false })
+        useReview.getState().setReport(null)
       }
     }, 200)
   },
