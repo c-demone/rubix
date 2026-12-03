@@ -6,6 +6,8 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 - Rule engine (`backend/rules`): rules are CEL expressions in YAML rule packs, checked
   on every edit and shown in Review. Rubix's own rules are a pack in the same format:
@@ -17,9 +19,6 @@ All notable changes to Rubix are recorded here. The format follows
   stops runaway expressions, and a rule that fails shows as a warning instead of
   stopping Review. Packs with mistakes are refused with the rule and position. New page:
   Writing rules. Adds the backend's first dependency, cel-go.
-- The HPC and web-tier templates use Azure's naming convention (`vm-login`,
-  `vm-slurm-ctl`, `vm-compute-1`…, `share-scratch`, `vm-web-1`…), so they pass Rubix's own
-  naming rule.
 - CI runs tflint (with the azurerm ruleset) and Checkov over the Terraform generated for
   every template and the golden diagram. Accepted Checkov findings are listed in
   `.checkov.yaml`, each with its reason and the release that removes it; anything else
@@ -45,6 +44,37 @@ All notable changes to Rubix are recorded here. The format follows
   (`net.subnet-overlap`, `net.subnet-outside-vnet`, `net.one-nsg`, `net.rule-priority`)
   with hints, and a VM with two NSGs gets a one-click Fix that keeps the first.
   New user guide page: Review.
+
+### Changed
+- The HPC and web-tier templates use Azure's naming convention (`vm-login`,
+  `vm-slurm-ctl`, `vm-compute-1`…, `share-scratch`, `vm-web-1`…), so they pass Rubix's own
+  naming rule.
+- `.rbx` files are written in one canonical form: fixed key order for the diagram,
+  metadata, resources and connections, sorted keys elsewhere, whole-pixel positions and no
+  empty values. The same diagram always saves to the same text, so git diffs show only
+  what changed. Older files open as before and are rewritten in this form on the next save.
+- Safer defaults in the generated Terraform, found by the new scan: the storage account
+  behind a file share now requires TLS 1.2 and blocks anonymous blob access (like other
+  storage accounts already did), and managed disks have public network access turned off.
+- NSG rules need an address (`cidr`); an empty one was accepted and emitted as an empty
+  prefix. Use `0.0.0.0/0` for any address. The compiler now writes NSG rules through the
+  network model's `CustomRules`, so what is checked is what is deployed (generated
+  Terraform unchanged for every template).
+- The compiler writes `main.tf` in dependency order, worked out by a new resource graph
+  (`backend/graph`): every resource comes after its container, its structural edges and
+  whatever its code references. Ties go by type, then name, so the same diagram always
+  gives the same file. Each resource type now declares its dependencies next to the code
+  that emits it, instead of a fixed list. Visible change: a load balancer is now written
+  after the VMs it routes to.
+
+### Fixed
+- Resources that need each other (a VNet that belongs to itself, two containers inside
+  each other) are reported on each resource in the loop, and stop the compile with a
+  message naming the loop. Before, a VNet that belonged to itself crashed the backend.
+
+## [0.2.0] - 2026-12-02
+
+### Added
 - `.rbx` files get the Rubix document icon on macOS and Windows, and double-clicking one (or
   Open With, or dropping it on the Dock icon) opens it in Rubix; a running Rubix takes the
   file instead of starting a second copy. The icon artwork and the script that draws it
@@ -99,28 +129,11 @@ All notable changes to Rubix are recorded here. The format follows
 - Settings › Currency: CAD (default) or USD for every cost in the app.
 
 ### Changed
-- `.rbx` files are written in one canonical form: fixed key order for the diagram,
-  metadata, resources and connections, sorted keys elsewhere, whole-pixel positions and no
-  empty values. The same diagram always saves to the same text, so git diffs show only
-  what changed. Older files open as before and are rewritten in this form on the next save.
-- Safer defaults in the generated Terraform, found by the new scan: the storage account
-  behind a file share now requires TLS 1.2 and blocks anonymous blob access (like other
-  storage accounts already did), and managed disks have public network access turned off.
-- NSG rules need an address (`cidr`); an empty one was accepted and emitted as an empty
-  prefix. Use `0.0.0.0/0` for any address. The compiler now writes NSG rules through the
-  network model's `CustomRules`, so what is checked is what is deployed (generated
-  Terraform unchanged for every template).
 - Diagrams are read and written through a `DiagramStore` interface: on the desktop the
   Electron main process does it (only to files you picked or opened); a plain browser uses
   downloads and local storage. Rubix Server (v3) will add an API-backed store.
 - Edit › Undo and Redo are in the desktop menu and undo diagram edits (or typing, in a text
   field outside the inspector).
-- The compiler writes `main.tf` in dependency order, worked out by a new resource graph
-  (`backend/graph`): every resource comes after its container, its structural edges and
-  whatever its code references. Ties go by type, then name, so the same diagram always
-  gives the same file. Each resource type now declares its dependencies next to the code
-  that emits it, instead of a fixed list. Visible change: a load balancer is now written
-  after the VMs it routes to.
 - CI runs the backend suite on Windows too, including a real Credential Manager round
   trip. Golden files and templates keep LF line endings on every checkout.
 - `protected_by` and `reads_from` must start at a VM. The compiler only attaches an NSG to a
@@ -153,9 +166,6 @@ All notable changes to Rubix are recorded here. The format follows
 - The built docs site (`site/`) was committed by mistake; it's removed and ignored.
 - Quitting and then choosing Cancel at a prompt no longer leaves the backend stopped
   (rubixd now stops on `will-quit`).
-- Resources that need each other (a VNet that belongs to itself, two containers inside
-  each other) are reported on each resource in the loop, and stop the compile with a
-  message naming the loop. Before, a VNet that belonged to itself crashed the backend.
 - Windows: connection secrets are stored in Windows Credential Manager. Before, the Windows
   build had no keychain and rubixd only started in demo mode, so a real subscription
   couldn't be used. Secrets larger than one credential (a base64 PFX certificate) are
