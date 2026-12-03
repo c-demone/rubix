@@ -26,7 +26,7 @@ func TestBuiltinPack(t *testing.T) {
 		ids[r.ID] = true
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
-		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
+		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
 		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
@@ -244,6 +244,7 @@ func TestFunctions(t *testing.T) {
 		`reachable("internet", resource, 53, "udp")`:                        false,
 		`caf_prefix(resource.type) == "vm-"`:                                true,
 		`egress(resource) == "public_ip"`:                                   true,
+		`asymmetric(resource)`:                                              false,
 		`resource.properties.public_ip && resource.name.startsWith("vm-")`:  true,
 		`diagram.resources.exists(r, r.type == "storage.object")`:           true,
 		`size(diagram.resources) == 6 && diagram.region == "canadacentral"`: true,
@@ -328,6 +329,22 @@ func TestSymmetricEdges(t *testing.T) {
 	}
 	if strings.Join(got, ",") != "vnet-web,vnet-hub" {
 		t.Errorf("fired on %v, want both VNets", got)
+	}
+}
+
+// A VM reached on its public IP whose 0.0.0.0/0 route drops the replies.
+func TestAsymmetricRouting(t *testing.T) {
+	d := web()
+	d.Resources = append(d.Resources, ir.Resource{ID: "rt", Type: ir.TypeRouteTable, Name: "rt-app", Provider: ir.ProviderAzure,
+		ContainerID: "rg", Properties: ir.Properties{Routes: []ir.RouteEntry{
+			{Name: "no-internet", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopNone}}}})
+	d.Edges = append(d.Edges, ir.Edge{ID: "rt", Source: "snet", Target: "rt", Relationship: ir.RelRoutedBy})
+	got := byRule(builtinEngine(t).Check(d))
+	if f, ok := got["net.asymmetric-routing@vm"]; !ok || f.Severity != review.Warning || f.Message != "vm-web takes connections from the internet directly, but its 0.0.0.0/0 route sends the replies elsewhere" {
+		t.Fatalf("want net.asymmetric-routing on vm: %+v", f)
+	}
+	if _, ok := byRule(builtinEngine(t).Check(web()))["net.asymmetric-routing@vm"]; ok {
+		t.Error("no route table: replies go straight out")
 	}
 }
 

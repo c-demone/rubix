@@ -95,6 +95,12 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   Virtual networks created after March 31, 2026 (API version 2025-07-01) have private
   subnets by default, with no default outbound access, so the built-in rule
   `net.default-outbound` flags VMs that rely on it.
+- **Asymmetric routing.** Azure applies the `0.0.0.0/0` route to replies too. When the
+  internet reaches a VM on its own public IP or a public load balancer but that route
+  goes through a firewall or appliance (or `None`), the replies leave a different way
+  and are usually dropped. Review warns (`net.asymmetric-routing`). The exposure finding
+  still lists the way in, because the NSG allows it. A firewall DNAT rule isn't affected:
+  the firewall translates the source, so the replies come back through it.
 
 ## Coverage and known gaps
 
@@ -103,7 +109,7 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 | VNets, subnets | Address spaces, subnet inside VNet, overlaps, overlap between peered VNets | — | — |
 | NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
 | Routes | System routes, VNet peering (not transitive), route tables, virtual appliances (VMs with IP forwarding), Azure Firewall (network, application and DNAT rules) | Gateway routes and BGP (no VPN or ExpressRoute gateways yet); source NAT on a VM appliance; firewall IP groups, deny rules and rule collection priorities | v1.1 |
-| Egress | Route table `0.0.0.0/0` (Azure Firewall, appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; asymmetric routing (replies to a public IP sent to a firewall instead) isn't flagged yet | v1.1 |
+| Egress | Route table `0.0.0.0/0` (Azure Firewall, appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer. Asymmetric routing is flagged as a warning, but exposure still counts the way in | v1.1 |
 | Load balancers | Public and internal, one frontend and rule | Several rules, NAT rules, HA ports; routes that point at an internal load balancer (firewall VMs behind it) aren't followed yet | 1.x |
 | Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |
 | Calibration | n/a | Checking the model against Network Watcher on test deploys | v1.1 |

@@ -56,6 +56,22 @@ rules:
       works, the address is shared and can change. Connect the subnet to a NAT
       gateway for a fixed outbound address.
 
+  - id: net.asymmetric-routing
+    title: Replies don't go back the way requests came in
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: asymmetric(resource)
+    message: "{name} takes connections from the internet directly, but its 0.0.0.0/0 route sends the replies elsewhere"
+    hint: >-
+      Azure applies the subnet's 0.0.0.0/0 route to replies as well. Replies to
+      connections that arrive on the VM's public IP or a public load balancer
+      leave through the appliance or firewall (which never saw the request and
+      usually drops them), or are dropped by a None route. Publish the service
+      through the firewall instead (a DNAT rule), take the VM out of the
+      route table's subnet, or remove the public way in. The exposure finding
+      still lists it, because the NSG lets it in.
+
   - id: net.appliance-no-forwarding
     title: Route points at a VM that won't forward
     severity: warning
