@@ -126,6 +126,18 @@ describe("ops", () => {
     expect(linkBetween(diagram(), schema, "vm-1", "snet-b")).toBeNull() // structural: use Move to
   })
 
+  it("treats a peering as one connection in either direction", () => {
+    const s: EditorSchema = { ...schema, relationships: [...schema.relationships,
+      { relationship: "peered_with", label: "peered with", sources: ["network.vpc"], targets: ["network.vpc"], symmetric: true }] }
+    const d = diagram()
+    d.resources.push(res("vnet2", "network.vpc", "rg"))
+    expect(connectOptions(d, "vnet", s).map((o) => `${o.relationship}:${o.target}`)).toEqual(["peered_with:vnet2"])
+    expect(linkBetween(d, s, "vnet2", "vnet")).toEqual({ source: "vnet2", target: "vnet", relationship: "peered_with" })
+    const peered = connect(d, "vnet2", "vnet", "peered_with")
+    expect(connectOptions(peered, "vnet", s)).toEqual([]) // vnet2 → vnet already peers them
+    expect(linkBetween(peered, s, "vnet", "vnet2")).toBeNull()
+  })
+
   it("picks address ranges that don't overlap", () => {
     const d = diagram()
     d.resources.find((r) => r.id === "vnet")!.properties.cidr_block = "10.0.0.0/16"

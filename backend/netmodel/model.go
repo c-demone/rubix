@@ -9,13 +9,14 @@
 //   - NSG rules exactly as the compiler emits them, plus Azure's default rules
 //     and the service tags Internet, VirtualNetwork and AzureLoadBalancer
 //   - Azure's system routes (VnetLocal, Internet, and None for private ranges
-//     outside the VNet)
+//     outside the VNet), plus VNetPeering routes to directly peered VNets.
+//     Peering isn't transitive: a VNet reaches its own peers, not theirs
 //   - public load balancers: one frontend, one rule (frontend port = backend
 //     port), backends from routes_to edges
 //
 // A VM's private address is assigned at deploy time, so the model treats it
 // as "somewhere in its subnet": a rule matches a VM only if it covers the
-// whole subnet. Gaps (peering, route tables, NAT gateways, private endpoints,
+// whole subnet. Gaps (route tables, NAT gateways, private endpoints,
 // subnet-level NSGs) are listed in docs/network-model.md and added as those
 // resources arrive.
 package netmodel
@@ -41,11 +42,19 @@ type Model struct {
 	hosts   map[string]*host
 	lbs     map[string]*lb
 	ids     []string // hosts in diagram order, for stable output
+	peered  []peering
 }
 
 type vnet struct {
 	res    ir.Resource
 	spaces []netip.Prefix
+	peers  []*vnet // directly peered VNets, in edge order
+}
+
+// peering is one peered_with edge between two VNets.
+type peering struct {
+	edge string
+	a, b *vnet
 }
 
 type subnet struct {
@@ -90,6 +99,15 @@ func Build(d *ir.Diagram) *Model {
 			}
 		}
 		m.vnets[r.ID] = v
+	}
+	for _, e := range d.Edges {
+		a, b := m.vnets[e.Source], m.vnets[e.Target]
+		if e.Relationship != ir.RelPeeredWith || a == nil || b == nil || a == b || a.peeredWith(b) {
+			continue // self and duplicate peerings are validation errors
+		}
+		a.peers = append(a.peers, b)
+		b.peers = append(b.peers, a)
+		m.peered = append(m.peered, peering{edge: e.ID, a: a, b: b})
 	}
 	for _, r := range d.Resources {
 		if r.Type != ir.TypeSubnet {
@@ -164,13 +182,26 @@ func (m *Model) name(id string) string {
 	return id
 }
 
-// space is the address space the VirtualNetwork tag covers for a host. Until
-// peering arrives (v0.4) that's its own VNet.
+func (v *vnet) peeredWith(o *vnet) bool {
+	for _, p := range v.peers {
+		if p == o {
+			return true
+		}
+	}
+	return false
+}
+
+// space is the address space the VirtualNetwork tag covers for a host: its own
+// VNet and the VNets peered with it directly.
 func (h *host) space() []netip.Prefix {
 	if h.subnet == nil || h.subnet.vnet == nil {
 		return nil
 	}
-	return h.subnet.vnet.spaces
+	out := append([]netip.Prefix{}, h.subnet.vnet.spaces...)
+	for _, p := range h.subnet.vnet.peers {
+		out = append(out, p.spaces...)
+	}
+	return out
 }
 
 // chain is the NSGs that filter a host's traffic, in the order Azure checks
@@ -218,7 +249,7 @@ func (h *host) private() addr {
 // Route is one entry of a subnet's effective route table.
 type Route struct {
 	Prefix  netip.Prefix
-	NextHop string // "VnetLocal", "Internet" or "None" (dropped)
+	NextHop string // "VnetLocal", "VNetPeering", "Internet" or "None" (dropped)
 	Source  string // "Default" for Azure's system routes
 }
 
@@ -232,8 +263,15 @@ func (m *Model) EffectiveRoutes(vmID string) []Route {
 		return nil
 	}
 	var out []Route
-	for _, s := range h.space() {
-		out = append(out, Route{s, "VnetLocal", "Default"})
+	if h.subnet != nil && h.subnet.vnet != nil {
+		for _, s := range h.subnet.vnet.spaces {
+			out = append(out, Route{s, "VnetLocal", "Default"})
+		}
+		for _, p := range h.subnet.vnet.peers {
+			for _, s := range p.spaces {
+				out = append(out, Route{s, "VNetPeering", "Default"})
+			}
+		}
 	}
 	out = append(out, Route{netip.MustParsePrefix("0.0.0.0/0"), "Internet", "Default"})
 	for _, c := range noneRanges {
@@ -360,23 +398,40 @@ func (m *Model) Reachable(src, dst string, port int, proto string) Result {
 
 	// Private path: the route to the destination's subnet decides first.
 	rt := m.route(src, d.subnet.net)
-	if rt.NextHop == "VnetLocal" {
+	if rt.NextHop == "VnetLocal" || rt.NextHop == "VNetPeering" {
 		path := []Step{m.step(src, "")}
 		if r, ok := m.filter(h, Outbound, h.private(), d.private(), proto, port); !ok {
 			return m.denied(path, r, "%s blocks it leaving %s", h.res.Name)
 		} else if r != nil {
 			path[0].Note = "out: " + r.String()
 		}
-		path = append(path, Step{At: d.subnet.res.ID, Name: d.subnet.res.Name, Note: "route " + rt.Prefix.String() + " → VnetLocal"})
+		path = append(path, Step{At: d.subnet.res.ID, Name: d.subnet.res.Name, Note: "route " + rt.Prefix.String() + " → " + rt.NextHop})
 		return m.arrive(d, h.private(), proto, port, path, "")
 	}
 	// Different VNet without peering: only the destination's public side is reachable.
 	res := m.viaInternet(h, proto, port, func() Result { return m.fromInternetPath(d, port, proto, m.step(src, "")) })
 	if !res.Allowed && res.Decided == nil {
-		res.Reason = fmt.Sprintf("%s and %s are in different networks with no peering (route %s → %s), and %s",
-			h.res.Name, d.res.Name, rt.Prefix, rt.NextHop, lowerFirst(res.Reason))
+		why := "different networks with no peering"
+		if via := commonPeer(h.subnet.vnet, d.subnet.vnet); via != nil {
+			why = fmt.Sprintf("networks that aren't peered with each other: both are peered with %s, but peering isn't transitive", via.res.Name)
+		}
+		res.Reason = fmt.Sprintf("%s and %s are in %s (route %s → %s), and %s",
+			h.res.Name, d.res.Name, why, rt.Prefix, rt.NextHop, lowerFirst(res.Reason))
 	}
 	return res
+}
+
+// commonPeer is a VNet both a and b are peered with, if any.
+func commonPeer(a, b *vnet) *vnet {
+	if a == nil || b == nil {
+		return nil
+	}
+	for _, p := range a.peers {
+		if b.peeredWith(p) {
+			return p
+		}
+	}
+	return nil
 }
 
 func (m *Model) step(id, note string) Step { return Step{At: id, Name: m.name(id), Note: note} }

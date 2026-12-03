@@ -168,7 +168,7 @@ export interface TypeInfo {
   defaults: Properties
   fields: FieldSpec[]
 }
-export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean }
+export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean; symmetric?: boolean }
 export interface EditorSchema { version: string; types: TypeInfo[]; relationships: RelationshipRule[]; ssh_key_from_connection: string }
 /** One validation problem, located on a resource or edge field. */
 export interface Issue { rule?: string; resource?: string; edge?: string; field?: string; message: string }

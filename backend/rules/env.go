@@ -164,7 +164,8 @@ func (s *state) exposed(r ref.Val) ref.Val {
 	return types.False
 }
 
-// linked returns the resources r has edges of one relationship to.
+// linked returns the resources r has edges of one relationship to; for a
+// symmetric relationship (peered_with), edges in either direction.
 func (s *state) linked(r, rel ref.Val) ([]ir.Resource, ref.Val) {
 	id, err := endpoint(r)
 	if err != nil {
@@ -174,13 +175,21 @@ func (s *state) linked(r, rel ref.Val) ([]ir.Resource, ref.Val) {
 	if !ok {
 		return nil, types.MaybeNoSuchOverloadErr(rel)
 	}
-	if _, known := ir.RelationshipRuleFor(ir.Relationship(name)); !known {
+	rule, known := ir.RelationshipRuleFor(ir.Relationship(name))
+	if !known {
 		return nil, types.NewErr("unknown relationship %q", string(name))
 	}
 	var out []ir.Resource
 	for _, e := range s.ix.Out(id, ir.Relationship(name)) {
 		if t, ok := s.ix.Resource(e.Target); ok {
 			out = append(out, t)
+		}
+	}
+	if rule.Symmetric { // a peering drawn from the other VNet counts too
+		for _, e := range s.ix.In(id, ir.Relationship(name)) {
+			if t, ok := s.ix.Resource(e.Source); ok {
+				out = append(out, t)
+			}
 		}
 	}
 	return out, nil

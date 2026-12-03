@@ -481,6 +481,7 @@ const (
 	RelReadsFrom   Relationship = "reads_from"
 	RelRoutesTo    Relationship = "routes_to"
 	RelEgressVia   Relationship = "egress_via"
+	RelPeeredWith  Relationship = "peered_with" // VNet ↔ VNet, either direction
 )
 
 // EdgeProps holds optional metadata on an edge.

@@ -118,3 +118,17 @@ func TestNATProblemsHaveFixes(t *testing.T) {
 		t.Errorf("nat-basic: %+v fix %+v", basic, basic.Fix)
 	}
 }
+
+func TestPeeringOverlapFinding(t *testing.T) {
+	d := diagram()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "vnet2", Type: ir.TypeVPC, Name: "vnet-2", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{CIDRBlock: "10.0.128.0/17"}})
+	d.Edges = []ir.Edge{{ID: "p", Source: "vnet", Target: "vnet2", Relationship: ir.RelPeeredWith}}
+	rep := Run(d)
+	if len(rep.Findings) != 1 {
+		t.Fatalf("findings: %+v", rep.Findings)
+	}
+	if f := rep.Findings[0]; f.Rule != "net.peering-overlap" || f.Edge != "p" || f.Severity != Error || f.Hint == "" {
+		t.Errorf("finding: %+v", f)
+	}
+}

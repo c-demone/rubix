@@ -170,6 +170,7 @@ Canvas Edit → IR Updated (Zustand) → POST /compile → HCL Generated
 | `mounts` | vm → managed disk | Creates disk attachment |
 | `reads_from` | vm → storage account | Note only (IAM later) |
 | `routes_to` | load_balancer → vm | Adds vm to backend pool |
+| `peered_with` | vnet ↔ vnet (either direction) | Writes a peering on each VNet |
 
 ### Size Map (t-shirt sizes → Azure VM sizes)
 ```

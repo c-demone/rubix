@@ -141,6 +141,9 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 	case rule == "net.subnet-overlap":
 		f.Pillar = Reliability
 		f.Hint = "Give each subnet its own range; Azure rejects overlapping subnets in one VNet."
+	case rule == "net.peering-overlap":
+		f.Pillar = Reliability
+		f.Hint = "Peered networks need address spaces that don't overlap. Change one network's address range, or remove the peering."
 	case rule == "net.rule-priority":
 		f.Pillar = Security
 		f.Hint = "Give each rule a unique priority between 100 and 4096, or leave it empty to number rules automatically."

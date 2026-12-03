@@ -382,6 +382,32 @@ func (v *validator) checkEdges() {
 			v.checkRelationshipSemantics(prefix, e.ID, e.Relationship, resourceIDs[e.Source], resourceIDs[e.Target])
 		}
 	}
+	v.validatePeerings()
+}
+
+// validatePeerings: a VNet can't peer with itself, and one connection peers
+// two VNets both ways, so a second one between the same pair is a mistake.
+func (v *validator) validatePeerings() {
+	seen := map[[2]string]string{}
+	for i, e := range v.diagram.Edges {
+		if e.Relationship != RelPeeredWith || e.Source == "" || e.Target == "" {
+			continue
+		}
+		prefix := fmt.Sprintf("edges[%d] (%s)", i, e.ID)
+		if e.Source == e.Target {
+			v.edgeError(prefix, e.ID, "target", "a virtual network can't be peered with itself")
+			continue
+		}
+		pair := [2]string{e.Source, e.Target}
+		if pair[0] > pair[1] {
+			pair[0], pair[1] = pair[1], pair[0]
+		}
+		if first, ok := seen[pair]; ok {
+			v.edgeError(prefix, e.ID, "target", "these virtual networks are already peered by %s; one connection peers them both ways", first)
+			continue
+		}
+		seen[pair] = e.ID
+	}
 }
 
 // checkRelationshipSemantics applies the Relationships table: which resource
@@ -615,7 +641,8 @@ func isValidRelationship(r Relationship) bool {
 		RelMounts,
 		RelReadsFrom,
 		RelRoutesTo,
-		RelEgressVia:
+		RelEgressVia,
+		RelPeeredWith:
 		return true
 	}
 	return false

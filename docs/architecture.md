@@ -90,7 +90,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 |---|---|
 | `ir` | The diagram format: resource types, properties, relationships, validation, and the schema the inspector forms are built from (`GET /schema`) |
 | `graph` | Resource graph: what must exist before what, in a stable order (Kahn's algorithm); reports dependency loops |
-| `netmodel` | Network model: works out from the diagram alone what Azure would do with traffic (NSGs, routes, load balancers, public IPs) |
+| `netmodel` | Network model: works out from the diagram alone what Azure would do with traffic (NSGs, routes, peering, NAT gateways, load balancers, public IPs) |
 | `rules` | Rule engine: CEL rules in YAML packs, including Rubix's built-in rules; can ask the network model questions |
 | `review` | Collects validation errors, network problems and rule findings into one report with hints and Fixes |
 | `compiler/azure` | Turns the IR into Terraform for `azurerm`: one emitter per resource type, written in graph order |
@@ -118,7 +118,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 Everything revolves around one format, the **intermediate representation**: a list of
 resources (type, name, properties, which container they sit in, canvas position) and a
 list of edges (*protected by*, *mounts*, *reads from*,
-*routes to*, …). It's cloud-neutral in shape: `compute.virtual_machine`, not
+*routes to*, *sends outbound traffic through*, *peered with*, …). It's cloud-neutral in shape: `compute.virtual_machine`, not
 `azurerm_linux_virtual_machine`. The Azure compiler decides the Azure details.
 
 A saved diagram is the IR in a `.rbx` file, written in a stable order so git diffs stay
@@ -170,7 +170,9 @@ flowchart LR
 ```
 
 Each resource type registers its emitter, its rank and what it needs to exist first
-(`register(type, rank, needs, gen)`), so there is no central ordering list. The address index lets the
+(`register(type, rank, needs, gen)`), so there is no central ordering list. Peerings are
+edges, not resources: a ring of them (a hub and spokes peered with each other) would be a
+dependency loop, so they're written after every resource. The address index lets the
 deploy dock light up the right box as Terraform works.
 
 ### Plan, Deploy and Destroy

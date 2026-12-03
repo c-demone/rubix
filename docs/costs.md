@@ -20,7 +20,7 @@ which needs no account or sign-in, in the currency chosen in **Settings** (CAD o
 | Resource group, VNet, subnet, NSG | Free |
 
 The estimate is **list price**: no discounts, reservations, savings plans or tax.
-Charges that depend on use (data stored, data processed by a load balancer or NAT gateway, disk
+Charges that depend on use (data stored, data processed by a load balancer or NAT gateway, traffic over VNet peering, disk
 operations, outbound traffic) aren't included. Ultra disks are priced by provisioned
 performance and aren't estimated yet; they show as *no price*.
 

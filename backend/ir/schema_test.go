@@ -1143,3 +1143,32 @@ func TestCIDR_ValidPrivateRanges(t *testing.T) {
 		}
 	}
 }
+
+func withSecondVNet(d Diagram) Diagram {
+	d.Resources = append(d.Resources, Resource{
+		ID: "vnet-2", Type: TypeVPC, Name: "vnet-2", Provider: ProviderAzure, ContainerID: "rg-1",
+		Properties: Properties{CIDRBlock: "10.9.0.0/16"},
+	})
+	return d
+}
+
+func TestRelationship_PeeredWith(t *testing.T) {
+	d := withSecondVNet(validDiagram())
+	d.Edges = append(d.Edges, Edge{ID: "peer", Source: "vnet-1", Target: "vnet-2", Relationship: RelPeeredWith})
+	assertValid(t, d)
+
+	// The reverse direction is the same peering.
+	dup := withSecondVNet(validDiagram())
+	dup.Edges = append(dup.Edges,
+		Edge{ID: "peer", Source: "vnet-1", Target: "vnet-2", Relationship: RelPeeredWith},
+		Edge{ID: "peer-back", Source: "vnet-2", Target: "vnet-1", Relationship: RelPeeredWith})
+	assertInvalid(t, dup, "already peered by peer")
+
+	self := validDiagram()
+	self.Edges = append(self.Edges, Edge{ID: "peer", Source: "vnet-1", Target: "vnet-1", Relationship: RelPeeredWith})
+	assertInvalid(t, self, "peered with itself")
+
+	sub := validDiagram()
+	sub.Edges = append(sub.Edges, Edge{ID: "peer", Source: "subnet-1", Target: "vnet-1", Relationship: RelPeeredWith})
+	assertInvalid(t, sub, "peered_with source must be network.vpc")
+}

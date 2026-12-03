@@ -336,6 +336,7 @@ export type Relationship =
   | "reads_from"    // vm → object storage | file share
   | "routes_to"     // load_balancer → vm
   | "egress_via"    // subnet → nat_gateway
+  | "peered_with"   // vpc ↔ vpc (either direction)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FRONTEND-ONLY TYPES

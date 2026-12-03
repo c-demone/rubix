@@ -97,7 +97,7 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `reachable(src, dst, port, proto)` | bool | The same for `"tcp"`, `"udp"`, `"icmp"` or `"*"`. |
 | `exposed(resource)` | bool | The internet can reach it on at least one port. |
 | `protected(resource)` | bool | An NSG filters its traffic: for a VM, on its network interface or its subnet; for a subnet, its own. |
-| `has_edge(resource, rel)` | bool | It has a drawn connection of that kind: `"protected_by"`, `"mounts"`, `"reads_from"`, `"routes_to"`, `"belongs_to"`, `"deployed_in"`. |
+| `has_edge(resource, rel)` | bool | It has a drawn connection of that kind: `"protected_by"`, `"mounts"`, `"reads_from"`, `"routes_to"`, `"peered_with"`, `"belongs_to"`, `"deployed_in"`. A peering counts from both VNets, whichever way it was drawn. |
 | `linked(resource, rel)` | list | The resources it connects to that way, each in the same form as `resource`. |
 | `caf_prefix(type)` | string | Azure's naming prefix for a type (`"vm-"`, `"vnet-"`, …), or `""`. |
 | `egress(resource)` | string | How a VM reaches the internet: `"nat_gateway"`, `"public_ip"` or `"default_outbound"`. |

@@ -1,4 +1,4 @@
-import type { EditorSchema } from "./api"
+import type { EditorSchema, RelationshipRule } from "./api"
 import { LEAF_H, LEAF_W } from "./layout"
 import type { Diagram, Edge, Relationship, Resource } from "../types/ir"
 
@@ -113,6 +113,12 @@ export function remove(d: Diagram, id: string): Diagram {
 
 export interface ConnectOption { target: string; relationship: Relationship; label: string }
 
+/** Whether a connection of this kind already joins a to b (or b to a, for a symmetric one like peering). */
+function linked(d: Diagram, a: string, b: string, rule: RelationshipRule): boolean {
+  return d.edges.some((e) => e.relationship === rule.relationship &&
+    ((e.source === a && e.target === b) || (!!rule.symmetric && e.source === b && e.target === a)))
+}
+
 /** Connections the schema allows from id, minus ones that already exist. Structural ones are done by Move to. */
 export function connectOptions(d: Diagram, id: string, schema: EditorSchema): ConnectOption[] {
   const src = d.resources.find((r) => r.id === id)
@@ -122,7 +128,7 @@ export function connectOptions(d: Diagram, id: string, schema: EditorSchema): Co
     if (rule.structural || (rule.sources?.length && !rule.sources.includes(src.type))) continue
     for (const t of d.resources) {
       if (t.id === id || !rule.targets.includes(t.type)) continue
-      if (d.edges.some((e) => e.source === id && e.target === t.id && e.relationship === rule.relationship)) continue
+      if (linked(d, id, t.id, rule)) continue
       out.push({ target: t.id, relationship: rule.relationship, label: rule.label })
     }
   }
@@ -179,7 +185,7 @@ export function linkBetween(d: Diagram, schema: EditorSchema, a: string, b: stri
     for (const rule of schema.relationships) {
       if (rule.structural || !rule.targets.includes(tgt.type)) continue
       if (rule.sources?.length && !rule.sources.includes(src.type)) continue
-      if (d.edges.some((e) => e.source === src.id && e.target === tgt.id && e.relationship === rule.relationship)) return null
+      if (linked(d, src.id, tgt.id, rule)) return null
       return { source: src.id, target: tgt.id, relationship: rule.relationship }
     }
   }
