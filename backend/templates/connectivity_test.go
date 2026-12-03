@@ -47,7 +47,7 @@ func TestTemplateConnectivity(t *testing.T) {
 				{netmodel.Internet, "vm-web1", 22, "tcp", false, "only forwards tcp/80"},
 				{"vm-web1", "vm-web2", 8080, "tcp", true, "AllowVnetInBound"},
 			},
-			exposed: []string{"web-1 tcp/80 via lb-web", "web-2 tcp/80 via lb-web"},
+			exposed: []string{"vm-web-1 tcp/80 via lb-web", "vm-web-2 tcp/80 via lb-web"},
 		},
 		"network-starter": {},
 	}

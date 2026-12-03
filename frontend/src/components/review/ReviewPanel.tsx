@@ -96,7 +96,7 @@ export function ReviewPanel() {
                           title={f.resource ? "Show on the canvas" : undefined}>
                           <i className={`dot ${sev}`} aria-hidden />
                           <span className="msg">
-                            {f.resource && <b>{name(f.resource)}</b>}
+                            {f.resource && !f.message.startsWith(name(f.resource) ?? "") && <b>{name(f.resource)}</b>}
                             {f.message}
                           </span>
                         </button>

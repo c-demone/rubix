@@ -71,7 +71,7 @@ Each rule has a name, allow/deny, protocol, ports and an address range:
 
 ### Connections
 
-The inspector lists the selected box's connections (for example *login-node protected by
+The inspector lists the selected box's connections (for example *vm-login protected by
 nsg-mgmt*). The ✕ removes one.
 
 ## Right-click menu

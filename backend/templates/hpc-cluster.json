@@ -109,7 +109,7 @@
       {
         "id": "vm-login",
         "type": "compute.virtual_machine",
-        "name": "login-node",
+        "name": "vm-login",
         "provider": "azure",
         "canvas": {
           "x": 20,
@@ -126,7 +126,7 @@
       {
         "id": "vm-sched",
         "type": "compute.virtual_machine",
-        "name": "slurm-controller",
+        "name": "vm-slurm-ctl",
         "provider": "azure",
         "canvas": {
           "x": 20,
@@ -159,7 +159,7 @@
       {
         "id": "vm-c1",
         "type": "compute.virtual_machine",
-        "name": "compute-1",
+        "name": "vm-compute-1",
         "provider": "azure",
         "canvas": {
           "x": 20,
@@ -179,7 +179,7 @@
       {
         "id": "vm-c2",
         "type": "compute.virtual_machine",
-        "name": "compute-2",
+        "name": "vm-compute-2",
         "provider": "azure",
         "canvas": {
           "x": 170,
@@ -199,7 +199,7 @@
       {
         "id": "vm-c3",
         "type": "compute.virtual_machine",
-        "name": "compute-3",
+        "name": "vm-compute-3",
         "provider": "azure",
         "canvas": {
           "x": 20,
@@ -219,7 +219,7 @@
       {
         "id": "vm-c4",
         "type": "compute.virtual_machine",
-        "name": "compute-4",
+        "name": "vm-compute-4",
         "provider": "azure",
         "canvas": {
           "x": 170,
@@ -239,7 +239,7 @@
       {
         "id": "share-scratch",
         "type": "storage.fileshare",
-        "name": "scratch",
+        "name": "share-scratch",
         "provider": "azure",
         "canvas": {
           "x": 0,

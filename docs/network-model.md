@@ -11,7 +11,7 @@ deploys nothing. The Review rules (v0.3) are built on it, for example
 | Question | Function | Example answer |
 |---|---|---|
 | Can A reach B on a port? | `Reachable(src, dst, port, proto)` | *denied: nsg-mgmt rule no-b (120) blocks it arriving at vm-a*, with the path and the deciding rule |
-| What can the internet reach? | `ExposedToInternet()` | *web-1 tcp/80 via lb-web (nsg-app rule http)* |
+| What can the internet reach? | `ExposedToInternet()` | *vm-web-1 tcp/80 via lb-web (nsg-app rule http)* |
 | Which rules filter this VM? | `EffectiveRules(vm)` | custom rules by priority, then Azure's defaults |
 | Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `0.0.0.0/0 → Internet`, … |
 | How does it reach the internet? | `EgressIP(vm)` | its own public IP, or Azure's default outbound access |

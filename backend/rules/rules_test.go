@@ -10,7 +10,7 @@ import (
 	"github.com/c-demone/rubix/backend/templates"
 )
 
-func builtin(t *testing.T) *Engine {
+func builtinEngine(t *testing.T) *Engine {
 	t.Helper()
 	e, err := Builtin()
 	if err != nil {
@@ -20,7 +20,7 @@ func builtin(t *testing.T) *Engine {
 }
 
 func TestBuiltinPack(t *testing.T) {
-	e := builtin(t)
+	e := builtinEngine(t)
 	ids := map[string]bool{}
 	for _, r := range e.Rules() {
 		ids[r.ID] = true
@@ -116,7 +116,7 @@ func byRule(fs []review.Finding) map[string]review.Finding {
 }
 
 func TestBuiltinRulesOnADiagram(t *testing.T) {
-	got := byRule(builtin(t).Check(web()))
+	got := byRule(builtinEngine(t).Check(web()))
 
 	ssh, ok := got["net.ssh-from-internet@vm"]
 	if !ok {
@@ -161,7 +161,7 @@ func TestFixWithoutNSGRemovesThePublicIP(t *testing.T) {
 	d := web()
 	d.Edges = nil
 	d.Resources[4].Properties.PublicIPSKU = ir.PublicIPSKUBasic // Basic: open with no NSG
-	got := byRule(builtin(t).Check(d))
+	got := byRule(builtinEngine(t).Check(d))
 	ssh, ok := got["net.ssh-from-internet@vm"]
 	if !ok || ssh.Fix == nil || ssh.Fix.Label != "Remove the public IP from vm-web" {
 		t.Fatalf("ssh: %+v", ssh)
@@ -172,7 +172,7 @@ func TestFixWithoutNSGRemovesThePublicIP(t *testing.T) {
 }
 
 func TestReviewIntegration(t *testing.T) {
-	rep := review.Run(web(), builtin(t).Source(), Exposure)
+	rep := review.Run(web(), builtinEngine(t).Source(), Exposure)
 	if rep.Counts["error"] != 1 || rep.Counts["warning"] != 2 {
 		t.Fatalf("counts %v: %+v", rep.Counts, rep.Findings)
 	}
@@ -261,7 +261,7 @@ func TestTemplatesHaveNoErrors(t *testing.T) {
 	}
 	for _, tp := range all {
 		d := tp.Diagram
-		rep := review.Run(&d, builtin(t).Source(), Exposure)
+		rep := review.Run(&d, builtinEngine(t).Source(), Exposure)
 		for _, f := range rep.Findings {
 			if f.Severity == review.Error || strings.Contains(f.Message, "couldn't be checked") {
 				t.Errorf("%s: %s %s: %s", tp.ID, f.Rule, f.Resource, f.Message)

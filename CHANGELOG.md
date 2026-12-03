@@ -17,6 +17,9 @@ All notable changes to Rubix are recorded here. The format follows
   stops runaway expressions, and a rule that fails shows as a warning instead of
   stopping Review. Packs with mistakes are refused with the rule and position. New page:
   Writing rules. Adds the backend's first dependency, cel-go.
+- The HPC and web-tier templates use Azure's naming convention (`vm-login`,
+  `vm-slurm-ctl`, `vm-compute-1`…, `share-scratch`, `vm-web-1`…), so they pass Rubix's own
+  naming rule.
 - CI runs tflint (with the azurerm ruleset) and Checkov over the Terraform generated for
   every template and the golden diagram. Accepted Checkov findings are listed in
   `.checkov.yaml`, each with its reason and the release that removes it; anything else
