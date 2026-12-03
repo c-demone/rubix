@@ -889,3 +889,51 @@ func TestScaleSet(t *testing.T) {
 		t.Errorf("problems: %+v", p)
 	}
 }
+
+// A public IP on a VM whose 0.0.0.0/0 route goes through an appliance:
+// replies leave through the appliance, which never saw the request.
+func TestAsymmetricRouting(t *testing.T) {
+	open := func(d *ir.Diagram, vm string) *ir.Diagram {
+		d.Resources = append(d.Resources, res("nsg-web", ir.TypeSecurityGroup, "rg", ir.Properties{IngressRules: []ir.SecurityRule{
+			rule("https", "tcp", 443, "0.0.0.0/0", "allow")}}))
+		d.Edges = append(d.Edges, edge(vm, "nsg-web", ir.RelProtectedBy))
+		return d
+	}
+
+	d := open(withFirewall(hubSpoke(), true), "vm-a")
+	d.Resources[9].Properties.PublicIP = true // vm-a
+	m := Build(d)
+	a, ok := m.Asymmetric("vm-a")
+	if !ok || a.In.String() != "vm-a tcp/443 via vm-a public IP" || a.Out.Kind != "virtual_appliance" || a.Out.Via != "vm-hub" {
+		t.Fatalf("vm-a: %v %+v", ok, a)
+	}
+	// The exposure finding stays: the NSG lets it in.
+	if len(m.ExposedToInternet()) != 1 {
+		t.Errorf("exposure: %v", m.ExposedToInternet())
+	}
+	// Not exposed (vm-b), or exposed with a normal way out (vm-hub): nothing.
+	for _, id := range []string{"vm-b", "vm-hub", "nsg-web", "nope"} {
+		if _, ok := m.Asymmetric(id); ok {
+			t.Errorf("%s shouldn't be asymmetric", id)
+		}
+	}
+
+	// A None route drops the replies.
+	d.Resources[len(d.Resources)-2].Properties.Routes[0] = ir.RouteEntry{Name: "internet", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopNone}
+	if a, ok := Build(d).Asymmetric("vm-a"); !ok || a.Out.Kind != "none" {
+		t.Errorf("None route: %v %+v", ok, a)
+	}
+
+	// A public load balancer in front of a routed VM is the same.
+	d = open(withFirewall(hubSpoke(), true), "vm-b")
+	d.Resources = append(d.Resources, res("lb", ir.TypeLoadBalancer, "snet-b", ir.Properties{LBType: ir.LBTypeApplication, Port: 443}))
+	d.Edges = append(d.Edges, edge("lb", "vm-b", ir.RelRoutesTo))
+	if a, ok := Build(d).Asymmetric("vm-b"); !ok || a.In.Via != "lb" {
+		t.Errorf("load balancer: %v %+v", ok, a)
+	}
+
+	// Through a firewall DNAT rule the firewall translates the source, so replies come back to it.
+	if _, ok := Build(withAzureFirewall(fwRules...)).Asymmetric("vm-b"); ok {
+		t.Error("DNAT isn't asymmetric")
+	}
+}

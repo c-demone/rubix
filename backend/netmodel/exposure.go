@@ -311,3 +311,35 @@ func names(rs []ir.Resource) string {
 	}
 	return strings.Join(n, " and ")
 }
+
+// Asymmetry is a direct way in from the internet whose replies don't go back
+// the same way.
+type Asymmetry struct {
+	In  Exposure // the way in: the VM's public IP or a public load balancer
+	Out Egress   // where the VM's 0.0.0.0/0 route sends the replies
+}
+
+// Asymmetric reports a VM or scale set that the internet reaches directly
+// (its own public IP or a public load balancer) while its 0.0.0.0/0 route
+// sends traffic through an appliance or firewall, or nowhere. Azure applies
+// that route to the replies too, so they leave through a device that never saw
+// the request (which drops them) or are dropped outright. A firewall DNAT rule
+// isn't affected: the firewall translates the source, so replies come back to it.
+//
+// ExposedToInternet still lists the way in: the NSGs allow it, and whether the
+// replies make it back depends on the appliance.
+func (m *Model) Asymmetric(id string) (Asymmetry, bool) {
+	if m.hosts[id] == nil {
+		return Asymmetry{}, false
+	}
+	out := m.EgressIP(id)
+	if out.Kind != "virtual_appliance" && out.Kind != "none" {
+		return Asymmetry{}, false
+	}
+	for _, e := range m.ExposedToInternet() {
+		if e.VM == id && m.fws[e.Via] == nil {
+			return Asymmetry{In: e, Out: out}, true
+		}
+	}
+	return Asymmetry{}, false
+}

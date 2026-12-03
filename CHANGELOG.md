@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Asymmetric routing warning (`net.asymmetric-routing`): a VM or scale set that the internet
+  reaches on its public IP or a public load balancer, while its `0.0.0.0/0` route sends
+  traffic through a firewall or appliance (or `None`), gets a warning, because the replies
+  leave a different way and are dropped. Firewall DNAT isn't affected. Rule function
+  `asymmetric(resource)`.
 - `make price-check`: prices one of every resource variant Rubix knows (VMs, a Spot scale
   set, each disk family, load balancers, NAT gateway, each firewall tier, premium file
   share, each Lustre tier) against Azure's live price list, and for anything not fully

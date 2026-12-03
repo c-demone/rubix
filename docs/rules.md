@@ -102,6 +102,7 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `caf_prefix(type)` | string | Azure's naming prefix for a type (`"vm-"`, `"vnet-"`, …), or `""`. |
 | `egress(resource)` | string | How a VM reaches the internet: `"virtual_appliance"` (a VM appliance or an Azure Firewall), `"none"`, `"nat_gateway"`, `"public_ip"` or `"default_outbound"`. |
 | `next_hop(resource)` | bool | A route table sends traffic to this VM's fixed address (it's a virtual appliance). |
+| `asymmetric(resource)` | bool | The internet reaches this VM or scale set directly (its public IP or a public load balancer), but its `0.0.0.0/0` route sends the replies through an appliance or firewall, or nowhere. A firewall DNAT rule doesn't count. |
 | `subnet_bits(resource)` | int | Prefix length of the subnet a VM, scale set or Lustre file system sits in (24 for a /24), or 0. |
 
 `src` and `dst` are a resource (`resource`, or one from `linked(...)` or

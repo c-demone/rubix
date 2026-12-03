@@ -48,6 +48,7 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `storage.public-blob-access` | warning | a storage account allows anonymous blob access | turn it off |
 | `net.subnet-no-nsg` | warning | a subnet has no NSG | — |
 | `net.default-outbound` | warning | a VM has no NAT gateway or public IP, so it relies on default outbound access, which new virtual networks don't have | — |
+| `net.asymmetric-routing` | warning | a VM or scale set takes connections on its public IP or a public load balancer, but its `0.0.0.0/0` route sends the replies through a firewall or appliance (which drops them) or nowhere | — |
 | `net.appliance-no-forwarding` | warning | a route sends traffic through a VM whose IP forwarding is off, so the traffic is dropped | Turns IP forwarding on |
 | `fw.allow-all` | warning | an Azure Firewall network rule allows any protocol from anywhere to anywhere | — |
 | `fw.threat-intel-off` | warning | an Azure Firewall ignores threat intelligence | Back to the default (alert and deny) |
