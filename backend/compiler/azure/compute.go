@@ -274,6 +274,8 @@ resource "azurerm_network_interface" %q {
 		fmt.Fprintf(&b, "  enable_accelerated_networking = true\n")
 	}
 	if p.IPForwarding {
+		// Asked for on purpose: this VM is a firewall or router that routes point at.
+		fmt.Fprintf(&b, "  #checkov:skip=CKV_AZURE_118:IP forwarding is on because this VM forwards traffic (a virtual appliance)\n")
 		fmt.Fprintf(&b, "  enable_ip_forwarding          = true\n")
 	}
 

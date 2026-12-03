@@ -157,6 +157,7 @@ resource "azurerm_network_interface" "vm_login_nic" {
   name                = "vm-login-nic"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
   location            = "canadacentral"
+  #checkov:skip=CKV_AZURE_118:IP forwarding is on because this VM forwards traffic (a virtual appliance)
   enable_ip_forwarding          = true
 
   ip_configuration {
