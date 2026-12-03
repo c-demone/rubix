@@ -1,0 +1,75 @@
+# Network model
+
+The network model (`backend/netmodel`) works out, from the diagram alone, what Azure
+would do with network traffic: which NSG rule decides a flow, which route it takes, how a
+VM reaches the internet and what the internet can reach. It needs no Azure account and
+deploys nothing. The Review rules (v0.3) are built on it, for example
+`reachable("internet", vm, 22)`.
+
+## What it answers
+
+| Question | Function | Example answer |
+|---|---|---|
+| Can A reach B on a port? | `Reachable(src, dst, port, proto)` | *denied: nsg-mgmt rule no-b (120) blocks it arriving at vm-a*, with the path and the deciding rule |
+| What can the internet reach? | `ExposedToInternet()` | *web-1 tcp/80 via lb-web (nsg-app rule http)* |
+| Which rules filter this VM? | `EffectiveRules(vm)` | custom rules by priority, then Azure's defaults |
+| Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `0.0.0.0/0 → Internet`, … |
+| How does it reach the internet? | `EgressIP(vm)` | its own public IP, or Azure's default outbound access |
+| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities |
+
+`src` is a VM or `internet`; `dst` is a VM, a load balancer or `internet`.
+
+`Problems()` feeds `POST /validate`, so these show up in the inspector as you edit, on
+the field to fix. The compiler also refuses to build a diagram that has them.
+
+## How it decides
+
+- **NSG rules** are taken from `netmodel.CustomRules`, the same function the compiler
+  uses to write them, so what is checked is exactly what is deployed. Azure evaluates
+  rules by priority and stops at the first match; after the custom rules come Azure's
+  defaults (`AllowVnetInBound`, `AllowAzureLoadBalancerInBound`, `DenyAllInBound`, and
+  the outbound equivalents).
+- **No NSG** on a network interface means nothing is filtered, except that a **Standard**
+  public IP or load balancer (the default) blocks inbound traffic unless an NSG allows
+  it. A **Basic** one lets everything in.
+- **Addresses.** A VM's private IP is assigned at deploy time, so the model treats it as
+  "somewhere in its subnet": a rule matches a VM only if its prefix covers the whole
+  subnet. *The internet* is any public address, so only a rule for all addresses
+  (`*`, `0.0.0.0/0`, `Internet`) opens a port to it; a rule for one public range
+  (`203.0.113.0/24`) lets that range in without counting as internet exposure.
+  Note that `0.0.0.0/0` also covers addresses inside the VNet.
+- **Service tags:** `Internet`, `VirtualNetwork` (the VM's own VNet address space) and
+  `AzureLoadBalancer`.
+- **Routes** are Azure's system routes: the VNet's address space to `VnetLocal`,
+  `0.0.0.0/0` to `Internet`, and the private ranges outside the VNet (`10/8`,
+  `172.16/12`, `192.168/16`, `100.64/10`) to `None`, so two VNets without peering can't
+  talk privately. The longest matching prefix wins.
+- **Load balancers** (as Rubix deploys them today): one public frontend, one rule where
+  the frontend port equals the backend port (default TCP 80), and the backends they
+  *route to*. A load balancer forwards only that port, whatever the NSG allows.
+
+## Coverage and known gaps
+
+| Area | Covered | Not yet | When |
+|---|---|---|---|
+| VNets, subnets | Address spaces, subnet inside VNet, overlaps | Overlap between VNets (matters once peering exists) | v0.4 |
+| NSGs | NIC-level NSGs, priorities, defaults, service tags, port ranges | Subnet-level NSGs; application security groups; service tags beyond the three above | v0.4 / later |
+| Routes | System routes | Route tables (UDRs), VNet peering and its non-transitivity | v0.4 |
+| Egress | VM public IP, default outbound access | NAT gateway | v0.4 |
+| Load balancers | Public, one frontend and rule | Internal load balancers (the `internal` setting isn't emitted yet), several rules, NAT rules | v1.1 |
+| Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |
+| Calibration | n/a | Checking the model against Network Watcher on test deploys | v1.1 |
+
+## Tests
+
+- `backend/netmodel/netmodel_test.go`: rule numbering (matches the compiler), reachability
+  in and between VNets and from the internet, paths and deciding rules, Standard vs Basic
+  without an NSG, load balancers, exposure port ranges, routes, egress and every
+  `Problems` check.
+- Property tests: overlap detection matches brute force; removing an allow rule never
+  opens a flow; a deny at a lower priority number always beats a matching allow;
+  `ExposedToInternet` agrees port by port with `Reachable`.
+- `backend/templates/connectivity_test.go`: what each shipped template lets through, for
+  example *internet → vm-login:22 denied* and *compute → controller:6817 allowed* in the
+  HPC template. Every template must have a case, so a template change that opens or
+  closes a path has to be acknowledged in the test.

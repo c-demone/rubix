@@ -1,0 +1,195 @@
+package netmodel
+
+import (
+	"fmt"
+	"net/netip"
+	"strings"
+
+	"github.com/c-demone/rubix/backend/ir"
+)
+
+// Exposure is a port range the internet can reach on a VM, and how.
+type Exposure struct {
+	VM       string
+	VMName   string
+	Via      string // the VM (its public IP) or a load balancer id
+	ViaName  string // "vm-login public IP", "lb-front"
+	Protocol string // "Tcp", "Udp", "Icmp" or "*"
+	FromPort int
+	ToPort   int
+	Rule     *Rule // the rule that opens it; nil when there is no NSG (Basic SKU)
+}
+
+func (e Exposure) String() string {
+	ports := fmt.Sprintf("%d-%d", e.FromPort, e.ToPort)
+	if e.FromPort == e.ToPort {
+		ports = fmt.Sprint(e.FromPort)
+	}
+	if e.FromPort == 0 && e.ToPort == 65535 {
+		ports = "all ports"
+	}
+	return fmt.Sprintf("%s %s/%s via %s", e.VMName, strings.ToLower(e.Protocol), ports, e.ViaName)
+}
+
+// ExposedToInternet lists everything the internet can reach, VM by VM in
+// diagram order.
+func (m *Model) ExposedToInternet() []Exposure {
+	var out []Exposure
+	for _, id := range m.ids {
+		h := m.hosts[id]
+		if h.publicIP {
+			out = append(out, m.exposedVia(h, h.basicIP, id, h.res.Name+" public IP")...)
+		}
+		for _, lid := range m.lbIDs() {
+			l := m.lbs[lid]
+			if !l.has(id) {
+				continue
+			}
+			if r := m.publicArrive(h, l.basic, "", l.port, l.proto, nil); r.Allowed {
+				out = append(out, Exposure{VM: id, VMName: h.res.Name, Via: lid, ViaName: l.res.Name,
+					Protocol: l.proto, FromPort: l.port, ToPort: l.port, Rule: r.Decided})
+			}
+		}
+	}
+	return out
+}
+
+// exposedVia works out every port a public address opens on a VM by walking
+// its inbound rules in order and keeping track of what is still undecided.
+func (m *Model) exposedVia(h *host, basic bool, via, viaName string) []Exposure {
+	mk := func(p string, from, to int, r *Rule) Exposure {
+		return Exposure{VM: h.res.ID, VMName: h.res.Name, Via: via, ViaName: viaName, Protocol: p, FromPort: from, ToPort: to, Rule: r}
+	}
+	if len(h.nsgs) == 0 {
+		if !basic {
+			return nil
+		}
+		return []Exposure{mk("*", 0, 65535, nil)}
+	}
+	open := map[string]spans{"Tcp": {{0, 65535}}, "Udp": {{0, 65535}}, "Icmp": {{0, 0}}}
+	var out []Exposure
+	for _, r := range effective(h.nsgs[0], Inbound) {
+		if !covers(r.Source, publicAny, h.space()) || !covers(r.Dest, h.private(), h.space()) {
+			continue
+		}
+		if r.Default {
+			r.NSG, r.NSGName = h.nsgs[0].ID, h.nsgs[0].Name
+		}
+		rule := r
+		for _, p := range []string{"Tcp", "Udp", "Icmp"} {
+			if !protoMatches(r.Protocol, p) {
+				continue
+			}
+			from, to := r.FromPort, r.ToPort
+			if p == "Icmp" {
+				from, to = 0, 0
+			}
+			hit, rest := open[p].cut(from, to)
+			open[p] = rest
+			if r.Allow {
+				for _, s := range hit {
+					out = append(out, mk(p, s[0], s[1], &rule))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// spans is a sorted list of disjoint inclusive port ranges.
+type spans [][2]int
+
+// cut splits spans into the parts inside [from, to] and the rest.
+func (s spans) cut(from, to int) (in, out spans) {
+	for _, x := range s {
+		if x[1] < from || x[0] > to {
+			out = append(out, x)
+			continue
+		}
+		lo, hi := max(x[0], from), min(x[1], to)
+		in = append(in, [2]int{lo, hi})
+		if x[0] < lo {
+			out = append(out, [2]int{x[0], lo - 1})
+		}
+		if hi < x[1] {
+			out = append(out, [2]int{hi + 1, x[1]})
+		}
+	}
+	return in, out
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHECKS
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Problems returns network settings Azure would reject, each on the resource
+// and field to fix:
+//   - a subnet outside its VNet's address space
+//   - subnets in the same VNet that overlap
+//   - a VM protected by more than one NSG (a network interface takes one)
+//   - two rules in one NSG direction with the same priority
+func (m *Model) Problems() []ir.Issue {
+	var out []ir.Issue
+	// Subnets, in diagram order so the later one of a pair carries the message.
+	var seen []*subnet
+	for _, r := range m.ix.All() {
+		s := m.subnets[r.ID]
+		if s == nil || !s.net.IsValid() || s.vnet == nil {
+			continue
+		}
+		if len(s.vnet.spaces) > 0 && !containedIn(s.net, s.vnet.spaces) {
+			out = append(out, ir.Issue{Resource: r.ID, Field: "properties.cidr_block",
+				Message: fmt.Sprintf("%s isn't inside %s's address space (%s)", s.net, s.vnet.res.Name, joinPrefixes(s.vnet.spaces))})
+		}
+		for _, o := range seen {
+			if o.vnet == s.vnet && o.net.Overlaps(s.net) {
+				out = append(out, ir.Issue{Resource: r.ID, Field: "properties.cidr_block",
+					Message: fmt.Sprintf("%s overlaps %s (%s) in the same network", s.net, o.res.Name, o.net)})
+			}
+		}
+		seen = append(seen, s)
+	}
+	for _, id := range m.ids {
+		if h := m.hosts[id]; len(h.nsgs) > 1 {
+			names := make([]string, len(h.nsgs))
+			for i, n := range h.nsgs {
+				names[i] = n.Name
+			}
+			out = append(out, ir.Issue{Resource: id,
+				Message: fmt.Sprintf("A network interface can have only one NSG, but %s is protected by %s. Merge the rules into one NSG.", h.res.Name, strings.Join(names, " and "))})
+		}
+	}
+	for _, r := range m.ix.All() {
+		if r.Type != ir.TypeSecurityGroup {
+			continue
+		}
+		at := map[Direction]map[int]bool{Inbound: {}, Outbound: {}}
+		idx := map[Direction]int{}
+		for _, rule := range CustomRules(r) {
+			i := idx[rule.Direction]
+			idx[rule.Direction]++
+			list := "ingress"
+			if rule.Direction == Outbound {
+				list = "egress"
+			}
+			if rule.Priority < 100 || rule.Priority > 4096 {
+				out = append(out, ir.Issue{Resource: r.ID, Field: fmt.Sprintf("properties.%s[%d].priority", list, i),
+					Message: fmt.Sprintf("Priority %d is outside 100-4096, the range Azure allows for NSG rules", rule.Priority)})
+			}
+			if at[rule.Direction][rule.Priority] {
+				out = append(out, ir.Issue{Resource: r.ID, Field: fmt.Sprintf("properties.%s[%d].priority", list, i),
+					Message: fmt.Sprintf("Priority %d is already used by another %s rule; each rule needs its own", rule.Priority, strings.ToLower(string(rule.Direction)))})
+			}
+			at[rule.Direction][rule.Priority] = true
+		}
+	}
+	return out
+}
+
+func joinPrefixes(ps []netip.Prefix) string {
+	s := make([]string, len(ps))
+	for i, p := range ps {
+		s[i] = p.String()
+	}
+	return strings.Join(s, ", ")
+}

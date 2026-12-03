@@ -139,6 +139,9 @@ func NewIndex(d *ir.Diagram) *Index {
 	return ix
 }
 
+// All returns the resources in diagram order.
+func (ix *Index) All() []ir.Resource { return ix.list }
+
 // Resource returns the resource with an id.
 func (ix *Index) Resource(id string) (ir.Resource, bool) {
 	r, ok := ix.res[id]

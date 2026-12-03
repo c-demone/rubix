@@ -23,6 +23,7 @@ import (
 	base "github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/netmodel"
 )
 
 func init() {
@@ -32,15 +33,18 @@ func init() {
 // Compiler is the Azure implementation of compiler.Compiler.
 type Compiler struct{}
 
-// Check reports problems ir.Check cannot see because they depend on what the
-// Azure code references: today, dependency loops.
+// Check reports problems ir.Check cannot see because they depend on Azure:
+// dependency loops in what the Azure code references, and network settings
+// Azure would reject (subnets outside or overlapping, more than one NSG on
+// a network interface, clashing rule priorities).
 func (Compiler) Check(diagram *ir.Diagram) []ir.Issue {
+	issues := netmodel.Build(diagram).Problems()
 	if _, err := graph.Build(diagram, specs()).Order(); err != nil {
 		if loop, ok := err.(*graph.CycleError); ok {
-			return loop.Issues()
+			issues = append(issues, loop.Issues()...)
 		}
 	}
-	return nil
+	return issues
 }
 
 // ── Emitters ──────────────────────────────────────────────────────────────────
@@ -86,6 +90,13 @@ func (Compiler) Compile(diagram *ir.Diagram) (*base.Result, error) {
 	order, err := graph.Build(diagram, specs()).Order()
 	if err != nil {
 		return nil, err
+	}
+	if problems := netmodel.Build(diagram).Problems(); len(problems) > 0 {
+		msgs := make([]string, len(problems))
+		for i, p := range problems {
+			msgs[i] = p.Message
+		}
+		return nil, fmt.Errorf("network settings Azure would reject: %s", strings.Join(msgs, "; "))
 	}
 	c := &compiler{diagram: *diagram, edges: buildEdgeIndex(diagram.Edges)}
 	mainTF, err := c.generateMain(order)
