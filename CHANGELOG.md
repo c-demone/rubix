@@ -7,6 +7,13 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Live cost estimates: the top bar shows the diagram's monthly cost from Azure's public
+  retail price list, in CAD or USD, updated as you edit; click it for a breakdown per
+  resource (VM size and OS, OS disk tier, public IPs, disk tiers, load balancer, premium
+  file shares; storage billed by use is listed but not counted). Prices are cached for a
+  week and used offline; `RUBIX_NO_PRICE_LOOKUP=1` keeps rubixd off the network and
+  `RUBIX_PRICE_URL` points it at a mirror. Backed by `POST /cost`. New user guide page:
+  Cost estimates.
 - Rule engine (`backend/rules`): rules are CEL expressions in YAML rule packs, checked
   on every edit and shown in Review. Rubix's own rules are a pack in the same format:
   SSH or RDP reachable from the internet (errors, with a Fix that narrows the NSG rule to

@@ -1,9 +1,10 @@
 import { useSettings, type Currency } from "../state/settings"
 
 /**
- * Fixed USD→CAD rate for estimates until the cost backend lands. Azure's
- * retail prices API and Cost Management both return CAD directly, so this
- * goes away then. Mid-market was roughly 1.36–1.41 through late 2026.
+ * Fixed USD→CAD rate, only for the templates' rough estimates on the start
+ * screen. Live estimates (POST /cost) come from Azure in the chosen currency
+ * and are shown with formatAmount. Mid-market was roughly 1.36–1.41 through
+ * late 2026.
  */
 export const USD_TO_CAD = 1.38
 
@@ -27,4 +28,9 @@ export function formatMoney(usd: number, currency: Currency): string {
 export function useMoney(): (usd: number) => string {
   const currency = useSettings((s) => s.currency)
   return (usd) => formatMoney(usd, currency)
+}
+
+/** Formats an amount that is already in its currency (no conversion). */
+export function formatAmount(amount: number, currency: Currency, cents = false): string {
+  return new Intl.NumberFormat("en-CA", { style: "currency", currency, maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 }).format(amount)
 }

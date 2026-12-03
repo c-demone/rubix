@@ -20,6 +20,7 @@ import (
 	_ "github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/pricing"
 )
 
 const token = "test-token-0123456789"
@@ -267,6 +268,41 @@ func TestSchemaAndValidate(t *testing.T) {
 		t.Fatalf("review without token: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, "POST", ts.URL+"/validate", nil, ""); resp.StatusCode != 401 {
+		t.Fatalf("no token: %d", resp.StatusCode)
+	}
+}
+
+func TestCostEndpoint(t *testing.T) {
+	// A price server that knows one VM size; rubixd must never reach Azure in tests.
+	prices := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"Items":[{"currencyCode":"CAD","unitPrice":0.0142,"armRegionName":"canadacentral","armSkuName":"Standard_B1s","skuName":"B1s","productName":"Virtual Machines BS Series","meterName":"B1s","serviceName":"Virtual Machines","unitOfMeasure":"1 Hour","type":"Consumption"}]}`))
+	}))
+	defer prices.Close()
+	pc := pricing.NewClient("")
+	pc.BaseURL = prices.URL
+	mgr, err := auth.NewManager(t.TempDir(), &keystore.Memory{}, nil, azauth.Methods()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := api.New(api.Config{Token: token, Prices: pc, Auth: mgr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+
+	d := ir.Diagram{Metadata: ir.Metadata{Region: "canadacentral", Provider: ir.ProviderAzure},
+		Resources: []ir.Resource{{ID: "vm", Type: ir.TypeVirtualMachine, Name: "vm-1", Provider: ir.ProviderAzure}}}
+	resp, b := do(t, "POST", ts.URL+"/cost?currency=CAD", d, token)
+	var est pricing.Estimate
+	_ = json.Unmarshal(b, &est)
+	if resp.StatusCode != 200 || est.Currency != "CAD" || len(est.Lines) != 1 || est.Lines[0].Detail != "Standard_B1s · Linux" {
+		t.Fatalf("cost: %d %s", resp.StatusCode, b)
+	}
+	if resp, _ := do(t, "POST", ts.URL+"/cost?currency=EUR", d, token); resp.StatusCode != 400 {
+		t.Fatalf("EUR: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, "POST", ts.URL+"/cost", d, ""); resp.StatusCode != 401 {
 		t.Fatalf("no token: %d", resp.StatusCode)
 	}
 }

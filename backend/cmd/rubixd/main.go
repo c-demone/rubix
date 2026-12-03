@@ -32,6 +32,7 @@ import (
 	_ "github.com/c-demone/rubix/backend/compiler/azure" // registers the Azure compiler
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/deploy/faketf"
+	"github.com/c-demone/rubix/backend/pricing"
 )
 
 // version is set at build time: go build -ldflags "-X main.version=v1.2.3".
@@ -92,7 +93,22 @@ func main() {
 			origins = append(origins, o)
 		}
 	}
-	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger})
+	// Cost estimates read Azure's public price list and cache it for a week.
+	// RUBIX_NO_PRICE_LOOKUP=1 keeps rubixd off the network for prices (the
+	// cache is still used), for machines that mustn't call out.
+	cacheDir := filepath.Join(os.TempDir(), "rubix-cache")
+	if d, err := os.UserCacheDir(); err == nil {
+		cacheDir = filepath.Join(d, "Rubix")
+	}
+	prices := pricing.NewClient(filepath.Join(cacheDir, "prices"))
+	prices.Disabled = os.Getenv("RUBIX_NO_PRICE_LOOKUP") == "1"
+	// RUBIX_PRICE_URL points at a mirror or proxy of the price list (and at a
+	// fake one in end-to-end tests).
+	if u := os.Getenv("RUBIX_PRICE_URL"); u != "" {
+		prices.BaseURL = u
+	}
+
+	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger, Prices: prices})
 	if err != nil {
 		logger.Fatal(err)
 	}
