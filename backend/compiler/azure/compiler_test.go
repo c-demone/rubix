@@ -394,3 +394,29 @@ func TestPremiumFirewallIDPS(t *testing.T) {
 		t.Errorf("premium policy:\n%s", hcl)
 	}
 }
+
+// An internal load balancer has a private frontend in its subnet and no
+// public IP.
+func TestInternalLoadBalancer(t *testing.T) {
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "lb" {
+			d.Resources[i].Properties.Internal = true
+			d.Resources[i].Properties.PrivateIP = "10.0.1.20"
+		}
+	}
+	r := compile(t, d)
+	hcl := r.Files["main.tf"]
+	want := `  frontend_ip_configuration {
+    name                          = "frontend"
+    subnet_id                     = azurerm_subnet.snet_compute.id
+    private_ip_address_allocation = "Static"
+    private_ip_address            = "10.0.1.20"
+  }`
+	if !strings.Contains(hcl, want) || strings.Contains(hcl, "lb_front_pip") {
+		t.Errorf("internal frontend:\n%s", hcl)
+	}
+	if _, ok := r.Index["azurerm_public_ip.lb_front_pip"]; ok {
+		t.Error("index still has the public IP")
+	}
+}

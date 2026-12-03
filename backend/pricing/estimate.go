@@ -132,12 +132,15 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		if err != nil {
 			return e.missing(l, err)
 		}
-		ip, err := e.publicIP(region, false)
-		if err != nil {
-			return e.missing(l, err)
+		ip := 0.0
+		l.Detail = "Standard · first 5 rules · internal"
+		if !p.Internal {
+			if ip, err = e.publicIP(region, false); err != nil {
+				return e.missing(l, err)
+			}
+			l.Detail = "Standard · first 5 rules · public IP"
 		}
 		l.Kind, l.Monthly = "priced", round2((h+ip)*HoursPerMonth)
-		l.Detail = "Standard · first 5 rules · public IP"
 		l.Note = "plus data processed, billed by use"
 		return l
 

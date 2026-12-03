@@ -7,6 +7,13 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Internal load balancers: turn on **Internal** and the load balancer gets a private
+  frontend in its subnet (any free address, or a fixed **Private IP address**) instead of a
+  public IP. The network model routes VMs to it like any private address (directly, over
+  peering or through a firewall), passes the client's address on to the backends' NSGs,
+  and never counts it as internet exposure. A load balancer whose backends are in another
+  VNet is an error. The canvas shows *internal · address · tcp/port* or *public ·
+  tcp/port*, and the estimate leaves out the public IP for internal ones.
 - Azure Firewall: a new Networking resource in a subnet named `AzureFirewallSubnet`
   (Basic, Standard or Premium; Basic gets its management subnet and IP). Rules are edited
   in the inspector: network (protocol, addresses, ports), application (HTTP(S) to domain

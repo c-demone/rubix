@@ -15,7 +15,7 @@ deploys nothing. The Review rules (v0.3) are built on it, for example
 | Which rules filter this VM? | `EffectiveRules(vm)` | custom rules by priority, then Azure's defaults |
 | Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `10.21.0.0/16 → VNetPeering`, `0.0.0.0/0 → VirtualAppliance 10.0.1.4 (rt-spokes/internet)`, … |
 | How does it reach the internet? | `EgressIP(vm)` | through a virtual appliance, not at all (a `None` route), its subnet's NAT gateway, its own public IP, or Azure's default outbound access |
-| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities, two NAT gateways on a subnet, Basic public IPs or load balancers in a NAT gateway's subnet, two route tables on a subnet, peered VNets whose address spaces overlap |
+| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities, two NAT gateways on a subnet, Basic public IPs or load balancers in a NAT gateway's subnet, two route tables on a subnet, load balancer backends in another VNet, peered VNets whose address spaces overlap |
 
 `src` is a VM or `internet`; `dst` is a VM, a load balancer or `internet`.
 
@@ -75,9 +75,14 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   a hub, A and B still can't reach each other privately, and the reason says so, unless
   a route table sends that traffic through a firewall in the hub.
   Peered VNets can't have overlapping address spaces.
-- **Load balancers** (as Rubix deploys them today): one public frontend, one rule where
-  the frontend port equals the backend port (default TCP 80), and the backends they
-  *route to*. A load balancer forwards only that port, whatever the NSG allows.
+- **Load balancers** (as Rubix deploys them today): one frontend, one rule where the
+  frontend port equals the backend port (default TCP 80), and the backends they *route
+  to*. A load balancer forwards only that port, whatever the NSG allows. A **public** one
+  has a public IP and counts as a way in from the internet. An **internal** one has a
+  private address in its subnet (fixed with *Private IP address*, or any address in the
+  subnet): VMs reach it by their routes (directly, over peering or through a firewall),
+  the internet can't, and it keeps the client's address, so the backends' NSGs see the
+  VM that sent the traffic. Backends must be in the load balancer's own VNet.
 - **Egress.** A route table's `0.0.0.0/0` route comes first: through a virtual appliance
   (whose own way out is then used) or `None` (no internet). Otherwise traffic leaves through its subnet's NAT gateway if
   the subnet *sends outbound traffic through* one; otherwise through the VM's own public
@@ -95,7 +100,7 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 | NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
 | Routes | System routes, VNet peering (not transitive), route tables, virtual appliances (VMs with IP forwarding), Azure Firewall (network, application and DNAT rules) | Gateway routes and BGP (no VPN or ExpressRoute gateways yet); source NAT on a VM appliance; firewall IP groups, deny rules and rule collection priorities | v1.1 |
 | Egress | Route table `0.0.0.0/0` (Azure Firewall, appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; asymmetric routing (replies to a public IP sent to a firewall instead) isn't flagged yet | v1.1 |
-| Load balancers | Public, one frontend and rule | Internal load balancers (the `internal` setting isn't emitted yet), several rules, NAT rules | v1.1 |
+| Load balancers | Public and internal, one frontend and rule | Several rules, NAT rules, HA ports; routes that point at an internal load balancer (firewall VMs behind it) aren't followed yet | 1.x |
 | Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |
 | Calibration | n/a | Checking the model against Network Watcher on test deploys | v1.1 |
 

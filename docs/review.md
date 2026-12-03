@@ -55,7 +55,7 @@ Each finding shows:
 | `net.internet-exposure` | info | lists every port the internet can reach, and how | — |
 
 Problems Azure would reject outright (overlapping subnets, two NSGs on a VM, two NAT gateways
-on a subnet, a Basic public IP or load balancer in a NAT gateway's subnet, two route tables on a subnet, peered networks
+on a subnet, a Basic public IP or load balancer in a NAT gateway's subnet, two route tables on a subnet, load balancer backends in another network, peered networks
 with overlapping address spaces, clashing rule priorities, invalid fields, dependency
 loops) are errors too. See
 [Writing rules](rules.md) to add your own.

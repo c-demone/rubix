@@ -801,3 +801,68 @@ func TestAzureFirewallDNATSource(t *testing.T) {
 		t.Errorf("exposed: %v", e)
 	}
 }
+
+// withILB puts an internal load balancer (10.2.1.20, tcp/5432) in spoke b in
+// front of vm-b, whose NSG allows 5432 from the hub only.
+func withILB(d *ir.Diagram) *ir.Diagram {
+	d.Resources = append(d.Resources,
+		res("ilb", ir.TypeLoadBalancer, "snet-b", ir.Properties{Internal: true, PrivateIP: "10.2.1.20", Protocol: "tcp", Port: 5432}),
+		res("nsg-b", ir.TypeSecurityGroup, "rg", ir.Properties{IngressRules: []ir.SecurityRule{
+			rule("pg-hub", "tcp", 5432, "10.0.0.0/16", "allow"),
+			rule("deny-rest", "*", 0, "*", "deny"),
+		}}))
+	d.Edges = append(d.Edges, edge("ilb", "vm-b", ir.RelRoutesTo), edge("vm-b", "nsg-b", ir.RelProtectedBy))
+	return d
+}
+
+func TestInternalLoadBalancer(t *testing.T) {
+	m := Build(withILB(hubSpoke()))
+	cases := []struct {
+		src, dst string
+		port     int
+		allowed  bool
+		reason   string
+	}{
+		{"vm-hub", "ilb", 5432, true, "reached through ilb; nsg-b rule pg-hub (100) allows it"},
+		{"vm-hub", "ilb", 22, false, "ilb only forwards tcp/5432"},
+		// Spokes aren't peered with each other.
+		{"vm-a", "ilb", 5432, false, "drops it"},
+		{Internet, "ilb", 5432, false, "ilb is internal: it has only a private address"},
+	}
+	for _, c := range cases {
+		r := m.Reachable(c.src, c.dst, c.port, "tcp")
+		if r.Allowed != c.allowed || !strings.Contains(r.Reason, c.reason) {
+			t.Errorf("%s → %s:%d: allowed=%v %q; want %v containing %q", c.src, c.dst, c.port, r.Allowed, r.Reason, c.allowed, c.reason)
+		}
+	}
+	if r := m.Reachable("vm-hub", "ilb", 5432, "tcp"); r.Path[1].Note != "route 10.2.0.0/16 → VNetPeering" || r.Path[2].Name != "ilb" {
+		t.Errorf("path: %+v", r.Path)
+	}
+	if e := m.ExposedToInternet(); len(e) != 0 {
+		t.Errorf("an internal load balancer exposes nothing: %v", e)
+	}
+	if p := m.Problems(); len(p) != 0 {
+		t.Errorf("problems: %+v", p)
+	}
+
+	// Through the hub firewall the load balancer keeps vm-a's address, so
+	// nsg-b (hub only) still blocks it.
+	d := withILB(withAzureFirewall(ir.FirewallRule{Name: "pg", Kind: ir.FirewallRuleNetwork, Protocol: "tcp",
+		Source: "10.1.0.0/16", Destination: "10.2.0.0/16", Ports: "5432"}))
+	if r := Build(d).Reachable("vm-a", "ilb", 5432, "tcp"); r.Allowed || r.Reason != "nsg-b rule deny-rest (110) blocks it arriving at vm-b" {
+		t.Errorf("vm-a → ilb via firewall: %+v", r)
+	}
+	d.Resources[len(d.Resources)-1].Properties.IngressRules[0].CIDR = "10.0.0.0/8"
+	if r := Build(d).Reachable("vm-a", "ilb", 5432, "tcp"); !r.Allowed {
+		t.Errorf("vm-a → ilb via firewall, NSG opened: %+v", r)
+	}
+}
+
+func TestLoadBalancerBackendVNet(t *testing.T) {
+	d := withILB(hubSpoke())
+	d.Edges = append(d.Edges, edge("ilb", "vm-a", ir.RelRoutesTo))
+	p := Build(d).Problems()
+	if len(p) != 1 || p[0].Rule != "net.lb-backend-vnet" || !strings.Contains(p[0].Message, "vm-a is in a") {
+		t.Errorf("problems: %+v", p)
+	}
+}
