@@ -77,6 +77,7 @@ export type ResourceType =
   | "network.nat_gateway"
   | "network.route_table"
   | "network.firewall"
+  | "network.existing_vnet"
   // Storage
   | "storage.block"
   | "storage.object"
@@ -95,6 +96,7 @@ export const ResourceTypes = {
   NATGateway:     "network.nat_gateway"        as ResourceType,
   RouteTable:     "network.route_table"        as ResourceType,
   Firewall:       "network.firewall"           as ResourceType,
+  ExistingVNet:   "network.existing_vnet"      as ResourceType,
   BlockStorage:   "storage.block"              as ResourceType,
   ObjectStorage:  "storage.object"             as ResourceType,
   FileShare:      "storage.fileshare"          as ResourceType,
@@ -169,6 +171,13 @@ export interface Properties {
   dns_hostnames?:            boolean
   dns_servers?:              string[]
   enable_ddos_protection?:   boolean
+
+  // ── Networking: Existing VNet ────────────────────────────────────────────
+  // Someone else's network (the organisation's hub), referenced by its Azure ID.
+  existing_id?:         string
+  hub_peering?:         "spoke_only" | "both" | "managed_elsewhere"
+  hub_side_ready?:      boolean
+  use_remote_gateways?: boolean
 
   // ── Networking: Subnet ───────────────────────────────────────────────────
   // cidr_block reused from VPC above

@@ -283,7 +283,8 @@ func (m *Model) Problems() []ir.Issue {
 			}
 		}
 	}
-	for _, p := range m.peered {
+	// Overlaps are checked on pending peerings too: Azure refuses the peering.
+	for _, p := range append(append([]peering{}, m.peered...), m.pending...) {
 		for _, x := range p.a.spaces {
 			for _, y := range p.b.spaces {
 				if x.Overlaps(y) {

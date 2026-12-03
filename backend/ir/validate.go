@@ -343,6 +343,31 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			})
 		}
 
+	case TypeExistingVNet:
+		if strings.TrimSpace(p.ExistingID) == "" {
+			fail("existing_id", "an existing virtual network needs its Azure resource ID")
+		} else if _, ok := ParseVNetID(p.ExistingID); !ok {
+			fail("existing_id", "not a virtual network ID: it looks like /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<name>")
+		}
+		if p.CIDRBlock == "" {
+			fail("cidr_block", "enter the network's address space, so Rubix can check yours doesn't overlap it")
+		} else if err := validateCIDR(p.CIDRBlock); err != nil {
+			fail("cidr_block", "properties.cidr_block is invalid: %s", err)
+		}
+		for i, cidr := range p.AdditionalCIDRs {
+			if err := validateCIDR(cidr); err != nil {
+				fail(fmt.Sprintf("additional_cidrs[%d]", i), "properties.additional_cidrs[%d] is invalid: %s", i, err)
+			}
+		}
+		switch p.HubPeering {
+		case "", PeeringSpokeOnly, PeeringBoth, PeeringManagedElsewhere:
+		default:
+			fail("hub_peering", "peering must be spoke_only, both or managed_elsewhere")
+		}
+		if p.HubSideReady && HubPeering(p) != PeeringSpokeOnly {
+			fail("hub_side_ready", "only applies when Rubix creates the spoke side only")
+		}
+
 	case TypeNATGateway:
 		if p.IdleTimeoutMinutes != 0 && (p.IdleTimeoutMinutes < 4 || p.IdleTimeoutMinutes > 120) {
 			fail("idle_timeout_minutes", "idle timeout must be between 4 and 120 minutes")
@@ -752,6 +777,51 @@ func (v *validator) validatePeerings() {
 		}
 		seen[pair] = e.ID
 	}
+	v.validateExisting()
+}
+
+// validateExisting: Rubix manages neither side of a peering between two
+// existing VNets; each existing VNet is referenced once; and a VNet can use
+// a remote gateway through one peering only.
+func (v *validator) validateExisting() {
+	byID := map[string]Resource{}
+	ids := map[string]string{}
+	for i, r := range v.diagram.Resources {
+		byID[r.ID] = r
+		if r.Type != TypeExistingVNet {
+			continue
+		}
+		if x, ok := ParseVNetID(r.Properties.ExistingID); ok {
+			k := strings.ToLower(x.Subscription + "/" + x.ResourceGroup + "/" + x.Name)
+			if other, dup := ids[k]; dup {
+				v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.existing_id", "%s already refers to this network", other)
+			}
+			ids[k] = r.Name
+		}
+	}
+	gateways := map[string]string{}
+	for i, e := range v.diagram.Edges {
+		a, b := byID[e.Source], byID[e.Target]
+		if e.Relationship != RelPeeredWith || a.ID == "" || b.ID == "" || a.ID == b.ID {
+			continue
+		}
+		prefix := fmt.Sprintf("edges[%d] (%s)", i, e.ID)
+		if a.Type == TypeExistingVNet && b.Type == TypeExistingVNet {
+			v.edgeError(prefix, e.ID, "target", "Rubix can't peer two existing networks: it manages neither of them")
+			continue
+		}
+		if b.Type == TypeExistingVNet {
+			a, b = b, a
+		}
+		if a.Type != TypeExistingVNet || !a.Properties.UseRemoteGateways || HubPeering(a.Properties) == PeeringManagedElsewhere {
+			continue
+		}
+		if other, taken := gateways[b.ID]; taken {
+			v.edgeError(prefix, e.ID, "target", "%s already uses %s's gateway; a network can use a remote gateway through one peering only", b.Name, other)
+			continue
+		}
+		gateways[b.ID] = a.Name
+	}
 }
 
 // checkRelationshipSemantics applies the Relationships table: which resource
@@ -920,6 +990,7 @@ func isValidResourceType(t ResourceType) bool {
 		TypeNATGateway,
 		TypeRouteTable,
 		TypeFirewall,
+		TypeExistingVNet,
 		TypeBlockStorage,
 		TypeObjectStorage,
 		TypeFileShare,

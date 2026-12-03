@@ -51,6 +51,7 @@ nav:
   - User guide:
       - Connections: connections.md
       - Editing a diagram: editing.md
+      - Connecting to your organisation's hub: hub.md
       - Review: review.md
       - Writing rules: rules.md
       - Cost estimates: costs.md

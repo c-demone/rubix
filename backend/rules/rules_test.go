@@ -26,7 +26,7 @@ func TestBuiltinPack(t *testing.T) {
 		ids[r.ID] = true
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
-		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
+		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
 		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
@@ -345,6 +345,34 @@ func TestAsymmetricRouting(t *testing.T) {
 	}
 	if _, ok := byRule(builtinEngine(t).Check(web()))["net.asymmetric-routing@vm"]; ok {
 		t.Error("no route table: replies go straight out")
+	}
+}
+
+// A spoke-only peering warns until the owner of the hub has created their side.
+func TestHubSidePending(t *testing.T) {
+	d := web()
+	d.Resources = append(d.Resources, ir.Resource{ID: "hub", Type: ir.TypeExistingVNet, Name: "hub", Provider: ir.ProviderAzure,
+		Properties: ir.Properties{CIDRBlock: "10.0.0.0/16",
+			ExistingID: "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub"}})
+	got := func() (review.Finding, bool) {
+		f, ok := byRule(builtinEngine(t).Check(d))["net.hub-side-pending@hub"]
+		return f, ok
+	}
+	if _, ok := got(); ok {
+		t.Error("not peered yet: nothing pending")
+	}
+	d.Edges = append(d.Edges, ir.Edge{ID: "p", Source: "vnet", Target: "hub", Relationship: ir.RelPeeredWith})
+	if f, ok := got(); !ok || f.Message != "hub's side of the peering is pending: no traffic flows until its owner creates it" {
+		t.Errorf("want net.hub-side-pending: %+v", f)
+	}
+	d.Resources[len(d.Resources)-1].Properties.HubSideReady = true
+	if _, ok := got(); ok {
+		t.Error("owner created their side")
+	}
+	d.Resources[len(d.Resources)-1].Properties = ir.Properties{CIDRBlock: "10.0.0.0/16", HubPeering: ir.PeeringBoth,
+		ExistingID: "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub"}
+	if _, ok := got(); ok {
+		t.Error("Rubix creates both sides")
 	}
 }
 

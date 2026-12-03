@@ -937,3 +937,67 @@ func TestAsymmetricRouting(t *testing.T) {
 		t.Error("DNAT isn't asymmetric")
 	}
 }
+
+// spokeToExisting: a spoke whose internet traffic goes to the organisation's
+// hub firewall, in an existing network Rubix doesn't model.
+func spokeToExisting(p ir.Properties) *ir.Diagram {
+	p.ExistingID = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub"
+	p.CIDRBlock = "10.0.0.0/16"
+	return &ir.Diagram{
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "", ir.Properties{}),
+			res("spoke", ir.TypeVPC, "rg", ir.Properties{CIDRBlock: "10.20.0.0/16"}),
+			res("snet", ir.TypeSubnet, "spoke", ir.Properties{CIDRBlock: "10.20.1.0/24"}),
+			res("vm", ir.TypeVirtualMachine, "snet", ir.Properties{}),
+			res("hub", ir.TypeExistingVNet, "", p),
+			res("rt", ir.TypeRouteTable, "rg", ir.Properties{Routes: []ir.RouteEntry{
+				{Name: "to-hub-fw", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopVirtualAppliance, NextHopIP: "10.0.1.4"}}}),
+		},
+		Edges: []ir.Edge{edge("spoke", "hub", ir.RelPeeredWith), edge("snet", "rt", ir.RelRoutedBy)},
+	}
+}
+
+func TestExistingHub(t *testing.T) {
+	routes := func(m *Model) string {
+		var out []string
+		for _, r := range m.EffectiveRoutes("vm") {
+			out = append(out, r.String())
+		}
+		return strings.Join(out, "; ")
+	}
+
+	// Spoke side only, the owner hasn't created theirs: not connected yet.
+	m := Build(spokeToExisting(ir.Properties{}))
+	if got := routes(m); strings.Contains(got, "VNetPeering") {
+		t.Errorf("pending peering shouldn't route: %s", got)
+	}
+	if e := m.EgressIP("vm"); e.Kind != "virtual_appliance" || strings.Contains(e.Note, "existing") {
+		t.Errorf("pending egress: %+v", e)
+	}
+
+	// Once the hub side exists (or someone else manages the peering), it routes.
+	for _, p := range []ir.Properties{{HubSideReady: true}, {HubPeering: ir.PeeringManagedElsewhere}, {HubPeering: ir.PeeringBoth}} {
+		m := Build(spokeToExisting(p))
+		if got := routes(m); !strings.Contains(got, "10.0.0.0/16 → VNetPeering") {
+			t.Errorf("%+v: %s", p, got)
+		}
+		if e := m.EgressIP("vm"); e.Note != "through the appliance at 10.0.1.4 in hub (an existing network)" {
+			t.Errorf("%+v egress: %+v", p, e)
+		}
+		if r := m.Reachable("vm", Internet, 443, "tcp"); r.Allowed || !strings.Contains(r.Reason, "10.0.1.4 is in hub, an existing network Rubix doesn't model") {
+			t.Errorf("%+v internet: %+v", p, r)
+		}
+	}
+
+	// An overlap is a problem even before the hub side exists: Azure refuses the peering.
+	d := spokeToExisting(ir.Properties{})
+	d.Resources[1].Properties.CIDRBlock = "10.0.0.0/8"
+	d.Resources[2].Properties.CIDRBlock = "10.20.1.0/24"
+	var rules []string
+	for _, p := range Build(d).Problems() {
+		rules = append(rules, p.Rule)
+	}
+	if !strings.Contains(strings.Join(rules, " "), "net.peering-overlap") {
+		t.Errorf("problems: %v", rules)
+	}
+}

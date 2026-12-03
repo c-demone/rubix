@@ -53,7 +53,12 @@ jobs:
             features {}
           }
           TF
-          cd "$d" && terraform init -backend=false && terraform validate
+          (cd "$d" && terraform init -backend=false && terraform validate)
+          # A spoke peered with existing networks: data blocks and a provider per subscription.
+          s=$(mktemp -d)
+          cp backend/compiler/azure/testdata/spoke.main.tf "$s/main.tf"
+          cp backend/compiler/azure/testdata/spoke.providers.tf "$s/providers.tf"
+          cd "$s" && terraform init -backend=false && terraform validate
 
   # Every shipped template, planned offline against a mocked azurerm provider.
   terraform-templates:
@@ -95,6 +100,9 @@ jobs:
           (cd backend && RUBIX_EMIT_DIR="$GITHUB_WORKSPACE/tfout" go test ./templates -run TestEmitForTerraformCI -count=1)
           cp backend/compiler/azure/testdata/full.main.tf tfout/golden/main.tf
           cp tfout/network-starter/providers.tf tfout/golden/
+          mkdir -p tfout/spoke
+          cp backend/compiler/azure/testdata/spoke.main.tf tfout/spoke/main.tf
+          cp backend/compiler/azure/testdata/spoke.providers.tf tfout/spoke/providers.tf
           ls tfout
 
       - uses: terraform-linters/setup-tflint@v4

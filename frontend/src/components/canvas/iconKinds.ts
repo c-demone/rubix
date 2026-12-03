@@ -6,18 +6,18 @@ import type { ResourceType } from "../../types/ir"
  * and to a simple stand-in glyph otherwise.
  */
 export type IconKind =
-  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "storage" | "fileshare" | "lustre"
+  | "rg" | "vnet" | "xvnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "storage" | "fileshare" | "lustre"
   | "sql" | "keyvault" | "aks" | "appgw"
 
 const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
 
 export const KIND_COLOR: Record<IconKind, string> = {
-  rg: CMP, vnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, afw: NET, appgw: NET,
+  rg: CMP, vnet: NET, xvnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, afw: NET, appgw: NET,
   vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, lustre: STO, sql: DAT, keyvault: SEC,
 }
 
 export const KIND_LABEL: Record<IconKind, string> = {
-  rg: "Resource group", vnet: "Virtual network", subnet: "Subnet", nsg: "Network security group",
+  rg: "Resource group", vnet: "Virtual network", xvnet: "Existing virtual network", subnet: "Subnet", nsg: "Network security group",
   vm: "Virtual machine", vmss: "VM scale set", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", rt: "Route table", afw: "Azure Firewall", storage: "Storage account",
   fileshare: "File share", lustre: "Azure Managed Lustre", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
 }
@@ -25,6 +25,7 @@ export const KIND_LABEL: Record<IconKind, string> = {
 export const GLYPH: Record<IconKind, string> = {
   rg: '<path d="M5 4H3v16h2M19 4h2v16h-2"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
   vnet: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/><circle cx="12" cy="12" r="1.2"/>',
+  xvnet: '<path d="M7 7l-4 5 4 5M17 7l4 5-4 5"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/>',
   subnet: '<rect x="4" y="5" width="16" height="14" rx="2" stroke-dasharray="3 2"/>',
   nsg: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/>',
   vmss: '<rect x="7" y="3" width="14" height="9" rx="1.2"/><path d="M5 6v8h12M3 9v8h12"/><path d="M8 21h6M11 17v4"/>',
@@ -53,6 +54,7 @@ export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
   "network.nat_gateway": "nat",
   "network.route_table": "rt",
   "network.firewall": "afw",
+  "network.existing_vnet": "xvnet",
   "compute.virtual_machine": "vm",
   "compute.scale_set": "vmss",
   "storage.block": "disk",

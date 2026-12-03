@@ -18,6 +18,7 @@ import (
 
 	"github.com/c-demone/rubix/backend/auth"
 	"github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/pricing"
@@ -56,6 +57,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /validate", s.validate)
 	mux.HandleFunc("POST /review", s.review)
 	mux.HandleFunc("POST /cost", s.cost)
+	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -168,6 +170,21 @@ func (s *server) compile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, res)
+}
+
+// handoff returns, for each spoke-only peering with an existing network, the
+// request for its owner: the values for their ticket and the Terraform and
+// CLI for their side.
+func (s *server) handoff(w http.ResponseWriter, r *http.Request) {
+	var d ir.Diagram
+	if !decode(w, r, &d) {
+		return
+	}
+	hs := azure.Handoffs(&d)
+	if hs == nil {
+		hs = []azure.Handoff{}
+	}
+	writeJSON(w, 200, map[string][]azure.Handoff{"handoffs": hs})
 }
 
 // schema describes resource types, their editable fields and the allowed

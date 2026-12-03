@@ -114,6 +114,10 @@ const (
 	TypeNATGateway    ResourceType = "network.nat_gateway"
 	TypeRouteTable    ResourceType = "network.route_table"
 	TypeFirewall      ResourceType = "network.firewall"
+	// An existing virtual network that someone else owns (usually the
+	// organisation's hub): referenced by its Azure ID, never created, changed
+	// or destroyed.
+	TypeExistingVNet ResourceType = "network.existing_vnet"
 
 	// Storage
 	TypeBlockStorage  ResourceType = "storage.block"
@@ -209,6 +213,14 @@ type Properties struct {
 	DNSHostnames         bool     `json:"dns_hostnames,omitempty"`
 	DNSServers           []string `json:"dns_servers,omitempty"`
 	EnableDDOSProtection bool     `json:"enable_ddos_protection,omitempty"`
+
+	// ── Networking: Existing VNet ──────────────────────────────────────────
+	// Its address space is cidr_block and additional_cidrs, typed in as the
+	// owner declares them. Peerings with it follow hub_peering.
+	ExistingID        string `json:"existing_id,omitempty"`         // Azure resource ID of the VNet
+	HubPeering        string `json:"hub_peering,omitempty"`         // spoke_only (default) | both | managed_elsewhere
+	HubSideReady      bool   `json:"hub_side_ready,omitempty"`      // spoke_only: the owner has created their half
+	UseRemoteGateways bool   `json:"use_remote_gateways,omitempty"` // spokes use its VPN/ExpressRoute gateway
 
 	// ── Networking: Subnet ─────────────────────────────────────────────────
 	// CIDRBlock is reused from VPC section above

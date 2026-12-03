@@ -126,6 +126,30 @@ func TestMethodsEndpointListsAllAzureOptions(t *testing.T) {
 	}
 }
 
+func TestHandoffEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	hub := "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub"
+	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			{ID: "rg", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg-x"},
+			{ID: "v", Type: ir.TypeVPC, Provider: ir.ProviderAzure, Name: "vnet-x", ContainerID: "rg", Properties: ir.Properties{CIDRBlock: "10.20.0.0/16"}},
+			{ID: "hub", Type: ir.TypeExistingVNet, Provider: ir.ProviderAzure, Name: "hub", Properties: ir.Properties{CIDRBlock: "10.0.0.0/16", ExistingID: hub}},
+		},
+		Edges: []ir.Edge{{ID: "p", Source: "v", Target: "hub", Relationship: ir.RelPeeredWith}}}
+	resp, b := do(t, "POST", ts.URL+"/handoff", d, token)
+	var got struct {
+		Handoffs []struct{ Hub, Spoke, Markdown string }
+	}
+	if resp.StatusCode != 200 || json.Unmarshal(b, &got) != nil || len(got.Handoffs) != 1 || got.Handoffs[0].Hub != "hub" ||
+		!strings.Contains(got.Handoffs[0].Markdown, "rg-hub") {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	d.Edges = nil
+	if resp, b := do(t, "POST", ts.URL+"/handoff", d, token); resp.StatusCode != 200 || string(b) != "{\"handoffs\":[]}\n" {
+		t.Fatalf("none: %d %q", resp.StatusCode, b)
+	}
+}
+
 func TestCompileEndpoint(t *testing.T) {
 	ts, _ := server(t)
 	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"},

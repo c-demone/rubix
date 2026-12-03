@@ -113,7 +113,8 @@ var Relationships = []RelationshipRule{
 	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare, TypeLustre}},
 	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine, TypeScaleSet}},
 	// One edge peers two VNets both ways; its direction doesn't matter.
-	{Relationship: RelPeeredWith, Label: "peered with", Sources: []ResourceType{TypeVPC}, Targets: []ResourceType{TypeVPC}, Symmetric: true},
+	// An existing VNet (the organisation's hub) can be peered with too.
+	{Relationship: RelPeeredWith, Label: "peered with", Sources: []ResourceType{TypeVPC, TypeExistingVNet}, Targets: []ResourceType{TypeVPC, TypeExistingVNet}, Symmetric: true},
 	// The subnet's outbound internet traffic leaves through the NAT gateway.
 	// The subnet's traffic follows the route table's routes.
 	{Relationship: RelRoutedBy, Label: "uses routes from", Sources: []ResourceType{TypeSubnet}, Targets: []ResourceType{TypeRouteTable}},
@@ -178,6 +179,25 @@ var types = []TypeInfo{
 		{Path: "properties.dns_servers", Label: "DNS servers", Kind: KindList, Advanced: true,
 			Help: "Blank uses Azure-provided DNS."},
 	}},
+	// Top level: it lives in someone else's resource group and subscription.
+	{Type: TypeExistingVNet, Label: "Existing virtual network", Category: "Networking", NamePrefix: "vnet-hub",
+		Defaults: Properties{HubPeering: PeeringSpokeOnly}, Fields: []Field{
+			{Path: "properties.existing_id", Label: "Azure resource ID", Kind: KindText, Required: true,
+				Placeholder: "/subscriptions/…/resourceGroups/…/providers/Microsoft.Network/virtualNetworks/…",
+				Help:        "The hub network's ID, from its Properties page in the Azure portal. Rubix never creates, changes or deletes it."},
+			{Path: "properties.cidr_block", Label: "Address space", Kind: KindCIDR, Required: true, Placeholder: "10.0.0.0/16",
+				Help: "As the network's owner declares it. Rubix checks your networks don't overlap it."},
+			{Path: "properties.additional_cidrs", Label: "More address spaces", Kind: KindCIDRList, Advanced: true},
+			{Path: "properties.hub_peering", Label: "Peering", Kind: KindEnum, Required: true, Options: opts(
+				PeeringSpokeOnly, "Spoke side only · the owner creates theirs",
+				PeeringBoth, "Both sides · you have peer rights on it",
+				PeeringManagedElsewhere, "Managed elsewhere · e.g. Virtual Network Manager"),
+				Help: "Azure connects a peering only once both sides exist."},
+			{Path: "properties.hub_side_ready", Label: "Owner has created their side", Kind: KindBool,
+				Help: "Spoke side only: tick this once the network's owner confirms the hub side of the peering exists."},
+			{Path: "properties.use_remote_gateways", Label: "Use its VPN/ExpressRoute gateway", Kind: KindBool, Advanced: true,
+				Help: "Spokes reach on-premises through this network's gateway. It must have one and allow gateway transit."},
+		}},
 	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Parents: []ResourceType{TypeVPC}, NamePrefix: "snet", Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address range", Kind: KindCIDR, Required: true, Placeholder: "10.0.1.0/24",
 			Help: "Must sit inside the virtual network's address space. Azure keeps 5 addresses per subnet."},
@@ -344,7 +364,13 @@ var types = []TypeInfo{
 func EditorSchema() Schema {
 	out := make([]TypeInfo, len(types))
 	for i, t := range types {
-		t.Fields = append(append([]Field{}, commonFields...), t.Fields...)
+		common := commonFields
+		if t.Type == TypeExistingVNet {
+			// Its Azure name comes from its ID, and it stays where its owner put it.
+			common = []Field{{Path: "name", Label: "Name", Kind: KindText, Required: true,
+				Help: "A label for the diagram only: the network keeps its own name in Azure."}}
+		}
+		t.Fields = append(append([]Field{}, common...), t.Fields...)
 		out[i] = t
 	}
 	return Schema{Version: Version, Types: out, Relationships: Relationships, SSHKeyFromConnection: SSHKeyFromConnection}
