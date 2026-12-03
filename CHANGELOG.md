@@ -7,6 +7,19 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Rule engine (`backend/rules`): rules are CEL expressions in YAML rule packs, checked
+  on every edit and shown in Review. Rubix's own rules are a pack in the same format:
+  SSH or RDP reachable from the internet (errors, with a Fix that narrows the NSG rule to
+  the VM's network), a public IP on a VM, anonymous blob access (warnings, with Fixes),
+  a VM without an NSG and names without Azure's usual prefix (information). Review also
+  lists every port the internet can reach, with the path. Rules can call the network
+  model (`reachable`, `exposed`) and read connections (`has_edge`, `linked`); a cost limit
+  stops runaway expressions, and a rule that fails shows as a warning instead of
+  stopping Review. Packs with mistakes are refused with the rule and position. New page:
+  Writing rules. Adds the backend's first dependency, cel-go.
+- The HPC and web-tier templates use Azure's naming convention (`vm-login`,
+  `vm-slurm-ctl`, `vm-compute-1`…, `share-scratch`, `vm-web-1`…), so they pass Rubix's own
+  naming rule.
 - CI runs tflint (with the azurerm ruleset) and Checkov over the Terraform generated for
   every template and the golden diagram. Accepted Checkov findings are listed in
   `.checkov.yaml`, each with its reason and the release that removes it; anything else

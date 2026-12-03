@@ -116,7 +116,7 @@
       {
         "id": "vm-web1",
         "type": "compute.virtual_machine",
-        "name": "web-1",
+        "name": "vm-web-1",
         "provider": "azure",
         "canvas": {
           "x": 200,
@@ -133,7 +133,7 @@
       {
         "id": "vm-web2",
         "type": "compute.virtual_machine",
-        "name": "web-2",
+        "name": "vm-web-2",
         "provider": "azure",
         "canvas": {
           "x": 200,

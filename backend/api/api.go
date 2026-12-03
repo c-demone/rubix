@@ -20,6 +20,7 @@ import (
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/review"
+	"github.com/c-demone/rubix/backend/rules"
 	"github.com/c-demone/rubix/backend/templates"
 )
 
@@ -187,7 +188,21 @@ func (s *server) review(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &d) {
 		return
 	}
-	writeJSON(w, 200, review.Run(&d))
+	writeJSON(w, 200, review.Run(&d, reviewSources()...))
+}
+
+// reviewSources are the checks Review runs on a valid diagram: the built-in
+// rule pack and the list of what the internet can reach. The built-in pack
+// is tested to compile, so failing here means a broken build; Review then
+// still shows everything else.
+func reviewSources() []review.Source {
+	out := []review.Source{rules.Exposure}
+	if e, err := rules.Builtin(); err == nil {
+		out = append([]review.Source{e.Source()}, out...)
+	} else {
+		log.Printf("rule engine: %v", err)
+	}
+	return out
 }
 
 func (s *server) methods(w http.ResponseWriter, r *http.Request) {

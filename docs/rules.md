@@ -1,0 +1,200 @@
+# Writing rules
+
+Review checks a diagram against **rules**. Each rule is a short expression that runs on
+every resource of the types it applies to; when the expression is true, the rule fires
+and its finding appears in the [Review panel](review.md).
+
+Rules are written in **YAML**, with the check itself in
+[CEL](https://cel.dev) (Common Expression Language), a small, sandboxed expression
+language also used by Kubernetes and Google Cloud. Rubix's own rules are a YAML pack in
+exactly the format described here
+([`backend/rules/builtin.yaml`](https://github.com/c-demone/rubix/blob/master/backend/rules/builtin.yaml)),
+so anything a built-in rule does, your own rule can do. Go adds the two things YAML
+can't: the **functions** rules call and **one-click fixes**.
+
+## A rule pack
+
+```yaml
+name: Contoso standards        # shown as the source of each finding
+version: "1.2"
+description: Rules every Contoso diagram must pass.
+
+rules:
+  - id: contoso.ssh-from-internet
+    title: SSH reachable from the internet
+    severity: error              # error | warning | info
+    pillar: security             # reliability | security | cost | operations | performance
+    applies_to: [compute.virtual_machine]
+    when: reachable("internet", resource, 22)
+    message: "{name} accepts SSH from the internet"
+    hint: Allow SSH only from the corporate network (10.0.0.0/8).
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | The pack's name. Findings show it as their source. |
+| `version` | no | Shown with the pack in reports. |
+| `id` | yes | Unique across every loaded pack. Lowercase words separated by dots: `net.ssh-from-internet`. |
+| `title` | yes | Short name for lists and docs. |
+| `severity` | yes | `error` blocks Plan and Deploy; `warning` and `info` don't. |
+| `pillar` | yes | The Well-Architected pillar the finding is grouped under. |
+| `applies_to` | no | Resource types to check. Leave it out to check every resource. |
+| `when` | yes | The CEL expression. The rule fires when it is **true**. It must give true or false. |
+| `message` | yes | The finding. `{name}`, `{type}` and `{id}` are filled in from the resource. |
+| `hint` | no | How to fix it, shown under the message. |
+
+Rubix refuses to load a pack with a mistake in it, and says where: an unknown key (so
+`serverity:` isn't silently ignored), a bad id, severity or pillar, an unknown resource
+type, a duplicate id, or an expression that doesn't compile, for example
+`rule pack Contoso standards, rule contoso.ssh-from-internet: when: ERROR: <input>:1:12: …`.
+
+Resource types: `management.resource_group`, `network.vpc` (VNet), `network.subnet`,
+`network.security_group`, `network.load_balancer`, `compute.virtual_machine`,
+`storage.block` (managed disk), `storage.object` (storage account), `storage.fileshare`.
+
+## CEL in five minutes
+
+A `when` expression reads like a condition in most languages.
+
+| You write | Meaning |
+|---|---|
+| `resource.name == "vm-login"` | equality; `!=`, `<`, `<=`, `>`, `>=` too |
+| `a && b`, `a \|\| b`, `!a` | and, or, not |
+| `resource.properties.size in ["large", "xlarge"]` | membership in a list (or a key in a map) |
+| `has(resource.properties.public_ip)` | the property is set |
+| `resource.name.startsWith("vm-")` | also `endsWith`, `contains`, `matches("^vm-[a-z]+$")` (regular expression) |
+| `size(resource.properties.ingress) > 10` | length of a list, map or string |
+| `resource.properties.ingress.exists(r, r.cidr == "0.0.0.0/0")` | some item matches; `all(...)` every item, `exists_one(...)` exactly one |
+| `cond ? a : b` | choose a value |
+
+What it **can't** do: loop forever (a cost limit stops it), change anything, read files or
+reach the network. It can only read the diagram and call the functions below.
+
+### What a rule can read
+
+- **`resource`** is the resource being checked, exactly as it appears in an `.rbx` file:
+  `id`, `type`, `name`, `region`, `container_id`, `properties` (for example
+  `properties.cidr_block`, `properties.size`, `properties.public_ip`,
+  `properties.ingress`) and `canvas`.
+- **`diagram`** is the whole diagram: `name`, `provider`, `region` and `resources`
+  (every resource, in the same form).
+
+Properties that aren't set are **missing**, not empty. Reading a missing one is an error,
+so check with `has()` first:
+
+```yaml
+when: has(resource.properties.public_ip) && resource.properties.public_ip
+```
+
+A rule that errors while running doesn't stop Review: it shows as a warning saying
+*Rule x couldn't be checked on vm-1: …*, so you can fix the expression.
+
+### Functions
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `reachable(src, dst, port)` | bool | Can `src` reach `dst` on this TCP port? Uses the [network model](network-model.md): NSG rules, routes, public IPs and load balancers. |
+| `reachable(src, dst, port, proto)` | bool | The same for `"tcp"`, `"udp"`, `"icmp"` or `"*"`. |
+| `exposed(resource)` | bool | The internet can reach it on at least one port. |
+| `has_edge(resource, rel)` | bool | It has a drawn connection of that kind: `"protected_by"`, `"mounts"`, `"reads_from"`, `"routes_to"`, `"belongs_to"`, `"deployed_in"`. |
+| `linked(resource, rel)` | list | The resources it connects to that way, each in the same form as `resource`. |
+| `caf_prefix(type)` | string | Azure's naming prefix for a type (`"vm-"`, `"vnet-"`, …), or `""`. |
+
+`src` and `dst` are a resource (`resource`, or one from `linked(...)` or
+`diagram.resources`), a resource id (`"vm-login"`), or `"internet"`.
+
+When a rule fires because a `reachable(...)` call was true, the finding shows the path the
+traffic takes and the NSG rule that let it through.
+
+### Examples
+
+```yaml
+# Every VM must be protected by an NSG.
+when: '!has_edge(resource, "protected_by")'
+
+# No NSG rule may open all ports to the internet.
+applies_to: [network.security_group]
+when: >-
+  has(resource.properties.ingress) &&
+  resource.properties.ingress.exists(r, r.cidr == "0.0.0.0/0" && r.from_port == 0 && r.to_port == 0)
+
+# Only approved VM sizes.
+applies_to: [compute.virtual_machine]
+when: '!(resource.properties.size in ["small", "medium", "large"])'
+
+# Every VM that mounts a disk mounts a premium one.
+applies_to: [compute.virtual_machine]
+when: linked(resource, "mounts").exists(d, !has(d.properties.disk_type) || d.properties.disk_type != "premium")
+
+# The login node must not reach the internet on SMTP.
+when: resource.name == "vm-login" && reachable(resource, "internet", 25)
+```
+
+YAML tip: quote an expression that starts with `!` or contains `: `, or write it with
+`>-` as above.
+
+## Adding a built-in rule
+
+1. Add the rule to `backend/rules/builtin.yaml`.
+2. Add a test in `backend/rules/rules_test.go` with a small diagram where it fires and
+   one where it doesn't. `TestTemplatesHaveNoErrors` already checks that no shipped
+   template trips an error-level rule.
+3. Run `go test ./rules/...`.
+4. Add a line to the CHANGELOG.
+
+## Adding a function (Go)
+
+Functions live in `backend/rules/env.go`. Each one is declared with its argument and
+result types, and bound to Go code that gets the current diagram through the engine's
+state (`s.ix` for resources and edges, `s.net` for the network model):
+
+```go
+cel.Function("has_edge",
+    cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,
+        cel.BinaryBinding(func(r, rel ref.Val) ref.Val {
+            list, err := s.linked(r, rel)
+            if err != nil {
+                return err
+            }
+            return types.Bool(len(list) > 0)
+        }))),
+```
+
+- Give each overload a unique id (`name_argtypes`).
+- Return `types.NewErr(...)` for bad input. The rule then shows as *couldn't be
+  checked*, rather than firing or not.
+- Keep functions **read-only** and quick: they run once per resource per rule.
+- Document the function in the table above and add it to `TestFunctions`.
+
+## Adding a fix (Go)
+
+A finding can carry a **Fix** that the Review panel applies as one undoable edit. Fixes
+are Go functions registered by rule id in `backend/rules/fixes.go`:
+
+```go
+var fixers = map[string]Fixer{
+    "net.public-ip-on-compute": removePublicIP,
+}
+
+func removePublicIP(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+    return &review.Fix{
+        Label: "Remove the public IP from " + vm.Name,
+        Ops: []review.Op{
+            {Op: "set", Resource: vm.ID, Path: "properties.public_ip"},     // no value: removes it
+            {Op: "set", Resource: vm.ID, Path: "properties.public_ip_sku"},
+        },
+    }
+}
+```
+
+An op either sets a field (`set`, with a path such as `properties.ingress[1].cidr` and
+a value; no value removes the field) or removes a connection (`remove_edge`). Return
+`nil` when there is no safe fix. A fix the user can't predict is worse than none.
+
+## Packs (coming in v1.2)
+
+Today Rubix loads its built-in pack. From v1.2 you'll be able to add your own packs from
+a folder, a `.zip` or a git repository, choose them per diagram, and lock an institution
+pack so it can't be turned off. The format above is the one those packs use, so rules
+written now will load unchanged. Packaging and installing packs will be documented here
+when it lands.

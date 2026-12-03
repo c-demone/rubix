@@ -52,6 +52,7 @@ nav:
       - Connections: connections.md
       - Editing a diagram: editing.md
       - Review: review.md
+      - Writing rules: rules.md
       - Saving and opening: files.md
   - Develop:
       - Run from source: demo.md
