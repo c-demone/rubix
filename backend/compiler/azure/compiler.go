@@ -137,8 +137,23 @@ func (c *compiler) addressIndex() map[string]string {
 					add("azurerm_subnet_route_table_association", tfName(s.Name)+"_"+n)
 				}
 			}
+		case ir.TypeExistingVNet:
+			if ir.HubPeering(r.Properties) == ir.PeeringManagedElsewhere {
+				break
+			}
+			add("data.azurerm_virtual_network", n)
+			for _, p := range c.hubPeerings() {
+				if p[1].ID == r.ID && ir.HubPeering(r.Properties) == ir.PeeringBoth {
+					add("azurerm_virtual_network_peering", n+"_to_"+tfName(p[0].Name))
+				}
+			}
 		case ir.TypeVPC:
 			add("azurerm_virtual_network", n)
+			for _, p := range c.hubPeerings() {
+				if p[0].ID == r.ID && ir.HubPeering(p[1].Properties) != ir.PeeringManagedElsewhere {
+					add("azurerm_virtual_network_peering", n+"_to_"+tfName(p[1].Name))
+				}
+			}
 			for _, p := range c.peerings() {
 				if p[0].ID == r.ID {
 					add("azurerm_virtual_network_peering", n+"_to_"+tfName(p[1].Name))
@@ -289,6 +304,12 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 		b.WriteString(c.genPeering(p[1], p[0]))
 		b.WriteString("\n")
 	}
+	for _, p := range c.hubPeerings() {
+		if hcl := c.genHubPeering(p[0], p[1]); hcl != "" {
+			b.WriteString(hcl)
+			b.WriteString("\n")
+		}
+	}
 	return b.String(), nil
 }
 
@@ -310,7 +331,7 @@ func (c *compiler) generateProviders() string {
 provider "azurerm" {
   features {}
 }
-`
+` + c.subscriptionProviders()
 }
 
 // hclHeader writes a comment block at the top of main.tf.

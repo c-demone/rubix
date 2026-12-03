@@ -6,6 +6,7 @@ import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
 import { ResourceIcon } from "../canvas/ResourceIcon"
 import { FieldControl } from "./FieldControl"
+import { HubSide } from "./HubSide"
 import "./inspector.css"
 
 /** Messages for one field: "" holds its own, "[0].to_port" etc. hold sub-fields. */
@@ -92,6 +93,11 @@ export function Inspector() {
             {advanced.map(field)}
           </details>
         )}
+
+        {r.type === "network.existing_vnet" && (<>
+          <h3>Hub side of the peering</h3>
+          <HubSide diagram={diagram} resource={r} />
+        </>)}
 
         <h3>Placement</h3>
         <p className="dim">{parent ? <>Inside <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>

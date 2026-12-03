@@ -55,7 +55,7 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
   const fit = useConnectFit(id)
   return (
     <div
-      className={`rx-node ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
+      className={`rx-node ${data.kind === "xvnet" ? "is-existing" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <ReviewMark id={id} />

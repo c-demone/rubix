@@ -184,7 +184,7 @@ func TestRelationshipSources(t *testing.T) {
 // Every non-container type says where it may live, and every parent is a container.
 func TestParentsAreContainers(t *testing.T) {
 	for _, ti := range EditorSchema().Types {
-		if ti.Type != TypeResourceGroup && len(ti.Parents) == 0 {
+		if ti.Type != TypeResourceGroup && ti.Type != TypeExistingVNet && len(ti.Parents) == 0 {
 			t.Errorf("%s has no parents", ti.Type)
 		}
 		for _, p := range ti.Parents {
@@ -196,12 +196,17 @@ func TestParentsAreContainers(t *testing.T) {
 }
 
 // A new resource built from the schema's defaults passes validation, once the
-// editor has filled in an address range (VNet and subnet only).
+// editor has filled in an address range (VNet and subnet only). An existing
+// VNet also needs the ID and address space the user types in.
 func TestDefaultsValidate(t *testing.T) {
 	for _, ti := range EditorSchema().Types {
 		r := Resource{ID: "x", Type: ti.Type, Name: ti.NamePrefix + "-1", Provider: ProviderAzure, Properties: ti.Defaults}
 		if ti.Type == TypeVPC || ti.Type == TypeSubnet {
 			r.Properties.CIDRBlock = "10.0.0.0/24"
+		}
+		if ti.Type == TypeExistingVNet {
+			r.Properties.CIDRBlock = "10.0.0.0/16"
+			r.Properties.ExistingID = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-connectivity/providers/Microsoft.Network/virtualNetworks/vnet-hub"
 		}
 		if ti.NamePrefix == "" {
 			t.Errorf("%s has no name prefix", ti.Type)

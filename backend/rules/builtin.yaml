@@ -56,6 +56,24 @@ rules:
       works, the address is shared and can change. Connect the subnet to a NAT
       gateway for a fixed outbound address.
 
+  - id: net.hub-side-pending
+    title: The hub side of a peering doesn't exist yet
+    severity: warning
+    pillar: reliability
+    applies_to: [network.existing_vnet]
+    when: >-
+      has_edge(resource, "peered_with") &&
+      (!has(resource.properties.hub_peering) || resource.properties.hub_peering == "spoke_only") &&
+      !(has(resource.properties.hub_side_ready) && resource.properties.hub_side_ready)
+    message: "{name}'s side of the peering is pending: no traffic flows until its owner creates it"
+    hint: >-
+      Rubix creates your side of the peering only. Azure connects the two
+      networks once the hub side exists too. Copy the request for the platform
+      team from this network's inspector (it has the values for their ticket
+      and the Terraform for their side), then tick "Owner has created their
+      side" when they confirm. Until then Review treats the networks as not
+      connected.
+
   - id: net.asymmetric-routing
     title: Replies don't go back the way requests came in
     severity: warning

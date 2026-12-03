@@ -75,6 +75,14 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   a hub, A and B still can't reach each other privately, and the reason says so, unless
   a route table sends that traffic through a firewall in the hub.
   Peered VNets can't have overlapping address spaces.
+- **Existing networks** (a hub someone else owns, see
+  [Connecting to your organisation's hub](hub.md)) are address spaces with nothing
+  inside them. A peering with one counts as connected only when both sides exist: Rubix
+  creates both, someone else manages the peering, or the owner has confirmed their side.
+  Until then there's no `VNetPeering` route to it. Overlaps are still checked, because
+  Azure refuses the peering. A route whose next hop is an address in a connected existing
+  network (the hub firewall) is followed into it. The answer then says Rubix can't follow
+  it further, and egress names the hub.
 - **Load balancers** (as Rubix deploys them today): one frontend, one rule where the
   frontend port equals the backend port (default TCP 80), and the backends they *route
   to*. A load balancer forwards only that port, whatever the NSG allows. A **public** one

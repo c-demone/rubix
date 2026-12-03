@@ -71,3 +71,8 @@
 .rx-fwrules__bottom label.wide{grid-column:span 2}
 .rx-fwrules__bottom label span{font-size:10px;color:var(--text-dim);letter-spacing:.03em}
 .rx-rules__top.rx-fwrules__top{grid-template-columns:1fr 112px auto}
+
+/* Hand-off for the owner of an existing network. */
+.rx-hubside .rx-btn{margin:4px 0}
+.rx-hubside pre{max-height:240px;overflow:auto;white-space:pre-wrap;font:11px/1.45 "JetBrains Mono",ui-monospace,monospace;
+  background:var(--field);border:1px solid var(--glass-border);border-radius:8px;padding:8px}

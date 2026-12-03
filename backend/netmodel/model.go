@@ -43,15 +43,17 @@ type Model struct {
 	lbs     map[string]*lb
 	ids     []string // hosts in diagram order, for stable output
 	peered  []peering
+	pending []peering            // peerings with an existing VNet whose owner hasn't created their side
 	byIP    map[netip.Addr]*host // VMs with a fixed private address, and Azure Firewalls
 	fws     map[string]*host     // Azure Firewalls, by id (not in hosts: they aren't VMs)
 	fwIDs   []string
 }
 
 type vnet struct {
-	res    ir.Resource
-	spaces []netip.Prefix
-	peers  []*vnet // directly peered VNets, in edge order
+	res      ir.Resource
+	existing bool // someone else's network: an address space, nothing inside it is modelled
+	spaces   []netip.Prefix
+	peers    []*vnet // directly peered VNets, in edge order
 }
 
 // peering is one peered_with edge between two VNets.
@@ -102,10 +104,10 @@ func Build(d *ir.Diagram) *Model {
 		byIP: map[netip.Addr]*host{}, fws: map[string]*host{}}
 
 	for _, r := range d.Resources {
-		if r.Type != ir.TypeVPC {
+		if r.Type != ir.TypeVPC && r.Type != ir.TypeExistingVNet {
 			continue
 		}
-		v := &vnet{res: r}
+		v := &vnet{res: r, existing: r.Type == ir.TypeExistingVNet}
 		for _, c := range append([]string{r.Properties.CIDRBlock}, r.Properties.AdditionalCIDRs...) {
 			if p, ok := parsePrefix(c); ok && strings.Contains(c, "/") {
 				v.spaces = append(v.spaces, p)
@@ -117,6 +119,14 @@ func Build(d *ir.Diagram) *Model {
 		a, b := m.vnets[e.Source], m.vnets[e.Target]
 		if e.Relationship != ir.RelPeeredWith || a == nil || b == nil || a == b || a.peeredWith(b) {
 			continue // self and duplicate peerings are validation errors
+		}
+		if a.existing && b.existing {
+			continue // a validation error: Rubix manages neither side
+		}
+		// Azure connects a peering only once both sides exist.
+		if x := map[bool]*vnet{true: a, false: b}[a.existing]; x.existing && !ir.PeeringConnected(x.res.Properties) {
+			m.pending = append(m.pending, peering{edge: e.ID, a: a, b: b})
+			continue
 		}
 		a.peers = append(a.peers, b)
 		b.peers = append(b.peers, a)
@@ -451,6 +461,8 @@ func (m *Model) EgressIP(vmID string) Egress {
 				if app.fw {
 					eg.Note = "through the firewall " + app.res.Name
 				}
+			} else if x := m.existingHolding(h, rt.NextHopIP); x != nil {
+				eg.Note = "through the appliance at " + rt.NextHopIP.String() + " in " + x.res.Name + " (an existing network)"
 			}
 			return eg
 		case "None", "VnetLocal":
@@ -607,6 +619,9 @@ func (m *Model) viaAppliance(at, origin *host, rt Route, dst addr, proto string,
 	app := m.byIP[rt.NextHopIP]
 	switch {
 	case app == nil:
+		if x := m.existingHolding(at, rt.NextHopIP); x != nil {
+			return Result{Reason: fmt.Sprintf("%s: %s is in %s, an existing network Rubix doesn't model, so it can't follow it further", rt, rt.NextHopIP, x.res.Name), Path: path}
+		}
 		return Result{Reason: fmt.Sprintf("%s: no VM in the diagram has the fixed address %s, so Rubix can't follow it", rt, rt.NextHopIP), Path: path}
 	case app == at || hops >= maxHops:
 		return Result{Reason: fmt.Sprintf("routing loop: %s sends it back to %s", rt, app.res.Name), Path: path}
@@ -937,4 +952,23 @@ func (m *Model) SubnetBits(id string) int {
 		return h.subnet.net.Bits()
 	}
 	return 0
+}
+
+// existingHolding is the existing VNet, peered and connected with at's VNet,
+// whose address space holds ip: typically the organisation's hub firewall.
+func (m *Model) existingHolding(at *host, ip netip.Addr) *vnet {
+	if at == nil || at.subnet == nil || at.subnet.vnet == nil {
+		return nil
+	}
+	for _, p := range at.subnet.vnet.peers {
+		if !p.existing {
+			continue
+		}
+		for _, sp := range p.spaces {
+			if sp.Contains(ip) {
+				return p
+			}
+		}
+	}
+	return nil
 }

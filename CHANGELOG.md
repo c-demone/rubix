@@ -7,6 +7,20 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Existing virtual networks: peer a spoke with your organisation's hub without managing
+  the hub.
+  - Add **Existing virtual network** from the toolbox and give it the hub's Azure
+    resource ID and address space. Rubix reads the hub with a data block, through a
+    provider for its subscription, and never creates, changes or destroys it.
+  - Peering is **spoke side only** (default), **both sides**, or **managed elsewhere**.
+    With spoke side only, the inspector copies a request for the platform team: the
+    values for their ticket, plus the Terraform and CLI for their side.
+  - Review warns `net.hub-side-pending` until the hub side exists, and the network model
+    treats the peering as not connected until then.
+  - Routes to the hub firewall's address are followed into the hub.
+  - Gateway transit (`use_remote_gateways`) is an option.
+  - New endpoint `POST /handoff`; user guide page "Connecting to your organisation's
+    hub".
 - Asymmetric routing warning (`net.asymmetric-routing`): a VM or scale set that the internet
   reaches on its public IP or a public load balancer, while its `0.0.0.0/0` route sends
   traffic through a firewall or appliance (or `None`), gets a warning, because the replies
