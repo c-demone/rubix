@@ -5,6 +5,7 @@ import { isSshPublicKey } from "../../lib/sshKey"
 import { RulesEditor } from "./RulesEditor"
 import { RoutesEditor } from "./RoutesEditor"
 import { FirewallRulesEditor } from "./FirewallRulesEditor"
+import { LiveField } from "./LiveField"
 
 export interface FieldProps {
   spec: FieldSpec
@@ -17,6 +18,8 @@ export interface FieldProps {
   sshFromConnection: string
   /** Azure Firewalls in the diagram, for routes that name one. */
   firewalls?: { id: string; name: string }[]
+  /** The resource's region (or the diagram's), for fields Azure supplies choices for. */
+  region?: string
 }
 
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v))
@@ -42,13 +45,16 @@ function ListInput({ value, onChange, placeholder, mono, invalid }: {
 }
 
 /** One field of the inspector form, drawn according to its kind. */
-export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [] }: FieldProps) {
+export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [], region = "" }: FieldProps) {
   const own = errors.get("") ?? []
   const invalid = own.length > 0
   const id = `rx-f-${spec.path}`
 
   let control: React.ReactNode
-  switch (spec.kind) {
+  switch (spec.live ? "live" : spec.kind) {
+    case "live":
+      control = <LiveField spec={spec} id={id} value={str(value)} region={region} invalid={invalid} onChange={onChange} />
+      break
     case "bool":
       return (
         <label className="rx-insp__check">

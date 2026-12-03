@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
 	"github.com/c-demone/rubix/backend/review"
 	"github.com/c-demone/rubix/backend/rules"
@@ -39,6 +41,8 @@ type Config struct {
 	Home string
 	// Prices answers POST /cost. Nil turns cost estimates off.
 	Prices *pricing.Client
+	// Options answers GET /options/{field}. Nil serves the built-in lists.
+	Options *options.Service
 }
 
 // New builds the HTTP handler.
@@ -58,6 +62,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /review", s.review)
 	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("POST /handoff", s.handoff)
+	mux.HandleFunc("GET /options/{field}", s.options)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -185,6 +190,34 @@ func (s *server) handoff(w http.ResponseWriter, r *http.Request) {
 		hs = []azure.Handoff{}
 	}
 	writeJSON(w, 200, map[string][]azure.Handoff{"handoffs": hs})
+}
+
+// options returns a field's pick list (vm_size, disk_sku, region): from the
+// connection's subscription when ?connection= can look things up, otherwise
+// from the price list or Rubix's own list. Never an error for a missing or
+// signed-out connection: the answer says where it came from and why.
+func (s *server) options(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	cur := strings.ToUpper(q.Get("currency"))
+	if cur != "USD" {
+		cur = "CAD"
+	}
+	svc := s.cfg.Options
+	if svc == nil {
+		svc = &options.Service{}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	l, err := svc.List(ctx, r.PathValue("field"), q.Get("region"), q.Get("connection"), cur)
+	if errors.Is(err, options.ErrUnknownField) {
+		writeErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, 200, l)
 }
 
 // schema describes resource types, their editable fields and the allowed

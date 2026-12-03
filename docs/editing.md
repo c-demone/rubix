@@ -151,6 +151,38 @@ The firewall blocks everything no rule allows. Each rule has a kind:
 Send subnets' traffic through it with a route table whose next hop is *Azure Firewall*.
 Threat intelligence (advanced) defaults to alert and deny; Basic can only alert.
 
+### Choices from Azure
+
+**Exact Azure size** (VMs and scale sets), the disk type fields and **Region** offer
+Azure's own choices rather than a fixed list. Start typing a size to search, for example
+`HB` or `D8s`. Each size shows its vCPUs, memory and GPUs, and its Linux pay-as-you-go
+price per hour.
+
+Where the list comes from depends on the connection chosen in the top bar. A line under
+the field says which source is in use and when the list was last updated.
+
+| Connection | List |
+|---|---|
+| Signs in with a browser, or a service principal with a secret | What your subscription can use in the resource's region (Azure's resource SKU list). Sizes your subscription can't use are listed with the reason, and zones it can't use are left off. |
+| None, or another sign-in method | Sizes sold in the region, from Azure's public price list. |
+| Demo mode, or no network | Rubix's built-in list of common sizes and regions. |
+
+If a value isn't available, the field says so: for example *Standard_ND96asr_v4: not
+available to this subscription here*, or *Standard_D8s_v6 isn't offered to your
+subscription in canadacentral*. Lists are cached for a day per connection and region.
+If Azure can't be reached, the last list is used and marked *couldn't refresh*.
+
+Plan and Deploy run the same check as their **Check VM sizes & quota** step, before any
+Terraform runs. It covers:
+
+- every VM and scale set size is offered in its region and zone;
+- there's regional vCPU quota for them: the family, the regional total, and Spot vCPUs for
+  Spot scale sets.
+
+If a size can't be used, Deploy stops; Plan only warns, because it changes nothing. Quota
+is always a warning, because VMs already deployed from the diagram count as in use. The
+check is read-only.
+
 ### Connections
 
 The inspector lists the selected box's connections (for example *vm-login protected by

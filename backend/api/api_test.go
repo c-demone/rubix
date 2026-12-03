@@ -150,6 +150,25 @@ func TestHandoffEndpoint(t *testing.T) {
 	}
 }
 
+// Without a connection or price list, options come from Rubix's own lists.
+func TestOptionsEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	resp, b := do(t, "GET", ts.URL+"/options/vm_size?region=canadacentral", nil, token)
+	var l struct {
+		Source  string
+		Options []struct{ Value string }
+	}
+	if resp.StatusCode != 200 || json.Unmarshal(b, &l) != nil || l.Source != "built-in" || len(l.Options) < 10 {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	if resp, _ := do(t, "GET", ts.URL+"/options/os_image", nil, token); resp.StatusCode != 404 {
+		t.Errorf("unknown field: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, "GET", ts.URL+"/options/region", nil, ""); resp.StatusCode != 401 {
+		t.Errorf("no token: %d", resp.StatusCode)
+	}
+}
+
 func TestCompileEndpoint(t *testing.T) {
 	ts, _ := server(t)
 	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"},

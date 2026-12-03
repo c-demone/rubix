@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -378,5 +380,76 @@ func TestMissingAzureCLIIsExplained(t *testing.T) {
 	res, _ := m.Check(context.Background(), c.ID)
 	if res.Status != auth.StatusError || !strings.Contains(res.Error, "not installed") {
 		t.Fatalf("check: %+v", res)
+	}
+}
+
+// A browser sign-in gets its lookup token from the connection's own CLI session.
+func TestInteractiveToken(t *testing.T) {
+	run := &fakeRunner{answers: map[string]string{"az account get-access-token --resource https://management.azure.com/": "tok-123\n"}}
+	m, _ := newMgr(t, run)
+	c, err := m.Create(auth.NewConnection{Name: "corp", Provider: ir.ProviderAzure, Method: "interactive", Tenant: tenantA, Scope: subA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, tok, err := m.Token(context.Background(), c.ID)
+	if err != nil || tok != "tok-123" || got.ID != c.ID {
+		t.Fatalf("%q %v", tok, err)
+	}
+	if last := run.calls[len(run.calls)-1]; !strings.Contains(last, "--subscription "+subA) {
+		t.Errorf("call: %s", last)
+	}
+	run.answers = map[string]string{"az account get-access-token": "ERR"}
+	if _, _, err := m.Token(context.Background(), c.ID); !errors.Is(err, auth.ErrSignInRequired) {
+		t.Errorf("expired: %v", err)
+	}
+}
+
+// A service principal with a secret uses the client-credentials flow; the
+// secret goes in the form body, never the URL.
+func TestServicePrincipalToken(t *testing.T) {
+	var form string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		form = r.URL.Path + "?" + r.PostForm.Encode()
+		if r.PostForm.Get("client_secret") != "s3cret" {
+			w.WriteHeader(401)
+			_, _ = w.Write([]byte(`{"error":"invalid_client","error_description":"AADSTS7000215: Invalid client secret provided.\r\nTrace ID: x"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"access_token":"tok-sp","token_type":"Bearer"}`))
+	}))
+	defer srv.Close()
+	old := azauth.TokenURL
+	azauth.TokenURL = srv.URL + "/%s/token"
+	defer func() { azauth.TokenURL = old }()
+
+	m, ks := newMgr(t, &fakeRunner{})
+	c, err := m.Create(auth.NewConnection{Name: "ci", Provider: ir.ProviderAzure, Method: "sp-secret", Tenant: tenantA, Scope: subA,
+		Params: map[string]string{"client_id": "app-1", "client_secret": "s3cret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, tok, err := m.Token(context.Background(), c.ID); err != nil || tok != "tok-sp" {
+		t.Fatalf("%q %v", tok, err)
+	}
+	if !strings.HasPrefix(form, "/"+tenantA+"/token?") || !strings.Contains(form, "scope=https%3A%2F%2Fmanagement.azure.com%2F.default") {
+		t.Errorf("request: %s", form)
+	}
+	_ = ks.Set(c.ID, "client_secret", "wrong")
+	if _, _, err := m.Token(context.Background(), c.ID); err == nil || !strings.Contains(err.Error(), "AADSTS7000215: Invalid client secret provided.") ||
+		strings.Contains(err.Error(), "Trace ID") {
+		t.Errorf("refused: %v", err)
+	}
+}
+
+// Methods without a token source say so.
+func TestNoToken(t *testing.T) {
+	m, _ := newMgr(t, &fakeRunner{})
+	c, err := m.Create(auth.NewConnection{Name: "mi", Provider: ir.ProviderAzure, Method: "managed-identity", Tenant: tenantA, Scope: subA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Token(context.Background(), c.ID); !errors.Is(err, auth.ErrNoToken) {
+		t.Errorf("%v", err)
 	}
 }

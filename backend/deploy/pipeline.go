@@ -13,6 +13,7 @@ import (
 	"github.com/c-demone/rubix/backend/auth"
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/options"
 )
 
 // Action is what a run does.
@@ -54,11 +55,18 @@ func (r *Run) Cancel() {
 	}
 }
 
+// Preflighter checks a diagram against what the subscription can use (VM
+// sizes offered, vCPU quota) before any Terraform runs. *options.Service.
+type Preflighter interface {
+	Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]options.Finding, error)
+}
+
 // Service starts and tracks runs.
 type Service struct {
-	Auth     *auth.Manager
-	TF       Terraform
-	WorkRoot string
+	Auth      *auth.Manager
+	TF        Terraform
+	WorkRoot  string
+	Preflight Preflighter // nil skips the step
 
 	mu   sync.Mutex
 	runs map[string]*Run
@@ -125,6 +133,45 @@ func (s *Service) Start(req Request) (*Run, error) {
 	return run, nil
 }
 
+// preflight reports sizes the subscription can't use (an error for Deploy, a
+// warning for Plan, which changes nothing) and vCPU quota that may run out
+// (always a warning: VMs already deployed count against it). Connections that
+// can't look things up skip it.
+func (s *Service) preflight(ctx context.Context, run *Run) error {
+	if s.Preflight == nil {
+		return nil
+	}
+	fs, err := s.Preflight.Preflight(ctx, run.Req.Diagram, run.Req.Connection)
+	switch {
+	case errors.Is(err, auth.ErrNoToken):
+		run.Hub.Log("info", "skipped the size and quota check: this connection's sign-in method can't look them up")
+		return nil
+	case err != nil:
+		run.Hub.Log("warn", "couldn't check sizes and quota: "+err.Error())
+		return nil
+	}
+	var blocking []string
+	for _, f := range fs {
+		if f.Error && run.Req.Action == ActionApply {
+			run.Hub.Log("error", f.Message)
+			blocking = append(blocking, f.Message)
+		} else {
+			run.Hub.Log("warn", f.Message)
+		}
+	}
+	switch len(blocking) {
+	case 0:
+		if len(fs) == 0 {
+			run.Hub.Log("info", "every VM size is offered here and the vCPU quota has room")
+		}
+		return nil
+	case 1:
+		return errors.New(blocking[0])
+	default:
+		return fmt.Errorf("%d VMs can't be created here; see the log", len(blocking))
+	}
+}
+
 // step runs fn as a named step, reporting its status.
 func step(h *Hub, name string, fn func() error) error {
 	h.Step(name, Running, "")
@@ -159,6 +206,12 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 	}
 	defer sess.Close()
 	red := NewRedactor(sess.Env)
+
+	if run.Req.Action != ActionDestroy {
+		if err := step(h, StepPreflight, func() error { return s.preflight(ctx, run) }); err != nil {
+			return err
+		}
+	}
 
 	var res *compiler.Result
 	env := append([]string{}, sess.Env...)

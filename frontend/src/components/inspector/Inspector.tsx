@@ -59,7 +59,7 @@ export function Inspector() {
 
   const field = (f: FieldSpec) => (
     <FieldControl key={f.path} spec={f} value={getAt(r, f.path)} onChange={change(f)} errors={fieldErrors(errs, f.path)}
-      sshFromConnection={schema?.ssh_key_from_connection ?? ""}
+      sshFromConnection={schema?.ssh_key_from_connection ?? ""} region={r.region || diagram.metadata.region}
       firewalls={diagram.resources.filter((x) => x.type === "network.firewall").map((x) => ({ id: x.id, name: x.name }))} />
   )
   const basic = info?.fields.filter((f) => !f.advanced) ?? []

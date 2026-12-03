@@ -38,6 +38,7 @@ the amount shows `—` until Azure can be reached.
 |---|---|
 | `RUBIX_NO_PRICE_LOOKUP=1` | rubixd never contacts the price list, for machines that mustn't call out. Cached prices are still used. |
 | `RUBIX_PRICE_URL=https://…` | Use a mirror or proxy of the price list instead of `prices.azure.com`. |
+| `RUBIX_ARM_URL=https://…` | Azure Resource Manager for VM size, disk and region lookups, for another Azure cloud (`https://management.usgovcloudapi.net`) or a fake one in tests. |
 
 ## Checking the price names
 

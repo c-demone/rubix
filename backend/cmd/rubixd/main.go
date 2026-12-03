@@ -32,6 +32,7 @@ import (
 	_ "github.com/c-demone/rubix/backend/compiler/azure" // registers the Azure compiler
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/deploy/faketf"
+	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
 )
 
@@ -108,7 +109,20 @@ func main() {
 		prices.BaseURL = u
 	}
 
-	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger, Prices: prices})
+	// Pick lists and preflight ask Azure Resource Manager with the chosen
+	// connection (read-only), cached for a day.
+	opts := &options.Service{Auth: mgr, ARM: options.DefaultARM(), Prices: prices, CacheDir: filepath.Join(cacheDir, "options")}
+	// RUBIX_ARM_URL points at another Azure cloud's Resource Manager (or a fake
+	// one in end-to-end tests). Demo mode has no ARM unless it's set.
+	if u := os.Getenv("RUBIX_ARM_URL"); u != "" {
+		opts.ARM.BaseURL = strings.TrimRight(u, "/")
+	} else if *demoMode {
+		opts.ARM = nil
+	}
+	svc.Preflight = opts
+
+	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger,
+		Prices: prices, Options: opts})
 	if err != nil {
 		logger.Fatal(err)
 	}

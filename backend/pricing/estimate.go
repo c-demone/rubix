@@ -422,3 +422,25 @@ func diskTier(family string, sizeGB int) string {
 }
 
 func round2(f float64) float64 { return math.Round(f*100) / 100 }
+
+// VMHourly is the regular Linux pay-as-you-go hourly price of every VM size
+// sold in a region, by ARM size name (Standard_D8s_v5). It's one long query
+// (a few thousand prices), cached like any other.
+func VMHourly(ctx context.Context, c *Client, region, currency string) (map[string]float64, time.Time, error) {
+	items, asOf, _, err := c.QueryPages(ctx, currency,
+		fmt.Sprintf("serviceName eq 'Virtual Machines' and armRegionName eq '%s' and priceType eq 'Consumption'", region), 100)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	out := map[string]float64{}
+	for _, it := range items {
+		if it.ArmSkuName == "" || it.UnitOfMeasure != "1 Hour" || it.UnitPrice <= 0 || strings.Contains(it.ProductName, "Windows") ||
+			strings.Contains(it.SkuName, "Spot") || strings.Contains(it.SkuName, "Low Priority") {
+			continue
+		}
+		if p, ok := out[it.ArmSkuName]; !ok || it.UnitPrice < p {
+			out[it.ArmSkuName] = it.UnitPrice
+		}
+	}
+	return out, asOf, nil
+}

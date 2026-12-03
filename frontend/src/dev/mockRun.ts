@@ -15,9 +15,10 @@ export function playMockRun(action: Action, nodes: { id: string; addr: string }[
 
   useDeploy.getState().begin(action)
   let t = 200
-  for (const s of ["validate", "auth", "compile", "init", "plan"]) {
+  for (const s of ["validate", "auth", "preflight", "compile", "init", "plan"]) {
     step(t, s, "running"); t += s === "init" ? 1400 : 500
     if (s === "auth") log(t - 200, "signed in as chris@corp.example (tenant 3f1c…a9d2, 8a77…41be)")
+    if (s === "preflight") log(t - 200, "every VM size is offered here and the vCPU quota has room")
     if (s === "init") log(t - 900, "Initializing provider plugins… installing hashicorp/azurerm v3.100.0")
     step(t, s, "done")
   }

@@ -81,13 +81,19 @@ const maxPages = 5
 // fresh cached answer is used as is; otherwise the API is asked, and if it
 // can't be reached a stale cached answer is used (stale reports that).
 func (c *Client) Query(ctx context.Context, currency, filter string) (items []Item, asOf time.Time, stale bool, err error) {
+	return c.QueryPages(ctx, currency, filter, maxPages)
+}
+
+// QueryPages is Query for answers longer than five pages of 100, such as
+// every VM price in a region (a few thousand), reading at most pages.
+func (c *Client) QueryPages(ctx context.Context, currency, filter string, pages int) (items []Item, asOf time.Time, stale bool, err error) {
 	key := cacheKey(currency, filter)
 	hit, ok := c.load(key)
 	if ok && c.clock().Sub(hit.Fetched) < c.ttl() {
 		return hit.Items, hit.Fetched, false, nil
 	}
 	if !c.Disabled {
-		items, err = c.fetch(ctx, currency, filter)
+		items, err = c.fetch(ctx, currency, filter, pages)
 		if err == nil {
 			got := cached{Fetched: c.clock(), Items: items}
 			c.store(key, got)
@@ -103,13 +109,13 @@ func (c *Client) Query(ctx context.Context, currency, filter string) (items []It
 	return nil, time.Time{}, false, fmt.Errorf("%w (%v)", ErrOffline, err)
 }
 
-func (c *Client) fetch(ctx context.Context, currency, filter string) ([]Item, error) {
+func (c *Client) fetch(ctx context.Context, currency, filter string, pages int) ([]Item, error) {
 	q := url.Values{}
 	q.Set("currencyCode", "'"+currency+"'")
 	q.Set("$filter", filter)
 	next := c.BaseURL + "?" + q.Encode()
 	var out []Item
-	for i := 0; next != "" && i < maxPages; i++ {
+	for i := 0; next != "" && i < pages; i++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, next, nil)
 		if err != nil {
 			return nil, err

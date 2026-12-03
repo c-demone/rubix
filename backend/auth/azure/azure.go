@@ -17,8 +17,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/c-demone/rubix/backend/auth"
 	"github.com/c-demone/rubix/backend/ir"
@@ -132,6 +137,20 @@ func (interactive) Open(ctx context.Context, e auth.Env) (*auth.Session, error) 
 	return s, nil
 }
 
+// Token gets a Resource Manager token from the connection's CLI sign-in, for
+// read-only lookups. It's printed to rubixd's pipe only, never to a log.
+func (interactive) Token(ctx context.Context, e auth.Env) (string, error) {
+	if err := target(e); err != nil {
+		return "", err
+	}
+	out, err := az(ctx, e, "account", "get-access-token", "--resource", "https://management.azure.com/",
+		"--subscription", e.Conn.Scope, "--query", "accessToken", "-o", "tsv")
+	if err != nil {
+		return "", fmt.Errorf("%w: the Azure session has expired: %v", auth.ErrSignInRequired, err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
 // ---- oidc -------------------------------------------------------------------
 
 type oidc struct{}
@@ -216,6 +235,12 @@ func (spCert) Open(_ context.Context, e auth.Env) (*auth.Session, error) {
 
 // ---- service principal + secret ---------------------------------------------
 
+// TokenURL is Microsoft Entra ID's token endpoint; tests point it elsewhere.
+var TokenURL = "https://login.microsoftonline.com/%s/oauth2/v2.0/token"
+
+// tokenClient is used for client-credential token requests.
+var tokenClient = &http.Client{Timeout: 20 * time.Second}
+
 type spSecret struct{}
 
 func (spSecret) Info() auth.MethodInfo {
@@ -226,6 +251,43 @@ func (spSecret) Info() auth.MethodInfo {
 		auth.Param{Key: "client_secret", Label: "Client secret", Secret: true, Required: true})
 }
 func (spSecret) Login(context.Context, auth.Env) error { return nil }
+
+// Token gets a Resource Manager token with the client-credentials flow.
+func (spSecret) Token(ctx context.Context, e auth.Env) (string, error) {
+	if err := target(e); err != nil {
+		return "", err
+	}
+	sec, err := e.Secrets.Get(e.Conn.ID, "client_secret")
+	if err != nil {
+		return "", fmt.Errorf("client secret missing from keychain: %w", err)
+	}
+	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {e.Conn.Params["client_id"]},
+		"client_secret": {sec}, "scope": {"https://management.azure.com/.default"}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf(TokenURL, url.PathEscape(e.Conn.Tenant)), strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := tokenClient.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("signing in to Microsoft Entra ID: %w", err)
+	}
+	defer resp.Body.Close()
+	var body struct {
+		AccessToken string `json:"access_token"`
+		Error       string `json:"error"`
+		Description string `json:"error_description"`
+	}
+	_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body)
+	if resp.StatusCode != http.StatusOK || body.AccessToken == "" {
+		msg := body.Error
+		if body.Description != "" {
+			msg = strings.SplitN(body.Description, "\r\n", 2)[0]
+		}
+		return "", fmt.Errorf("Microsoft Entra ID refused the service principal (%s): %s", resp.Status, msg)
+	}
+	return body.AccessToken, nil
+}
 func (spSecret) Open(_ context.Context, e auth.Env) (*auth.Session, error) {
 	if err := target(e); err != nil {
 		return nil, err
