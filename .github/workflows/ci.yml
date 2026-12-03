@@ -93,6 +93,7 @@ jobs:
           mkdir -p tfout/golden
           (cd backend && RUBIX_EMIT_DIR="$GITHUB_WORKSPACE/tfout" go test ./templates -run TestEmitForTerraformCI -count=1)
           cp backend/compiler/azure/testdata/full.main.tf tfout/golden/main.tf
+          cp tfout/network-starter/providers.tf tfout/golden/
           ls tfout
 
       - uses: terraform-linters/setup-tflint@v4
