@@ -559,8 +559,17 @@ func (c *compiler) genLoadBalancer(r ir.Resource) string {
 
 	var b strings.Builder
 
-	// Public IP for the LB frontend
-	fmt.Fprintf(&b, `resource "azurerm_public_ip" "%s_pip" {
+	// The frontend: a public IP, or for an internal load balancer a private
+	// address in its subnet (fixed when private_ip is set).
+	frontend := fmt.Sprintf("    public_ip_address_id = azurerm_public_ip.%s_pip.id\n", name)
+	if p.Internal {
+		alloc := "\"Dynamic\""
+		if p.PrivateIP != "" {
+			alloc = fmt.Sprintf("\"Static\"\n    private_ip_address            = %q", p.PrivateIP)
+		}
+		frontend = fmt.Sprintf("    subnet_id                     = %s\n    private_ip_address_allocation = %s\n", c.resolveSubnetRef(r), alloc)
+	} else {
+		fmt.Fprintf(&b, `resource "azurerm_public_ip" "%s_pip" {
   name                = "%s-pip"
   resource_group_name = %s
   location            = %q
@@ -569,23 +578,28 @@ func (c *compiler) genLoadBalancer(r ir.Resource) string {
 
   tags = local.common_tags
 }
-`, name, r.Name, rgName, c.resolveRegion(r), sku)
 
-	fmt.Fprintf(&b, `
-resource "azurerm_lb" %q {
+`, name, r.Name, rgName, c.resolveRegion(r), sku)
+	}
+	// Align "name" with the frontend's other attributes, as terraform fmt would.
+	nameAlign := "name                 "
+	if p.Internal {
+		nameAlign = "name                          "
+	}
+
+	fmt.Fprintf(&b, `resource "azurerm_lb" %q {
   name                = %q
   resource_group_name = %s
   location            = %q
   sku                 = %q
 
   frontend_ip_configuration {
-    name                 = "frontend"
-    public_ip_address_id = azurerm_public_ip.%s_pip.id
-  }
+    %s= "frontend"
+%s  }
 
   tags = local.common_tags
 }
-`, name, r.Name, rgName, c.resolveRegion(r), sku, name)
+`, name, r.Name, rgName, c.resolveRegion(r), sku, nameAlign, frontend)
 
 	// Backend address pool
 	fmt.Fprintf(&b, `

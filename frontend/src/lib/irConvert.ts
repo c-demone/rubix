@@ -17,7 +17,10 @@ function subtitle(r: Resource): string {
     case "compute.virtual_machine": return (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
     case "storage.block": return `${p.size_gb ?? ""} GB · ${s("disk_type") ?? ""}`
     case "storage.fileshare": return `${p.file_share_size_gb ?? ""} GB · ${s("file_share_protocol") ?? ""}`
-    case "network.load_balancer": return s("lb_type") ?? ""
+    case "network.load_balancer": {
+      const rule = `${s("protocol") ?? "tcp"}/${p.port ?? 80}`
+      return p.internal ? `internal · ${s("private_ip") ?? "dynamic"} · ${rule}` : `public · ${rule}`
+    }
     default: return ""
   }
 }

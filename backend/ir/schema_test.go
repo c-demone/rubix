@@ -1291,3 +1291,22 @@ func TestBasicFirewallWithManagementSubnet(t *testing.T) {
 		ContainerID: "vnet-1", Properties: Properties{CIDRBlock: "10.0.3.0/26"}})
 	assertValid(t, d)
 }
+
+func TestInternalLoadBalancerIP(t *testing.T) {
+	lb := Resource{ID: "lb", Type: TypeLoadBalancer, Name: "lb-1", Provider: ProviderAzure, ContainerID: "subnet-1",
+		Properties: Properties{LBType: LBTypeNetwork, Internal: true, PrivateIP: "10.0.1.20"}}
+	d := validDiagram()
+	d.Resources = append(d.Resources, lb)
+	assertValid(t, d)
+
+	public := validDiagram()
+	lb.Properties.Internal = false
+	public.Resources = append(public.Resources, lb)
+	assertInvalid(t, public, "only an internal load balancer has a private frontend address")
+
+	clash := validDiagram()
+	lb.Properties.Internal = true
+	clash.Resources[3].Properties.PrivateIP = "10.0.1.20"
+	clash.Resources = append(clash.Resources, lb)
+	assertInvalid(t, clash, "10.0.1.20 is already web-server's address")
+}

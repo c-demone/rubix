@@ -207,6 +207,10 @@ var types = []TypeInfo{
 		Defaults: Properties{LBType: LBTypeNetwork, LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{
 			{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,
 				Options: opts("network", "Network (layer 4)", "application", "Application (layer 7)")},
+			{Path: "properties.internal", Label: "Internal", Kind: KindBool,
+				Help: "A private address in its subnet instead of a public IP: for traffic between tiers, or in front of firewall VMs."},
+			{Path: "properties.private_ip", Label: "Private IP address", Kind: KindText, Placeholder: "dynamic",
+				Help: "Internal only: a fixed frontend address in the subnet. Routes that point at the load balancer need one."},
 			{Path: "properties.lb_sku", Label: "SKU", Kind: KindEnum, Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
 			{Path: "properties.protocol", Label: "Protocol", Kind: KindEnum, Options: opts("tcp", "TCP", "udp", "UDP")},
 			{Path: "properties.port", Label: "Port", Kind: KindNumber, Min: num(1), Max: num(65535), Placeholder: "80"},

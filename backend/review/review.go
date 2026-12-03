@@ -141,6 +141,9 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 	case rule == "net.subnet-overlap":
 		f.Pillar = Reliability
 		f.Hint = "Give each subnet its own range; Azure rejects overlapping subnets in one VNet."
+	case rule == "net.lb-backend-vnet":
+		f.Pillar = Reliability
+		f.Hint = "Put the load balancer in a subnet of the backends' network, or connect it to VMs in its own network instead."
 	case rule == "net.one-route-table":
 		f.Pillar = Reliability
 		f.Hint = "A subnet follows one route table. Put all its routes in one table."

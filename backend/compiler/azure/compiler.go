@@ -165,7 +165,9 @@ func (c *compiler) addressIndex() map[string]string {
 				}
 			}
 		case ir.TypeLoadBalancer:
-			add("azurerm_public_ip", n+"_pip")
+			if !r.Properties.Internal {
+				add("azurerm_public_ip", n+"_pip")
+			}
 			add("azurerm_lb", n)
 			add("azurerm_lb_backend_address_pool", n+"_pool")
 			add("azurerm_lb_probe", n+"_probe")

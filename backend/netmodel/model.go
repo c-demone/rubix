@@ -87,6 +87,11 @@ type lb struct {
 	proto    string
 	port     int
 	backends []string
+	// internal load balancers have a private frontend in their subnet: fe
+	// stands for it in route lookups (no NSGs filter a load balancer).
+	internal bool
+	fe       *host
+	subnet   *subnet // where the load balancer sits
 }
 
 // Build makes the model. Unknown references are skipped: the validator reports
@@ -188,6 +193,14 @@ func Build(d *ir.Diagram) *Model {
 			}
 			for _, e := range ix.Out(r.ID, ir.RelRoutesTo) {
 				l.backends = append(l.backends, e.Target)
+			}
+			l.subnet = m.subnets[m.parent(r, ir.RelDeployedIn, ir.TypeSubnet)]
+			if p.Internal {
+				l.internal = true
+				l.fe = &host{res: r, subnet: l.subnet}
+				if a, err := netip.ParseAddr(p.PrivateIP); err == nil && l.fe.subnet != nil && l.fe.subnet.net.Contains(a) {
+					l.fe.ip = a
+				}
 			}
 			m.lbs[r.ID] = l
 		}
@@ -503,6 +516,9 @@ func (m *Model) Reachable(src, dst string, port int, proto string) Result {
 		return m.toInternet(h, port, proto)
 	}
 	if l := m.lbs[dst]; l != nil {
+		if l.internal {
+			return m.toInternalLB(h, l, port, proto)
+		}
 		return m.viaInternet(h, proto, port, func() Result { return m.throughLB(l, port, proto, m.step(src, ""), "") })
 	}
 	d := m.hosts[dst]
@@ -549,6 +565,14 @@ const maxHops = 4
 // forwarding for it) to d, by at's subnet routes. Forwarded traffic keeps the
 // origin's address, so d's NSGs see the origin.
 func (m *Model) deliver(at, origin, d *host, proto string, port int, path []Step, hops int) Result {
+	return m.deliverTo(at, origin, d, proto, port, path, hops,
+		func(path []Step) Result { return m.arrive(d, origin.private(), proto, port, path, "") })
+}
+
+// deliverTo follows the routes from at towards d's address; land finishes the
+// flow once the traffic reaches d's network (d's NSGs for a VM, the load
+// balancing rule for an internal load balancer).
+func (m *Model) deliverTo(at, origin, d *host, proto string, port int, path []Step, hops int, land func([]Step) Result) Result {
 	rt := m.route(at.res.ID, d.private().net)
 	hop := Step{At: at.subnet.res.ID, Name: at.subnet.res.Name, Note: rt.String()}
 	switch rt.NextHop {
@@ -557,12 +581,14 @@ func (m *Model) deliver(at, origin, d *host, proto string, port int, path []Step
 			return Result{Reason: fmt.Sprintf("%s keeps it inside %s's network, but %s is elsewhere", rt, at.subnet.res.Name, d.res.Name),
 				Path: append(path, hop)}
 		}
-		return m.arrive(d, origin.private(), proto, port, append(path, hop), "")
+		return land(append(path, hop))
 	case "VNetPeering":
-		return m.arrive(d, origin.private(), proto, port, append(path, hop), "")
+		return land(append(path, hop))
 	case "VirtualAppliance":
 		return m.viaAppliance(at, origin, rt, d.private(), proto, port, append(path, hop), hops,
-			func(app *host, path []Step) Result { return m.deliver(app, origin, d, proto, port, path, hops+1) })
+			func(app *host, path []Step) Result {
+				return m.deliverTo(app, origin, d, proto, port, path, hops+1, land)
+			})
 	case "Internet":
 		return Result{Reason: fmt.Sprintf("%s sends it to the internet, where %s's private address can't be reached", rt, d.res.Name),
 			Path: append(path, hop)}
@@ -724,6 +750,9 @@ func (m *Model) viaInternet(h *host, proto string, port int, public func() Resul
 // fromInternet: the destination must have a public way in.
 func (m *Model) fromInternet(dst string, port int, proto string) Result {
 	start := Step{At: Internet, Name: "the internet"}
+	if l := m.lbs[dst]; l != nil && l.internal {
+		return Result{Reason: fmt.Sprintf("%s is internal: it has only a private address", l.res.Name), Path: []Step{start}}
+	}
 	if l := m.lbs[dst]; l != nil {
 		return m.throughLB(l, port, proto, start, "")
 	}
@@ -756,7 +785,7 @@ func (m *Model) fromInternetPath(d *host, port int, proto string, start Step) Re
 	}
 	for _, id := range m.lbIDs() {
 		l := m.lbs[id]
-		if !l.has(d.res.ID) {
+		if l.internal || !l.has(d.res.ID) {
 			continue
 		}
 		r := m.throughLB(l, port, proto, start, d.res.ID)
@@ -785,6 +814,48 @@ func (m *Model) lbIDs() []string {
 	}
 	sort.Strings(ids)
 	return ids
+}
+
+// toInternalLB: a VM reaches an internal load balancer's private frontend by
+// its routes, then the load balancing rule passes the flow to a backend.
+// Internal load balancers keep the client's address, so the backend's NSGs
+// see the VM that sent it.
+func (m *Model) toInternalLB(h *host, l *lb, port int, proto string) Result {
+	if l.fe.subnet == nil {
+		return Result{Reason: fmt.Sprintf("%s isn't in a subnet", l.res.Name)}
+	}
+	path := []Step{m.step(h.res.ID, "")}
+	r, ok := m.filter(h, Outbound, h.private(), l.fe.private(), proto, port)
+	if !ok {
+		return m.denied(path, r, "%s blocks it leaving %s", h.res.Name)
+	} else if r != nil {
+		path[0].Note = "out: " + r.String()
+	}
+	return m.deliverTo(h, h, l.fe, proto, port, path, 0, func(path []Step) Result {
+		at := Step{At: l.res.ID, Name: l.res.Name, Note: fmt.Sprintf("forwards %s/%d", strings.ToLower(l.proto), l.port)}
+		path = append(path, at)
+		if !protoMatches(l.proto, proto) || l.port != port {
+			return Result{Reason: fmt.Sprintf("%s only forwards %s/%d", l.res.Name, strings.ToLower(l.proto), l.port), Path: path}
+		}
+		var first *Result
+		for _, b := range l.backends {
+			d := m.hosts[b]
+			if d == nil {
+				continue
+			}
+			res := m.arrive(d, h.private(), proto, port, append([]Step{}, path...), "reached through "+l.res.Name)
+			if res.Allowed {
+				return res
+			}
+			if first == nil {
+				first = &res
+			}
+		}
+		if first != nil {
+			return *first
+		}
+		return Result{Reason: l.res.Name + " has no backend VMs", Path: path}
+	})
 }
 
 func (l *lb) has(vm string) bool {

@@ -69,6 +69,14 @@ Each rule has a name, allow/deny, protocol, ports and an address range:
 - **Priority:** blank numbers the rules in order from 100. Azure checks rules from the
   lowest number up; the first match wins.
 
+### Load balancers
+
+A load balancer has one rule: a protocol and a port it forwards to the VMs it *routes to*,
+on the same port. It's **public** by default, with its own public IP. Turn on **Internal**
+for traffic inside your network (between tiers, or a database cluster's front): it gets
+a private address in its subnet instead, either any free one or the fixed **Private IP
+address** you give it. Its backends must be in the same virtual network.
+
 ### Route table routes
 
 A route table changes where its subnets send traffic, typically through a firewall. Each

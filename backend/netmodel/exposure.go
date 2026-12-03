@@ -43,7 +43,7 @@ func (m *Model) ExposedToInternet() []Exposure {
 		out = append(out, m.dnatExposures(h)...)
 		for _, lid := range m.lbIDs() {
 			l := m.lbs[lid]
-			if !l.has(id) {
+			if l.internal || !l.has(id) {
 				continue
 			}
 			if r := m.publicArrive(h, l.basic, "", l.port, l.proto, nil); r.Allowed {
@@ -167,6 +167,7 @@ func (s spans) cut(from, to int) (in, out spans) {
 //   - two rules in one NSG direction with the same priority
 //   - peered VNets whose address spaces overlap
 //   - a subnet with more than one route table
+//   - a load balancer whose backends sit in another virtual network
 func (m *Model) Problems() []ir.Issue {
 	var out []ir.Issue
 	// Subnets, in diagram order so the later one of a pair carries the message.
@@ -266,6 +267,20 @@ func (m *Model) Problems() []ir.Issue {
 					Message: fmt.Sprintf("Priority %d is already used by another %s rule; each rule needs its own", rule.Priority, strings.ToLower(string(rule.Direction)))})
 			}
 			at[rule.Direction][rule.Priority] = true
+		}
+	}
+	// A load balancer's backend pool holds network interfaces from its own VNet only.
+	for _, lid := range m.lbIDs() {
+		l := m.lbs[lid]
+		if l.subnet == nil || l.subnet.vnet == nil {
+			continue
+		}
+		for _, b := range l.backends {
+			if h := m.hosts[b]; h != nil && h.subnet != nil && h.subnet.vnet != nil && h.subnet.vnet != l.subnet.vnet {
+				out = append(out, ir.Issue{Rule: "net.lb-backend-vnet", Resource: lid,
+					Message: fmt.Sprintf("%s can't send traffic to %s: a load balancer's backends must be in its own virtual network (%s), and %s is in %s",
+						l.res.Name, h.res.Name, l.subnet.vnet.res.Name, h.res.Name, h.subnet.vnet.res.Name)})
+			}
 		}
 	}
 	for _, p := range m.peered {

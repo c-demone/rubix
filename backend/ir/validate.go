@@ -626,9 +626,9 @@ func (v *validator) validateFirewalls() {
 	}
 }
 
-// validatePrivateIPs: a VM's fixed private address must be a usable address
-// in its subnet (Azure keeps the first four and the last), and no two VMs can
-// share one.
+// validatePrivateIPs: a fixed private address (a VM's, or an internal load
+// balancer's frontend) must be a usable address in its subnet (Azure keeps the
+// first four and the last), and no two resources can share one.
 func (v *validator) validatePrivateIPs() {
 	byID := map[string]Resource{}
 	for _, r := range v.diagram.Resources {
@@ -636,7 +636,12 @@ func (v *validator) validatePrivateIPs() {
 	}
 	owner := map[netip.Addr]string{}
 	for i, r := range v.diagram.Resources {
-		if r.Type != TypeVirtualMachine || r.Properties.PrivateIP == "" {
+		if (r.Type != TypeVirtualMachine && r.Type != TypeLoadBalancer) || r.Properties.PrivateIP == "" {
+			continue
+		}
+		if r.Type == TypeLoadBalancer && !r.Properties.Internal {
+			v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.private_ip",
+				"only an internal load balancer has a private frontend address")
 			continue
 		}
 		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
