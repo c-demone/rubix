@@ -1,7 +1,10 @@
 name: docs
 
 # Builds the docs site on every PR (strict: broken links and missing pages fail)
-# and publishes it to GitHub Pages from master.
+# and publishes it to GitHub Pages from master. GitHub Pages needs a public repo
+# on the free plan, so the publish steps are skipped while the repo is private
+# and start on their own once it is public (and Settings › Pages › Source is
+# set to GitHub Actions).
 on:
   push:
     branches: [master]
@@ -29,13 +32,13 @@ jobs:
           cache-dependency-path: docs/requirements.txt
       - run: pip install -r docs/requirements.txt
       - run: mkdocs build --strict
-      - if: github.event_name != 'pull_request'
+      - if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !github.event.repository.private
     needs: build
     runs-on: ubuntu-latest
     permissions:

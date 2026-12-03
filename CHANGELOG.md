@@ -26,6 +26,8 @@ All notable changes to Rubix are recorded here. The format follows
   subnet's NSG; rule function `protected(resource)`; two NSGs on one subnet are an error.
 
 ### Changed
+- The docs workflow publishes to GitHub Pages only when the repo is public, so pushes
+  to master no longer fail while it is private. Builds still run on every docs change.
 - Templates follow Azure's guidance of an NSG on every subnet: the HPC template's
   `nsg-mgmt` now protects `snet-mgmt` (instead of only the login VM) and a new
   `nsg-compute` protects `snet-compute`; the web tier's `nsg-app` protects `snet-app`;

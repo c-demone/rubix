@@ -13,7 +13,7 @@
 
 Draw your architecture. See what it costs. Deploy it.
 
-**Documentation: [c-demone.github.io/rubix](https://c-demone.github.io/rubix/)**
+**Documentation: [c-demone.github.io/rubix](https://c-demone.github.io/rubix/)** (live once the repo is public; until then, `make docs` serves it locally)
 
 Rubix is a desktop app (Electron + React) with a Go backend that compiles a visual
 diagram to Terraform and deploys it. Azure first; AWS and GCP plug in behind the same
