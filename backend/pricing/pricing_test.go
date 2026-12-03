@@ -53,6 +53,9 @@ var fixture = []Item{
 
 var clause = regexp.MustCompile(`^(\w+) eq '([^']*)'$`)
 
+// contains is the keyword search the price check falls back to.
+var contains = regexp.MustCompile(`^contains\((\w+), '([^']*)'\)$`)
+
 // fakeAPI answers like the Retail Prices API: $filter is "a eq 'x' and b eq
 // 'y'", currencyCode picks a currency (CAD is USD × 1.37 here), and answers
 // longer than pageSize come in pages linked by NextPageLink.
@@ -67,6 +70,12 @@ func fakeAPI(t *testing.T, pageSize int) (*httptest.Server, *atomic.Int32) {
 		for _, it := range fixture {
 			ok := true
 			for _, c := range strings.Split(r.URL.Query().Get("$filter"), " and ") {
+				if m := contains.FindStringSubmatch(c); m != nil {
+					if !strings.Contains(map[string]string{"productName": it.ProductName, "meterName": it.MeterName}[m[1]], m[2]) {
+						ok = false
+					}
+					continue
+				}
 				m := clause.FindStringSubmatch(c)
 				if m == nil {
 					t.Errorf("filter clause %q isn't field eq 'value'", c)

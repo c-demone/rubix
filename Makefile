@@ -1,9 +1,11 @@
-.PHONY: test backend frontend dev golden demo app docs docs-build
+.PHONY: test backend frontend dev golden demo app docs docs-build price-check
 test:            ## run every test
 	cd backend && go vet ./... && go test -race -count=1 ./...
 	cd frontend && npm run lint && npm test && npm run build
 golden:          ## regenerate compiler golden files after an intended change
 	cd backend && go test ./compiler/azure -update
+price-check:     ## price one of each resource against Azure's live price list (ARGS="-region eastus -currency USD")
+	cd backend && go run ./cmd/pricecheck $(ARGS)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 backend:         ## build the sidecar
 	cd backend && go build -ldflags "-X main.version=$(VERSION)" -o ../bin/rubixd ./cmd/rubixd

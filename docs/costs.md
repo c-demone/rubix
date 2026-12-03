@@ -39,5 +39,25 @@ the amount shows `—` until Azure can be reached.
 | `RUBIX_NO_PRICE_LOOKUP=1` | rubixd never contacts the price list, for machines that mustn't call out. Cached prices are still used. |
 | `RUBIX_PRICE_URL=https://…` | Use a mirror or proxy of the price list instead of `prices.azure.com`. |
 
+## Checking the price names
+
+Rubix finds each price by its name in Azure's price list (a service, a SKU and a meter
+such as `Standard Deployment`). Azure renames meters now and then, and a renamed meter
+shows as *no price*. To check every name at once:
+
+```sh
+make price-check                                   # canadacentral, CAD
+make price-check ARGS="-region eastus -currency USD"
+```
+
+It prices one of each resource Rubix knows (Linux and Windows VMs, a Spot scale set,
+each disk family, public and internal load balancers, a NAT gateway, each firewall tier,
+a premium file share and each Lustre tier) against the live price list. It reads the
+public price list only: no account, nothing deployed, nothing cached. For anything not
+fully priced it prints what the price list has for that service (service, product, SKU,
+meter, unit and price), so the right name can be read off and fixed in
+`backend/pricing/estimate.go`. It exits 0 when everything is priced, 1 when something
+isn't and 2 when the price list can't be reached.
+
 The price list is the only service rubixd contacts for estimates. It sends the region, VM
 size and similar query terms, never your diagram, subscription or credentials.
