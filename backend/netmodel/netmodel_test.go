@@ -620,3 +620,106 @@ func TestPeeringOverlap(t *testing.T) {
 		t.Fatalf("problems: %+v", p)
 	}
 }
+
+// withFirewall makes vm-hub a firewall at 10.0.1.4 and routes both spokes'
+// internet and spoke-to-spoke traffic through it.
+func withFirewall(d *ir.Diagram, forwards bool) *ir.Diagram {
+	d.Resources[8].Properties.PrivateIP = "10.0.1.4"
+	d.Resources[8].Properties.IPForwarding = forwards
+	d.Resources = append(d.Resources, res("rt-spokes", ir.TypeRouteTable, "rg", ir.Properties{Routes: []ir.RouteEntry{
+		{Name: "internet", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopVirtualAppliance, NextHopIP: "10.0.1.4"},
+		{Name: "spokes", AddressPrefix: "10.0.0.0/8", NextHopType: ir.NextHopVirtualAppliance, NextHopIP: "10.0.1.4"},
+	}}))
+	d.Edges = append(d.Edges, edge("snet-a", "rt-spokes", ir.RelRoutedBy), edge("snet-b", "rt-spokes", ir.RelRoutedBy))
+	return d
+}
+
+func TestRouteTableThroughFirewall(t *testing.T) {
+	m := Build(withFirewall(hubSpoke(), true))
+
+	// Spoke to spoke goes through the hub firewall, which keeps vm-a's address.
+	r := m.Reachable("vm-a", "vm-b", 22, "tcp")
+	if !r.Allowed {
+		t.Fatalf("vm-a → vm-b:22: %+v", r)
+	}
+	var notes []string
+	for _, s := range r.Path {
+		notes = append(notes, s.Name+": "+s.Note)
+	}
+	want := "vm-a: , snet-a: route 10.0.0.0/8 → VirtualAppliance 10.0.1.4 (rt-spokes/spokes), vm-hub: forwards it, " +
+		"snet-hub: route 10.2.0.0/16 → VNetPeering, vm-b: "
+	if got := strings.Join(notes, ", "); got != want {
+		t.Errorf("path:\n got %s\nwant %s", got, want)
+	}
+	// The firewall's subnet NSG allows only SSH from the VirtualNetwork tag.
+	if r := m.Reachable("vm-a", "vm-b", 8080, "tcp"); r.Allowed || r.Reason != "nsg-hub rule deny-rest (110) blocks it arriving at vm-hub" {
+		t.Errorf("vm-a → vm-b:8080: %+v", r)
+	}
+	// The firewall itself is reached directly over the peering.
+	if r := m.Reachable("vm-a", "vm-hub", 22, "tcp"); !r.Allowed || r.Path[1].Note != "route 10.0.0.0/16 → VNetPeering" {
+		t.Errorf("vm-a → vm-hub: %+v", r)
+	}
+
+	// Internet traffic leaves through the firewall and its way out.
+	if e := m.EgressIP("vm-a"); e.Kind != "virtual_appliance" || e.Via != "vm-hub" {
+		t.Errorf("egress: %+v", e)
+	}
+	r = m.Reachable("vm-b", Internet, 22, "tcp")
+	if !r.Allowed || !strings.HasPrefix(r.Reason, "it leaves through vm-hub, then through Azure's default outbound access") {
+		t.Errorf("vm-b → internet: %+v", r)
+	}
+
+	var routes []string
+	for _, rt := range m.EffectiveRoutes("vm-a") {
+		routes = append(routes, rt.String())
+	}
+	if got := strings.Join(routes, "; "); !strings.Contains(got, "route 0.0.0.0/0 → VirtualAppliance 10.0.1.4 (rt-spokes/internet)") ||
+		strings.Contains(got, "0.0.0.0/0 → Internet") {
+		t.Errorf("the user route should replace Azure's 0.0.0.0/0: %s", got)
+	}
+}
+
+func TestRouteTableFailures(t *testing.T) {
+	// No IP forwarding: the firewall drops traffic that isn't for it.
+	m := Build(withFirewall(hubSpoke(), false))
+	if r := m.Reachable("vm-a", "vm-b", 22, "tcp"); r.Allowed || !strings.Contains(r.Reason, "vm-hub drops it: IP forwarding is off") {
+		t.Errorf("no forwarding: %+v", r)
+	}
+
+	// The next hop isn't any VM in the diagram.
+	d := withFirewall(hubSpoke(), true)
+	d.Resources[11].Properties.Routes[1].NextHopIP = "10.0.1.9"
+	if r := Build(d).Reachable("vm-a", "vm-b", 22, "tcp"); r.Allowed || !strings.Contains(r.Reason, "no VM in the diagram has the fixed address 10.0.1.9") {
+		t.Errorf("missing appliance: %+v", r)
+	}
+
+	// The firewall's own subnet sends spoke b's traffic back to it: a loop. The
+	// user route replaces Azure's peering route for the same range.
+	d = withFirewall(hubSpoke(), true)
+	d.Resources = append(d.Resources, res("rt-hub", ir.TypeRouteTable, "rg", ir.Properties{Routes: []ir.RouteEntry{
+		{Name: "spoke-b", AddressPrefix: "10.2.0.0/16", NextHopType: ir.NextHopVirtualAppliance, NextHopIP: "10.0.1.4"}}}))
+	d.Edges = append(d.Edges, edge("snet-hub", "rt-hub", ir.RelRoutedBy))
+	if r := Build(d).Reachable("vm-a", "vm-b", 22, "tcp"); r.Allowed || !strings.Contains(r.Reason, "routing loop") {
+		t.Errorf("loop: %+v", r)
+	}
+
+	// 0.0.0.0/0 → None: no internet at all.
+	d = hubSpoke()
+	d.Resources = append(d.Resources, res("rt-none", ir.TypeRouteTable, "rg", ir.Properties{Routes: []ir.RouteEntry{
+		{Name: "no-internet", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopNone}}}))
+	d.Edges = append(d.Edges, edge("snet-a", "rt-none", ir.RelRoutedBy))
+	m = Build(d)
+	if r := m.Reachable("vm-a", Internet, 443, "tcp"); r.Allowed || !strings.Contains(r.Reason, "route 0.0.0.0/0 → None (rt-none/no-internet) in snet-a keeps it off the internet") {
+		t.Errorf("none: %+v", r)
+	}
+	if e := m.EgressIP("vm-a"); e.Kind != "none" {
+		t.Errorf("egress: %+v", e)
+	}
+
+	// Two route tables on one subnet.
+	d.Resources = append(d.Resources, res("rt-two", ir.TypeRouteTable, "rg", ir.Properties{}))
+	d.Edges = append(d.Edges, edge("snet-a", "rt-two", ir.RelRoutedBy))
+	if p := Build(d).Problems(); len(p) != 1 || p[0].Rule != "net.one-route-table" || p[0].Resource != "snet-a" {
+		t.Errorf("problems: %+v", p)
+	}
+}

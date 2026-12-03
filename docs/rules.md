@@ -100,7 +100,8 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `has_edge(resource, rel)` | bool | It has a drawn connection of that kind: `"protected_by"`, `"mounts"`, `"reads_from"`, `"routes_to"`, `"peered_with"`, `"belongs_to"`, `"deployed_in"`. A peering counts from both VNets, whichever way it was drawn. |
 | `linked(resource, rel)` | list | The resources it connects to that way, each in the same form as `resource`. |
 | `caf_prefix(type)` | string | Azure's naming prefix for a type (`"vm-"`, `"vnet-"`, …), or `""`. |
-| `egress(resource)` | string | How a VM reaches the internet: `"nat_gateway"`, `"public_ip"` or `"default_outbound"`. |
+| `egress(resource)` | string | How a VM reaches the internet: `"virtual_appliance"`, `"none"`, `"nat_gateway"`, `"public_ip"` or `"default_outbound"`. |
+| `next_hop(resource)` | bool | A route table sends traffic to this VM's fixed address (it's a virtual appliance). |
 
 `src` and `dst` are a resource (`resource`, or one from `linked(...)` or
 `diagram.resources`), a resource id (`"vm-login"`), or `"internet"`.

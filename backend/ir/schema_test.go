@@ -1172,3 +1172,57 @@ func TestRelationship_PeeredWith(t *testing.T) {
 	sub.Edges = append(sub.Edges, Edge{ID: "peer", Source: "subnet-1", Target: "vnet-1", Relationship: RelPeeredWith})
 	assertInvalid(t, sub, "peered_with source must be network.vpc")
 }
+
+func withRouteTable(d Diagram, routes ...RouteEntry) Diagram {
+	d.Resources = append(d.Resources, Resource{ID: "rt-1", Type: TypeRouteTable, Name: "rt-1", Provider: ProviderAzure,
+		ContainerID: "rg-1", Properties: Properties{Routes: routes}})
+	d.Edges = append(d.Edges, Edge{ID: "rt", Source: "subnet-1", Target: "rt-1", Relationship: RelRoutedBy})
+	return d
+}
+
+func TestRouteTable(t *testing.T) {
+	fw := RouteEntry{Name: "fw", AddressPrefix: "0.0.0.0/0", NextHopType: NextHopVirtualAppliance, NextHopIP: "10.0.1.4"}
+	drop := RouteEntry{Name: "drop", AddressPrefix: "192.168.0.0/16", NextHopType: NextHopNone}
+	assertValid(t, withRouteTable(validDiagram(), fw, drop))
+
+	cases := map[string]RouteEntry{
+		"isn't an IPv4 address range":            {Name: "x", AddressPrefix: "10.0.0.1/8", NextHopType: NextHopNone},
+		"needs its private IPv4 address":         {Name: "x", AddressPrefix: "10.9.0.0/16", NextHopType: NextHopVirtualAppliance},
+		"only a virtual appliance next hop":      {Name: "x", AddressPrefix: "10.9.0.0/16", NextHopType: NextHopNone, NextHopIP: "10.0.1.4"},
+		"next hop must be VirtualAppliance":      {Name: "x", AddressPrefix: "10.9.0.0/16", NextHopType: "Firewall"},
+		"route fw: another route already covers": {Name: "fw", AddressPrefix: "0.0.0.0/0", NextHopType: NextHopNone},
+	}
+	for want, extra := range cases {
+		if want == "route fw: another route already covers" {
+			extra.Name = "fw2"
+			want = "route fw2: another route already covers 0.0.0.0/0"
+		}
+		assertInvalid(t, withRouteTable(validDiagram(), fw, extra), want)
+	}
+	assertInvalid(t, withRouteTable(validDiagram(), fw, fw), `route name "fw" is used twice`)
+}
+
+func TestPrivateIP(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.PrivateIP = "10.0.1.10"
+	assertValid(t, d)
+	for ip, want := range map[string]string{
+		"10.0.2.10":  "10.0.2.10 isn't in",
+		"10.0.1.2":   "Azure keeps 10.0.1.2",
+		"10.0.1.255": "Azure keeps 10.0.1.255",
+		"fe80::1":    "isn't an IPv4 address",
+	} {
+		d := validDiagram()
+		d.Resources[3].Properties.PrivateIP = ip
+		assertInvalid(t, d, want)
+	}
+}
+
+func TestPrivateIPTakenTwice(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.PrivateIP = "10.0.1.10"
+	vm2 := d.Resources[3]
+	vm2.ID, vm2.Name = "vm-2", "web-2"
+	d.Resources = append(d.Resources, vm2)
+	assertInvalid(t, d, "10.0.1.10 is already web-server's address")
+}

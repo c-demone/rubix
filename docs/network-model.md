@@ -13,9 +13,9 @@ deploys nothing. The Review rules (v0.3) are built on it, for example
 | Can A reach B on a port? | `Reachable(src, dst, port, proto)` | *denied: nsg-mgmt rule no-b (120) blocks it arriving at vm-a*, with the path and the deciding rule |
 | What can the internet reach? | `ExposedToInternet()` | *vm-web-1 tcp/80 via lb-web (nsg-app rule http)* |
 | Which rules filter this VM? | `EffectiveRules(vm)` | custom rules by priority, then Azure's defaults |
-| Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `10.21.0.0/16 → VNetPeering`, `0.0.0.0/0 → Internet`, … |
-| How does it reach the internet? | `EgressIP(vm)` | its subnet's NAT gateway, its own public IP, or Azure's default outbound access |
-| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities, two NAT gateways on a subnet, Basic public IPs or load balancers in a NAT gateway's subnet, peered VNets whose address spaces overlap |
+| Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `10.21.0.0/16 → VNetPeering`, `0.0.0.0/0 → VirtualAppliance 10.0.1.4 (rt-spokes/internet)`, … |
+| How does it reach the internet? | `EgressIP(vm)` | through a virtual appliance, not at all (a `None` route), its subnet's NAT gateway, its own public IP, or Azure's default outbound access |
+| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities, two NAT gateways on a subnet, Basic public IPs or load balancers in a NAT gateway's subnet, two route tables on a subnet, peered VNets whose address spaces overlap |
 
 `src` is a VM or `internet`; `dst` is a VM, a load balancer or `internet`.
 
@@ -47,16 +47,29 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   `0.0.0.0/0` to `Internet`, and the private ranges outside the VNet (`10/8`,
   `172.16/12`, `192.168/16`, `100.64/10`) to `None`, so two VNets without peering can't
   talk privately. The longest matching prefix wins.
+- **Route tables** add user routes on top. A user route for exactly the same range as a
+  system route replaces it (so `0.0.0.0/0 → VirtualAppliance` sends internet traffic to a
+  firewall). Next hops: `VirtualAppliance` (an IP address), `Internet`, `VnetLocal`
+  (only within the subnet's own VNet) and `None` (dropped).
+- **Virtual appliances.** A route to an appliance is followed when a VM in the diagram has
+  that fixed private IP, in the same VNet or one peered with it. Its NSGs must let the
+  flow in and out, and it must have IP forwarding on; then the flow continues by the
+  appliance's own subnet routes, keeping the original source address, so the destination's
+  NSGs see where it really came from. A route to an address no VM has stops the
+  answer with *Rubix can't follow it*; a route that comes back to the same appliance is
+  reported as a routing loop. Peerings allow forwarded traffic, so a hub firewall can
+  route spoke to spoke.
 - **Peering.** A *peered with* connection between two VNets peers them both ways: the
   compiler writes a peering on each VNet, and each gets a `VNetPeering` route to the
   other's address space. Peering isn't transitive: if spokes A and B are both peered with
-  a hub, A and B still can't reach each other privately, and the reason says so. Routing
-  spoke-to-spoke traffic through a firewall in the hub needs route tables (next in v0.4).
+  a hub, A and B still can't reach each other privately, and the reason says so, unless
+  a route table sends that traffic through a firewall in the hub.
   Peered VNets can't have overlapping address spaces.
 - **Load balancers** (as Rubix deploys them today): one public frontend, one rule where
   the frontend port equals the backend port (default TCP 80), and the backends they
   *route to*. A load balancer forwards only that port, whatever the NSG allows.
-- **Egress.** A VM's traffic to the internet leaves through its subnet's NAT gateway if
+- **Egress.** A route table's `0.0.0.0/0` route comes first: through a virtual appliance
+  (whose own way out is then used) or `None` (no internet). Otherwise traffic leaves through its subnet's NAT gateway if
   the subnet *sends outbound traffic through* one; otherwise through the VM's own public
   IP; otherwise through Azure's default outbound access. A NAT gateway takes over
   outbound traffic even for a VM with a public IP, which still accepts inbound traffic.
@@ -70,8 +83,8 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 |---|---|---|---|
 | VNets, subnets | Address spaces, subnet inside VNet, overlaps, overlap between peered VNets | — | — |
 | NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
-| Routes | System routes, VNet peering (not transitive) | Route tables (UDRs); forwarded traffic and gateway transit over peering | v0.4 |
-| Egress | NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; routing 0.0.0.0/0 through a firewall (needs route tables) | v0.4 |
+| Routes | System routes, VNet peering (not transitive), route tables, virtual appliances (VMs with IP forwarding) | Gateway routes and BGP (no VPN or ExpressRoute gateways yet); Azure Firewall as a resource; source NAT on an appliance | v1.1 |
+| Egress | Route table `0.0.0.0/0` (appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; asymmetric routing (replies to a public IP sent to a firewall instead) isn't flagged yet | v1.1 |
 | Load balancers | Public, one frontend and rule | Internal load balancers (the `internal` setting isn't emitted yet), several rules, NAT rules | v1.1 |
 | Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |
 | Calibration | n/a | Checking the model against Network Watcher on test deploys | v1.1 |

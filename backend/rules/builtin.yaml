@@ -56,6 +56,19 @@ rules:
       works, the address is shared and can change. Connect the subnet to a NAT
       gateway for a fixed outbound address.
 
+  - id: net.appliance-no-forwarding
+    title: Route points at a VM that won't forward
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine]
+    when: next_hop(resource) && !(has(resource.properties.ip_forwarding) && resource.properties.ip_forwarding)
+    message: "A route sends traffic through {name}, but its IP forwarding is off"
+    hint: >-
+      Without IP forwarding, Azure drops traffic that reaches the VM's network
+      interface addressed to someone else, so everything routed through it is
+      lost. Turn IP forwarding on (and forward it in the VM's operating system
+      or firewall software too).
+
   - id: storage.public-blob-access
     title: Anonymous blob access
     severity: warning

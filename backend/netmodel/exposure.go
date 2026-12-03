@@ -165,6 +165,7 @@ func (s spans) cut(from, to int) (in, out spans) {
 //   - a VM protected by more than one NSG (a network interface takes one)
 //   - two rules in one NSG direction with the same priority
 //   - peered VNets whose address spaces overlap
+//   - a subnet with more than one route table
 func (m *Model) Problems() []ir.Issue {
 	var out []ir.Issue
 	// Subnets, in diagram order so the later one of a pair carries the message.
@@ -185,6 +186,12 @@ func (m *Model) Problems() []ir.Issue {
 			}
 		}
 		seen = append(seen, s)
+	}
+	for _, r := range m.ix.All() {
+		if s := m.subnets[r.ID]; s != nil && len(s.rts) > 1 {
+			out = append(out, ir.Issue{Rule: "net.one-route-table", Resource: r.ID,
+				Message: fmt.Sprintf("A subnet can use only one route table, but %s uses %s", r.Name, names(s.rts))})
+		}
 	}
 	for _, r := range m.ix.All() {
 		s := m.subnets[r.ID]

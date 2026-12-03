@@ -74,6 +74,7 @@ export type ResourceType =
   | "network.security_group"
   | "network.load_balancer"
   | "network.nat_gateway"
+  | "network.route_table"
   // Storage
   | "storage.block"
   | "storage.object"
@@ -88,6 +89,7 @@ export const ResourceTypes = {
   SecurityGroup:  "network.security_group"     as ResourceType,
   LoadBalancer:   "network.load_balancer"      as ResourceType,
   NATGateway:     "network.nat_gateway"        as ResourceType,
+  RouteTable:     "network.route_table"        as ResourceType,
   BlockStorage:   "storage.block"              as ResourceType,
   ObjectStorage:  "storage.object"             as ResourceType,
   FileShare:      "storage.fileshare"          as ResourceType,
@@ -140,6 +142,8 @@ export interface Properties {
   availability_set?:         string
   ultra_ssd_enabled?:        boolean
   accelerated_networking?:   boolean
+  private_ip?:               string
+  ip_forwarding?:            boolean
   boot_diagnostics?:         boolean
   encryption_at_host?:       boolean
   proximity_placement_group?: string
@@ -177,6 +181,9 @@ export interface Properties {
 
   // ── Networking: NAT gateway ──────────────────────────────────────────────
   idle_timeout_minutes?: number
+
+  // ── Networking: route table ──────────────────────────────────────────────
+  routes?: RouteEntry[]
 
   // ── Storage: Block ───────────────────────────────────────────────────────
   size_gb?:          number
@@ -304,6 +311,14 @@ export type FileShareAccessTier =
   | "cool"
   | "premium"
 
+/** One user-defined route in a route table. */
+export interface RouteEntry {
+  name:           string
+  address_prefix: string
+  next_hop_type:  "VirtualAppliance" | "Internet" | "VnetLocal" | "None"
+  next_hop_ip?:   string
+}
+
 export interface SecurityRule {
   name?:        string
   protocol:     string   // "tcp" | "udp" | "*"
@@ -336,6 +351,7 @@ export type Relationship =
   | "reads_from"    // vm → object storage | file share
   | "routes_to"     // load_balancer → vm
   | "egress_via"    // subnet → nat_gateway
+  | "routed_by"     // subnet → route_table
   | "peered_with"   // vpc ↔ vpc (either direction)
 
 // ─────────────────────────────────────────────────────────────────────────────

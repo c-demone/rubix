@@ -26,7 +26,7 @@ func TestBuiltinPack(t *testing.T) {
 		ids[r.ID] = true
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
-		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound"} {
+		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.appliance-no-forwarding"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -327,5 +327,25 @@ func TestSymmetricEdges(t *testing.T) {
 	}
 	if strings.Join(got, ",") != "vnet-web,vnet-hub" {
 		t.Errorf("fired on %v, want both VNets", got)
+	}
+}
+
+// A route that points at a VM without IP forwarding loses its traffic.
+func TestApplianceForwarding(t *testing.T) {
+	d := web()
+	d.Resources[4].Properties.PrivateIP = "10.30.1.10"
+	d.Resources = append(d.Resources, ir.Resource{ID: "rt", Type: ir.TypeRouteTable, Name: "rt-app", Provider: ir.ProviderAzure,
+		ContainerID: "rg", Properties: ir.Properties{Routes: []ir.RouteEntry{
+			{Name: "fw", AddressPrefix: "10.40.0.0/16", NextHopType: ir.NextHopVirtualAppliance, NextHopIP: "10.30.1.10"}}}})
+	f, ok := byRule(builtinEngine(t).Check(d))["net.appliance-no-forwarding@vm"]
+	if !ok {
+		t.Fatal("want net.appliance-no-forwarding on vm")
+	}
+	if f.Fix == nil || f.Fix.Ops[0].Path != "properties.ip_forwarding" || f.Fix.Ops[0].Value != true {
+		t.Errorf("fix: %+v", f.Fix)
+	}
+	d.Resources[4].Properties.IPForwarding = true
+	if _, ok := byRule(builtinEngine(t).Check(d))["net.appliance-no-forwarding@vm"]; ok {
+		t.Error("IP forwarding is on")
 	}
 }

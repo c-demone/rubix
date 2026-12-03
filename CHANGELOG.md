@@ -41,8 +41,21 @@ All notable changes to Rubix are recorded here. The format follows
   overlapping address spaces, a VNet peered with itself and a second connection between
   the same pair are errors. The editor's schema marks relationships as `symmetric`. The
   Architecture and Design system pages cover NAT gateways and peering.
+- Route tables: a new Networking resource with user routes (destination, next hop:
+  virtual appliance, internet, virtual network or drop). Subnets connect to one (*uses
+  routes from*); the compiler writes the route table and the subnet associations. VMs get
+  a fixed **private IP** and **IP forwarding** (advanced fields) so they can act as a
+  firewall or router. The network model applies user routes over Azure's (same range
+  replaces), follows traffic through appliance VMs (their NSGs, IP forwarding, the
+  original source kept) and through peerings, and reports routing loops and next hops it
+  can't follow; `0.0.0.0/0` through an appliance or to `None` decides how a VM reaches the
+  internet. New rule `net.appliance-no-forwarding` (warning, with a Fix); two route tables
+  on a subnet are an error; rule functions `next_hop(resource)` and new `egress()` values.
+  A fixed private IP must be a usable address in the VM's subnet and not used twice.
 
 ### Changed
+- Peerings now allow forwarded traffic (`allow_forwarded_traffic = true`), so a firewall
+  in a hub can route spoke to spoke; NSGs still decide what gets through.
 - The docs workflow publishes to GitHub Pages only when the repo is public, so pushes
   to master no longer fail while it is private. Builds still run on every docs change.
 - Templates follow Azure's guidance of an NSG on every subnet: the HPC template's

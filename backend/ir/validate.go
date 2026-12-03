@@ -3,6 +3,7 @@ package ir
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 )
 
@@ -255,6 +256,38 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			v.checkSecurityRule(prefix, r.ID, fmt.Sprintf("egress[%d]", i), rule)
 		}
 
+	case TypeRouteTable:
+		names := map[string]bool{}
+		prefixes := map[string]bool{}
+		for i, rt := range p.Routes {
+			at := fmt.Sprintf("routes[%d]", i)
+			if rt.Name == "" {
+				fail(at+".name", "route %d needs a name", i+1)
+			} else if names[rt.Name] {
+				fail(at+".name", "route name %q is used twice", rt.Name)
+			}
+			names[rt.Name] = true
+			if pfx, err := netip.ParsePrefix(rt.AddressPrefix); err != nil || pfx.Masked() != pfx || !pfx.Addr().Is4() {
+				fail(at+".address_prefix", "route %s: %q isn't an IPv4 address range like 10.2.0.0/16", rt.Name, rt.AddressPrefix)
+			} else if prefixes[pfx.String()] {
+				fail(at+".address_prefix", "route %s: another route already covers %s", rt.Name, pfx)
+			} else {
+				prefixes[pfx.String()] = true
+			}
+			switch rt.NextHopType {
+			case NextHopVirtualAppliance:
+				if a, err := netip.ParseAddr(rt.NextHopIP); err != nil || !a.Is4() {
+					fail(at+".next_hop_ip", "route %s: a virtual appliance needs its private IPv4 address", rt.Name)
+				}
+			case NextHopInternet, NextHopVnetLocal, NextHopNone:
+				if rt.NextHopIP != "" {
+					fail(at+".next_hop_ip", "route %s: only a virtual appliance next hop takes an IP address", rt.Name)
+				}
+			default:
+				fail(at+".next_hop_type", "route %s: next hop must be VirtualAppliance, Internet, VnetLocal or None", rt.Name)
+			}
+		}
+
 	case TypeNATGateway:
 		if p.IdleTimeoutMinutes != 0 && (p.IdleTimeoutMinutes < 4 || p.IdleTimeoutMinutes > 120) {
 			fail("idle_timeout_minutes", "idle timeout must be between 4 and 120 minutes")
@@ -383,6 +416,59 @@ func (v *validator) checkEdges() {
 		}
 	}
 	v.validatePeerings()
+	v.validatePrivateIPs()
+}
+
+// validatePrivateIPs: a VM's fixed private address must be a usable address
+// in its subnet (Azure keeps the first four and the last), and no two VMs can
+// share one.
+func (v *validator) validatePrivateIPs() {
+	byID := map[string]Resource{}
+	for _, r := range v.diagram.Resources {
+		byID[r.ID] = r
+	}
+	owner := map[netip.Addr]string{}
+	for i, r := range v.diagram.Resources {
+		if r.Type != TypeVirtualMachine || r.Properties.PrivateIP == "" {
+			continue
+		}
+		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
+		fail := func(format string, args ...any) {
+			v.resError(prefix, r.ID, "properties.private_ip", format, args...)
+		}
+		a, err := netip.ParseAddr(r.Properties.PrivateIP)
+		if err != nil || !a.Is4() {
+			fail("%q isn't an IPv4 address", r.Properties.PrivateIP)
+			continue
+		}
+		if s, ok := byID[r.ContainerID]; ok && s.Type == TypeSubnet {
+			if n, err := netip.ParsePrefix(s.Properties.CIDRBlock); err == nil {
+				n = n.Masked()
+				switch {
+				case !n.Contains(a):
+					fail("%s isn't in %s's range %s", a, s.Name, n)
+					continue
+				case reservedIn(n, a):
+					fail("Azure keeps %s in %s (the first four addresses and the last); pick another", a, n)
+					continue
+				}
+			}
+		}
+		if other, taken := owner[a]; taken {
+			fail("%s is already %s's address", a, byID[other].Name)
+			continue
+		}
+		owner[a] = r.ID
+	}
+}
+
+// reservedIn reports whether Azure reserves a in subnet n.
+func reservedIn(n netip.Prefix, a netip.Addr) bool {
+	b, x := n.Addr().As4(), a.As4()
+	base := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
+	ip := uint32(x[0])<<24 | uint32(x[1])<<16 | uint32(x[2])<<8 | uint32(x[3])
+	last := base | (1<<(32-n.Bits()) - 1)
+	return ip-base < 4 || ip == last
 }
 
 // validatePeerings: a VNet can't peer with itself, and one connection peers
@@ -573,6 +659,7 @@ func isValidResourceType(t ResourceType) bool {
 		TypeSecurityGroup,
 		TypeLoadBalancer,
 		TypeNATGateway,
+		TypeRouteTable,
 		TypeBlockStorage,
 		TypeObjectStorage,
 		TypeFileShare:
@@ -642,7 +729,8 @@ func isValidRelationship(r Relationship) bool {
 		RelReadsFrom,
 		RelRoutesTo,
 		RelEgressVia,
-		RelPeeredWith:
+		RelPeeredWith,
+		RelRoutedBy:
 		return true
 	}
 	return false

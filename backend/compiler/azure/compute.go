@@ -273,6 +273,11 @@ resource "azurerm_network_interface" %q {
 	if p.AcceleratedNetworking {
 		fmt.Fprintf(&b, "  enable_accelerated_networking = true\n")
 	}
+	if p.IPForwarding {
+		// Asked for on purpose: this VM is a firewall or router that routes point at.
+		fmt.Fprintf(&b, "  #checkov:skip=CKV_AZURE_118:IP forwarding is on because this VM forwards traffic (a virtual appliance)\n")
+		fmt.Fprintf(&b, "  enable_ip_forwarding          = true\n")
+	}
 
 	// IP configuration
 	publicIPRef := "null"
@@ -280,17 +285,21 @@ resource "azurerm_network_interface" %q {
 		publicIPRef = fmt.Sprintf("azurerm_public_ip.%s_pip.id", vmName)
 	}
 
+	alloc := `"Dynamic"`
+	if p.PrivateIP != "" {
+		alloc = fmt.Sprintf("\"Static\"\n    private_ip_address            = %q", p.PrivateIP)
+	}
 	fmt.Fprintf(&b, `
   ip_configuration {
     name                          = "internal"
     subnet_id                     = %s
-    private_ip_address_allocation = "Dynamic"
+    private_ip_address_allocation = %s
     public_ip_address_id          = %s
   }
 
   tags = local.common_tags
 }
-`, subnetRef, publicIPRef)
+`, subnetRef, alloc, publicIPRef)
 
 	// protected_by edges attach the NSG to this NIC.
 	for _, e := range c.edgesFrom(r.ID) {

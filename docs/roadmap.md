@@ -237,7 +237,7 @@ The IR has placeholder fields for these but the compiler ignores them in PoC.
 - Private DNS zones
 - Application Gateway WAF policy
 - DDoS Protection Plan — IR field exists, compiler deferred
-- Route Tables (`azurerm_route_table`)
+- ~~Route Tables (`azurerm_route_table`)~~ — done in v0.4
 - Network Watcher
 
 ---

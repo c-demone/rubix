@@ -43,6 +43,7 @@ type Model struct {
 	lbs     map[string]*lb
 	ids     []string // hosts in diagram order, for stable output
 	peered  []peering
+	byIP    map[netip.Addr]*host // VMs with a fixed private address
 }
 
 type vnet struct {
@@ -63,6 +64,7 @@ type subnet struct {
 	vnet *vnet         // nil if the subnet isn't in a VNet
 	nsgs []ir.Resource // subnet NSGs (Azure allows one; more is reported)
 	nats []ir.Resource // NAT gateways (Azure allows one; more is reported)
+	rts  []ir.Resource // route tables (Azure allows one; more is reported)
 }
 
 // host is a VM's network interface.
@@ -72,6 +74,8 @@ type host struct {
 	nsgs     []ir.Resource // NIC NSGs (Azure allows one; more is reported)
 	publicIP bool
 	basicIP  bool
+	ip       netip.Addr // fixed private address, if set
+	forwards bool       // IP forwarding: passes on traffic for others
 }
 
 type lb struct {
@@ -86,7 +90,8 @@ type lb struct {
 // them.
 func Build(d *ir.Diagram) *Model {
 	ix := graph.NewIndex(d)
-	m := &Model{ix: ix, vnets: map[string]*vnet{}, subnets: map[string]*subnet{}, hosts: map[string]*host{}, lbs: map[string]*lb{}}
+	m := &Model{ix: ix, vnets: map[string]*vnet{}, subnets: map[string]*subnet{}, hosts: map[string]*host{}, lbs: map[string]*lb{},
+		byIP: map[netip.Addr]*host{}}
 
 	for _, r := range d.Resources {
 		if r.Type != ir.TypeVPC {
@@ -126,13 +131,25 @@ func Build(d *ir.Diagram) *Model {
 				s.nats = append(s.nats, nat)
 			}
 		}
+		for _, e := range ix.Out(r.ID, ir.RelRoutedBy) {
+			if rt, ok := ix.Resource(e.Target); ok && rt.Type == ir.TypeRouteTable {
+				s.rts = append(s.rts, rt)
+			}
+		}
 		m.subnets[r.ID] = s
 	}
 	for _, r := range d.Resources {
 		switch r.Type {
 		case ir.TypeVirtualMachine:
-			h := &host{res: r, publicIP: r.Properties.PublicIP, basicIP: r.Properties.PublicIPSKU == ir.PublicIPSKUBasic}
+			h := &host{res: r, publicIP: r.Properties.PublicIP, basicIP: r.Properties.PublicIPSKU == ir.PublicIPSKUBasic,
+				forwards: r.Properties.IPForwarding}
 			h.subnet = m.subnets[m.parent(r, ir.RelDeployedIn, ir.TypeSubnet)]
+			if a, err := netip.ParseAddr(r.Properties.PrivateIP); err == nil && a.Is4() && h.subnet != nil && h.subnet.net.Contains(a) {
+				h.ip = a
+				if m.byIP[a] == nil { // a second VM with the same address is a validation error
+					m.byIP[a] = h
+				}
+			}
 			for _, e := range ix.Out(r.ID, ir.RelProtectedBy) {
 				if nsg, ok := ix.Resource(e.Target); ok && nsg.Type == ir.TypeSecurityGroup {
 					h.nsgs = append(h.nsgs, nsg)
@@ -235,9 +252,14 @@ func (m *Model) Protected(id string) bool {
 	return false
 }
 
+// private is the host's private address: its fixed IP, or any address in its
+// subnet when Azure assigns one.
 func (h *host) private() addr {
 	if h.subnet == nil {
 		return addr{}
+	}
+	if h.ip.IsValid() {
+		return addr{net: netip.PrefixFrom(h.ip, 32), vnet: h.space()}
 	}
 	return addr{net: h.subnet.net, vnet: h.space()}
 }
@@ -248,34 +270,81 @@ func (h *host) private() addr {
 
 // Route is one entry of a subnet's effective route table.
 type Route struct {
-	Prefix  netip.Prefix
-	NextHop string // "VnetLocal", "VNetPeering", "Internet" or "None" (dropped)
-	Source  string // "Default" for Azure's system routes
+	Prefix    netip.Prefix
+	NextHop   string // "VnetLocal", "VNetPeering", "Internet", "VirtualAppliance" or "None" (dropped)
+	Source    string // "Default" for Azure's system routes, "User" for a route table's
+	NextHopIP netip.Addr
+	Table     string // the route table's name, for user routes
+	Name      string // the route's name, for user routes
 }
+
+func (r Route) String() string {
+	s := "route " + r.Prefix.String() + " → " + r.NextHop
+	if r.NextHopIP.IsValid() {
+		s += " " + r.NextHopIP.String()
+	}
+	if r.Source == "User" {
+		s += " (" + r.Table + "/" + r.Name + ")"
+	}
+	return s
+}
+
+// anywhere is the destination of internet traffic in route lookups.
+var anywhere = netip.MustParsePrefix("0.0.0.0/0")
 
 // noneRanges are private ranges Azure drops unless they're in the VNet.
 var noneRanges = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"}
 
-// EffectiveRoutes returns the routes a VM's network interface uses.
+// EffectiveRoutes returns the routes a VM's network interface uses: Azure's
+// system routes, with the subnet's route table on top. A user route for the
+// same range as a system route replaces it.
 func (m *Model) EffectiveRoutes(vmID string) []Route {
 	h := m.hosts[vmID]
 	if h == nil {
 		return nil
 	}
+	sys := m.systemRoutes(h)
+	if h.subnet == nil || len(h.subnet.rts) == 0 {
+		return sys
+	}
+	rt := h.subnet.rts[0]
+	var user []Route
+	mine := map[netip.Prefix]bool{}
+	for _, r := range rt.Properties.Routes {
+		p, err := netip.ParsePrefix(r.AddressPrefix)
+		if err != nil {
+			continue // a validation error
+		}
+		p = p.Masked()
+		ur := Route{Prefix: p, NextHop: r.NextHopType, Source: "User", Table: rt.Name, Name: r.Name}
+		ur.NextHopIP, _ = netip.ParseAddr(r.NextHopIP)
+		user = append(user, ur)
+		mine[p] = true
+	}
+	var out []Route
+	for _, r := range sys {
+		if !mine[r.Prefix] {
+			out = append(out, r)
+		}
+	}
+	return append(out, user...)
+}
+
+func (m *Model) systemRoutes(h *host) []Route {
 	var out []Route
 	if h.subnet != nil && h.subnet.vnet != nil {
 		for _, s := range h.subnet.vnet.spaces {
-			out = append(out, Route{s, "VnetLocal", "Default"})
+			out = append(out, Route{Prefix: s, NextHop: "VnetLocal", Source: "Default"})
 		}
 		for _, p := range h.subnet.vnet.peers {
 			for _, s := range p.spaces {
-				out = append(out, Route{s, "VNetPeering", "Default"})
+				out = append(out, Route{Prefix: s, NextHop: "VNetPeering", Source: "Default"})
 			}
 		}
 	}
-	out = append(out, Route{netip.MustParsePrefix("0.0.0.0/0"), "Internet", "Default"})
+	out = append(out, Route{Prefix: anywhere, NextHop: "Internet", Source: "Default"})
 	for _, c := range noneRanges {
-		out = append(out, Route{netip.MustParsePrefix(c), "None", "Default"})
+		out = append(out, Route{Prefix: netip.MustParsePrefix(c), NextHop: "None", Source: "Default"})
 	}
 	return out
 }
@@ -321,17 +390,32 @@ func (m *Model) EffectiveRules(vmID string) []Rule {
 
 // Egress says how a VM reaches the internet.
 type Egress struct {
-	Kind string // "nat_gateway", "public_ip" or "default_outbound"
-	Via  string // the NAT gateway, or the VM for its own public IP
+	// "virtual_appliance", "none", "nat_gateway", "public_ip" or "default_outbound"
+	Kind string
+	Via  string // the appliance or NAT gateway, or the VM for its own public IP
 	Note string
 }
 
-// EgressIP returns how a VM's traffic to the internet leaves Azure. A NAT
-// gateway on its subnet takes precedence over the VM's own public IP (which
-// still accepts inbound traffic); without either, Azure's default outbound
-// access is used, which new virtual networks no longer get.
+// EgressIP returns how a VM's traffic to the internet leaves its subnet. A
+// route table's 0.0.0.0/0 route comes first: to a virtual appliance (a
+// firewall), or None (no internet at all). Otherwise a NAT gateway on its
+// subnet takes precedence over the VM's own public IP (which still accepts
+// inbound traffic); without either, Azure's default outbound access is used,
+// which new virtual networks no longer get.
 func (m *Model) EgressIP(vmID string) Egress {
 	h := m.hosts[vmID]
+	if h != nil {
+		switch rt := m.route(vmID, anywhere); rt.NextHop {
+		case "VirtualAppliance":
+			eg := Egress{Kind: "virtual_appliance", Note: "through the virtual appliance at " + rt.NextHopIP.String()}
+			if app := m.byIP[rt.NextHopIP]; app != nil {
+				eg.Via, eg.Note = app.res.ID, "through the virtual appliance "+app.res.Name
+			}
+			return eg
+		case "None", "VnetLocal":
+			return Egress{Kind: "none", Note: "nowhere: " + rt.String() + " keeps it off the internet"}
+		}
+	}
 	if h != nil && h.subnet != nil && len(h.subnet.nats) > 0 {
 		nat := h.subnet.nats[0]
 		return Egress{Kind: "nat_gateway", Via: nat.ID, Note: "through " + nat.Name + "'s fixed public IP"}
@@ -396,17 +480,23 @@ func (m *Model) Reachable(src, dst string, port int, proto string) Result {
 		return Result{Reason: fmt.Sprintf("%s isn't a virtual machine in a subnet", m.name(dst))}
 	}
 
-	// Private path: the route to the destination's subnet decides first.
-	rt := m.route(src, d.subnet.net)
-	if rt.NextHop == "VnetLocal" || rt.NextHop == "VNetPeering" {
+	// Private path: the route to the destination decides first. Azure's own
+	// routes either deliver it (same or peered VNet) or drop it; then the only
+	// way is the destination's public side.
+	rt := m.route(src, d.private().net)
+	if rt.Source == "User" || rt.NextHop == "VnetLocal" || rt.NextHop == "VNetPeering" {
 		path := []Step{m.step(src, "")}
-		if r, ok := m.filter(h, Outbound, h.private(), d.private(), proto, port); !ok {
+		r, ok := m.filter(h, Outbound, h.private(), d.private(), proto, port)
+		if !ok {
 			return m.denied(path, r, "%s blocks it leaving %s", h.res.Name)
 		} else if r != nil {
 			path[0].Note = "out: " + r.String()
 		}
-		path = append(path, Step{At: d.subnet.res.ID, Name: d.subnet.res.Name, Note: "route " + rt.Prefix.String() + " → " + rt.NextHop})
-		return m.arrive(d, h.private(), proto, port, path, "")
+		res := m.deliver(h, h, d, proto, port, path, 0)
+		if res.Decided == nil && res.Allowed {
+			res.Decided = r
+		}
+		return res
 	}
 	// Different VNet without peering: only the destination's public side is reachable.
 	res := m.viaInternet(h, proto, port, func() Result { return m.fromInternetPath(d, port, proto, m.step(src, "")) })
@@ -419,6 +509,81 @@ func (m *Model) Reachable(src, dst string, port int, proto string) Result {
 			h.res.Name, d.res.Name, why, rt.Prefix, rt.NextHop, lowerFirst(res.Reason))
 	}
 	return res
+}
+
+// maxHops bounds how many virtual appliances a flow may pass through, so a
+// routing loop ends.
+const maxHops = 4
+
+// deliver follows a private flow from at (the origin VM, or an appliance
+// forwarding for it) to d, by at's subnet routes. Forwarded traffic keeps the
+// origin's address, so d's NSGs see the origin.
+func (m *Model) deliver(at, origin, d *host, proto string, port int, path []Step, hops int) Result {
+	rt := m.route(at.res.ID, d.private().net)
+	hop := Step{At: at.subnet.res.ID, Name: at.subnet.res.Name, Note: rt.String()}
+	switch rt.NextHop {
+	case "VnetLocal":
+		if at.subnet.vnet == nil || d.subnet.vnet != at.subnet.vnet {
+			return Result{Reason: fmt.Sprintf("%s keeps it inside %s's network, but %s is elsewhere", rt, at.subnet.res.Name, d.res.Name),
+				Path: append(path, hop)}
+		}
+		return m.arrive(d, origin.private(), proto, port, append(path, hop), "")
+	case "VNetPeering":
+		return m.arrive(d, origin.private(), proto, port, append(path, hop), "")
+	case "VirtualAppliance":
+		return m.viaAppliance(at, origin, rt, d.private(), proto, port, append(path, hop), hops,
+			func(app *host, path []Step) Result { return m.deliver(app, origin, d, proto, port, path, hops+1) })
+	case "Internet":
+		return Result{Reason: fmt.Sprintf("%s sends it to the internet, where %s's private address can't be reached", rt, d.res.Name),
+			Path: append(path, hop)}
+	}
+	return Result{Reason: fmt.Sprintf("%s drops it", rt), Path: append(path, hop)}
+}
+
+// viaAppliance passes a flow through the virtual appliance a route points at:
+// the appliance must be a VM in the diagram with that fixed address, in the
+// same or a peered network, its NSGs must let the flow in and out, and it must
+// have IP forwarding on. Then next carries on from the appliance.
+func (m *Model) viaAppliance(at, origin *host, rt Route, dst addr, proto string, port int, path []Step, hops int,
+	next func(app *host, path []Step) Result) Result {
+	app := m.byIP[rt.NextHopIP]
+	switch {
+	case app == nil:
+		return Result{Reason: fmt.Sprintf("%s: no VM in the diagram has the fixed address %s, so Rubix can't follow it", rt, rt.NextHopIP), Path: path}
+	case app == at || hops >= maxHops:
+		return Result{Reason: fmt.Sprintf("routing loop: %s sends it back to %s", rt, app.res.Name), Path: path}
+	case at.subnet.vnet == nil || app.subnet.vnet == nil ||
+		(at.subnet.vnet != app.subnet.vnet && !at.subnet.vnet.peeredWith(app.subnet.vnet)):
+		return Result{Reason: fmt.Sprintf("%s: %s isn't in %s's network or one peered with it", rt, app.res.Name, at.subnet.res.Name), Path: path}
+	}
+	if r, ok := m.filter(app, Inbound, origin.private(), dst, proto, port); !ok {
+		return Result{Reason: fmt.Sprintf("%s blocks it arriving at %s", r, app.res.Name), Path: append(path, m.step(app.res.ID, "")), Decided: r}
+	}
+	if !app.forwards {
+		return Result{Reason: fmt.Sprintf("%s drops it: IP forwarding is off, so it only accepts traffic addressed to itself", app.res.Name),
+			Path: append(path, m.step(app.res.ID, "IP forwarding off"))}
+	}
+	if r, ok := m.filter(app, Outbound, origin.private(), dst, proto, port); !ok {
+		return Result{Reason: fmt.Sprintf("%s blocks it leaving %s", r, app.res.Name), Path: append(path, m.step(app.res.ID, "")), Decided: r}
+	}
+	return next(app, append(path, m.step(app.res.ID, "forwards it")))
+}
+
+// exit follows traffic for the internet out of at's subnet by its 0.0.0.0/0
+// route: Internet leaves; a virtual appliance forwards it and the walk
+// continues from there; None (or anything else) drops it. done gets the VM
+// whose egress the internet sees.
+func (m *Model) exit(at, origin *host, proto string, port int, path []Step, hops int, done func(exit *host, path []Step) Result) Result {
+	rt := m.route(at.res.ID, anywhere)
+	switch rt.NextHop {
+	case "Internet":
+		return done(at, path)
+	case "VirtualAppliance":
+		hop := Step{At: at.subnet.res.ID, Name: at.subnet.res.Name, Note: rt.String()}
+		return m.viaAppliance(at, origin, rt, publicAny, proto, port, append(path, hop), hops,
+			func(app *host, path []Step) Result { return m.exit(app, origin, proto, port, path, hops+1, done) })
+	}
+	return Result{Reason: fmt.Sprintf("%s in %s keeps it off the internet", rt, at.subnet.res.Name), Path: path}
 }
 
 // commonPeer is a VNet both a and b are peered with, if any.
@@ -483,7 +648,8 @@ func (m *Model) arrive(d *host, from addr, proto string, port int, path []Step, 
 	return Result{Allowed: true, Reason: why, Path: path, Decided: r}
 }
 
-// toInternet: outbound NSG, the Internet route, then the egress method.
+// toInternet: outbound NSG, the 0.0.0.0/0 route (through any appliances),
+// then the egress method of the VM that finally leaves.
 func (m *Model) toInternet(h *host, port int, proto string) Result {
 	path := []Step{m.step(h.res.ID, "")}
 	r, ok := m.filter(h, Outbound, h.private(), publicAny, proto, port)
@@ -493,19 +659,25 @@ func (m *Model) toInternet(h *host, port int, proto string) Result {
 	if r != nil {
 		path[0].Note = "out: " + r.String()
 	}
-	eg := m.EgressIP(h.res.ID)
-	path = append(path, Step{At: Internet, Name: "the internet", Note: "route 0.0.0.0/0 → Internet; " + eg.Note})
-	return Result{Allowed: true, Reason: "it leaves " + eg.Note, Path: path, Decided: r}
+	return m.exit(h, h, proto, port, path, 0, func(exit *host, path []Step) Result {
+		eg := m.EgressIP(exit.res.ID)
+		path = append(path, Step{At: Internet, Name: "the internet", Note: "route 0.0.0.0/0 → Internet; " + eg.Note})
+		reason := "it leaves " + eg.Note
+		if exit != h {
+			reason = "it leaves through " + exit.res.Name + ", then " + eg.Note
+		}
+		return Result{Allowed: true, Reason: reason, Path: path, Decided: r}
+	})
 }
 
 // viaInternet runs a flow that leaves a VM for a public address: the VM's
-// outbound NSG first, then whatever happens on the public side, where the
-// destination sees the VM's egress address (an internet source).
+// outbound NSG and its way out first, then whatever happens on the public
+// side, where the destination sees an internet source.
 func (m *Model) viaInternet(h *host, proto string, port int, public func() Result) Result {
 	if r, ok := m.filter(h, Outbound, h.private(), publicAny, proto, port); !ok {
 		return Result{Reason: fmt.Sprintf("%s blocks it leaving %s", r, h.res.Name), Path: []Step{m.step(h.res.ID, "")}, Decided: r}
 	}
-	return public()
+	return m.exit(h, h, proto, port, []Step{m.step(h.res.ID, "")}, 0, func(*host, []Step) Result { return public() })
 }
 
 // fromInternet: the destination must have a public way in.
@@ -615,4 +787,24 @@ func (m *Model) publicArrive(d *host, basic bool, via string, port int, proto st
 		return Result{Reason: fmt.Sprintf("%s has no NSG, and Standard public IPs and load balancers block inbound traffic unless an NSG allows it", d.res.Name), Path: path}
 	}
 	return m.arrive(d, publicAny, proto, port, path, "reached "+via)
+}
+
+// NextHop reports whether a route table sends traffic to this VM's fixed
+// address as a virtual appliance.
+func (m *Model) NextHop(vmID string) bool {
+	h := m.hosts[vmID]
+	if h == nil || !h.ip.IsValid() {
+		return false
+	}
+	for _, r := range m.ix.All() {
+		if r.Type != ir.TypeRouteTable {
+			continue
+		}
+		for _, rt := range r.Properties.Routes {
+			if rt.NextHopType == ir.NextHopVirtualAppliance && rt.NextHopIP == h.ip.String() {
+				return true
+			}
+		}
+	}
+	return false
 }
