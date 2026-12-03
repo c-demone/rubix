@@ -173,6 +173,10 @@ resource "azurerm_managed_disk" "disk_scratch" {
   create_option        = "Empty"
   disk_size_gb         = 512
 
+  # Attached disks never need import/export over the internet.
+  public_network_access_enabled = false
+  network_access_policy         = "DenyAll"
+
   tags = local.common_tags
 }
 
@@ -204,6 +208,9 @@ resource "azurerm_storage_account" "share_home_sa" {
   account_tier             = "Standard"
   account_replication_type = "LRS"
   account_kind             = "StorageV2"
+  min_tls_version          = "TLS1_2"
+
+  allow_nested_items_to_be_public = false
 
   tags = local.common_tags
 }

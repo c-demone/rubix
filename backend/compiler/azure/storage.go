@@ -57,6 +57,10 @@ func (c *compiler) genManagedDisk(r ir.Resource) string {
   storage_account_type = %q
   create_option        = "Empty"
   disk_size_gb         = %d
+
+  # Attached disks never need import/export over the internet.
+  public_network_access_enabled = false
+  network_access_policy         = "DenyAll"
 `, name, r.Name, rgName, c.resolveRegion(r), sku, p.SizeGB)
 
 	if p.Encrypted {
@@ -248,6 +252,9 @@ func (c *compiler) genFileShare(r ir.Resource) string {
   account_tier             = %q
   account_replication_type = "LRS"
   account_kind             = %q
+  min_tls_version          = "TLS1_2"
+
+  allow_nested_items_to_be_public = false
 
   tags = local.common_tags
 }

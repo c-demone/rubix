@@ -1,0 +1,32 @@
+# Checkov configuration for the Terraform Rubix generates (CI tier 3).
+#
+# Any finding not listed here fails CI. Each skipped check below says why it
+# doesn't apply yet, and which release removes the need to skip it. When that
+# release lands, delete the line and fix the generated code instead.
+compact: true
+quiet: true
+skip-check:
+  # Customer-managed keys need Key Vault and disk encryption sets (batch C, v1.2).
+  - CKV2_AZURE_1   # storage accounts encrypted with a customer-managed key
+  - CKV_AZURE_93   # managed disks use a disk encryption set
+
+  # Private endpoints arrive with batch B (v1.1). Until then VMs reach storage
+  # over its public endpoint, so public network access has to stay on.
+  - CKV2_AZURE_33  # storage account has a private endpoint
+  - CKV_AZURE_59   # storage account disallows public network access
+
+  # Shared key and SAS stay until managed identities and role assignments
+  # (batch C, v1.2): SMB file share mounts use the account key today.
+  - CKV2_AZURE_40  # shared key authorization disabled
+  - CKV2_AZURE_41  # SAS expiration policy
+
+  # Subnet-level NSGs aren't in the diagram model yet; NSGs attach to a VM's
+  # network interface. Subnet association is planned with batch A (v0.4).
+  - CKV2_AZURE_31  # subnet has an NSG
+
+  # Design choices left to the diagram, not defaults to force on everyone.
+  # The Review rules (v0.3) can flag them per diagram instead.
+  - CKV_AZURE_206  # replication other than LRS: GRS/ZRS cost more; set per account
+  - CKV2_AZURE_38  # soft delete: a data-protection setting, offered with v1.2
+  - CKV_AZURE_33   # queue service logging: Rubix doesn't create queues
+  - CKV_AZURE_50   # no VM extensions: Rubix installs extensions the user adds

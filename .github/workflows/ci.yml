@@ -78,6 +78,44 @@ jobs:
             (cd "$d" && terraform init -backend=false && terraform validate && terraform test)
           done
 
+  # Tier 3: lint and security-scan the Terraform Rubix generates for every
+  # template and for the golden diagram. tflint catches what Azure would
+  # reject (bad SKUs, sizes, names); Checkov catches known misconfigurations.
+  # Accepted Checkov findings are listed, each with its reason, in
+  # .checkov.yaml; anything else fails the build.
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - name: Generate Terraform
+        run: |
+          mkdir -p tfout/golden
+          (cd backend && RUBIX_EMIT_DIR="$GITHUB_WORKSPACE/tfout" go test ./templates -run TestEmitForTerraformCI -count=1)
+          cp backend/compiler/azure/testdata/full.main.tf tfout/golden/main.tf
+          cp tfout/network-starter/providers.tf tfout/golden/
+          ls tfout
+
+      - uses: terraform-linters/setup-tflint@v4
+      - name: tflint
+        env: { GITHUB_TOKEN: "${{ github.token }}" } # plugin download without rate limits
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          status=0
+          for d in tfout/*/; do
+            echo "== $d"
+            tflint --chdir "$d" --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact || status=1
+          done
+          exit $status
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Checkov
+        run: |
+          pip install --quiet checkov==3.4.14
+          checkov --directory tfout --framework terraform --config-file .checkov.yaml
+
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
