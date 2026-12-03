@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `make price-check`: prices one of every resource variant Rubix knows (VMs, a Spot scale
+  set, each disk family, load balancers, NAT gateway, each firewall tier, premium file
+  share, each Lustre tier) against Azure's live price list, and for anything not fully
+  priced prints what the price list has for that service, so a wrong or renamed meter
+  can be fixed. Reads the public price list only; nothing is deployed.
 - Azure Managed Lustre: a new Storage resource in a subnet, with its throughput tier (40,
   125, 250 or 500 MB/s per TiB), capacity checked against the tier's minimum and step, the
   zone and the weekly maintenance window. VMs and scale sets that mount it connect with

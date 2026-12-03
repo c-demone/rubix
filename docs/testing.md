@@ -17,7 +17,11 @@ test deploys) are described in the roadmap.
 ```sh
 make test          # Go and frontend tests
 make golden        # regenerate golden files after an intended compiler change
+make price-check   # check every price name against Azure's live price list (free, reads only)
 ```
+
+The price check needs the internet, so it isn't part of CI; run it before a release and
+when an estimate shows *no price*. See [Costs](costs.md#checking-the-price-names).
 
 ## Static checks (tier 3)
 
