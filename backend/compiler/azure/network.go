@@ -390,17 +390,23 @@ func (c *compiler) genFirewall(r ir.Resource) string {
 	if tier == "Basic" && mgmt != nil {
 		b.WriteString(pip("-mgmt-pip"))
 	}
+	// Intrusion detection (IDPS) is Premium-only; Premium gets it in deny mode.
+	idps := "  #checkov:skip=CKV_AZURE_220:IDPS needs the Premium tier\n"
+	if tier == "Premium" {
+		idps = "\n  intrusion_detection {\n    mode = \"Deny\"\n  }\n"
+	}
 	fmt.Fprintf(&b, `resource "azurerm_firewall_policy" "%s_policy" {
   name                     = "%s-policy"
   resource_group_name      = %s
   location                 = %q
   sku                      = %q
   threat_intelligence_mode = %q
-
+%s
   tags = local.common_tags
 }
 
 resource "azurerm_firewall" %q {
+  #checkov:skip=CKV_AZURE_216:threat intelligence is set in the firewall policy, which overrides the firewall's own setting
   name                = %q
   resource_group_name = %s
   location            = %q
@@ -413,7 +419,7 @@ resource "azurerm_firewall" %q {
     subnet_id            = %s
     public_ip_address_id = azurerm_public_ip.%s_pip.id
   }
-`, n, r.Name, rg, region, tier, threatIntel(p), n, r.Name, rg, region, tier, n, c.resolveSubnetRef(r), n)
+`, n, r.Name, rg, region, tier, threatIntel(p), idps, n, r.Name, rg, region, tier, n, c.resolveSubnetRef(r), n)
 	if tier == "Basic" && mgmt != nil {
 		fmt.Fprintf(&b, `
   management_ip_configuration {

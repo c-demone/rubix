@@ -88,11 +88,13 @@ resource "azurerm_firewall_policy" "afw_hub_policy" {
   location                 = "canadacentral"
   sku                      = "Standard"
   threat_intelligence_mode = "Deny"
+  #checkov:skip=CKV_AZURE_220:IDPS needs the Premium tier
 
   tags = local.common_tags
 }
 
 resource "azurerm_firewall" "afw_hub" {
+  #checkov:skip=CKV_AZURE_216:threat intelligence is set in the firewall policy, which overrides the firewall's own setting
   name                = "afw-hub"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
   location            = "canadacentral"

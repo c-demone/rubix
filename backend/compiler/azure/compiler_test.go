@@ -380,3 +380,17 @@ func TestBasicFirewall(t *testing.T) {
 		t.Errorf("index: %v", r.Index)
 	}
 }
+
+// Premium firewalls get intrusion detection in deny mode.
+func TestPremiumFirewallIDPS(t *testing.T) {
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "afw" {
+			d.Resources[i].Properties.FirewallTier = "premium"
+		}
+	}
+	hcl := compile(t, d).Files["main.tf"]
+	if !strings.Contains(hcl, "intrusion_detection {\n    mode = \"Deny\"\n  }") || strings.Contains(hcl, "CKV_AZURE_220") {
+		t.Errorf("premium policy:\n%s", hcl)
+	}
+}
