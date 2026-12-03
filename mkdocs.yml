@@ -16,8 +16,8 @@ exclude_docs: |
 
 theme:
   name: material
-  logo: assets/images/rubix-logo.png
-  favicon: assets/images/rubix-logo.png
+  logo: assets/images/rubix-mark.png
+  favicon: assets/images/favicon.png
   palette:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate

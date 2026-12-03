@@ -3,7 +3,11 @@ hide:
   - navigation
 ---
 
+<div class="rx-hero" markdown>
+![Rubix](assets/images/rubix-mark.png){ .rx-hero__logo }
+
 # Rubix
+</div>
 
 **Draw your architecture. See what it costs. Deploy it.**
 

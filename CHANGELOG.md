@@ -134,6 +134,8 @@ All notable changes to Rubix are recorded here. The format follows
   A fixed private IP must be a usable address in the VM's subnet and not used twice.
 
 ### Changed
+- Docs site: the Rubix logo heads the home page, and the header and browser tab use the
+  logo mark (cut from the app icon).
 - Peerings now allow forwarded traffic (`allow_forwarded_traffic = true`), so a firewall
   in a hub can route spoke to spoke; NSGs still decide what gets through.
 - The docs workflow publishes to GitHub Pages only when the repo is public, so pushes
