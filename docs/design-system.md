@@ -1,0 +1,170 @@
+# Design system
+
+Rubix looks like one product because every screen draws from the same small set of
+tokens: colours, glass surfaces, type, radius and motion. They live in
+`frontend/src/styles/tokens.css`; components use the variables, never raw values, so the
+light and dark themes and any later rebrand change in one place.
+
+The samples on this page are drawn with the same values as the app. Switch the docs
+between light and dark (the sun/moon button in the header) to see both themes.
+
+## Principles
+
+- **The canvas is the hero.** Panels are translucent glass floating over a dark, softly lit
+  background, so the diagram always reads first.
+- **Colour means something.** Each accent belongs to one part of the system (Azure, the
+  diagram, Go, Terraform, cost) and to one meaning in the UI (selection, warning, running,
+  success). Colour is never the only signal: every state also has text or an icon.
+- **Calm motion.** Things rise, spring and pulse briefly to show cause and effect, and every
+  looping animation stops when the system asks for reduced motion.
+- **Dense but legible.** 13 px body text, generous line height, numbers in a monospace
+  face so columns line up.
+
+## Colour
+
+### Accents
+
+The accents are shared by both themes. Each one is also the colour of its layer in the
+[architecture](architecture.md).
+
+<div class="rx-swatches">
+<div class="rx-swatch" style="--s:#0078d4"><i></i><div><b>Azure</b><code>--azure</code> <span class="hex">#0078d4</span><span class="use">Primary actions, selection, Deploy</span></div></div>
+<div class="rx-swatch" style="--s:#50a8ff"><i></i><div><b>Azure light</b><code>--azure-light</code> <span class="hex">#50a8ff</span><span class="use">Hover, focus, links, compute boxes</span></div></div>
+<div class="rx-swatch" style="--s:#ffd54f"><i></i><div><b>IR amber</b><code>--ir</code> <span class="hex">#ffd54f</span><span class="use">The diagram itself; warnings</span></div></div>
+<div class="rx-swatch" style="--s:#00bcd4"><i></i><div><b>Go cyan</b><code>--go</code> <span class="hex">#00bcd4</span><span class="use">rubixd; networking boxes</span></div></div>
+<div class="rx-swatch" style="--s:#7c4dff"><i></i><div><b>Terraform violet</b><code>--terraform</code> <span class="hex">#7c4dff</span><span class="use">Plan, running steps, data services</span></div></div>
+<div class="rx-swatch" style="--s:#69f0ae"><i></i><div><b>Cost green</b><code>--infracost</code> <span class="hex">#69f0ae</span><span class="use">Costs, success, storage boxes</span></div></div>
+<div class="rx-swatch" style="--s:#4fc3f7"><i></i><div><b>Electron blue</b><code>--electron</code> <span class="hex">#4fc3f7</span><span class="use">The desktop shell</span></div></div>
+<div class="rx-swatch" style="--s:#e5484d"><i></i><div><b>Danger</b><code>--danger</code> <span class="hex">#e5484d</span><span class="use">Errors, Destroy</span></div></div>
+</div>
+
+On light backgrounds the bright accents are too pale for text, so text uses the
+`--*-text` versions: `--ok-text` #0a8f4e, `--warn-text` #9a6b00, `--violet-text` #5b35d5,
+`--azure-text` #0067b8 (in the dark theme these are the accents themselves, except
+violet, #b69cff).
+
+### Surfaces and text
+
+| Token | Dark | Light | Used for |
+|---|---|---|---|
+| `--bg` | <span class="rx-chip" style="--s:#0a0c10"></span> #0a0c10 | <span class="rx-chip" style="--s:#eef2f7"></span> #eef2f7 | App background, under the glows |
+| `--bg2` | <span class="rx-chip" style="--s:#0f1218"></span> #0f1218 | <span class="rx-chip" style="--s:#f6f8fb"></span> #f6f8fb | Wells, inputs |
+| `--bg3` | <span class="rx-chip" style="--s:#151920"></span> #151920 | <span class="rx-chip" style="--s:#e4e8f0"></span> #e4e8f0 | Raised rows |
+| `--border` | <span class="rx-chip" style="--s:#1e2530"></span> #1e2530 | <span class="rx-chip" style="--s:#d0d8e4"></span> #d0d8e4 | Dividers |
+| `--text-bright` | <span class="rx-chip" style="--s:#e8f0f8"></span> #e8f0f8 | <span class="rx-chip" style="--s:#111827"></span> #111827 | Headings, values |
+| `--text` | <span class="rx-chip" style="--s:#c8d4e0"></span> #c8d4e0 | <span class="rx-chip" style="--s:#2a3548"></span> #2a3548 | Body text |
+| `--text-dim` | <span class="rx-chip" style="--s:#8796a8"></span> #8796a8 | <span class="rx-chip" style="--s:#56657a"></span> #56657a | Labels, hints |
+
+### Glass
+
+Panels, menus, the toolbox, inspector and deploy dock are glass: a translucent fill, a
+hairline border and a 20 px backdrop blur over two slow-drifting background glows (Azure
+blue `--glow-1` and violet `--glow-2`).
+
+| Token | Dark | Light | Used for |
+|---|---|---|---|
+| `--glass` | rgba(17,21,28,.58) | rgba(255,255,255,.62) | Panels |
+| `--glass-soft` | rgba(15,18,24,.42) | rgba(255,255,255,.45) | Secondary panels |
+| `--glass-strong` | rgba(22,27,36,.86) | rgba(255,255,255,.90) | Modals, menus |
+| `--glass-border` / `-hi` | 14% / 26% blue-grey | 12% / 24% slate | Edges; `-hi` on hover |
+| `--node` | rgba(30,37,48,.78) | rgba(255,255,255,.86) | Resource boxes |
+
+<div class="rx-demo">
+  <div class="rx-demo__glass">
+    <div class="rx-demo__title">Glass panel</div>
+    <div class="rx-demo__row">
+      <button class="rx-demo-btn">Open…</button>
+      <button class="rx-demo-btn plan">Plan</button>
+      <button class="rx-demo-btn apply">Deploy</button>
+      <button class="rx-demo-btn destroy">Destroy</button>
+    </div>
+    <div class="rx-demo__row">
+      <span class="rx-demo-pill ok"><i></i>Signed in</span>
+      <span class="rx-demo-pill warn"><i></i>Expires soon</span>
+      <span class="rx-demo-pill err"><i></i>Sign-in failed</span>
+      <span class="rx-demo-pill dim"><i></i>Not tested</span>
+    </div>
+    <div class="rx-demo__row">
+      <div class="rx-demo-node" style="--c:#00bcd4"><b>nsg-mgmt</b><small>Network security group</small></div>
+      <div class="rx-demo-node" style="--c:#50a8ff"><b>vm-login</b><small>Virtual machine</small></div>
+      <div class="rx-demo-node" style="--c:#69f0ae"><b>disk-shared</b><small>Managed disk</small></div>
+    </div>
+  </div>
+</div>
+
+## Type
+
+| Role | Face | Size and weight |
+|---|---|---|
+| UI and body | **Inter** | 13 px regular; labels 11–12 px; buttons 500 |
+| Display (page titles, KPIs) | **Space Grotesk** | 28–30 px, 600, tight tracking |
+| Code, IDs, CIDRs, prices, logs | **JetBrains Mono** | 11–12 px |
+
+Numbers that sit in columns (costs, CIDRs, ports) are always monospace.
+
+## Shape and spacing
+
+- **Radius:** `--radius` 18 px for panels and modals, 12 px for resource boxes, 16 px for
+  containers, 10 px for buttons and inputs, fully round for pills.
+- **Containers** (resource group, VNet, subnet) are dashed outlines in their category
+  colour, so nesting reads at a glance without heavy fills.
+- **Resource boxes** are 150 px wide with a 2 px accent bar in their category colour along
+  the top and the icon on the right.
+- **Shadows** are soft and low (`--shadow`); the primary button adds an Azure glow.
+
+## Motion
+
+| Token / animation | Value | Used for |
+|---|---|---|
+| `--spring` | cubic-bezier(.3, 1.35, .4, 1) | Buttons and boxes lifting on hover (a slight overshoot) |
+| `--ease-out` | cubic-bezier(.2, .8, .2, 1) | Panels and menus appearing |
+| `rx-rise` | 0.4 s | Panels and modals rising into place |
+| `rx-dash` | 1.2 s loop | Connections drawn as marching dashes, so they read as flow |
+| `rx-pulse` | loop | A box glows violet while Terraform works on it |
+| `rx-ping` | 1.8 s loop | The dot on a healthy status pill |
+| `rx-drift` | slow loop | The background glows |
+
+Every looping animation is switched off under `prefers-reduced-motion: reduce`.
+
+## Resource icons and categories
+
+Each resource type has an icon kind (`frontend/src/components/canvas/iconKinds.ts`). If
+the official Azure Architecture Icons are installed (see `public/azure-icons/README.md`)
+they're used; otherwise Rubix draws its own line glyphs. The box's accent colour comes
+from its category:
+
+| Category | Colour | Kinds |
+|---|---|---|
+| Networking | Go cyan | VNet, subnet, NSG, load balancer, application gateway |
+| Compute and management | Azure light | Resource group, VM, AKS |
+| Storage | Cost green | Managed disk, storage account, file share |
+| Data | Terraform violet | Azure SQL |
+| Security | IR amber | Key Vault |
+
+## Status colours
+
+| State | Colour | Where |
+|---|---|---|
+| Error | Danger | Review errors, failed steps, Destroy |
+| Warning | IR amber (`--warn-text`) | Review warnings, expiring sign-ins |
+| Running | Terraform violet | Deploy steps in progress, boxes being changed |
+| Done / healthy | Cost green (`--ok-text`) | Finished steps, signed-in connections, clean Review |
+| Info / selected | Azure light | Information findings, selection |
+
+## Brand
+
+- **Mark:** a hexagon of six coloured segments around an isometric cube
+  (`frontend/src/components/brand/RubixMark.tsx`), with the lowercase *rubix* wordmark.
+- **Diagram files:** `.rbx` documents use a dark page with the cube mark and an *RBX*
+  label; the label is dropped at 16–32 px.
+- **Docs site:** Material for MkDocs with Azure blue as the primary colour, the same Inter
+  and JetBrains Mono faces, and a dark navy header in dark mode
+  (`docs/assets/stylesheets/rubix.css`).
+
+## Adding to the system
+
+1. Add a token to `tokens.css` in **both** themes, with a `--*-text` version if it will be
+   used for text on light backgrounds.
+2. Use the variable in components; don't hard-code a colour, radius or duration.
+3. Give any looping animation a `prefers-reduced-motion` override.
+4. Check contrast in both themes, and update this page.

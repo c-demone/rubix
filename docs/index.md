@@ -42,6 +42,7 @@ deploys it to your own subscription, so the drawing and what's running never dri
 - [Install Rubix](install.md)
 - [Quickstart: plan your first diagram](quickstart.md)
 - [Connect your Azure subscription](connections.md)
+- [How Rubix works](architecture.md) and its [design system](design-system.md)
 
 Rubix targets Azure today, with AWS and GCP behind the same interfaces later. It is open
 source: [github.com/c-demone/rubix](https://github.com/c-demone/rubix).
