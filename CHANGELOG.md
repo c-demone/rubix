@@ -61,6 +61,10 @@ All notable changes to Rubix are recorded here. The format follows
 - Settings › Currency: CAD (default) or USD for every cost in the app.
 
 ### Changed
+- `.rbx` files are written in one canonical form: fixed key order for the diagram,
+  metadata, resources and connections, sorted keys elsewhere, whole-pixel positions and no
+  empty values. The same diagram always saves to the same text, so git diffs show only
+  what changed. Older files open as before and are rewritten in this form on the next save.
 - Diagrams are read and written through a `DiagramStore` interface: on the desktop the
   Electron main process does it (only to files you picked or opened); a plain browser uses
   downloads and local storage. Rubix Server (v3) will add an API-backed store.
