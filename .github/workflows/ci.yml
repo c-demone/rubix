@@ -81,7 +81,8 @@ jobs:
   # Tier 3: lint and security-scan the Terraform Rubix generates for every
   # template and for the golden diagram. tflint catches what Azure would
   # reject (bad SKUs, sizes, names); Checkov catches known misconfigurations.
-  # Accepted findings are listed, each with its reason, in .checkov.yaml.
+  # Accepted Checkov findings are listed, each with its reason, in
+  # .checkov.yaml; anything else fails the build.
   static-checks:
     runs-on: ubuntu-latest
     steps:
