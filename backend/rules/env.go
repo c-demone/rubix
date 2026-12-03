@@ -41,6 +41,7 @@ type state struct {
 //	egress(resource)                   string  how a VM reaches the internet: "virtual_appliance",
 //	                                           "none", "nat_gateway", "public_ip" or "default_outbound"
 //	next_hop(resource)                 bool    a route table sends traffic to this VM (an appliance)
+//	subnet_bits(resource)              int     prefix length of its subnet (24 for a /24), or 0
 //
 // src and dst are a resource (as in `resource`), a resource id, or "internet".
 func newEnv(s *state) (*cel.Env, error) {
@@ -67,6 +68,15 @@ func newEnv(s *state) (*cel.Env, error) {
 		cel.Function("next_hop",
 			cel.Overload("next_hop_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
 				cel.UnaryBinding(s.nextHop))),
+		cel.Function("subnet_bits",
+			cel.Overload("subnet_bits_dyn", []*cel.Type{cel.DynType}, cel.IntType,
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					return types.Int(s.net.SubnetBits(id))
+				}))),
 		cel.Function("has_edge",
 			cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,
 				cel.BinaryBinding(func(r, rel ref.Val) ref.Val {

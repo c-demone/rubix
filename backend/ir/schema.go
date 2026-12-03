@@ -119,6 +119,7 @@ const (
 	TypeBlockStorage  ResourceType = "storage.block"
 	TypeObjectStorage ResourceType = "storage.object"
 	TypeFileShare     ResourceType = "storage.fileshare"
+	TypeLustre        ResourceType = "storage.lustre" // Azure Managed Lustre
 )
 
 // CanvasPosition holds the x/y coordinates of the node on the React Flow canvas.
@@ -287,6 +288,27 @@ type Properties struct {
 	FileShareAccessTier FileShareAccessTier `json:"file_share_access_tier,omitempty"`
 	BackupEnabled       bool                `json:"backup_enabled,omitempty"`
 	BackupPolicyID      string              `json:"backup_policy_id,omitempty"`
+
+	// ── Storage: Azure Managed Lustre ──────────────────────────────────────
+	// A parallel file system in its own subnet. Throughput is per TiB, and
+	// each tier has its own minimum size and step (see LustreTiers).
+	// AvailabilityZone (above) picks its zone; "1" when blank.
+	LustreThroughput   string `json:"lustre_throughput,omitempty"`    // MB/s per TiB: "40", "125", "250" or "500"
+	LustreCapacityTiB  int    `json:"lustre_capacity_tib,omitempty"`  // a multiple of the tier's step
+	MaintenanceDay     string `json:"maintenance_day,omitempty"`      // Sunday..Saturday; Saturday when blank
+	MaintenanceTimeUTC string `json:"maintenance_time_utc,omitempty"` // HH:MM; 22:00 when blank
+}
+
+// LustreTier is one Azure Managed Lustre throughput tier: its smallest size,
+// the step sizes go up in, and the largest size without a support request.
+type LustreTier struct{ MinTiB, StepTiB, MaxTiB int }
+
+// LustreTiers maps MB/s per TiB to the tier's sizes.
+var LustreTiers = map[string]LustreTier{
+	"40":  {48, 48, 1536},
+	"125": {16, 16, 512},
+	"250": {8, 8, 256},
+	"500": {4, 4, 128},
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

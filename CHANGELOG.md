@@ -7,6 +7,14 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Azure Managed Lustre: a new Storage resource in a subnet, with its throughput tier (40,
+  125, 250 or 500 MB/s per TiB), capacity checked against the tier's minimum and step, the
+  zone and the weekly maintenance window. VMs and scale sets that mount it connect with
+  *reads from*. The compiler writes `azurerm_managed_lustre_file_system`. The network
+  model treats it as a host in its subnet, and new rules warn when Lustre traffic (TCP 988
+  and 1019-1023) is blocked between a client and the file system, when its subnet is
+  smaller than a /24, and (info) when it's larger than the tier's standard maximum. Rule
+  function `subnet_bits(resource)`. The estimate prices capacity × the tier's price.
 - VM scale sets: a new Compute resource for pools of identical VMs (HPC compute, Spot).
   Same size, image, key and disk settings as a VM, plus the instance count (0 for a pool
   a scheduler grows) and **Spot** with its eviction policy and price limit. The compiler

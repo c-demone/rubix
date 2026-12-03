@@ -136,6 +136,33 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Kind, l.Monthly, l.Detail = "priced", round2(per*float64(p.Instances)), strings.Join(parts, " · ")
 		return l
 
+	case ir.TypeLustre:
+		tier := p.LustreThroughput
+		if tier == "" {
+			tier = "125"
+		}
+		items, err := e.query(fmt.Sprintf("serviceName eq 'Azure Managed Lustre' and armRegionName eq '%s' and priceType eq 'Consumption'", region))
+		if err != nil {
+			return e.missing(l, err)
+		}
+		// Priced per GiB of capacity, by the hour or the month; the tier's
+		// throughput (125 MBps, ...) is in the SKU or meter name.
+		it, found := pick(items, func(it Item) bool {
+			name := " " + it.SkuName + " " + it.MeterName
+			return strings.Contains(name, " "+tier+" MB") && strings.Contains(it.UnitOfMeasure, "GiB")
+		})
+		if !found {
+			return e.missing(l, fmt.Errorf("no Azure Managed Lustre %s MB/s price in %s", tier, region))
+		}
+		gib := float64(p.LustreCapacityTiB) * 1024
+		monthly := it.UnitPrice * gib
+		if strings.Contains(it.UnitOfMeasure, "Hour") {
+			monthly *= HoursPerMonth
+		}
+		l.Kind, l.Monthly = "priced", round2(monthly)
+		l.Detail = fmt.Sprintf("%d TiB · %s MB/s per TiB", p.LustreCapacityTiB, tier)
+		return l
+
 	case ir.TypeBlockStorage:
 		sku := azure.DiskSKU(r)
 		m, tier, err := e.disk(region, sku, p.SizeGB)

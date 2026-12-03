@@ -81,6 +81,7 @@ export type ResourceType =
   | "storage.block"
   | "storage.object"
   | "storage.fileshare"
+  | "storage.lustre"
 
 // Resource type constants - use these instead of raw strings
 export const ResourceTypes = {
@@ -97,6 +98,7 @@ export const ResourceTypes = {
   BlockStorage:   "storage.block"              as ResourceType,
   ObjectStorage:  "storage.object"             as ResourceType,
   FileShare:      "storage.fileshare"          as ResourceType,
+  Lustre:         "storage.lustre"             as ResourceType,
 } as const
 
 // Mirror of Go IsContainer() - drives React Flow node rendering.
@@ -225,6 +227,12 @@ export interface Properties {
 
   // ── Storage: File Share ──────────────────────────────────────────────────
   file_share_size_gb?:    number
+
+  // ── Storage: Azure Managed Lustre ────────────────────────────────────────
+  lustre_throughput?:    "40" | "125" | "250" | "500"
+  lustre_capacity_tib?:  number
+  maintenance_day?:      string
+  maintenance_time_utc?: string
   file_share_protocol?:   FileShareProtocol
   file_share_sku?:        FileShareSKU
   file_share_access_tier?: FileShareAccessTier

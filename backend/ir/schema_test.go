@@ -1334,3 +1334,23 @@ func TestScaleSet(t *testing.T) {
 		assertInvalid(t, ss(p), want)
 	}
 }
+
+func TestLustre(t *testing.T) {
+	fs := func(p Properties) Diagram {
+		d := validDiagram()
+		d.Resources = append(d.Resources, Resource{ID: "amlfs", Type: TypeLustre, Name: "amlfs-1", Provider: ProviderAzure,
+			ContainerID: "subnet-1", Properties: p})
+		return d
+	}
+	assertValid(t, fs(Properties{LustreThroughput: "125", LustreCapacityTiB: 32}))
+	assertValid(t, fs(Properties{LustreThroughput: "500", LustreCapacityTiB: 4, MaintenanceDay: "Sunday", MaintenanceTimeUTC: "03:30", AvailabilityZone: "3"}))
+	for want, p := range map[string]Properties{
+		"throughput must be 40, 125, 250 or 500":              {LustreThroughput: "100", LustreCapacityTiB: 16},
+		"the 125 MB/s tier comes in steps of 16 TiB, from 16": {LustreThroughput: "125", LustreCapacityTiB: 20},
+		"comes in steps of 48 TiB, from 48 TiB":               {LustreThroughput: "40", LustreCapacityTiB: 16},
+		"maintenance day must be a day of the week":           {LustreThroughput: "250", LustreCapacityTiB: 8, MaintenanceDay: "Funday"},
+		"maintenance time must be HH:MM":                      {LustreThroughput: "250", LustreCapacityTiB: 8, MaintenanceTimeUTC: "25:00"},
+	} {
+		assertInvalid(t, fs(p), want)
+	}
+}

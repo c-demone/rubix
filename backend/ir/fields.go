@@ -109,7 +109,8 @@ var Relationships = []RelationshipRule{
 	{Relationship: RelProtectedBy, Label: "protected by", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet, TypeSubnet}, Targets: []ResourceType{TypeSecurityGroup}},
 	{Relationship: RelMounts, Label: "mounts", Sources: []ResourceType{TypeVirtualMachine}, Targets: []ResourceType{TypeBlockStorage}},
 	// Documents data access today; becomes a role assignment with batch C.
-	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare}},
+	// For a Lustre file system, "reads from" means the VMs mount it as Lustre clients.
+	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare, TypeLustre}},
 	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine, TypeScaleSet}},
 	// One edge peers two VNets both ways; its direction doesn't matter.
 	{Relationship: RelPeeredWith, Label: "peered with", Sources: []ResourceType{TypeVPC}, Targets: []ResourceType{TypeVPC}, Symmetric: true},
@@ -311,6 +312,22 @@ var types = []TypeInfo{
 			{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
 			{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
 				Options: opts("TLS1_2", "TLS 1.2")},
+		}},
+	{Type: TypeLustre, Label: "Azure Managed Lustre", Category: "Storage", Parents: inSubnet, NamePrefix: "amlfs",
+		Defaults: Properties{LustreThroughput: "125", LustreCapacityTiB: 16}, Fields: []Field{
+			{Path: "properties.lustre_throughput", Label: "Throughput per TiB", Kind: KindEnum, Required: true, Options: opts(
+				"40", "40 MB/s · from 48 TiB, steps of 48", "125", "125 MB/s · from 16 TiB, steps of 16",
+				"250", "250 MB/s · from 8 TiB, steps of 8", "500", "500 MB/s · from 4 TiB, steps of 4")},
+			{Path: "properties.lustre_capacity_tib", Label: "Capacity (TiB)", Kind: KindNumber, Required: true, Min: num(4), Placeholder: "16",
+				Help: "Total throughput is capacity × throughput per TiB: 16 TiB at 125 MB/s gives 2 GB/s."},
+			{Path: "properties.availability_zone", Label: "Availability zone", Kind: KindEnum, Advanced: true,
+				Options: opts("1", "Zone 1", "2", "Zone 2", "3", "Zone 3"), Placeholder: "Zone 1",
+				Help: "Put it in the same zone as the compute that uses it."},
+			{Path: "properties.maintenance_day", Label: "Maintenance day", Kind: KindEnum, Advanced: true, Placeholder: "Saturday",
+				Options: opts("Sunday", "Sunday", "Monday", "Monday", "Tuesday", "Tuesday", "Wednesday", "Wednesday",
+					"Thursday", "Thursday", "Friday", "Friday", "Saturday", "Saturday")},
+			{Path: "properties.maintenance_time_utc", Label: "Maintenance time (UTC)", Kind: KindText, Advanced: true, Placeholder: "22:00",
+				Help: "Azure may update the file system during a 30-minute window starting then each week."},
 		}},
 	{Type: TypeFileShare, Label: "File share", Category: "Storage", Parents: inRG, NamePrefix: "share",
 		Defaults: Properties{FileShareSizeGB: 100, FileShareProtocol: FileShareProtocolSMB, FileShareSKU: FileShareSKUStandard}, Fields: []Field{

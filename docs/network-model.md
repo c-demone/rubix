@@ -85,6 +85,8 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   VM that sent the traffic. Backends must be in the load balancer's own VNet.
 - **Scale sets** count as one VM standing for all their instances: same subnet, NSGs,
   routes and egress. Reachability and exposure answers use the scale set's name.
+- **Managed Lustre** counts as one host in its subnet (its servers), so Review can check
+  that clients reach it on TCP 988 and 1019-1023 and that it reaches them back.
 - **Egress.** A route table's `0.0.0.0/0` route comes first: through a virtual appliance
   (whose own way out is then used) or `None` (no internet). Otherwise traffic leaves through its subnet's NAT gateway if
   the subnet *sends outbound traffic through* one; otherwise through the VM's own public

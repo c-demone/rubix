@@ -26,7 +26,7 @@ func TestBuiltinPack(t *testing.T) {
 		ids[r.ID] = true
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
-		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.appliance-no-forwarding",
+		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
 		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
@@ -412,5 +412,30 @@ func TestScaleSetSSHFromInternet(t *testing.T) {
 	f, ok := byRule(builtinEngine(t).Check(d))["net.ssh-from-internet@vmss"]
 	if !ok || f.Fix == nil || !strings.Contains(f.Fix.Label, "Allow SSH only from vnet-web") {
 		t.Errorf("finding: %+v", f)
+	}
+}
+
+func TestLustreRules(t *testing.T) {
+	d := web()
+	d.Resources = append(d.Resources, ir.Resource{ID: "amlfs", Type: ir.TypeLustre, Name: "amlfs-scratch", Provider: ir.ProviderAzure,
+		ContainerID: "snet", Properties: ir.Properties{LustreThroughput: "125", LustreCapacityTiB: 16}})
+	d.Edges = append(d.Edges, ir.Edge{ID: "m", Source: "vm", Target: "amlfs", Relationship: ir.RelReadsFrom})
+	got := byRule(builtinEngine(t).Check(d))
+	for _, k := range []string{"storage.lustre-ports@vm", "storage.lustre-subnet-size@amlfs", "storage.lustre-large@amlfs"} {
+		if _, ok := got[k]; ok {
+			t.Errorf("unexpected %s", k)
+		}
+	}
+
+	// A deny-all inbound rule on the VM's NSG blocks the file system's replies.
+	d.Resources[3].Properties.IngressRules = append(d.Resources[3].Properties.IngressRules,
+		ir.SecurityRule{Name: "deny-all", Protocol: "*", CIDR: "*", Action: "deny"})
+	d.Resources[2].Properties.CIDRBlock = "10.30.1.0/26"
+	d.Resources[6].Properties.LustreCapacityTiB = 528
+	got = byRule(builtinEngine(t).Check(d))
+	for _, k := range []string{"storage.lustre-ports@vm", "storage.lustre-subnet-size@amlfs", "storage.lustre-large@amlfs"} {
+		if _, ok := got[k]; !ok {
+			t.Errorf("want %s", k)
+		}
 	}
 }

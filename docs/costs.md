@@ -18,6 +18,7 @@ which needs no account or sign-in, in the currency chosen in **Settings** (CAD o
 | NAT gateway | Its hourly charge, plus its public IP |
 | Azure Firewall | The tier's hourly deployment charge, plus its public IP (two for Basic). Usually the biggest networking line in a design |
 | File share | Premium: provisioned size × price per GB. Standard: billed by use |
+| Azure Managed Lustre | Capacity × the tier's price per GiB. Usually the biggest storage line: 16 TiB is 16,384 GiB |
 | Storage account | Billed by use (data stored and operations), so it's listed but not added up |
 | Resource group, VNet, subnet, NSG, route table | Free |
 
