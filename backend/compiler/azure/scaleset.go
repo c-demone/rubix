@@ -63,6 +63,13 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 	}
 	if p.EncryptionAtHost {
 		b.WriteString("  encryption_at_host_enabled = true\n")
+	} else {
+		// Off unless asked: it fails to deploy until the subscription registers
+		// the Microsoft.Compute/EncryptionAtHost feature.
+		b.WriteString("  #checkov:skip=CKV_AZURE_97:encryption at host needs a subscription feature; it's a per-diagram setting\n")
+	}
+	if !windows && p.AdminPassword == "" {
+		b.WriteString("  disable_password_authentication = true\n")
 	}
 	if p.CustomData != "" {
 		fmt.Fprintf(&b, "  custom_data = base64encode(%q)\n", p.CustomData)

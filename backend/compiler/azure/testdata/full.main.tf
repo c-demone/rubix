@@ -347,6 +347,8 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss_compute" {
   priority            = "Spot"
   eviction_policy     = "Delete"
   max_bid_price       = 0.25
+  #checkov:skip=CKV_AZURE_97:encryption at host needs a subscription feature; it's a per-diagram setting
+  disable_password_authentication = true
 
   admin_ssh_key {
     username   = "azureuser"
