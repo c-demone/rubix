@@ -6,19 +6,19 @@ import type { ResourceType } from "../../types/ir"
  * and to a simple stand-in glyph otherwise.
  */
 export type IconKind =
-  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "disk" | "lb" | "nat" | "rt" | "afw" | "storage" | "fileshare"
+  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "storage" | "fileshare"
   | "sql" | "keyvault" | "aks" | "appgw"
 
 const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
 
 export const KIND_COLOR: Record<IconKind, string> = {
   rg: CMP, vnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, afw: NET, appgw: NET,
-  vm: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, sql: DAT, keyvault: SEC,
+  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, sql: DAT, keyvault: SEC,
 }
 
 export const KIND_LABEL: Record<IconKind, string> = {
   rg: "Resource group", vnet: "Virtual network", subnet: "Subnet", nsg: "Network security group",
-  vm: "Virtual machine", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", rt: "Route table", afw: "Azure Firewall", storage: "Storage account",
+  vm: "Virtual machine", vmss: "VM scale set", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", rt: "Route table", afw: "Azure Firewall", storage: "Storage account",
   fileshare: "File share", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
 }
 
@@ -27,6 +27,7 @@ export const GLYPH: Record<IconKind, string> = {
   vnet: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/><circle cx="12" cy="12" r="1.2"/>',
   subnet: '<rect x="4" y="5" width="16" height="14" rx="2" stroke-dasharray="3 2"/>',
   nsg: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/>',
+  vmss: '<rect x="7" y="3" width="14" height="9" rx="1.2"/><path d="M5 6v8h12M3 9v8h12"/><path d="M8 21h6M11 17v4"/>',
   vm: '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M9 21h6M12 17v4"/>',
   disk: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>',
   lb: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11L5 17M12 11l7 6"/>',
@@ -52,6 +53,7 @@ export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
   "network.route_table": "rt",
   "network.firewall": "afw",
   "compute.virtual_machine": "vm",
+  "compute.scale_set": "vmss",
   "storage.block": "disk",
   "storage.object": "storage",
   "storage.fileshare": "fileshare",

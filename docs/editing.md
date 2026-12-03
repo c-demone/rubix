@@ -69,6 +69,23 @@ Each rule has a name, allow/deny, protocol, ports and an address range:
 - **Priority:** blank numbers the rules in order from 100. Azure checks rules from the
   lowest number up; the first match wins.
 
+### VM scale sets
+
+A scale set is a pool of identical VMs: an HPC compute pool, a render farm, a web tier.
+It takes the same size, image, SSH key and disk settings as a VM, plus:
+
+- **Instances:** how many VMs. `0` keeps the pool defined but empty, for a scheduler
+  (Slurm, CycleCloud) that grows it.
+- **Spot:** Azure's spare capacity at a large discount. Azure can take the VMs back at
+  short notice, so use it for jobs that checkpoint or can rerun. Under advanced: whether
+  evicted VMs are deleted (the default, nothing left to pay for) or stopped (disks kept
+  and billed), and an optional price limit per VM per hour (blank pays up to the regular
+  price, so price alone never evicts them).
+
+Instances have no public IPs; reach them through a load balancer (*routes to*), a
+firewall DNAT rule or Bastion. Connect the scale set to an NSG like a VM. Rubix creates it
+with manual upgrades and no overprovisioning, which suits HPC pools.
+
 ### Load balancers
 
 A load balancer has one rule: a protocol and a port it forwards to the VMs it *routes to*,

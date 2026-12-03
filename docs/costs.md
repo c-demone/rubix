@@ -12,6 +12,7 @@ which needs no account or sign-in, in the currency chosen in **Settings** (CAD o
 | Resource | Priced as |
 |---|---|
 | Virtual machine | Pay-as-you-go price of its size (Linux or Windows) × 730 hours, plus its OS disk and its public IP if it has one |
+| VM scale set | Instances × (the size's hourly price × 730 + an OS disk). Spot uses Azure's Spot price today, which moves with demand |
 | Managed disk | Its tier per month. Azure bills the smallest tier the size fits in: a 200 GB Premium SSD is billed as P15 (256 GB) |
 | Load balancer | Standard: the hourly charge for the first five rules, plus its public IP (internal ones have none) |
 | NAT gateway | Its hourly charge, plus its public IP |

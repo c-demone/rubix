@@ -38,6 +38,8 @@ Each finding shows:
 
 ## Built-in rules
 
+The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as well as VMs.
+
 | Rule | Severity | Fires when | Fix |
 |---|---|---|---|
 | `net.ssh-from-internet` | error | the internet can reach a VM on port 22 (through a public IP, a load balancer or a firewall DNAT rule) | remove the firewall's DNAT rule, narrow the NSG rule to the VM's VNet, or remove a Basic public IP with no NSG |

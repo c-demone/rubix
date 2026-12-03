@@ -43,6 +43,9 @@ func narrowToVNet(what string) Fixer {
 		}
 		dec := reached.Decided
 		if dec == nil {
+			if vm.Type != ir.TypeVirtualMachine {
+				return nil // scale sets have no public IPs to remove
+			}
 			return removePublicIP(d, ix, vm, reached)
 		}
 		if dec.Default {

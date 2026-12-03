@@ -172,6 +172,12 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_lb_backend_address_pool", n+"_pool")
 			add("azurerm_lb_probe", n+"_probe")
 			add("azurerm_lb_rule", n+"_rule")
+		case ir.TypeScaleSet:
+			if IsWindows(r) {
+				add("azurerm_windows_virtual_machine_scale_set", n)
+			} else {
+				add("azurerm_linux_virtual_machine_scale_set", n)
+			}
 		case ir.TypeVirtualMachine:
 			add("azurerm_linux_virtual_machine", n)
 			add("azurerm_windows_virtual_machine", n)

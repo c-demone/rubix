@@ -276,3 +276,25 @@ func TestTemplatesArePriced(t *testing.T) {
 		}
 	}
 }
+
+// A scale set costs its instances × (VM price + OS disk); Spot uses Azure's
+// Spot price, never the low-priority one.
+func TestScaleSetPriced(t *testing.T) {
+	srv, _ := fakeAPI(t, 100)
+	ss := func(spot bool) ir.Resource {
+		return ir.Resource{ID: "vmss", Type: ir.TypeScaleSet, Name: "vmss-hpc", Provider: ir.ProviderAzure,
+			ProviderOverride: map[string]any{"size": "Standard_D8s_v5"},
+			Properties:       ir.Properties{OS: "ubuntu-22.04", Instances: 4, Spot: spot}}
+	}
+	for _, c := range []struct {
+		spot   bool
+		hourly float64
+		detail string
+	}{{false, 0.384, "4 × Standard_D8s_v5 · Linux · 30 GB P4 OS disk each"}, {true, 0.040, "4 × Standard_D8s_v5 · Linux · Spot · 30 GB P4 OS disk each"}} {
+		d := &ir.Diagram{Metadata: ir.Metadata{Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"}, Resources: []ir.Resource{ss(c.spot)}}
+		l := Run(context.Background(), client(srv.URL, ""), d, "USD").Lines[0]
+		if l.Kind != "priced" || !near(l.Monthly, 4*(c.hourly*730+5.28)) || l.Detail != c.detail {
+			t.Errorf("spot=%v: %+v", c.spot, l)
+		}
+	}
+}

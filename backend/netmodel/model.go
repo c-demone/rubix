@@ -148,7 +148,7 @@ func Build(d *ir.Diagram) *Model {
 	}
 	for _, r := range d.Resources {
 		switch r.Type {
-		case ir.TypeVirtualMachine:
+		case ir.TypeVirtualMachine, ir.TypeScaleSet: // a scale set stands for all its instances: same subnet, NSG and routes
 			h := &host{res: r, publicIP: r.Properties.PublicIP, basicIP: r.Properties.PublicIPSKU == ir.PublicIPSKUBasic,
 				forwards: r.Properties.IPForwarding}
 			h.subnet = m.subnets[m.parent(r, ir.RelDeployedIn, ir.TypeSubnet)]

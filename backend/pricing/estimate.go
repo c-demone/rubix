@@ -110,6 +110,32 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Kind, l.Monthly, l.Detail = "priced", round2(total), strings.Join(parts, " · ")
 		return l
 
+	case ir.TypeScaleSet:
+		size := azure.VMSize(r)
+		os := "Linux"
+		if azure.IsWindows(r) {
+			os = "Windows"
+		}
+		hourly, err := e.vmPrice(region, size, os == "Windows", p.Spot)
+		if err != nil {
+			return e.missing(l, err)
+		}
+		per := hourly * HoursPerMonth
+		parts := []string{fmt.Sprintf("%d × %s", p.Instances, size), os}
+		if p.Spot {
+			parts = append(parts, "Spot")
+			l.Note = "Spot price today; it moves with demand, and Azure can evict the VMs"
+		}
+		diskSKU, diskGB := azure.OSDisk(r)
+		if m, tier, err := e.disk(region, diskSKU, diskGB); err == nil {
+			per += m
+			parts = append(parts, fmt.Sprintf("%d GB %s OS disk each", diskGB, tier))
+		} else {
+			l.Note = strings.TrimPrefix(l.Note+"; OS disk not priced: "+err.Error(), "; ")
+		}
+		l.Kind, l.Monthly, l.Detail = "priced", round2(per*float64(p.Instances)), strings.Join(parts, " · ")
+		return l
+
 	case ir.TypeBlockStorage:
 		sku := azure.DiskSKU(r)
 		m, tier, err := e.disk(region, sku, p.SizeGB)
@@ -276,10 +302,20 @@ func (e *estimator) hourly(region, what, filter string, ok func(Item) bool) (flo
 // vm is the pay-as-you-go hourly price of a VM size: not Spot, not low
 // priority, Linux or Windows.
 func (e *estimator) vm(region, size string, windows bool) (float64, error) {
-	return e.hourly(region, size,
+	return e.vmPrice(region, size, windows, false)
+}
+
+// vmPrice is a VM size's hourly price: regular pay-as-you-go, or Azure's
+// current Spot price (which moves with demand).
+func (e *estimator) vmPrice(region, size string, windows, spot bool) (float64, error) {
+	what := size
+	if spot {
+		what += " Spot"
+	}
+	return e.hourly(region, what,
 		fmt.Sprintf("serviceName eq 'Virtual Machines' and armRegionName eq '%s' and armSkuName eq '%s' and priceType eq 'Consumption'", region, size),
 		func(it Item) bool {
-			return !strings.Contains(it.SkuName, "Spot") && !strings.Contains(it.SkuName, "Low Priority") &&
+			return strings.Contains(it.SkuName, "Spot") == spot && !strings.Contains(it.SkuName, "Low Priority") &&
 				strings.Contains(it.ProductName, "Windows") == windows
 		})
 }

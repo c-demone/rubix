@@ -207,17 +207,39 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 
 	switch r.Type {
 
-	case TypeVirtualMachine:
+	case TypeVirtualMachine, TypeScaleSet:
 		if p.Size == "" {
-			fail("size", "compute.virtual_machine requires properties.size")
+			fail("size", "%s requires properties.size", r.Type)
 		} else if !isValidVMSize(p.Size) {
 			fail("size", "properties.size %q is invalid (use: tiny/small/medium/large/xlarge)", p.Size)
 		}
 		if p.OS == "" {
-			fail("os", "compute.virtual_machine requires properties.os")
+			fail("os", "%s requires properties.os", r.Type)
 		}
 		if p.SSHKey == "" && p.AdminPassword == "" {
-			fail("ssh_key", "compute.virtual_machine requires either properties.ssh_key or properties.admin_password")
+			fail("ssh_key", "%s requires either properties.ssh_key or properties.admin_password", r.Type)
+		}
+		if r.Type == TypeScaleSet {
+			if p.Instances < 0 || p.Instances > 1000 {
+				fail("instances", "a scale set holds 0 to 1000 instances")
+			}
+			if p.PublicIP {
+				fail("public_ip", "Rubix doesn't give scale set instances public IPs; put a load balancer or a firewall DNAT rule in front")
+			}
+			if p.PrivateIP != "" {
+				fail("private_ip", "scale set instances get their addresses from Azure; a fixed address is for single VMs")
+			}
+			switch p.SpotEviction {
+			case "", "Delete", "Deallocate":
+			default:
+				fail("spot_eviction", "eviction must be Delete or Deallocate")
+			}
+			if (p.SpotEviction != "" || p.SpotMaxPrice != 0) && !p.Spot {
+				fail("spot", "Spot settings only apply with Spot turned on")
+			}
+			if p.SpotMaxPrice < 0 {
+				fail("spot_max_price", "the price limit can't be negative; leave it blank to pay up to the regular price")
+			}
 		}
 		if p.AvailabilityZone != "" && p.AvailabilitySet != "" {
 			fail("availability_zone", "properties.availability_zone and properties.availability_set are mutually exclusive")
@@ -866,6 +888,7 @@ func isValidResourceType(t ResourceType) bool {
 	switch t {
 	case TypeResourceGroup,
 		TypeVirtualMachine,
+		TypeScaleSet,
 		TypeVPC,
 		TypeSubnet,
 		TypeSecurityGroup,

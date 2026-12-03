@@ -49,6 +49,8 @@ func fullDiagram() *ir.Diagram {
 			}}),
 			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				PrivateIP: "10.0.1.4", IPForwarding: true}),
+			res("vmss", ir.TypeScaleSet, "vmss-compute", "snet", ir.Properties{Size: ir.VMSizeLarge, OS: "ubuntu-22.04", SSHKey: testSSHKey,
+				Instances: 4, Spot: true, SpotMaxPrice: 0.25, AcceleratedNetworking: true}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
@@ -62,6 +64,7 @@ func fullDiagram() *ir.Diagram {
 			edge("e11", "vm", "disk", ir.RelMounts), edge("e12", "snet", "nsg", ir.RelProtectedBy),
 			edge("e13", "nat", "rg", ir.RelBelongsTo), edge("e14", "snet", "nat", ir.RelEgressVia),
 			edge("e15", "rt", "rg", ir.RelBelongsTo), edge("e16", "snet", "rt", ir.RelRoutedBy),
+			edge("e17", "vmss", "nsg", ir.RelProtectedBy), edge("e18", "lb", "vmss", ir.RelRoutesTo),
 		},
 	}
 }
@@ -418,5 +421,26 @@ func TestInternalLoadBalancer(t *testing.T) {
 	}
 	if _, ok := r.Index["azurerm_public_ip.lb_front_pip"]; ok {
 		t.Error("index still has the public IP")
+	}
+}
+
+// A Windows scale set gets a password and a computer name prefix short enough
+// for Windows; a regular (not Spot) one has no priority settings.
+func TestWindowsScaleSet(t *testing.T) {
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "vmss" {
+			d.Resources[i].Name = "vmss-render-farm"
+			d.Resources[i].Properties = ir.Properties{Size: ir.VMSizeMedium, OS: "windows-2022", AdminPassword: "${var.pw}", Instances: 2}
+		}
+	}
+	hcl := compile(t, d).Files["main.tf"]
+	for _, want := range []string{`resource "azurerm_windows_virtual_machine_scale_set" "vmss_render_farm"`, `computer_name_prefix = "vmssrende"`} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(hcl, `priority            = "Spot"`) {
+		t.Error("not a Spot scale set")
 	}
 }

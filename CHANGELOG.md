@@ -7,6 +7,15 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- VM scale sets: a new Compute resource for pools of identical VMs (HPC compute, Spot).
+  Same size, image, key and disk settings as a VM, plus the instance count (0 for a pool
+  a scheduler grows) and **Spot** with its eviction policy and price limit. The compiler
+  writes a Linux or Windows scale set with manual upgrades and no overprovisioning, the
+  NSG on its network interface and the backend pools of load balancers that route to it.
+  The network model treats a scale set as one VM standing for its instances, the SSH,
+  RDP, default outbound and missing-NSG rules cover it, and the estimate prices
+  instances × (VM + OS disk), at the Spot price for Spot pools. Instances can't have
+  public IPs.
 - Internal load balancers: turn on **Internal** and the load balancer gets a private
   frontend in its subnet (any free address, or a fixed **Private IP address**) instead of a
   public IP. The network model routes VMs to it like any private address (directly, over

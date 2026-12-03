@@ -20,7 +20,7 @@ func init() {
 	register(ir.TypeFirewall, 44, nil, plain((*compiler).genFirewall))
 	register(ir.TypeRouteTable, 46, graph.In(ir.RelRoutedBy, "routes"), plain((*compiler).genRouteTable))
 	// The backend pool associations use the NICs of the VMs it routes to.
-	register(ir.TypeLoadBalancer, 50, graph.Out(ir.RelRoutesTo), plain((*compiler).genLoadBalancer))
+	register(ir.TypeLoadBalancer, 50, lbNeeds, plain((*compiler).genLoadBalancer))
 }
 
 // genResourceGroup generates an azurerm_resource_group block. Its location
@@ -654,7 +654,7 @@ resource "azurerm_lb_rule" "%s_rule" {
 	for _, edge := range c.edgesFrom(r.ID) {
 		if edge.Relationship == ir.RelRoutesTo {
 			vm := c.resourceByID(edge.Target)
-			if vm != nil {
+			if vm != nil && vm.Type == ir.TypeVirtualMachine { // scale sets join the pool themselves
 				vmName := tfName(vm.Name)
 				fmt.Fprintf(&b, `
 resource "azurerm_network_interface_backend_address_pool_association" "%s_%s" {

@@ -866,3 +866,26 @@ func TestLoadBalancerBackendVNet(t *testing.T) {
 		t.Errorf("problems: %+v", p)
 	}
 }
+
+// A scale set behaves like one VM standing for all its instances: its subnet's
+// NSG and routes, its own NSG, load balancers that route to it.
+func TestScaleSet(t *testing.T) {
+	d := withILB(hubSpoke())
+	d.Resources = append(d.Resources, res("vmss-b", ir.TypeScaleSet, "snet-b", ir.Properties{Instances: 4, Spot: true}))
+	d.Edges = append(d.Edges, edge("vmss-b", "nsg-b", ir.RelProtectedBy), edge("ilb", "vmss-b", ir.RelRoutesTo))
+	m := Build(d)
+	if r := m.Reachable("vm-hub", "vmss-b", 5432, "tcp"); !r.Allowed || !strings.Contains(r.Reason, "nsg-b rule pg-hub") {
+		t.Errorf("vm-hub → vmss-b: %+v", r)
+	}
+	if r := m.Reachable("vmss-b", "vm-hub", 22, "tcp"); !r.Allowed {
+		t.Errorf("vmss-b → vm-hub: %+v", r)
+	}
+	if e := m.EgressIP("vmss-b"); e.Kind != "default_outbound" {
+		t.Errorf("egress: %+v", e)
+	}
+	// Backends in another VNet are refused for scale sets too.
+	d.Edges = append(d.Edges, edge("ilb", "vm-a", ir.RelRoutesTo))
+	if p := Build(d).Problems(); len(p) != 1 || p[0].Rule != "net.lb-backend-vnet" {
+		t.Errorf("problems: %+v", p)
+	}
+}
