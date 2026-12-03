@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- CI runs tflint (with the azurerm ruleset) and Checkov over the Terraform generated for
+  every template and the golden diagram. Accepted Checkov findings are listed in
+  `.checkov.yaml`, each with its reason and the release that removes it; anything else
+  fails the build. New developer page: Testing.
 - `.rbx` files get the Rubix document icon on macOS and Windows, and double-clicking one (or
   Open With, or dropping it on the Dock icon) opens it in Rubix; a running Rubix takes the
   file instead of starting a second copy. The icon artwork and the script that draws it
@@ -65,6 +69,9 @@ All notable changes to Rubix are recorded here. The format follows
   metadata, resources and connections, sorted keys elsewhere, whole-pixel positions and no
   empty values. The same diagram always saves to the same text, so git diffs show only
   what changed. Older files open as before and are rewritten in this form on the next save.
+- Safer defaults in the generated Terraform, found by the new scan: the storage account
+  behind a file share now requires TLS 1.2 and blocks anonymous blob access (like other
+  storage accounts already did), and managed disks have public network access turned off.
 - Diagrams are read and written through a `DiagramStore` interface: on the desktop the
   Electron main process does it (only to files you picked or opened); a plain browser uses
   downloads and local storage. Rubix Server (v3) will add an API-backed store.

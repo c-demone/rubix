@@ -56,6 +56,7 @@ nav:
       - Run from source: demo.md
       - Auth and credentials: auth.md
       - Resource graph: resource-graph.md
+      - Testing: testing.md
       - Assistant design: assistant.md
 
 markdown_extensions:
