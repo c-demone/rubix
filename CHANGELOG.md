@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Docs: an Architecture page (the two processes, each component and package, the API,
+  Mermaid diagrams of editing, compiling and deploying, the security model, where to add
+  things) and a Design system page (colour, glass, type, shape, motion, icon categories and
+  status colours, with live samples in both themes).
 - Live cost estimates: the top bar shows the diagram's monthly cost from Azure's public
   retail price list, in CAD or USD, updated as you edit; click it for a breakdown per
   resource (VM size and OS, OS disk tier, public IPs, disk tiers, load balancer, premium

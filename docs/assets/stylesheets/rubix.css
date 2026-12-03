@@ -16,3 +16,55 @@
 }
 .md-header__button.md-logo img { height: 1.6rem; }
 .md-typeset img[alt^="The Rubix"] { border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+
+/* ── Design system page: swatches and live samples, same values as the app ── */
+.rx-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 1em 0; }
+.rx-swatch { display: flex; gap: 12px; align-items: flex-start; padding: 12px;
+  border: 1px solid var(--md-default-fg-color--lightest); border-radius: 12px; font-size: .72rem; line-height: 1.45; }
+.rx-swatch > i { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--s);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--s) 45%, transparent); }
+.rx-swatch > div { min-width: 0; }
+.rx-swatch b { display: block; }
+.rx-swatch code { font-size: .66rem; padding: 0 .3em; }
+.rx-swatch .hex { font-family: var(--md-code-font-family); font-size: .66rem; }
+.rx-swatch .use { display: block; margin-top: 2px; color: var(--md-default-fg-color--light); }
+.rx-chip { display: inline-block; width: .9em; height: .9em; border-radius: 3px; vertical-align: -.1em;
+  background: var(--s); border: 1px solid var(--md-default-fg-color--lightest); }
+
+.rx-demo { --azure:#0078d4; --azure-light:#50a8ff; --go:#00bcd4; --terraform:#7c4dff; --danger:#e5484d;
+  --ok:#69f0ae; --warn:#ffd54f; --violet:#b69cff; --text:#c8d4e0; --bright:#e8f0f8; --dim:#8796a8;
+  --glass:rgba(17,21,28,.58); --edge:rgba(140,170,210,.14); --field:rgba(255,255,255,.045); --node:rgba(30,37,48,.78);
+  position: relative; overflow: hidden; padding: 28px; margin: 1.2em 0; border-radius: 18px; background: #0a0c10;
+  font-family: Inter, system-ui, sans-serif; color: var(--text); font-size: 13px; }
+[data-md-color-scheme="default"] .rx-demo { --ok:#0a8f4e; --warn:#9a6b00; --violet:#5b35d5; --text:#2a3548; --bright:#111827;
+  --dim:#56657a; --glass:rgba(255,255,255,.62); --edge:rgba(40,60,90,.12); --field:rgba(17,24,39,.045); --node:rgba(255,255,255,.86);
+  background: #eef2f7; }
+.rx-demo::before, .rx-demo::after { content: ""; position: absolute; width: 320px; height: 320px; border-radius: 50%; filter: blur(60px); }
+.rx-demo::before { left: -80px; top: -120px; background: rgba(0,120,212,.40); }
+.rx-demo::after { right: -60px; bottom: -160px; background: rgba(124,77,255,.28); }
+.rx-demo__glass { position: relative; z-index: 1; padding: 18px 20px; border-radius: 18px; background: var(--glass);
+  border: 1px solid var(--edge); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.rx-demo__title { font: 600 18px "Space Grotesk", Inter, sans-serif; color: var(--bright); margin-bottom: 12px; }
+.rx-demo__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.rx-demo-btn { height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--edge); background: var(--field);
+  color: var(--bright); font: 500 13px Inter, sans-serif; cursor: pointer;
+  transition: border-color .2s, transform .2s cubic-bezier(.3,1.35,.4,1); }
+.rx-demo-btn:hover { border-color: var(--azure-light); transform: translateY(-1px); }
+.rx-demo-btn.plan { color: var(--violet); border-color: color-mix(in srgb, var(--terraform) 45%, transparent); }
+.rx-demo-btn.apply { background: linear-gradient(135deg, #0078d4, #50a8ff); border: 0; color: #fff; font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0,120,212,.45); }
+.rx-demo-btn.destroy { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.rx-demo-pill { --c: var(--dim); display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px;
+  border-radius: 999px; font-size: 11px; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.rx-demo-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.rx-demo-pill.ok { --c: var(--ok); } .rx-demo-pill.warn { --c: var(--warn); } .rx-demo-pill.err { --c: var(--danger); }
+.rx-demo-pill.ok i { animation: rx-demo-ping 1.8s ease-out infinite; }
+@keyframes rx-demo-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.rx-demo-node { position: relative; width: 150px; padding: 8px 10px; border-radius: 12px; background: var(--node);
+  border: 1px solid var(--edge); box-shadow: 0 10px 30px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.3,1.35,.4,1), border-color .2s; }
+.rx-demo-node::before { content: ""; position: absolute; left: 10px; right: 10px; top: -1px; height: 2px; border-radius: 2px; background: var(--c); }
+.rx-demo-node:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.rx-demo-node b { display: block; color: var(--bright); font-weight: 600; font-size: 12.5px; }
+.rx-demo-node small { color: var(--dim); font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .rx-demo-pill.ok i { animation: none; } }
