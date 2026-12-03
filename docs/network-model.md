@@ -29,7 +29,10 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   rules by priority and stops at the first match; after the custom rules come Azure's
   defaults (`AllowVnetInBound`, `AllowAzureLoadBalancerInBound`, `DenyAllInBound`, and
   the outbound equivalents).
-- **No NSG** on a network interface means nothing is filtered, except that a **Standard**
+- **Subnet and VM NSGs.** An NSG can protect a subnet, a VM's network interface, or both.
+  Inbound traffic is checked by the subnet's NSG first, then the VM's; outbound the other
+  way round. Both must allow it. Traffic between VMs in the same subnet is filtered too.
+- **No NSG** on a VM or its subnet means nothing is filtered, except that a **Standard**
   public IP or load balancer (the default) blocks inbound traffic unless an NSG allows
   it. A **Basic** one lets everything in.
 - **Addresses.** A VM's private IP is assigned at deploy time, so the model treats it as
@@ -53,7 +56,7 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 | Area | Covered | Not yet | When |
 |---|---|---|---|
 | VNets, subnets | Address spaces, subnet inside VNet, overlaps | Overlap between VNets (matters once peering exists) | v0.4 |
-| NSGs | NIC-level NSGs, priorities, defaults, service tags, port ranges | Subnet-level NSGs; application security groups; service tags beyond the three above | v0.4 / later |
+| NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
 | Routes | System routes | Route tables (UDRs), VNet peering and its non-transitivity | v0.4 |
 | Egress | VM public IP, default outbound access | NAT gateway | v0.4 |
 | Load balancers | Public, one frontend and rule | Internal load balancers (the `internal` setting isn't emitted yet), several rules, NAT rules | v1.1 |

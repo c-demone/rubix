@@ -208,18 +208,6 @@
         "relationship": "belongs_to"
       },
       {
-        "id": "e100",
-        "source": "vm-web1",
-        "target": "nsg-app",
-        "relationship": "protected_by"
-      },
-      {
-        "id": "e101",
-        "source": "vm-web2",
-        "target": "nsg-app",
-        "relationship": "protected_by"
-      },
-      {
         "id": "e102",
         "source": "lb",
         "target": "vm-web1",
@@ -236,6 +224,12 @@
         "source": "vm-web1",
         "target": "st",
         "relationship": "reads_from"
+      },
+      {
+        "id": "e105",
+        "source": "snet-app",
+        "target": "nsg-app",
+        "relationship": "protected_by"
       }
     ]
   }

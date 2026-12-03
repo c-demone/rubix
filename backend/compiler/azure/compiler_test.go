@@ -44,7 +44,7 @@ func fullDiagram() *ir.Diagram {
 			edge("e5", "st", "rg", ir.RelBelongsTo), edge("e6", "fs", "rg", ir.RelBelongsTo),
 			edge("e7", "vm", "snet", ir.RelDeployedIn), edge("e8", "lb", "snet", ir.RelDeployedIn),
 			edge("e9", "vm", "nsg", ir.RelProtectedBy), edge("e10", "lb", "vm", ir.RelRoutesTo),
-			edge("e11", "vm", "disk", ir.RelMounts),
+			edge("e11", "vm", "disk", ir.RelMounts), edge("e12", "snet", "nsg", ir.RelProtectedBy),
 		},
 	}
 }

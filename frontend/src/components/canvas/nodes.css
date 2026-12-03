@@ -45,3 +45,4 @@
 .rx-node .react-flow__handle{opacity:0;transition:opacity .15s;width:10px;height:10px;background:var(--c);border:2px solid var(--glass-strong)}
 .rx-node:hover .react-flow__handle,.react-flow__node.selected .rx-node .react-flow__handle{opacity:1}
 .react-flow__edge.selected .react-flow__edge-path{stroke:var(--azure-light);stroke-width:2.5}
+.rx-container .react-flow__handle.rx-container__anchor{opacity:0;pointer-events:none;width:1px;height:1px;min-width:0;min-height:0;border:0}

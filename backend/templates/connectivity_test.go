@@ -27,9 +27,10 @@ func TestTemplateConnectivity(t *testing.T) {
 			flows: []flow{
 				// Nothing has a public IP: the cluster is closed to the internet.
 				{netmodel.Internet, "vm-login", 22, "tcp", false, "no public IP"},
-				// Slurm traffic inside the VNet (slurmctld 6817, slurmd 6818).
-				{"vm-c1", "vm-sched", 6817, "tcp", true, "no NSG"},
-				{"vm-sched", "vm-c4", 6818, "tcp", true, "no NSG"},
+				// Slurm traffic inside the VNet (slurmctld 6817, slurmd 6818): each
+				// subnet has an NSG, and Azure's default rule allows VNet traffic.
+				{"vm-c1", "vm-sched", 6817, "tcp", true, "AllowVnetInBound"},
+				{"vm-sched", "vm-c4", 6818, "tcp", true, "AllowVnetInBound"},
 				// The login node's NSG allows SSH from 10.0.0.0/8, which covers the compute subnet.
 				{"vm-c1", "vm-login", 22, "tcp", true, "nsg-mgmt rule ssh"},
 				// Other ports to the login node fall through to Azure's default VNet rule.

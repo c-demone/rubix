@@ -157,7 +157,8 @@ func TestCheckLocatesIssues(t *testing.T) {
 }
 
 // protected_by and reads_from start at a VM: that is all the compiler uses.
-func TestRelationshipSourcesAreVMs(t *testing.T) {
+// protected_by starts at a VM or a subnet; reads_from only at a VM.
+func TestRelationshipSources(t *testing.T) {
 	d := Diagram{Version: Version, Metadata: Metadata{ID: "d", Name: "d", Provider: ProviderAzure, Region: "r"},
 		Resources: []Resource{
 			{ID: "snet", Type: TypeSubnet, Name: "s", Provider: ProviderAzure, Properties: Properties{CIDRBlock: "10.0.0.0/24"}},
@@ -167,6 +168,7 @@ func TestRelationshipSourcesAreVMs(t *testing.T) {
 		Edges: []Edge{
 			{ID: "e1", Source: "snet", Target: "nsg", Relationship: RelProtectedBy},
 			{ID: "e2", Source: "nsg", Target: "st", Relationship: RelReadsFrom},
+			{ID: "e3", Source: "st", Target: "nsg", Relationship: RelProtectedBy},
 		}}
 	got := map[string]bool{}
 	for _, is := range Check(&d) {
@@ -174,8 +176,8 @@ func TestRelationshipSourcesAreVMs(t *testing.T) {
 			got[is.Edge] = true
 		}
 	}
-	if !got["e1"] || !got["e2"] {
-		t.Fatalf("want source errors on e1 and e2, got %v", Check(&d))
+	if got["e1"] || !got["e2"] || !got["e3"] {
+		t.Fatalf("want source errors on e2 and e3 only, got %v", Check(&d))
 	}
 }
 

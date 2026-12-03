@@ -12,7 +12,8 @@ import (
 func init() {
 	register(ir.TypeResourceGroup, 10, nil, plain((*compiler).genResourceGroup))
 	register(ir.TypeVPC, 20, nil, plain((*compiler).genVNet))
-	register(ir.TypeSubnet, 30, nil, plain((*compiler).genSubnet))
+	// The NSG association uses the NSG the subnet is protected by.
+	register(ir.TypeSubnet, 30, graph.Out(ir.RelProtectedBy), plain((*compiler).genSubnet))
 	register(ir.TypeSecurityGroup, 40, nil, plain((*compiler).genSecurityGroup))
 	// The backend pool associations use the NICs of the VMs it routes to.
 	register(ir.TypeLoadBalancer, 50, graph.Out(ir.RelRoutesTo), plain((*compiler).genLoadBalancer))
@@ -118,6 +119,22 @@ func (c *compiler) genSubnet(r ir.Resource) string {
 	}
 
 	b.WriteString("}\n")
+
+	// protected_by edges attach the NSG to the subnet. Azure applies it to
+	// every network interface in the subnet, alongside each NIC's own NSG.
+	for _, e := range c.edgesFrom(r.ID) {
+		if e.Relationship != ir.RelProtectedBy {
+			continue
+		}
+		if nsg := c.resourceByID(e.Target); nsg != nil && nsg.Type == ir.TypeSecurityGroup {
+			fmt.Fprintf(&b, `
+resource "azurerm_subnet_network_security_group_association" "%s_%s" {
+  subnet_id                 = azurerm_subnet.%s.id
+  network_security_group_id = azurerm_network_security_group.%s.id
+}
+`, name, tfName(nsg.Name), name, tfName(nsg.Name))
+		}
+	}
 	return b.String()
 }
 

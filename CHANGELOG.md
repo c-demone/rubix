@@ -6,8 +6,6 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-03
-
 ### Added
 - Live cost estimates: the top bar shows the diagram's monthly cost from Azure's public
   retail price list, in CAD or USD, updated as you edit; click it for a breakdown per
@@ -16,6 +14,23 @@ All notable changes to Rubix are recorded here. The format follows
   week and used offline; `RUBIX_NO_PRICE_LOOKUP=1` keeps rubixd off the network and
   `RUBIX_PRICE_URL` points it at a mirror. Backed by `POST /cost`. New user guide page:
   Cost estimates.
+- NSGs on subnets: connect a subnet to an NSG (right-click › Connect to, or from the NSG).
+  The compiler emits the subnet association; the network model checks the subnet's NSG
+  and the VM's in Azure's order (inbound subnet first, outbound VM first) and both must
+  allow the traffic, including between VMs in the same subnet; a subnet NSG also opens a
+  Standard public IP. New rule `net.subnet-no-nsg` (warning); `vm.no-nsg` counts the
+  subnet's NSG; rule function `protected(resource)`; two NSGs on one subnet are an error.
+
+### Changed
+- Templates follow Azure's guidance of an NSG on every subnet: the HPC template's
+  `nsg-mgmt` now protects `snet-mgmt` (instead of only the login VM) and a new
+  `nsg-compute` protects `snet-compute`; the web tier's `nsg-app` protects `snet-app`;
+  the network starter gets `nsg-default`. CI's Checkov exception for subnets without an
+  NSG is removed.
+
+## [0.3.0] - 2026-12-03
+
+### Added
 - Rule engine (`backend/rules`): rules are CEL expressions in YAML rule packs, checked
   on every edit and shown in Review. Rubix's own rules are a pack in the same format:
   SSH or RDP reachable from the internet (errors, with a Fix that narrows the NSG rule to

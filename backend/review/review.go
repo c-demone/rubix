@@ -152,7 +152,7 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 	return f
 }
 
-// keepFirstNSG removes every protected_by connection of a VM but its first.
+// keepFirstNSG removes every protected_by connection of a VM or subnet but its first.
 // The compiler and the network model use the first one, so the result is what
 // the rules were already checked against.
 func keepFirstNSG(d *ir.Diagram, vm string) *Fix {

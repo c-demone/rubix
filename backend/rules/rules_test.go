@@ -26,7 +26,7 @@ func TestBuiltinPack(t *testing.T) {
 		ids[r.ID] = true
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
-		"storage.public-blob-access", "vm.no-nsg", "naming.caf-prefix"} {
+		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -157,6 +157,27 @@ func TestBuiltinRulesOnADiagram(t *testing.T) {
 	}
 }
 
+func TestSubnetNSGCounts(t *testing.T) {
+	d := web()
+	got := byRule(builtinEngine(t).Check(d))
+	if _, ok := got["net.subnet-no-nsg@snet"]; !ok {
+		t.Fatal("snet-app has no NSG")
+	}
+	// Move the VM's NSG to its subnet: both rules are satisfied.
+	d.Edges = []ir.Edge{{ID: "e1", Source: "snet", Target: "nsg", Relationship: ir.RelProtectedBy}}
+	got = byRule(builtinEngine(t).Check(d))
+	if _, ok := got["net.subnet-no-nsg@snet"]; ok {
+		t.Error("snet-app is protected now")
+	}
+	if _, ok := got["vm.no-nsg@vm"]; ok {
+		t.Error("vm-web is protected by its subnet's NSG")
+	}
+	// SSH is still open through the subnet NSG, and the fix edits that NSG's rule.
+	if f, ok := got["net.ssh-from-internet@vm"]; !ok || f.Fix == nil || f.Fix.Ops[0].Resource != "nsg" {
+		t.Errorf("ssh through the subnet NSG: %+v", f)
+	}
+}
+
 func TestFixWithoutNSGRemovesThePublicIP(t *testing.T) {
 	d := web()
 	d.Edges = nil
@@ -173,7 +194,8 @@ func TestFixWithoutNSGRemovesThePublicIP(t *testing.T) {
 
 func TestReviewIntegration(t *testing.T) {
 	rep := review.Run(web(), builtinEngine(t).Source(), Exposure)
-	if rep.Counts["error"] != 1 || rep.Counts["warning"] != 2 {
+	// Warnings: the public IP, anonymous blobs and the subnet without an NSG.
+	if rep.Counts["error"] != 1 || rep.Counts["warning"] != 3 {
 		t.Fatalf("counts %v: %+v", rep.Counts, rep.Findings)
 	}
 	var exposures []string

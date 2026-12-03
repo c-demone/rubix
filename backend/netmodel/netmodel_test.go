@@ -379,3 +379,116 @@ func TestPropertyExposureAgreesWithReachable(t *testing.T) {
 		}
 	}
 }
+
+// subnetNSG adds an NSG on snet-a (where vm-a lives) with the given inbound rules.
+func subnetNSG(d *ir.Diagram, rules ...ir.SecurityRule) {
+	d.Resources = append(d.Resources, res("nsg-sub", ir.TypeSecurityGroup, "rg", ir.Properties{IngressRules: rules}))
+	d.Edges = append(d.Edges, edge("snet-a", "nsg-sub", ir.RelProtectedBy))
+}
+
+func TestSubnetNSG(t *testing.T) {
+	d := net1()
+	// The NIC NSG allows 443 from anywhere; the subnet NSG only allows 443 from the office.
+	subnetNSG(d, rule("office-https", "tcp", 443, "203.0.113.0/24", "allow"), rule("no-web", "tcp", 443, "*", "deny"))
+	m := Build(d)
+	// Inbound: the subnet NSG is checked first and denies.
+	if r := m.Reachable(Internet, "vm-a", 443, "tcp"); r.Allowed || r.Decided == nil || r.Decided.NSGName != "nsg-sub" || r.Decided.Name != "no-web" {
+		t.Errorf("internet → vm-a:443: %+v", r)
+	}
+	// Both allow: allowed, and the NIC rule (checked last) is reported.
+	d2 := net1()
+	subnetNSG(d2, rule("https", "tcp", 443, "0.0.0.0/0", "allow"))
+	if r := Build(d2).Reachable(Internet, "vm-a", 443, "tcp"); !r.Allowed || r.Decided.NSGName != "nsg" {
+		t.Errorf("both allow: %+v", r)
+	}
+	// Traffic inside the VNet is filtered by the subnet NSG too.
+	d3 := net1()
+	subnetNSG(d3, rule("no-b", "*", 0, "10.0.2.0/24", "deny"))
+	d3.Edges = d3.Edges[1:] // vm-a has only the subnet NSG now
+	if r := Build(d3).Reachable("vm-b", "vm-a", 22, "tcp"); r.Allowed || r.Decided.NSGName != "nsg-sub" {
+		t.Errorf("vm-b → vm-a: %+v", r)
+	}
+	// Effective rules: inbound subnet then NIC, outbound NIC then subnet.
+	var order []string
+	for _, r := range Build(d2).EffectiveRules("vm-a") {
+		if order == nil || order[len(order)-1] != string(r.Direction)+":"+r.NSGName {
+			order = append(order, string(r.Direction)+":"+r.NSGName)
+		}
+	}
+	if got := strings.Join(order, " "); got != "Inbound:nsg-sub Inbound:nsg Outbound:nsg Outbound:nsg-sub" {
+		t.Errorf("effective rule order: %s", got)
+	}
+}
+
+// A Standard public IP needs an NSG to let anything in; a subnet NSG counts.
+func TestSubnetNSGOpensStandardPublicIP(t *testing.T) {
+	d := net1()
+	d.Edges = nil // no NIC NSG
+	subnetNSG(d, rule("https", "tcp", 443, "Internet", "allow"))
+	m := Build(d)
+	if r := m.Reachable(Internet, "vm-a", 443, "tcp"); !r.Allowed || r.Decided.NSGName != "nsg-sub" {
+		t.Errorf("443: %+v", r)
+	}
+	if ex := m.ExposedToInternet(); len(ex) != 1 || ex[0].String() != "vm-a tcp/443 via vm-a public IP" {
+		t.Errorf("exposure: %v", ex)
+	}
+}
+
+// With both NSGs, only ports both open are exposed.
+func TestExposureNeedsBothNSGs(t *testing.T) {
+	d := net1()
+	d.Resources[4].Properties.IngressRules = []ir.SecurityRule{rule("https", "tcp", 443, "*", "allow"), rule("ssh", "tcp", 22, "*", "allow")}
+	subnetNSG(d, rule("web", "tcp", 80, "*", "allow"), rule("https", "tcp", 443, "*", "allow"))
+	var got []string
+	for _, e := range Build(d).ExposedToInternet() {
+		got = append(got, e.String()+" ("+e.Rule.NSGName+")")
+	}
+	if strings.Join(got, ", ") != "vm-a tcp/443 via vm-a public IP (nsg)" {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestSubnetWithTwoNSGs(t *testing.T) {
+	d := net1()
+	subnetNSG(d)
+	d.Edges = append(d.Edges, edge("snet-a", "nsg", ir.RelProtectedBy))
+	var got []string
+	for _, p := range Build(d).Problems() {
+		got = append(got, p.Rule+" "+p.Resource)
+	}
+	if strings.Join(got, ", ") != "net.one-nsg snet-a" {
+		t.Errorf("got %v", got)
+	}
+}
+
+// ExposedToInternet agrees with Reachable port by port when a subnet NSG and
+// a NIC NSG both filter.
+func TestPropertyExposureWithSubnetNSG(t *testing.T) {
+	rng := rand.New(rand.NewSource(7))
+	for trial := 0; trial < 300; trial++ {
+		d := net1()
+		d.Resources[4].Properties.IngressRules = randomRules(rng, 1+rng.Intn(6))
+		subnetNSG(d, randomRules(rng, 1+rng.Intn(6))...)
+		if rng.Intn(3) == 0 {
+			d.Edges = d.Edges[1:] // sometimes only the subnet NSG
+		}
+		m := Build(d)
+		open := map[string]bool{}
+		for _, e := range m.ExposedToInternet() {
+			for port := e.FromPort; port <= min(e.ToPort, 45); port++ {
+				for _, p := range []string{"Tcp", "Udp"} {
+					if protoMatches(e.Protocol, p) {
+						open[fmt.Sprintf("%s/%d", p, port)] = true
+					}
+				}
+			}
+		}
+		for port := 0; port <= 45; port++ {
+			for _, p := range []string{"tcp", "udp"} {
+				if got := m.Reachable(Internet, "vm-a", port, p).Allowed; got != open[fmt.Sprintf("%s/%d", protocol(p), port)] {
+					t.Fatalf("trial %d: %s/%d reachable=%v exposure=%v", trial, p, port, got, !got)
+				}
+			}
+		}
+	}
+}
