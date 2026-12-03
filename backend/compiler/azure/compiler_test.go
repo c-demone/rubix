@@ -32,6 +32,7 @@ func fullDiagram() *ir.Diagram {
 			res("snet", ir.TypeSubnet, "snet-compute", "vnet", ir.Properties{CIDRBlock: "10.0.1.0/24"}),
 			res("nsg", ir.TypeSecurityGroup, "nsg-compute", "rg", ir.Properties{SecurityGroupDescription: "compute subnet rules",
 				IngressRules: []ir.SecurityRule{{Name: "ssh", Protocol: "tcp", ToPort: 22, CIDR: "10.0.0.0/8"}}}),
+			res("nat", ir.TypeNATGateway, "nat-hub", "rg", ir.Properties{IdleTimeoutMinutes: 10}),
 			res("lb", ir.TypeLoadBalancer, "lb-front", "snet", ir.Properties{LBType: ir.LBTypeApplication, Port: 80}),
 			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
@@ -45,6 +46,7 @@ func fullDiagram() *ir.Diagram {
 			edge("e7", "vm", "snet", ir.RelDeployedIn), edge("e8", "lb", "snet", ir.RelDeployedIn),
 			edge("e9", "vm", "nsg", ir.RelProtectedBy), edge("e10", "lb", "vm", ir.RelRoutesTo),
 			edge("e11", "vm", "disk", ir.RelMounts), edge("e12", "snet", "nsg", ir.RelProtectedBy),
+			edge("e13", "nat", "rg", ir.RelBelongsTo), edge("e14", "snet", "nat", ir.RelEgressVia),
 		},
 	}
 }

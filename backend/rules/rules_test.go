@@ -26,7 +26,7 @@ func TestBuiltinPack(t *testing.T) {
 		ids[r.ID] = true
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
-		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix"} {
+		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -157,6 +157,22 @@ func TestBuiltinRulesOnADiagram(t *testing.T) {
 	}
 }
 
+// A VM with no public IP and no NAT gateway relies on default outbound access,
+// which new virtual networks don't have.
+func TestDefaultOutbound(t *testing.T) {
+	d := web()
+	d.Resources[4].Properties.PublicIP = false
+	if _, ok := byRule(builtinEngine(t).Check(d))["net.default-outbound@vm"]; !ok {
+		t.Error("no NAT gateway and no public IP: want net.default-outbound")
+	}
+	d.Resources = append(d.Resources, ir.Resource{ID: "nat", Type: ir.TypeNATGateway, Name: "nat-web",
+		Provider: ir.ProviderAzure, ContainerID: "rg"})
+	d.Edges = append(d.Edges, ir.Edge{ID: "e2", Source: "snet", Target: "nat", Relationship: ir.RelEgressVia})
+	if f, ok := byRule(builtinEngine(t).Check(d))["net.default-outbound@vm"]; ok {
+		t.Errorf("subnet has a NAT gateway: %+v", f)
+	}
+}
+
 func TestSubnetNSGCounts(t *testing.T) {
 	d := web()
 	got := byRule(builtinEngine(t).Check(d))
@@ -226,6 +242,7 @@ func TestFunctions(t *testing.T) {
 		`reachable("internet", "vm", 443)`:                                  true,
 		`reachable("internet", resource, 53, "udp")`:                        false,
 		`caf_prefix(resource.type) == "vm-"`:                                true,
+		`egress(resource) == "public_ip"`:                                   true,
 		`resource.properties.public_ip && resource.name.startsWith("vm-")`:  true,
 		`diagram.resources.exists(r, r.type == "storage.object")`:           true,
 		`size(diagram.resources) == 6 && diagram.region == "canadacentral"`: true,
@@ -275,7 +292,8 @@ func TestCostLimitStopsRunawayRules(t *testing.T) {
 	}
 }
 
-// The shipped templates are examples: none may have an error.
+// The shipped templates are examples: none may have an error, and their VMs
+// have an explicit way out to the internet.
 func TestTemplatesHaveNoErrors(t *testing.T) {
 	all, err := templates.All()
 	if err != nil {
@@ -285,7 +303,7 @@ func TestTemplatesHaveNoErrors(t *testing.T) {
 		d := tp.Diagram
 		rep := review.Run(&d, builtinEngine(t).Source(), Exposure)
 		for _, f := range rep.Findings {
-			if f.Severity == review.Error || strings.Contains(f.Message, "couldn't be checked") {
+			if f.Severity == review.Error || f.Rule == "net.default-outbound" || strings.Contains(f.Message, "couldn't be checked") {
 				t.Errorf("%s: %s %s: %s", tp.ID, f.Rule, f.Resource, f.Message)
 			}
 		}

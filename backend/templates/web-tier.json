@@ -9,7 +9,7 @@
   "needs": [
     "SSH public key (set on the connection)"
   ],
-  "approx_monthly_usd": 80,
+  "approx_monthly_usd": 115,
   "diagram": {
     "version": "1.0.0",
     "metadata": {
@@ -94,6 +94,21 @@
               "action": "allow"
             }
           ]
+        }
+      },
+      {
+        "id": "nat-web",
+        "type": "network.nat_gateway",
+        "name": "nat-web",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Fixed outbound address for package mirrors and updates. New VNets have no default outbound access."
         }
       },
       {
@@ -230,6 +245,18 @@
         "source": "snet-app",
         "target": "nsg-app",
         "relationship": "protected_by"
+      },
+      {
+        "id": "e106",
+        "source": "nat-web",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e107",
+        "source": "snet-app",
+        "target": "nat-web",
+        "relationship": "egress_via"
       }
     ]
   }

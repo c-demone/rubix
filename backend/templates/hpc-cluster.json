@@ -11,7 +11,7 @@
     "SSH public key (set on the connection)",
     "NSG source range"
   ],
-  "approx_monthly_usd": 900,
+  "approx_monthly_usd": 940,
   "diagram": {
     "version": "1.0.0",
     "metadata": {
@@ -119,6 +119,21 @@
         "container_id": "rg",
         "properties": {
           "description": "Compute nodes: traffic inside the VNet only (Azure's default rules)."
+        }
+      },
+      {
+        "id": "nat-hpc",
+        "type": "network.nat_gateway",
+        "name": "nat-hpc",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Fixed outbound address for package mirrors and updates. New VNets have no default outbound access."
         }
       },
       {
@@ -387,6 +402,24 @@
         "source": "nsg-compute",
         "target": "rg",
         "relationship": "belongs_to"
+      },
+      {
+        "id": "e105",
+        "source": "nat-hpc",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e106",
+        "source": "snet-mgmt",
+        "target": "nat-hpc",
+        "relationship": "egress_via"
+      },
+      {
+        "id": "e107",
+        "source": "snet-compute",
+        "target": "nat-hpc",
+        "relationship": "egress_via"
       }
     ]
   }

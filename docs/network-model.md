@@ -14,8 +14,8 @@ deploys nothing. The Review rules (v0.3) are built on it, for example
 | What can the internet reach? | `ExposedToInternet()` | *vm-web-1 tcp/80 via lb-web (nsg-app rule http)* |
 | Which rules filter this VM? | `EffectiveRules(vm)` | custom rules by priority, then Azure's defaults |
 | Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `0.0.0.0/0 → Internet`, … |
-| How does it reach the internet? | `EgressIP(vm)` | its own public IP, or Azure's default outbound access |
-| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities |
+| How does it reach the internet? | `EgressIP(vm)` | its subnet's NAT gateway, its own public IP, or Azure's default outbound access |
+| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities, two NAT gateways on a subnet, Basic public IPs or load balancers in a NAT gateway's subnet |
 
 `src` is a VM or `internet`; `dst` is a VM, a load balancer or `internet`.
 
@@ -50,6 +50,13 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 - **Load balancers** (as Rubix deploys them today): one public frontend, one rule where
   the frontend port equals the backend port (default TCP 80), and the backends they
   *route to*. A load balancer forwards only that port, whatever the NSG allows.
+- **Egress.** A VM's traffic to the internet leaves through its subnet's NAT gateway if
+  the subnet *sends outbound traffic through* one; otherwise through the VM's own public
+  IP; otherwise through Azure's default outbound access. A NAT gateway takes over
+  outbound traffic even for a VM with a public IP, which still accepts inbound traffic.
+  Virtual networks created after March 31, 2026 (API version 2025-07-01) have private
+  subnets by default, with no default outbound access, so the built-in rule
+  `net.default-outbound` flags VMs that rely on it.
 
 ## Coverage and known gaps
 
@@ -58,7 +65,7 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 | VNets, subnets | Address spaces, subnet inside VNet, overlaps | Overlap between VNets (matters once peering exists) | v0.4 |
 | NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
 | Routes | System routes | Route tables (UDRs), VNet peering and its non-transitivity | v0.4 |
-| Egress | VM public IP, default outbound access | NAT gateway | v0.4 |
+| Egress | NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; routing 0.0.0.0/0 through a firewall (needs route tables) | v0.4 |
 | Load balancers | Public, one frontend and rule | Internal load balancers (the `internal` setting isn't emitted yet), several rules, NAT rules | v1.1 |
 | Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |
 | Calibration | n/a | Checking the model against Network Watcher on test deploys | v1.1 |

@@ -147,15 +147,26 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 	case rule == "net.one-nsg":
 		f.Pillar = Security
 		f.Hint = "Move the rules you need into one NSG, then remove the other connections."
-		f.Fix = keepFirstNSG(d, is.Resource)
+		f.Fix = keepFirst(d, is.Resource, ir.RelProtectedBy)
+	case rule == "net.one-nat":
+		f.Pillar = Reliability
+		f.Hint = "A subnet's outbound traffic can leave through only one NAT gateway. To add addresses, give that NAT gateway more public IPs."
+		f.Fix = keepFirst(d, is.Resource, ir.RelEgressVia)
+	case rule == "net.nat-basic":
+		f.Pillar = Reliability
+		f.Hint = "Basic public IPs and load balancers can't share a subnet with a NAT gateway, and Azure is retiring them. Switch to Standard."
+		if is.Field != "" {
+			f.Fix = &Fix{Label: "Use Standard", Ops: []Op{{Op: "set", Resource: is.Resource, Path: is.Field, Value: "standard"}}}
+		}
 	}
 	return f
 }
 
-// keepFirstNSG removes every protected_by connection of a VM or subnet but its first.
-// The compiler and the network model use the first one, so the result is what
-// the rules were already checked against.
-func keepFirstNSG(d *ir.Diagram, vm string) *Fix {
+// keepFirst removes every connection of one kind from a resource but its
+// first: a VM's or subnet's NSGs (protected_by) or a subnet's NAT gateways
+// (egress_via). The compiler and the network model use the first one, so the
+// result is what the rules were already checked against.
+func keepFirst(d *ir.Diagram, vm string, rel ir.Relationship) *Fix {
 	name := map[string]string{}
 	for _, r := range d.Resources {
 		name[r.ID] = r.Name
@@ -163,7 +174,7 @@ func keepFirstNSG(d *ir.Diagram, vm string) *Fix {
 	var keep string
 	var ops []Op
 	for _, e := range d.Edges {
-		if e.Source != vm || e.Relationship != ir.RelProtectedBy {
+		if e.Source != vm || e.Relationship != rel {
 			continue
 		}
 		if keep == "" {

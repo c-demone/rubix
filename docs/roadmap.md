@@ -233,7 +233,7 @@ The IR has placeholder fields for these but the compiler ignores them in PoC.
 - VNet peering (`azurerm_virtual_network_peering`)
 - VPN Gateway (`azurerm_virtual_network_gateway`)
 - ExpressRoute
-- NAT Gateway (`azurerm_nat_gateway`) — IR field exists, compiler deferred
+- ~~NAT Gateway (`azurerm_nat_gateway`)~~ — done in v0.4
 - Private DNS zones
 - Application Gateway WAF policy
 - DDoS Protection Plan — IR field exists, compiler deferred

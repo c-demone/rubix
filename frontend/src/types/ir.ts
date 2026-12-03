@@ -73,6 +73,7 @@ export type ResourceType =
   | "network.subnet"
   | "network.security_group"
   | "network.load_balancer"
+  | "network.nat_gateway"
   // Storage
   | "storage.block"
   | "storage.object"
@@ -86,6 +87,7 @@ export const ResourceTypes = {
   Subnet:         "network.subnet"             as ResourceType,
   SecurityGroup:  "network.security_group"     as ResourceType,
   LoadBalancer:   "network.load_balancer"      as ResourceType,
+  NATGateway:     "network.nat_gateway"        as ResourceType,
   BlockStorage:   "storage.block"              as ResourceType,
   ObjectStorage:  "storage.object"             as ResourceType,
   FileShare:      "storage.fileshare"          as ResourceType,
@@ -172,6 +174,9 @@ export interface Properties {
   port?:             number
   health_check_path?: string
   lb_sku?:           LBSKU
+
+  // ── Networking: NAT gateway ──────────────────────────────────────────────
+  idle_timeout_minutes?: number
 
   // ── Storage: Block ───────────────────────────────────────────────────────
   size_gb?:          number
@@ -330,6 +335,7 @@ export type Relationship =
   | "mounts"        // vm → block storage
   | "reads_from"    // vm → object storage | file share
   | "routes_to"     // load_balancer → vm
+  | "egress_via"    // subnet → nat_gateway
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FRONTEND-ONLY TYPES

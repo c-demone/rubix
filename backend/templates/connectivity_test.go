@@ -35,8 +35,9 @@ func TestTemplateConnectivity(t *testing.T) {
 				{"vm-c1", "vm-login", 22, "tcp", true, "nsg-mgmt rule ssh"},
 				// Other ports to the login node fall through to Azure's default VNet rule.
 				{"vm-c2", "vm-login", 6817, "tcp", true, "AllowVnetInBound"},
-				// Compute nodes reach the internet (package mirrors) through default outbound access.
-				{"vm-c3", netmodel.Internet, 443, "tcp", true, "default outbound"},
+				// Compute nodes reach the internet (package mirrors) through the NAT gateway.
+				{"vm-c3", netmodel.Internet, 443, "tcp", true, "through nat-hpc's fixed public IP"},
+				{"vm-login", netmodel.Internet, 443, "tcp", true, "through nat-hpc's fixed public IP"},
 			},
 		},
 		"web-tier": {
@@ -47,6 +48,7 @@ func TestTemplateConnectivity(t *testing.T) {
 				{netmodel.Internet, "vm-web2", 443, "tcp", false, "only forwards tcp/80"},
 				{netmodel.Internet, "vm-web1", 22, "tcp", false, "only forwards tcp/80"},
 				{"vm-web1", "vm-web2", 8080, "tcp", true, "AllowVnetInBound"},
+				{"vm-web2", netmodel.Internet, 443, "tcp", true, "through nat-web's fixed public IP"},
 			},
 			exposed: []string{"vm-web-1 tcp/80 via lb-web", "vm-web-2 tcp/80 via lb-web"},
 		},

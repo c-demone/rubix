@@ -90,3 +90,31 @@ func TestNetworkChecksBecomeFindings(t *testing.T) {
 		t.Fatalf("finding: %+v fix %+v", f, f.Fix)
 	}
 }
+
+func TestNATProblemsHaveFixes(t *testing.T) {
+	d := diagram()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "snet", Type: ir.TypeSubnet, Name: "snet", Provider: ir.ProviderAzure, ContainerID: "vnet", Properties: ir.Properties{CIDRBlock: "10.0.1.0/24"}},
+		ir.Resource{ID: "nat1", Type: ir.TypeNATGateway, Name: "nat-a", Provider: ir.ProviderAzure, ContainerID: "rg"},
+		ir.Resource{ID: "nat2", Type: ir.TypeNATGateway, Name: "nat-b", Provider: ir.ProviderAzure, ContainerID: "rg"},
+		ir.Resource{ID: "vm", Type: ir.TypeVirtualMachine, Name: "vm-1", Provider: ir.ProviderAzure, ContainerID: "snet",
+			Properties: ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: ir.SSHKeyFromConnection,
+				PublicIP: true, PublicIPSKU: ir.PublicIPSKUBasic}},
+	)
+	d.Edges = []ir.Edge{
+		{ID: "e1", Source: "snet", Target: "nat1", Relationship: ir.RelEgressVia},
+		{ID: "e2", Source: "snet", Target: "nat2", Relationship: ir.RelEgressVia},
+	}
+	got := map[string]Finding{}
+	for _, f := range Run(d).Findings {
+		got[f.Rule] = f
+	}
+	one := got["net.one-nat"]
+	if one.Fix == nil || one.Fix.Label != "Keep only nat-a on snet" || len(one.Fix.Ops) != 1 || one.Fix.Ops[0].Edge != "e2" {
+		t.Errorf("one-nat: %+v fix %+v", one, one.Fix)
+	}
+	basic := got["net.nat-basic"]
+	if basic.Resource != "vm" || basic.Fix == nil || basic.Fix.Ops[0].Path != "properties.public_ip_sku" || basic.Fix.Ops[0].Value != "standard" {
+		t.Errorf("nat-basic: %+v fix %+v", basic, basic.Fix)
+	}
+}

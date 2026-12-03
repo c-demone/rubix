@@ -133,6 +133,15 @@ func (c *compiler) addressIndex() map[string]string {
 			}
 		case ir.TypeSecurityGroup:
 			add("azurerm_network_security_group", n)
+		case ir.TypeNATGateway:
+			add("azurerm_public_ip", n+"_pip")
+			add("azurerm_nat_gateway", n)
+			add("azurerm_nat_gateway_public_ip_association", n+"_pip")
+			for _, e := range c.edgesTo(r.ID) {
+				if sn := c.resourceByID(e.Source); e.Relationship == ir.RelEgressVia && sn != nil {
+					add("azurerm_subnet_nat_gateway_association", tfName(sn.Name)+"_"+n)
+				}
+			}
 		case ir.TypeLoadBalancer:
 			add("azurerm_public_ip", n+"_pip")
 			add("azurerm_lb", n)

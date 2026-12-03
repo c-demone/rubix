@@ -53,6 +53,7 @@ type subnet struct {
 	net  netip.Prefix
 	vnet *vnet         // nil if the subnet isn't in a VNet
 	nsgs []ir.Resource // subnet NSGs (Azure allows one; more is reported)
+	nats []ir.Resource // NAT gateways (Azure allows one; more is reported)
 }
 
 // host is a VM's network interface.
@@ -100,6 +101,11 @@ func Build(d *ir.Diagram) *Model {
 		for _, e := range ix.Out(r.ID, ir.RelProtectedBy) {
 			if nsg, ok := ix.Resource(e.Target); ok && nsg.Type == ir.TypeSecurityGroup {
 				s.nsgs = append(s.nsgs, nsg)
+			}
+		}
+		for _, e := range ix.Out(r.ID, ir.RelEgressVia) {
+			if nat, ok := ix.Resource(e.Target); ok && nat.Type == ir.TypeNATGateway {
+				s.nats = append(s.nats, nat)
 			}
 		}
 		m.subnets[r.ID] = s
@@ -277,19 +283,26 @@ func (m *Model) EffectiveRules(vmID string) []Rule {
 
 // Egress says how a VM reaches the internet.
 type Egress struct {
-	Kind string // "public_ip" or "default_outbound"
-	Via  string // the VM, for its public IP
+	Kind string // "nat_gateway", "public_ip" or "default_outbound"
+	Via  string // the NAT gateway, or the VM for its own public IP
 	Note string
 }
 
-// EgressIP returns how a VM's traffic to the internet leaves Azure.
+// EgressIP returns how a VM's traffic to the internet leaves Azure. A NAT
+// gateway on its subnet takes precedence over the VM's own public IP (which
+// still accepts inbound traffic); without either, Azure's default outbound
+// access is used, which new virtual networks no longer get.
 func (m *Model) EgressIP(vmID string) Egress {
 	h := m.hosts[vmID]
+	if h != nil && h.subnet != nil && len(h.subnet.nats) > 0 {
+		nat := h.subnet.nats[0]
+		return Egress{Kind: "nat_gateway", Via: nat.ID, Note: "through " + nat.Name + "'s fixed public IP"}
+	}
 	if h != nil && h.publicIP {
-		return Egress{Kind: "public_ip", Via: vmID, Note: "leaves through " + h.res.Name + "'s own public IP"}
+		return Egress{Kind: "public_ip", Via: vmID, Note: "through " + h.res.Name + "'s own public IP"}
 	}
 	return Egress{Kind: "default_outbound",
-		Note: "Azure's default outbound access: a shared address that can change, which Azure is retiring for new networks; a NAT gateway (v0.4) gives a fixed one"}
+		Note: "through Azure's default outbound access: a shared address that can change, and new virtual networks don't get it; a NAT gateway gives a fixed one"}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -427,7 +440,7 @@ func (m *Model) toInternet(h *host, port int, proto string) Result {
 	}
 	eg := m.EgressIP(h.res.ID)
 	path = append(path, Step{At: Internet, Name: "the internet", Note: "route 0.0.0.0/0 → Internet; " + eg.Note})
-	return Result{Allowed: true, Reason: "it leaves by " + eg.Note, Path: path, Decided: r}
+	return Result{Allowed: true, Reason: "it leaves " + eg.Note, Path: path, Decided: r}
 }
 
 // viaInternet runs a flow that leaves a VM for a public address: the VM's

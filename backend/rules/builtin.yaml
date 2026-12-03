@@ -42,6 +42,20 @@ rules:
       Every public IP is another way in. Put VMs that serve traffic behind a load
       balancer, and reach the others through a jump host or Azure Bastion.
 
+  - id: net.default-outbound
+    title: No explicit way out to the internet
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine]
+    when: egress(resource) == "default_outbound"
+    message: "{name} relies on Azure's default outbound access to reach the internet"
+    hint: >-
+      Virtual networks created after March 31, 2026 have private subnets by
+      default, so VMs without a NAT gateway or public IP can't reach the
+      internet (package mirrors, updates, licence servers). Where it still
+      works, the address is shared and can change. Connect the subnet to a NAT
+      gateway for a fixed outbound address.
+
   - id: storage.public-blob-access
     title: Anonymous blob access
     severity: warning

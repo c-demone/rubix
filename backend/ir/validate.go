@@ -255,6 +255,11 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			v.checkSecurityRule(prefix, r.ID, fmt.Sprintf("egress[%d]", i), rule)
 		}
 
+	case TypeNATGateway:
+		if p.IdleTimeoutMinutes != 0 && (p.IdleTimeoutMinutes < 4 || p.IdleTimeoutMinutes > 120) {
+			fail("idle_timeout_minutes", "idle timeout must be between 4 and 120 minutes")
+		}
+
 	case TypeLoadBalancer:
 		if p.LBType == "" {
 			fail("lb_type", "network.load_balancer requires properties.lb_type")
@@ -541,6 +546,7 @@ func isValidResourceType(t ResourceType) bool {
 		TypeSubnet,
 		TypeSecurityGroup,
 		TypeLoadBalancer,
+		TypeNATGateway,
 		TypeBlockStorage,
 		TypeObjectStorage,
 		TypeFileShare:
@@ -608,7 +614,8 @@ func isValidRelationship(r Relationship) bool {
 		RelProtectedBy,
 		RelMounts,
 		RelReadsFrom,
-		RelRoutesTo:
+		RelRoutesTo,
+		RelEgressVia:
 		return true
 	}
 	return false

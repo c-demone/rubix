@@ -24,6 +24,15 @@ All notable changes to Rubix are recorded here. The format follows
   allow the traffic, including between VMs in the same subnet; a subnet NSG also opens a
   Standard public IP. New rule `net.subnet-no-nsg` (warning); `vm.no-nsg` counts the
   subnet's NSG; rule function `protected(resource)`; two NSGs on one subnet are an error.
+- NAT gateways: a new Networking resource with a fixed Standard public IP. Connect a
+  subnet to it (*sends outbound traffic through*) and the compiler emits the NAT gateway,
+  its public IP and the subnet association. The network model sends a VM's internet
+  traffic through its subnet's NAT gateway ahead of the VM's own public IP; two NAT
+  gateways on a subnet, or a Basic public IP or load balancer in a NAT gateway's subnet,
+  are errors with a Fix. New rule `net.default-outbound` (warning): a VM with no NAT
+  gateway or public IP relies on default outbound access, which virtual networks created
+  after March 31, 2026 don't have. Rule function `egress(resource)`. The cost estimate
+  prices NAT gateways (hourly charge plus public IP).
 
 ### Changed
 - The docs workflow publishes to GitHub Pages only when the repo is public, so pushes
@@ -33,6 +42,11 @@ All notable changes to Rubix are recorded here. The format follows
   `nsg-compute` protects `snet-compute`; the web tier's `nsg-app` protects `snet-app`;
   the network starter gets `nsg-default`. CI's Checkov exception for subnets without an
   NSG is removed.
+- The HPC and web tier templates get a NAT gateway (`nat-hpc` for both HPC subnets,
+  `nat-web` for `snet-app`), so their VMs keep reaching package mirrors and updates in
+  new virtual networks.
+- The network model's egress reasons read *it leaves through …* instead of
+  *it leaves by leaves through …*.
 
 ## [0.3.0] - 2026-12-03
 
