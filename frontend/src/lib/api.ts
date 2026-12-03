@@ -204,6 +204,10 @@ export const getSchema = (b: Backend) => call<EditorSchema>(b, "GET", "/schema")
 export const validateDiagram = (b: Backend, d: Diagram) => call<{ issues: Issue[] }>(b, "POST", "/validate", d)
 export const reviewDiagram = (b: Backend, d: Diagram) => call<ReviewReport>(b, "POST", "/review", d)
 
+/** VM sizes and vCPU quota checked against the connection's subscription, as Review findings. */
+export const getPreflight = (b: Backend, d: Diagram, connection: string) =>
+  call<{ findings: Finding[]; skipped?: string }>(b, "POST", `/preflight?connection=${encodeURIComponent(connection)}`, d)
+
 /** The request for the owner of an existing network to create their side of a spoke-only peering. */
 export interface Handoff { hub: string; spoke: string; title: string; markdown: string }
 export const getHandoffs = (b: Backend, d: Diagram) => call<{ handoffs: Handoff[] }>(b, "POST", "/handoff", d)

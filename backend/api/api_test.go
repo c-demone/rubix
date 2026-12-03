@@ -169,6 +169,16 @@ func TestOptionsEndpoint(t *testing.T) {
 	}
 }
 
+// Without a connection preflight answers nothing, and says why.
+func TestPreflightEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"}}
+	resp, b := do(t, "POST", ts.URL+"/preflight", d, token)
+	if resp.StatusCode != 200 || string(b) != "{\"findings\":[],\"skipped\":\"no connection\"}\n" {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+}
+
 func TestCompileEndpoint(t *testing.T) {
 	ts, _ := server(t)
 	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"},

@@ -21,6 +21,7 @@ import { CostBadge } from "./components/cost/CostBadge"
 import { useCost } from "./state/cost"
 import { formatAmount } from "./lib/money"
 import { ReviewPanel } from "./components/review/ReviewPanel"
+import { usePreflight } from "./state/preflight"
 import { useReview } from "./state/review"
 import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
@@ -68,6 +69,7 @@ export default function App() {
   const stopMock = useRef<() => void>(() => {})
   const { open, active, minimized, height } = useDeploy()
   const { diagram, undo, redo } = useDiagram()
+  usePreflight()
   const { open: toolboxOpen, toggle: toggleToolbox, hint } = useToolbox()
   const undoLabels = useUndoLabels()
   const { assistantOpen, toggleAssistant, theme } = useSettings()

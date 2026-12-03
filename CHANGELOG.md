@@ -22,6 +22,8 @@ All notable changes to Rubix are recorded here. The format follows
   - A size that isn't offered in its region or zone, or that the subscription can't use,
     stops Deploy and is a warning on Plan.
   - Quota that may run out is a warning.
+  - Review shows the same findings as you edit (`preflight.size`, `preflight.quota`), so
+    they appear before you click Plan. New endpoint `POST /preflight`.
   - Read-only. It works with browser sign-in and service principal secrets; other
     connections skip it.
 - Existing virtual networks: peer a spoke with your organisation's hub without managing

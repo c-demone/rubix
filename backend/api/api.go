@@ -63,6 +63,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /options/{field}", s.options)
+	mux.HandleFunc("POST /preflight", s.preflight)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -218,6 +219,55 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, l)
+}
+
+// preflight checks a diagram's VM sizes and vCPU quota against the
+// subscription of ?connection=, as Review findings, so problems show before
+// Plan or Deploy. Connections that can't look things up get no findings and
+// a "skipped" reason; so does any failure to ask Azure (Review stays usable).
+func (s *server) preflight(w http.ResponseWriter, r *http.Request) {
+	var d ir.Diagram
+	if !decode(w, r, &d) {
+		return
+	}
+	out := struct {
+		Findings []review.Finding `json:"findings"`
+		Skipped  string           `json:"skipped,omitempty"`
+	}{Findings: []review.Finding{}}
+	conn := r.URL.Query().Get("connection")
+	if conn == "" || s.cfg.Options == nil {
+		out.Skipped = "no connection"
+		writeJSON(w, 200, out)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	fs, err := s.cfg.Options.Preflight(ctx, &d, conn)
+	if err != nil {
+		out.Skipped = err.Error()
+		writeJSON(w, 200, out)
+		return
+	}
+	for _, f := range fs {
+		out.Findings = append(out.Findings, preflightFinding(f))
+	}
+	writeJSON(w, 200, out)
+}
+
+// preflightFinding turns a preflight result into a Review finding. Both kinds
+// are warnings in Review (Plan stays free to run); the message says when
+// Deploy will stop.
+func preflightFinding(f options.Finding) review.Finding {
+	rf := review.Finding{Rule: "preflight.size", Severity: review.Warning, Pillar: review.Reliability,
+		Source: "Your subscription", Resource: f.Resource, Field: "provider_override.size", Message: f.Message}
+	if f.Quota {
+		rf.Rule, rf.Field = "preflight.quota", ""
+		rf.Hint = "Request more vCPU quota for this family and region (Azure portal › Quotas), pick a size from a family with room, or use fewer instances."
+		return rf
+	}
+	rf.Message += ". Deploy stops on this."
+	rf.Hint = "Pick another size: the inspector's Exact Azure size lists the ones your subscription can use in this region, or choose another region or zone."
+	return rf
 }
 
 // schema describes resource types, their editable fields and the allowed

@@ -183,6 +183,10 @@ If a size can't be used, Deploy stops; Plan only warns, because it changes nothi
 is always a warning, because VMs already deployed from the diagram count as in use. The
 check is read-only.
 
+Review runs the same check as you edit, a moment after each change and whenever you pick
+another connection, so these problems show before you click Plan. They appear as
+warnings from *Your subscription* (`preflight.size`, `preflight.quota`).
+
 ### Connections
 
 The inspector lists the selected box's connections (for example *vm-login protected by

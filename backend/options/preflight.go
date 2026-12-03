@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/c-demone/rubix/backend/auth"
 	"github.com/c-demone/rubix/backend/compiler/azure"
@@ -18,6 +19,7 @@ import (
 type Finding struct {
 	Resource string `json:"resource"`
 	Error    bool   `json:"error"`
+	Quota    bool   `json:"quota,omitempty"` // a quota warning, not a size problem
 	Message  string `json:"message"`
 }
 
@@ -29,7 +31,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 	if s.Auth == nil || s.ARM == nil {
 		return nil, auth.ErrNoToken
 	}
-	c, tok, err := s.Auth.Token(ctx, conn)
+	c, tok, err := s.token(ctx, conn)
 	if err != nil {
 		return nil, err
 	}
@@ -78,15 +80,15 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 			size := azure.VMSize(r)
 			k, ok := bySize[strings.ToLower(size)]
 			if !ok {
-				out = append(out, Finding{r.ID, true, fmt.Sprintf("%s: %s isn't offered in %s", r.Name, size, reg)})
+				out = append(out, Finding{Resource: r.ID, Error: true, Message: fmt.Sprintf("%s: %s isn't offered in %s", r.Name, size, reg)})
 				continue
 			}
 			if why := k.Restricted(); why != "" {
-				out = append(out, Finding{r.ID, true, fmt.Sprintf("%s: %s is %s (%s)", r.Name, size, why, reg)})
+				out = append(out, Finding{Resource: r.ID, Error: true, Message: fmt.Sprintf("%s: %s is %s (%s)", r.Name, size, why, reg)})
 				continue
 			}
 			if z := r.Properties.AvailabilityZone; z != "" && !contains(k.Zones(), z) {
-				out = append(out, Finding{r.ID, true, fmt.Sprintf("%s: %s isn't available in zone %s of %s (zones: %s)",
+				out = append(out, Finding{Resource: r.ID, Error: true, Message: fmt.Sprintf("%s: %s isn't available in zone %s of %s (zones: %s)",
 					r.Name, size, z, reg, orNone(k.Zones()))})
 			}
 			count := int64(1)
@@ -108,7 +110,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 		if len(needs) == 0 {
 			continue
 		}
-		usages, err := s.ARM.usages(ctx, tok, c.Scope, reg)
+		usages, err := s.regionUsages(ctx, conn, tok, c.Scope, reg)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +126,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 					continue
 				}
 				if free := u.Limit - u.Current; n.vcpus > free {
-					out = append(out, Finding{Resource: firstID(d, n.resource[0]), Message: fmt.Sprintf(
+					out = append(out, Finding{Resource: firstID(d, n.resource[0]), Quota: true, Message: fmt.Sprintf(
 						"%s need %d vCPUs of %s quota in %s; %d of %d are free. VMs already deployed from this diagram count as in use, "+
 							"so an update may still fit. Otherwise request more quota (Azure portal › Quotas).",
 						strings.Join(n.resource, ", "), n.vcpus, quotaLabel(u), reg, max(free, 0), u.Limit)})
@@ -146,6 +148,23 @@ func (s *Service) regionSKUs(ctx context.Context, conn, tok, sub, region string)
 	}
 	s.store(key, entry{Fetched: s.clock(), SKUs: skus})
 	return skus, nil
+}
+
+// usageTTL: quota use changes as VMs come and go, so it's only reused briefly
+// (enough that Review doesn't ask Azure on every edit).
+const usageTTL = 10 * time.Minute
+
+func (s *Service) regionUsages(ctx context.Context, conn, tok, sub, region string) ([]Usage, error) {
+	key := cacheKey(conn + "|usages|" + region)
+	if hit, ok := s.load(key); ok && s.clock().Sub(hit.Fetched) < usageTTL {
+		return hit.Usages, nil
+	}
+	u, err := s.ARM.usages(ctx, tok, sub, region)
+	if err != nil {
+		return nil, err
+	}
+	s.store(key, entry{Fetched: s.clock(), Usages: u})
+	return u, nil
 }
 
 func quotaLabel(u Usage) string {

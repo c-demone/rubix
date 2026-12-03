@@ -72,15 +72,50 @@ type Service struct {
 	CacheDir string          // "" keeps answers in memory only
 	TTL      time.Duration   // a day by default
 
-	mu  sync.Mutex
-	mem map[string]entry
-	now func() time.Time
+	mu     sync.Mutex
+	mem    map[string]entry
+	tokens map[string]token // per connection, memory only
+	now    func() time.Time
 }
 
 type entry struct {
 	Fetched   time.Time  `json:"fetched"`
 	SKUs      []SKU      `json:"skus,omitempty"`
 	Locations []Location `json:"locations,omitempty"`
+	Usages    []Usage    `json:"usages,omitempty"`
+}
+
+type token struct {
+	conn  auth.Connection
+	value string
+	got   time.Time
+}
+
+// tokenTTL is how long a management token is reused. Azure's last an hour or
+// more; reusing one for a few minutes keeps Review from running the CLI on
+// every edit.
+const tokenTTL = 5 * time.Minute
+
+// token gets the connection's token, reusing one from the last few minutes.
+// Tokens are kept in memory only.
+func (s *Service) token(ctx context.Context, conn string) (auth.Connection, string, error) {
+	s.mu.Lock()
+	t, ok := s.tokens[conn]
+	s.mu.Unlock()
+	if ok && s.clock().Sub(t.got) < tokenTTL {
+		return t.conn, t.value, nil
+	}
+	c, v, err := s.Auth.Token(ctx, conn)
+	if err != nil {
+		return c, "", err
+	}
+	s.mu.Lock()
+	if s.tokens == nil {
+		s.tokens = map[string]token{}
+	}
+	s.tokens[conn] = token{conn: c, value: v, got: s.clock()}
+	s.mu.Unlock()
+	return c, v, nil
 }
 
 // ErrUnknownField is answered for a field with no live options.
@@ -147,7 +182,7 @@ func (s *Service) azure(ctx context.Context, conn, region string, locations bool
 	if ok && s.clock().Sub(hit.Fetched) < s.ttl() {
 		return &hit, "", false
 	}
-	c, tok, err := s.Auth.Token(ctx, conn)
+	c, tok, err := s.token(ctx, conn)
 	if err == nil {
 		var fresh entry
 		if locations {
