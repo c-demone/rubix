@@ -7,6 +7,19 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Azure Firewall: a new Networking resource in a subnet named `AzureFirewallSubnet`
+  (Basic, Standard or Premium; Basic gets its management subnet and IP). Rules are edited
+  in the inspector: network (protocol, addresses, ports), application (HTTP(S) to domain
+  names) and DNAT (a public port to a VM's fixed address and port). The compiler writes
+  the public IP, a firewall policy (threat intelligence alert and deny by default), the
+  firewall and a rule collection group. Route tables can name the firewall as the next
+  hop and Terraform fills in its address. The network model applies the firewall's rules
+  (deny by default), sends internet traffic out through its public IP, and treats DNAT
+  rules open to every address as ways in from the internet, so the SSH and RDP rules see
+  them and their Fix removes the DNAT rule. Validation checks the subnet's name, size and
+  that nothing else (and no NSG) is in it. New rules `fw.allow-all`, `fw.threat-intel-off`
+  (with a Fix) and `fw.basic-throughput`; the subnet NSG and naming rules skip the
+  subnets Azure names itself. The cost estimate prices the firewall by tier.
 - Docs: an Architecture page (the two processes, each component and package, the API,
   Mermaid diagrams of editing, compiling and deploying, the security model, where to add
   things) and a Design system page (colour, glass, type, shape, motion, icon categories and

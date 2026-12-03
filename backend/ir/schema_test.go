@@ -1226,3 +1226,68 @@ func TestPrivateIPTakenTwice(t *testing.T) {
 	d.Resources = append(d.Resources, vm2)
 	assertInvalid(t, d, "10.0.1.10 is already web-server's address")
 }
+
+// withFirewall adds AzureFirewallSubnet (10.0.2.0/26) and a firewall in it.
+func withFirewall(d Diagram, p Properties) Diagram {
+	d.Resources = append(d.Resources,
+		Resource{ID: "afwsnet", Type: TypeSubnet, Name: FirewallSubnetName, Provider: ProviderAzure, ContainerID: "vnet-1",
+			Properties: Properties{CIDRBlock: "10.0.2.0/26"}},
+		Resource{ID: "afw", Type: TypeFirewall, Name: "afw-hub", Provider: ProviderAzure, ContainerID: "afwsnet", Properties: p})
+	return d
+}
+
+func TestFirewall(t *testing.T) {
+	good := []FirewallRule{
+		{Name: "dns", Kind: FirewallRuleNetwork, Protocol: "udp", Source: "10.0.0.0/16", Destination: "*", Ports: "53"},
+		{Name: "ping", Kind: FirewallRuleNetwork, Protocol: "icmp", Source: "10.0.0.0/16", Destination: "10.1.0.0/16", Ports: "*"},
+		{Name: "updates", Kind: FirewallRuleApplication, Protocol: "https", Source: "10.0.0.0/16", FQDNs: []string{"*.ubuntu.com"}},
+		{Name: "ssh-in", Kind: FirewallRuleDNAT, Protocol: "tcp", Source: "203.0.113.0/24", Ports: "2222", TranslatedAddress: "10.0.1.10", TranslatedPort: 22},
+	}
+	d := withFirewall(validDiagram(), Properties{FirewallTier: "standard", FirewallRules: good})
+	d = withRouteTable(d, RouteEntry{Name: "fw", AddressPrefix: "0.0.0.0/0", NextHopType: NextHopVirtualAppliance, NextHopFirewall: "afw"})
+	assertValid(t, d)
+
+	bad := map[string]FirewallRule{
+		"protocol must be tcp, udp, icmp or any":       {Name: "x", Kind: FirewallRuleNetwork, Protocol: "gre", Source: "*", Destination: "*"},
+		"needs an address range":                       {Name: "x", Kind: FirewallRuleNetwork, Protocol: "tcp", Source: "*", Ports: "22"},
+		"ICMP has no ports":                            {Name: "x", Kind: FirewallRuleNetwork, Protocol: "icmp", Source: "*", Destination: "*", Ports: "22"},
+		"needs at least one domain name":               {Name: "x", Kind: FirewallRuleApplication, Protocol: "https", Source: "*"},
+		`"not a domain" isn't a domain name`:           {Name: "x", Kind: FirewallRuleApplication, Protocol: "https", Source: "*", FQDNs: []string{"not a domain"}},
+		"a DNAT rule forwards one public port":         {Name: "x", Kind: FirewallRuleDNAT, Protocol: "tcp", Source: "*", Ports: "80-90", TranslatedAddress: "10.0.1.10", TranslatedPort: 80},
+		"needs the private IPv4 address to forward to": {Name: "x", Kind: FirewallRuleDNAT, Protocol: "tcp", Source: "*", Ports: "80", TranslatedPort: 80},
+		"kind must be network, application or dnat":    {Name: "x", Kind: "nat", Protocol: "tcp", Source: "*"},
+	}
+	for want, r := range bad {
+		assertInvalid(t, withFirewall(validDiagram(), Properties{FirewallRules: []FirewallRule{r}}), want)
+	}
+
+	// Where it sits.
+	wrong := withFirewall(validDiagram(), Properties{})
+	wrong.Resources[4].Name = "snet-fw"
+	assertInvalid(t, wrong, "must sit in a subnet named AzureFirewallSubnet")
+	small := withFirewall(validDiagram(), Properties{})
+	small.Resources[4].Properties.CIDRBlock = "10.0.2.0/27"
+	assertInvalid(t, small, "AzureFirewallSubnet must be at least a /26")
+	assertInvalid(t, withFirewall(validDiagram(), Properties{FirewallTier: "basic"}), "a Basic firewall also needs a subnet named AzureFirewallManagementSubnet")
+	assertInvalid(t, withFirewall(validDiagram(), Properties{FirewallTier: "basic", ThreatIntelMode: "Deny"}), "Basic firewalls can only alert")
+
+	crowded := withFirewall(validDiagram(), Properties{})
+	crowded.Resources[3].ContainerID = "afwsnet"
+	assertInvalid(t, crowded, "AzureFirewallSubnet is reserved for the firewall")
+
+	nsg := withFirewall(validDiagram(), Properties{})
+	nsg.Resources = append(nsg.Resources, Resource{ID: "nsg", Type: TypeSecurityGroup, Name: "nsg-fw", Provider: ProviderAzure,
+		ContainerID: "rg-1", Properties: Properties{SecurityGroupDescription: "x"}})
+	nsg.Edges = append(nsg.Edges, Edge{ID: "p", Source: "afwsnet", Target: "nsg", Relationship: RelProtectedBy})
+	assertInvalid(t, nsg, "Azure doesn't allow an NSG on AzureFirewallSubnet")
+
+	assertInvalid(t, withRouteTable(validDiagram(), RouteEntry{Name: "fw", AddressPrefix: "0.0.0.0/0", NextHopType: NextHopVirtualAppliance, NextHopFirewall: "nope"}),
+		`next_hop_firewall "nope" isn't an Azure Firewall`)
+}
+
+func TestBasicFirewallWithManagementSubnet(t *testing.T) {
+	d := withFirewall(validDiagram(), Properties{FirewallTier: "basic"})
+	d.Resources = append(d.Resources, Resource{ID: "mgmt", Type: TypeSubnet, Name: FirewallManagementSubnetName, Provider: ProviderAzure,
+		ContainerID: "vnet-1", Properties: Properties{CIDRBlock: "10.0.3.0/26"}})
+	assertValid(t, d)
+}

@@ -65,3 +65,9 @@
 .rx-routes__bottom label{display:flex;flex-direction:column;gap:2px;min-width:0}
 .rx-routes__bottom label:nth-child(3){grid-column:span 2}
 .rx-routes__bottom label span{font-size:10px;color:var(--text-dim);letter-spacing:.03em}
+
+.rx-fwrules__bottom{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rx-fwrules__bottom label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rx-fwrules__bottom label.wide{grid-column:span 2}
+.rx-fwrules__bottom label span{font-size:10px;color:var(--text-dim);letter-spacing:.03em}
+.rx-rules__top.rx-fwrules__top{grid-template-columns:1fr 112px auto}

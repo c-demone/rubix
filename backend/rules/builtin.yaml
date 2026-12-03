@@ -69,6 +69,44 @@ rules:
       lost. Turn IP forwarding on (and forward it in the VM's operating system
       or firewall software too).
 
+  - id: fw.allow-all
+    title: Firewall rule that allows everything
+    severity: warning
+    pillar: security
+    applies_to: [network.firewall]
+    when: >-
+      has(resource.properties.firewall_rules) &&
+      resource.properties.firewall_rules.exists(r, r.kind == "network" && r.protocol == "any" &&
+        r.source in ["*", "0.0.0.0/0"] && r.destination in ["*", "0.0.0.0/0"] &&
+        (!has(r.ports) || r.ports in ["", "*"]))
+    message: "{name} has a network rule that allows any traffic from anywhere to anywhere"
+    hint: >-
+      A rule like that turns the firewall off. Allow only the addresses, ports
+      and (with application rules) domain names each subnet needs.
+
+  - id: fw.threat-intel-off
+    title: Firewall threat intelligence off
+    severity: warning
+    pillar: security
+    applies_to: [network.firewall]
+    when: has(resource.properties.threat_intel_mode) && resource.properties.threat_intel_mode == "Off"
+    message: "{name} ignores Microsoft's list of known malicious addresses and domains"
+    hint: >-
+      Threat intelligence costs nothing extra. Alert and deny blocks traffic to
+      and from known bad addresses; Basic firewalls can alert only.
+
+  - id: fw.basic-throughput
+    title: Basic firewall on a busy path
+    severity: info
+    pillar: performance
+    applies_to: [network.firewall]
+    when: has(resource.properties.firewall_tier) && resource.properties.firewall_tier == "basic"
+    message: "{name} is a Basic firewall, which tops out at 250 Mbps"
+    hint: >-
+      Fine for a small or test environment. Traffic between HPC nodes and
+      storage that crosses it will be slow; use Standard, or keep that traffic
+      inside one network so it doesn't pass the firewall.
+
   - id: storage.public-blob-access
     title: Anonymous blob access
     severity: warning
@@ -99,7 +137,10 @@ rules:
     severity: warning
     pillar: security
     applies_to: [network.subnet]
-    when: '!protected(resource)'
+    # Azure doesn't allow an NSG on the subnets it reserves for firewalls and gateways.
+    when: >-
+      !protected(resource) &&
+      !(resource.name in ["AzureFirewallSubnet", "AzureFirewallManagementSubnet", "GatewaySubnet"])
     message: "{name} has no NSG"
     hint: >-
       An NSG on the subnet filters traffic for everything in it, including
@@ -109,7 +150,10 @@ rules:
     title: Name without the usual Azure prefix
     severity: info
     pillar: operations
-    when: caf_prefix(resource.type) != "" && !resource.name.startsWith(caf_prefix(resource.type))
+    # Subnets Azure names itself (AzureFirewallSubnet, GatewaySubnet, ...) keep their names.
+    when: >-
+      caf_prefix(resource.type) != "" && !resource.name.startsWith(caf_prefix(resource.type)) &&
+      !(resource.name in ["AzureFirewallSubnet", "AzureFirewallManagementSubnet", "GatewaySubnet", "AzureBastionSubnet"])
     message: "{name} doesn't start with the usual Azure prefix for its type"
     hint: >-
       Azure's naming convention starts each name with a short code for its type

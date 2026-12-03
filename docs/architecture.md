@@ -90,7 +90,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 |---|---|
 | `ir` | The diagram format: resource types, properties, relationships, validation, and the schema the inspector forms are built from (`GET /schema`) |
 | `graph` | Resource graph: what must exist before what, in a stable order (Kahn's algorithm); reports dependency loops |
-| `netmodel` | Network model: works out from the diagram alone what Azure would do with traffic (NSGs, routes and route tables, virtual appliances, peering, NAT gateways, load balancers, public IPs) |
+| `netmodel` | Network model: works out from the diagram alone what Azure would do with traffic (NSGs, routes and route tables, virtual appliances and Azure Firewall, peering, NAT gateways, load balancers, public IPs) |
 | `rules` | Rule engine: CEL rules in YAML packs, including Rubix's built-in rules; can ask the network model questions |
 | `review` | Collects validation errors, network problems and rule findings into one report with hints and Fixes |
 | `compiler/azure` | Turns the IR into Terraform for `azurerm`: one emitter per resource type, written in graph order |

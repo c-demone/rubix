@@ -75,6 +75,7 @@ export type ResourceType =
   | "network.load_balancer"
   | "network.nat_gateway"
   | "network.route_table"
+  | "network.firewall"
   // Storage
   | "storage.block"
   | "storage.object"
@@ -90,6 +91,7 @@ export const ResourceTypes = {
   LoadBalancer:   "network.load_balancer"      as ResourceType,
   NATGateway:     "network.nat_gateway"        as ResourceType,
   RouteTable:     "network.route_table"        as ResourceType,
+  Firewall:       "network.firewall"           as ResourceType,
   BlockStorage:   "storage.block"              as ResourceType,
   ObjectStorage:  "storage.object"             as ResourceType,
   FileShare:      "storage.fileshare"          as ResourceType,
@@ -184,6 +186,11 @@ export interface Properties {
 
   // ── Networking: route table ──────────────────────────────────────────────
   routes?: RouteEntry[]
+
+  // ── Networking: Azure Firewall ───────────────────────────────────────────
+  firewall_tier?:     "basic" | "standard" | "premium"
+  threat_intel_mode?: "Alert" | "Deny" | "Off"
+  firewall_rules?:    FirewallRule[]
 
   // ── Storage: Block ───────────────────────────────────────────────────────
   size_gb?:          number
@@ -317,6 +324,21 @@ export interface RouteEntry {
   address_prefix: string
   next_hop_type:  "VirtualAppliance" | "Internet" | "VnetLocal" | "None"
   next_hop_ip?:   string
+  /** An Azure Firewall in the diagram, used instead of next_hop_ip. */
+  next_hop_firewall?: string
+}
+
+/** One Azure Firewall rule; which fields apply depends on kind. */
+export interface FirewallRule {
+  name:     string
+  kind:     "network" | "application" | "dnat"
+  protocol: string // network: tcp|udp|icmp|any; application: https|http; dnat: tcp|udp
+  source:   string
+  destination?: string
+  ports?:       string
+  fqdns?:       string[]
+  translated_address?: string
+  translated_port?:    number
 }
 
 export interface SecurityRule {

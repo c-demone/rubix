@@ -17,6 +17,7 @@ func init() {
 	register(ir.TypeSecurityGroup, 40, nil, plain((*compiler).genSecurityGroup))
 	// The subnet associations use the subnets that send traffic through it.
 	register(ir.TypeNATGateway, 45, graph.In(ir.RelEgressVia, "serves"), plain((*compiler).genNATGateway))
+	register(ir.TypeFirewall, 44, nil, plain((*compiler).genFirewall))
 	register(ir.TypeRouteTable, 46, graph.In(ir.RelRoutedBy, "routes"), plain((*compiler).genRouteTable))
 	// The backend pool associations use the NICs of the VMs it routes to.
 	register(ir.TypeLoadBalancer, 50, graph.Out(ir.RelRoutesTo), plain((*compiler).genLoadBalancer))
@@ -292,7 +293,11 @@ func (c *compiler) genRouteTable(r ir.Resource) string {
 		fmt.Fprintf(&b, "\n  route {\n    %-*s = %q\n    %-*s = %q\n    %-*s = %q\n",
 			w, "name", rt.Name, w, "address_prefix", rt.AddressPrefix, w, "next_hop_type", rt.NextHopType)
 		if rt.NextHopType == ir.NextHopVirtualAppliance {
-			fmt.Fprintf(&b, "    next_hop_in_ip_address = %q\n", rt.NextHopIP)
+			if fw := c.resourceByID(rt.NextHopFirewall); fw != nil && fw.Type == ir.TypeFirewall {
+				fmt.Fprintf(&b, "    next_hop_in_ip_address = azurerm_firewall.%s.ip_configuration[0].private_ip_address\n", tfName(fw.Name))
+			} else {
+				fmt.Fprintf(&b, "    next_hop_in_ip_address = %q\n", rt.NextHopIP)
+			}
 		}
 		b.WriteString("  }\n")
 	}
@@ -313,6 +318,231 @@ resource "azurerm_subnet_route_table_association" "%s_%s" {
 `, tfName(sn.Name), name, tfName(sn.Name), name)
 		}
 	}
+	return b.String()
+}
+
+// FirewallTier is an Azure Firewall's tier as Azure names it (Basic,
+// Standard, Premium), for the compiler and the price lookup.
+func FirewallTier(r ir.Resource) string { return firewallTier(r.Properties) }
+
+// firewallTier maps the IR tier to Azure's name.
+func firewallTier(p ir.Properties) string {
+	switch p.FirewallTier {
+	case "basic":
+		return "Basic"
+	case "premium":
+		return "Premium"
+	}
+	return "Standard"
+}
+
+// threatIntel is the policy's threat intelligence mode: alert and deny by
+// default, alert only on Basic (which can't deny).
+func threatIntel(p ir.Properties) string {
+	if p.ThreatIntelMode != "" {
+		return p.ThreatIntelMode
+	}
+	if p.FirewallTier == "basic" {
+		return "Alert"
+	}
+	return "Deny"
+}
+
+// firewallMgmtSubnet finds the AzureFirewallManagementSubnet next to a
+// firewall's subnet, which a Basic firewall needs.
+func (c *compiler) firewallMgmtSubnet(fw ir.Resource) *ir.Resource {
+	sn := c.resourceByID(fw.ContainerID)
+	if sn == nil {
+		return nil
+	}
+	for i, r := range c.diagram.Resources {
+		if r.Type == ir.TypeSubnet && r.Name == ir.FirewallManagementSubnetName && c.resolveVNetRef(r) == c.resolveVNetRef(*sn) {
+			return &c.diagram.Resources[i]
+		}
+	}
+	return nil
+}
+
+// genFirewall writes an Azure Firewall: its public IP, a firewall policy
+// (where the rules live), the firewall, and one rule collection group with a
+// collection per kind of rule. Basic firewalls also get a management IP.
+func (c *compiler) genFirewall(r ir.Resource) string {
+	n := tfName(r.Name)
+	p := r.Properties
+	rg, region := c.resolveResourceGroup(r), c.resolveRegion(r)
+	tier := firewallTier(p)
+	pip := func(suffix string) string {
+		return fmt.Sprintf(`resource "azurerm_public_ip" "%s%s" {
+  name                = "%s%s"
+  resource_group_name = %s
+  location            = %q
+  allocation_method   = "Static"
+  sku                 = "Standard"
+
+  tags = local.common_tags
+}
+
+`, n, strings.ReplaceAll(suffix, "-", "_"), r.Name, suffix, rg, region)
+	}
+	var b strings.Builder
+	b.WriteString(pip("-pip"))
+	mgmt := c.firewallMgmtSubnet(r)
+	if tier == "Basic" && mgmt != nil {
+		b.WriteString(pip("-mgmt-pip"))
+	}
+	// Intrusion detection (IDPS) is Premium-only; Premium gets it in deny mode.
+	idps := "  #checkov:skip=CKV_AZURE_220:IDPS needs the Premium tier\n"
+	if tier == "Premium" {
+		idps = "\n  intrusion_detection {\n    mode = \"Deny\"\n  }\n"
+	}
+	fmt.Fprintf(&b, `resource "azurerm_firewall_policy" "%s_policy" {
+  name                     = "%s-policy"
+  resource_group_name      = %s
+  location                 = %q
+  sku                      = %q
+  threat_intelligence_mode = %q
+%s
+  tags = local.common_tags
+}
+
+resource "azurerm_firewall" %q {
+  #checkov:skip=CKV_AZURE_216:threat intelligence is set in the firewall policy, which overrides the firewall's own setting
+  name                = %q
+  resource_group_name = %s
+  location            = %q
+  sku_name            = "AZFW_VNet"
+  sku_tier            = %q
+  firewall_policy_id  = azurerm_firewall_policy.%s_policy.id
+
+  ip_configuration {
+    name                 = "configuration"
+    subnet_id            = %s
+    public_ip_address_id = azurerm_public_ip.%s_pip.id
+  }
+`, n, r.Name, rg, region, tier, threatIntel(p), idps, n, r.Name, rg, region, tier, n, c.resolveSubnetRef(r), n)
+	if tier == "Basic" && mgmt != nil {
+		fmt.Fprintf(&b, `
+  management_ip_configuration {
+    name                 = "management"
+    subnet_id            = azurerm_subnet.%s.id
+    public_ip_address_id = azurerm_public_ip.%s_mgmt_pip.id
+  }
+`, tfName(mgmt.Name), n)
+	}
+	b.WriteString(`
+  tags = local.common_tags
+}
+`)
+	if len(p.FirewallRules) == 0 {
+		return b.String()
+	}
+
+	list := func(xs ...string) string {
+		q := make([]string, len(xs))
+		for i, x := range xs {
+			q[i] = fmt.Sprintf("%q", x)
+		}
+		return "[" + strings.Join(q, ", ") + "]"
+	}
+	byKind := func(kind string) []ir.FirewallRule {
+		var out []ir.FirewallRule
+		for _, fr := range p.FirewallRules {
+			if fr.Kind == kind {
+				out = append(out, fr)
+			}
+		}
+		return out
+	}
+	ports := func(s string) string {
+		from, to, err := ir.ParsePorts(s)
+		switch {
+		case err != nil || from == 0:
+			return "*"
+		case from == to:
+			return fmt.Sprint(from)
+		}
+		return fmt.Sprintf("%d-%d", from, to)
+	}
+	fmt.Fprintf(&b, `
+resource "azurerm_firewall_policy_rule_collection_group" "%s_rules" {
+  name               = "%s-rules"
+  firewall_policy_id = azurerm_firewall_policy.%s_policy.id
+  priority           = 100
+`, n, r.Name, n)
+	if rules := byKind(ir.FirewallRuleDNAT); len(rules) > 0 {
+		b.WriteString(`
+  nat_rule_collection {
+    name     = "dnat"
+    priority = 100
+    action   = "Dnat"
+`)
+		for _, fr := range rules {
+			fmt.Fprintf(&b, `
+    rule {
+      name                = %q
+      protocols           = %s
+      source_addresses    = %s
+      destination_address = azurerm_public_ip.%s_pip.ip_address
+      destination_ports   = %s
+      translated_address  = %q
+      translated_port     = %d
+    }
+`, fr.Name, list(strings.ToUpper(fr.Protocol)), list(fr.Source), n, list(ports(fr.Ports)), fr.TranslatedAddress, fr.TranslatedPort)
+		}
+		b.WriteString("  }\n")
+	}
+	if rules := byKind(ir.FirewallRuleNetwork); len(rules) > 0 {
+		b.WriteString(`
+  network_rule_collection {
+    name     = "network"
+    priority = 200
+    action   = "Allow"
+`)
+		for _, fr := range rules {
+			proto := strings.ToUpper(fr.Protocol)
+			if proto == "ANY" {
+				proto = "Any"
+			}
+			fmt.Fprintf(&b, `
+    rule {
+      name                  = %q
+      protocols             = %s
+      source_addresses      = %s
+      destination_addresses = %s
+      destination_ports     = %s
+    }
+`, fr.Name, list(proto), list(fr.Source), list(fr.Destination), list(ports(fr.Ports)))
+		}
+		b.WriteString("  }\n")
+	}
+	if rules := byKind(ir.FirewallRuleApplication); len(rules) > 0 {
+		b.WriteString(`
+  application_rule_collection {
+    name     = "application"
+    priority = 300
+    action   = "Allow"
+`)
+		for _, fr := range rules {
+			typ, port := "Https", 443
+			if fr.Protocol == "http" {
+				typ, port = "Http", 80
+			}
+			fmt.Fprintf(&b, `
+    rule {
+      name              = %q
+      source_addresses  = %s
+      destination_fqdns = %s
+
+      protocols {
+        type = %q
+        port = %d
+      }
+    }
+`, fr.Name, list(fr.Source), list(fr.FQDNs...), typ, port)
+		}
+		b.WriteString("  }\n")
+	}
+	b.WriteString("}\n")
 	return b.String()
 }
 

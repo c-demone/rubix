@@ -112,6 +112,7 @@ const (
 	TypeLoadBalancer  ResourceType = "network.load_balancer"
 	TypeNATGateway    ResourceType = "network.nat_gateway"
 	TypeRouteTable    ResourceType = "network.route_table"
+	TypeFirewall      ResourceType = "network.firewall"
 
 	// Storage
 	TypeBlockStorage  ResourceType = "storage.block"
@@ -218,6 +219,12 @@ type Properties struct {
 	// ── Networking: Route Table ────────────────────────────────────────────
 	// Subnets use it with routed_by edges.
 	Routes []RouteEntry `json:"routes,omitempty"`
+
+	// ── Networking: Azure Firewall ─────────────────────────────────────────
+	// Sits in a subnet named AzureFirewallSubnet; rules go into its policy.
+	FirewallTier    string         `json:"firewall_tier,omitempty"`     // basic | standard | premium
+	ThreatIntelMode string         `json:"threat_intel_mode,omitempty"` // Alert | Deny | Off
+	FirewallRules   []FirewallRule `json:"firewall_rules,omitempty"`
 
 	// ── Networking: Load Balancer ──────────────────────────────────────────
 	LBType          LBType `json:"lb_type,omitempty"`
@@ -469,7 +476,40 @@ type RouteEntry struct {
 	AddressPrefix string `json:"address_prefix"` // destination, e.g. 0.0.0.0/0 or 10.2.0.0/16
 	NextHopType   string `json:"next_hop_type"`  // see NextHop* below
 	NextHopIP     string `json:"next_hop_ip,omitempty"`
+	// NextHopFirewall names an Azure Firewall in the diagram instead of an IP:
+	// the compiler uses its private address.
+	NextHopFirewall string `json:"next_hop_firewall,omitempty"`
 }
+
+// FirewallRule is one Azure Firewall rule. The firewall denies everything no
+// rule allows; rules allow (network, application) or forward (dnat).
+type FirewallRule struct {
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`     // see FirewallRule* below
+	Protocol string `json:"protocol"` // network: tcp|udp|icmp|any; application: https|http; dnat: tcp|udp
+	Source   string `json:"source"`   // address range, or * for any
+	// Network rules: where it may go, and which ports.
+	Destination string `json:"destination,omitempty"` // address range, or *
+	Ports       string `json:"ports,omitempty"`       // "443", "8000-8100" or *; for dnat the public port
+	// Application rules: the domain names it may reach (wildcards like *.ubuntu.com).
+	FQDNs []string `json:"fqdns,omitempty"`
+	// DNAT rules: the private address and port the public port is forwarded to.
+	TranslatedAddress string `json:"translated_address,omitempty"`
+	TranslatedPort    int    `json:"translated_port,omitempty"`
+}
+
+// Firewall rule kinds.
+const (
+	FirewallRuleNetwork     = "network"
+	FirewallRuleApplication = "application"
+	FirewallRuleDNAT        = "dnat"
+)
+
+// Subnet names Azure requires for an Azure Firewall.
+const (
+	FirewallSubnetName           = "AzureFirewallSubnet"
+	FirewallManagementSubnetName = "AzureFirewallManagementSubnet"
+)
 
 // Next hop types a user route can use.
 const (

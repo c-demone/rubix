@@ -157,6 +157,32 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Note = "plus data processed, billed by use"
 		return l
 
+	case ir.TypeFirewall:
+		tier := azure.FirewallTier(r)
+		h, err := e.hourly(region, "Azure Firewall "+tier,
+			fmt.Sprintf("serviceName eq 'Azure Firewall' and armRegionName eq '%s' and priceType eq 'Consumption'", region),
+			func(it Item) bool {
+				return it.SkuName == tier && strings.Contains(it.MeterName, "Deployment") && !strings.Contains(it.MeterName, "Hub")
+			})
+		if err != nil {
+			return e.missing(l, err)
+		}
+		ip, err := e.publicIP(region, false)
+		if err != nil {
+			return e.missing(l, err)
+		}
+		ips := 1.0
+		if tier == "Basic" {
+			ips = 2 // Basic also needs a management IP
+		}
+		l.Kind, l.Monthly = "priced", round2((h+ips*ip)*HoursPerMonth)
+		l.Detail = tier + " · public IP"
+		if tier == "Basic" {
+			l.Detail += "s"
+		}
+		l.Note = "plus data processed, billed by use"
+		return l
+
 	case ir.TypeObjectStorage:
 		l.Kind, l.Detail = "usage", "storage account"
 		l.Note = "billed by data stored and operations"

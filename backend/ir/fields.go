@@ -25,6 +25,7 @@ const (
 	KindList     FieldKind = "list"     // several strings (Options, when set, are suggestions)
 	KindRules    FieldKind = "rules"    // NSG security rules
 	KindRoutes   FieldKind = "routes"   // route table routes
+	KindFWRules  FieldKind = "fwrules"  // Azure Firewall rules
 	KindSSHKey   FieldKind = "sshkey"   // public key, or the connection's key
 )
 
@@ -192,6 +193,16 @@ var types = []TypeInfo{
 		{Path: "properties.routes", Label: "Routes", Kind: KindRoutes,
 			Help: "Azure picks the most specific matching route; a route here beats Azure's own route for the same range. Connect subnets to use it."},
 	}},
+	{Type: TypeFirewall, Label: "Azure Firewall", Category: "Networking", Parents: inSubnet, NamePrefix: "afw",
+		Defaults: Properties{FirewallTier: "standard"}, Fields: []Field{
+			{Path: "properties.firewall_tier", Label: "Tier", Kind: KindEnum, Required: true, Options: opts(
+				"basic", "Basic · up to 250 Mbps", "standard", "Standard", "premium", "Premium · TLS inspection, IDPS")},
+			{Path: "properties.firewall_rules", Label: "Rules", Kind: KindFWRules,
+				Help: "The firewall blocks everything no rule allows. Network rules allow addresses and ports; application rules allow domain names over HTTP(S); DNAT rules forward a public port to a private address."},
+			{Path: "properties.threat_intel_mode", Label: "Threat intelligence", Kind: KindEnum, Advanced: true,
+				Options: opts("Alert", "Alert only", "Deny", "Alert and deny", "Off", "Off"), Placeholder: "Default: alert and deny (alert only on Basic)",
+				Help: "Microsoft's feed of known malicious addresses and domains."},
+		}},
 	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, NamePrefix: "lb",
 		Defaults: Properties{LBType: LBTypeNetwork, LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{
 			{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,

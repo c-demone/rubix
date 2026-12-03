@@ -40,6 +40,9 @@ var fixture = []Item{
 	{UnitPrice: 0.005, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Data Processed", ServiceName: "Load Balancer", UnitOfMeasure: "1 GB", Type: "Consumption"},
 	{UnitPrice: 0.045, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Gateway", ServiceName: "NAT Gateway", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.045, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Data Processed", ServiceName: "NAT Gateway", UnitOfMeasure: "1 GB", Type: "Consumption"},
+	{UnitPrice: 1.25, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Deployment", ServiceName: "Azure Firewall", UnitOfMeasure: "1 Hour", Type: "Consumption"},
+	{UnitPrice: 1.25, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Secured Virtual Hub Deployment", ServiceName: "Azure Firewall", UnitOfMeasure: "1 Hour", Type: "Consumption"},
+	{UnitPrice: 0.016, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Data Processed", ServiceName: "Azure Firewall", UnitOfMeasure: "1 GB", Type: "Consumption"},
 	// Premium file shares: per provisioned GiB per month.
 	{UnitPrice: 0.16, ArmRegionName: "canadacentral", SkuName: "Premium LRS", ProductName: "Premium Files", MeterName: "Premium LRS Provisioned", ServiceName: "Storage", UnitOfMeasure: "1 GiB/Month", Type: "Consumption"},
 	// Reservations share names but must never be picked.
@@ -122,6 +125,7 @@ func diagram() *ir.Diagram {
 			res("hdd", ir.TypeBlockStorage, "disk-cold", ir.Properties{SizeGB: 1024, DiskType: ir.DiskTypeHDD}),
 			res("lb", ir.TypeLoadBalancer, "lb-web", ir.Properties{}),
 			res("nat", ir.TypeNATGateway, "nat-hub", ir.Properties{}),
+			res("afw", ir.TypeFirewall, "afw-hub", ir.Properties{FirewallTier: "standard"}),
 			res("st", ir.TypeObjectStorage, "stdata", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-p", ir.Properties{FileShareSKU: ir.FileShareSKUPremium, FileShareSizeGB: 200}),
 			res("fs2", ir.TypeFileShare, "share-s", ir.Properties{}),
@@ -156,13 +160,14 @@ func TestEstimate(t *testing.T) {
 	check("hdd", "priced", 40.96, "1024 GB Standard_LRS (S30)")
 	check("lb", "priced", (0.025+0.005)*730, "Standard · first 5 rules · public IP")
 	check("nat", "priced", (0.045+0.005)*730, "Standard · public IP")
+	check("afw", "priced", (1.25+0.005)*730, "Standard · public IP")
 	check("st", "usage", 0, "")
 	check("fs", "priced", 0.16*200, "premium, 200 GB provisioned")
 	check("fs2", "usage", 0, "")
 	if l := lines["ultra"]; l.Kind != "missing" || !strings.Contains(l.Note, "provisioned performance") {
 		t.Errorf("ultra: %+v", l)
 	}
-	want := (0.384*730 + 5.28 + 0.005*730) + (0.0156*730 + 19.71) + 135.17 + 40.96 + 0.03*730 + 0.05*730 + 32
+	want := (0.384*730 + 5.28 + 0.005*730) + (0.0156*730 + 19.71) + 135.17 + 40.96 + 0.03*730 + 0.05*730 + 1.255*730 + 32
 	if !near(est.Monthly, round2(want)) || est.Missing != 1 || est.Currency != "USD" || est.AsOf == nil || est.Offline || est.Stale {
 		t.Errorf("total %.2f (want %.2f), %+v", est.Monthly, want, est)
 	}
@@ -215,7 +220,7 @@ func TestOfflineUsesStaleCacheOrSaysSo(t *testing.T) {
 
 	// Nothing cached and no network: every priced resource is missing, and the estimate says why.
 	cold := Run(context.Background(), client("http://127.0.0.1:1", t.TempDir()), diagram(), "USD")
-	if !cold.Offline || cold.Monthly != 0 || cold.Missing != 8 {
+	if !cold.Offline || cold.Monthly != 0 || cold.Missing != 9 {
 		t.Errorf("offline: %+v", cold)
 	}
 	for _, l := range cold.Lines {

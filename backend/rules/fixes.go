@@ -20,6 +20,10 @@ var fixers = map[string]Fixer{
 	"net.rdp-from-internet":      narrowToVNet("RDP"),
 	"net.public-ip-on-compute":   removePublicIP,
 	"storage.public-blob-access": blockPublicBlobs,
+	"fw.threat-intel-off": func(_ *ir.Diagram, _ *graph.Index, fw ir.Resource, _ *netmodel.Result) *review.Fix {
+		return &review.Fix{Label: "Use the default threat intelligence mode for " + fw.Name,
+			Ops: []review.Op{{Op: "set", Resource: fw.ID, Path: "properties.threat_intel_mode"}}}
+	},
 	"net.appliance-no-forwarding": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on IP forwarding for " + vm.Name,
 			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.ip_forwarding", Value: true}}}
@@ -33,6 +37,9 @@ func narrowToVNet(what string) Fixer {
 	return func(d *ir.Diagram, ix *graph.Index, vm ir.Resource, reached *netmodel.Result) *review.Fix {
 		if reached == nil {
 			return nil
+		}
+		if reached.DNAT != "" {
+			return removeDNAT(ix, reached.Firewall, reached.DNAT)
 		}
 		dec := reached.Decided
 		if dec == nil {
@@ -88,6 +95,22 @@ func vnetSpace(ix *graph.Index, vm ir.Resource) (cidr, name string) {
 		return "", ""
 	}
 	return vnet.Properties.CIDRBlock, vnet.Name
+}
+
+// removeDNAT drops the firewall DNAT rule that opens a port to the internet.
+func removeDNAT(ix *graph.Index, fwID, rule string) *review.Fix {
+	fw, ok := ix.Resource(fwID)
+	if !ok {
+		return nil
+	}
+	var keep []ir.FirewallRule
+	for _, r := range fw.Properties.FirewallRules {
+		if !(r.Kind == ir.FirewallRuleDNAT && r.Name == rule) {
+			keep = append(keep, r)
+		}
+	}
+	return &review.Fix{Label: fmt.Sprintf("Remove DNAT rule %s from %s", rule, fw.Name),
+		Ops: []review.Op{{Op: "set", Resource: fw.ID, Path: "properties.firewall_rules", Value: keep}}}
 }
 
 func removePublicIP(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {

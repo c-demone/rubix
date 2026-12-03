@@ -40,6 +40,7 @@ func (m *Model) ExposedToInternet() []Exposure {
 		if h.publicIP {
 			out = append(out, m.exposedVia(h, h.basicIP, id, h.res.Name+" public IP")...)
 		}
+		out = append(out, m.dnatExposures(h)...)
 		for _, lid := range m.lbIDs() {
 			l := m.lbs[lid]
 			if !l.has(id) {

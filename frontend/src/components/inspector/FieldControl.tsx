@@ -4,6 +4,7 @@ import { humanize } from "../../lib/messages"
 import { isSshPublicKey } from "../../lib/sshKey"
 import { RulesEditor } from "./RulesEditor"
 import { RoutesEditor } from "./RoutesEditor"
+import { FirewallRulesEditor } from "./FirewallRulesEditor"
 
 export interface FieldProps {
   spec: FieldSpec
@@ -14,6 +15,8 @@ export interface FieldProps {
   errors: Map<string, string[]>
   /** ssh_key value meaning "use the connection's key". */
   sshFromConnection: string
+  /** Azure Firewalls in the diagram, for routes that name one. */
+  firewalls?: { id: string; name: string }[]
 }
 
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v))
@@ -39,7 +42,7 @@ function ListInput({ value, onChange, placeholder, mono, invalid }: {
 }
 
 /** One field of the inspector form, drawn according to its kind. */
-export function FieldControl({ spec, value, onChange, errors, sshFromConnection }: FieldProps) {
+export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [] }: FieldProps) {
   const own = errors.get("") ?? []
   const invalid = own.length > 0
   const id = `rx-f-${spec.path}`
@@ -66,7 +69,15 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection 
       return (
         <div className="rx-insp__field">
           <span className="rx-insp__label">{spec.label}</span>
-          <RoutesEditor value={(value as never[]) ?? []} onChange={onChange} errors={errors} />
+          <RoutesEditor value={(value as never[]) ?? []} onChange={onChange} errors={errors} firewalls={firewalls} />
+          {spec.help && <small className="dim">{spec.help}</small>}
+        </div>
+      )
+    case "fwrules":
+      return (
+        <div className="rx-insp__field">
+          <span className="rx-insp__label">{spec.label}</span>
+          <FirewallRulesEditor value={(value as never[]) ?? []} onChange={onChange} errors={errors} />
           {spec.help && <small className="dim">{spec.help}</small>}
         </div>
       )

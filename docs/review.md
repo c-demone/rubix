@@ -40,13 +40,16 @@ Each finding shows:
 
 | Rule | Severity | Fires when | Fix |
 |---|---|---|---|
-| `net.ssh-from-internet` | error | the internet can reach a VM on port 22 | narrow the NSG rule to the VM's VNet, or remove a Basic public IP with no NSG |
+| `net.ssh-from-internet` | error | the internet can reach a VM on port 22 (through a public IP, a load balancer or a firewall DNAT rule) | remove the firewall's DNAT rule, narrow the NSG rule to the VM's VNet, or remove a Basic public IP with no NSG |
 | `net.rdp-from-internet` | error | the internet can reach a VM on port 3389 | as above |
 | `net.public-ip-on-compute` | warning | a VM has its own public IP | remove the public IP |
 | `storage.public-blob-access` | warning | a storage account allows anonymous blob access | turn it off |
 | `net.subnet-no-nsg` | warning | a subnet has no NSG | — |
 | `net.default-outbound` | warning | a VM has no NAT gateway or public IP, so it relies on default outbound access, which new virtual networks don't have | — |
 | `net.appliance-no-forwarding` | warning | a route sends traffic through a VM whose IP forwarding is off, so the traffic is dropped | Turns IP forwarding on |
+| `fw.allow-all` | warning | an Azure Firewall network rule allows any protocol from anywhere to anywhere | — |
+| `fw.threat-intel-off` | warning | an Azure Firewall ignores threat intelligence | Back to the default (alert and deny) |
+| `fw.basic-throughput` | info | a Basic firewall (250 Mbps) | — |
 | `vm.no-nsg` | info | a VM has no NSG, on itself or its subnet | — |
 | `naming.caf-prefix` | info | a name doesn't start with Azure's usual prefix for its type (`vm-`, `vnet-`, …) | — |
 | `net.internet-exposure` | info | lists every port the internet can reach, and how | — |

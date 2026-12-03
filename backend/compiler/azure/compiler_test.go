@@ -37,6 +37,15 @@ func fullDiagram() *ir.Diagram {
 			res("rt", ir.TypeRouteTable, "rt-compute", "rg", ir.Properties{Routes: []ir.RouteEntry{
 				{Name: "to-firewall", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopVirtualAppliance, NextHopIP: "10.0.1.4"},
 				{Name: "drop-onprem", AddressPrefix: "192.168.0.0/16", NextHopType: ir.NextHopNone},
+				{Name: "to-azfw", AddressPrefix: "10.50.0.0/16", NextHopType: ir.NextHopVirtualAppliance, NextHopFirewall: "afw"},
+			}}),
+			res("afwsnet", ir.TypeSubnet, "AzureFirewallSubnet", "vnet", ir.Properties{CIDRBlock: "10.0.2.0/26"}),
+			res("afw", ir.TypeFirewall, "afw-hub", "afwsnet", ir.Properties{FirewallTier: "standard", FirewallRules: []ir.FirewallRule{
+				{Name: "ssh-in", Kind: ir.FirewallRuleDNAT, Protocol: "tcp", Source: "203.0.113.0/24", Ports: "2222",
+					TranslatedAddress: "10.0.1.4", TranslatedPort: 22},
+				{Name: "dns", Kind: ir.FirewallRuleNetwork, Protocol: "udp", Source: "10.0.0.0/16", Destination: "*", Ports: "53"},
+				{Name: "updates", Kind: ir.FirewallRuleApplication, Protocol: "https", Source: "10.0.0.0/16",
+					FQDNs: []string{"*.ubuntu.com", "packages.microsoft.com"}},
 			}}),
 			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				PrivateIP: "10.0.1.4", IPForwarding: true}),
@@ -266,7 +275,11 @@ func TestEveryTypeRegistered(t *testing.T) {
 func TestCompileRejectsNetworkProblems(t *testing.T) {
 	d := fullDiagram()
 	d.Resources[2].Properties.CIDRBlock = "10.2.0.0/24" // snet-compute outside vnet-hub (10.0.0.0/16, 10.1.0.0/16)
-	d.Resources[7].Properties.PrivateIP = ""            // would be outside the moved subnet too
+	for i := range d.Resources {                        // vm-login's fixed IP would be outside the moved subnet too
+		if d.Resources[i].ID == "vm" {
+			d.Resources[i].Properties.PrivateIP = ""
+		}
+	}
 	if _, err := (Compiler{}).Compile(d); err == nil || !strings.Contains(err.Error(), "isn't inside vnet-hub's address space") {
 		t.Fatalf("compile: %v", err)
 	}
@@ -331,5 +344,53 @@ func TestPeeringsEmittedBothWays(t *testing.T) {
 		if !declared[m[1]+"."+m[2]] {
 			t.Errorf("reference to undeclared resource %s.%s", m[1], m[2])
 		}
+	}
+}
+
+// A Basic firewall needs a management subnet and its own management IP;
+// the policy alerts on threat intelligence (Basic can't deny).
+func TestBasicFirewall(t *testing.T) {
+	d := &ir.Diagram{
+		Version:  ir.Version,
+		Metadata: ir.Metadata{ID: "d3", Name: "fw", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "rg-net", "", ir.Properties{}),
+			res("hub", ir.TypeVPC, "vnet-hub", "rg", ir.Properties{CIDRBlock: "10.0.0.0/16"}),
+			res("fws", ir.TypeSubnet, ir.FirewallSubnetName, "hub", ir.Properties{CIDRBlock: "10.0.0.0/26"}),
+			res("mgs", ir.TypeSubnet, ir.FirewallManagementSubnetName, "hub", ir.Properties{CIDRBlock: "10.0.0.64/26"}),
+			res("fw", ir.TypeFirewall, "afw-hub", "fws", ir.Properties{FirewallTier: "basic"}),
+		},
+	}
+	r := compile(t, d)
+	hcl := r.Files["main.tf"]
+	for _, want := range []string{
+		`sku_tier            = "Basic"`,
+		`threat_intelligence_mode = "Alert"`,
+		`resource "azurerm_public_ip" "afw_hub_mgmt_pip"`,
+		"management_ip_configuration {\n    name                 = \"management\"\n    subnet_id            = azurerm_subnet.azurefirewallmanagementsubnet.id",
+	} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("missing %q in:\n%s", want, hcl)
+		}
+	}
+	if strings.Contains(hcl, "azurerm_firewall_policy_rule_collection_group") {
+		t.Error("no rules, so no rule collection group")
+	}
+	if r.Index["azurerm_public_ip.afw_hub_mgmt_pip"] != "fw" {
+		t.Errorf("index: %v", r.Index)
+	}
+}
+
+// Premium firewalls get intrusion detection in deny mode.
+func TestPremiumFirewallIDPS(t *testing.T) {
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "afw" {
+			d.Resources[i].Properties.FirewallTier = "premium"
+		}
+	}
+	hcl := compile(t, d).Files["main.tf"]
+	if !strings.Contains(hcl, "intrusion_detection {\n    mode = \"Deny\"\n  }") || strings.Contains(hcl, "CKV_AZURE_220") {
+		t.Errorf("premium policy:\n%s", hcl)
 	}
 }
