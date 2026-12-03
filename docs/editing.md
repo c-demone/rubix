@@ -97,6 +97,7 @@ Esc to close it.
 | mounts | virtual machine | managed disk |
 | reads from | virtual machine | storage account, file share |
 | routes to | load balancer | virtual machine |
+| sends outbound traffic through | subnet | NAT gateway |
 
 *Deployed in* and *belongs to* aren't drawn as lines; they come from where a box sits, so
 use **Move to** to change them.

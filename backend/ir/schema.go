@@ -110,6 +110,7 @@ const (
 	TypeSubnet        ResourceType = "network.subnet"
 	TypeSecurityGroup ResourceType = "network.security_group"
 	TypeLoadBalancer  ResourceType = "network.load_balancer"
+	TypeNATGateway    ResourceType = "network.nat_gateway"
 
 	// Storage
 	TypeBlockStorage  ResourceType = "storage.block"
@@ -206,6 +207,10 @@ type Properties struct {
 	SecurityGroupDescription string         `json:"description,omitempty"`
 	IngressRules             []SecurityRule `json:"ingress,omitempty"`
 	EgressRules              []SecurityRule `json:"egress,omitempty"`
+
+	// ── Networking: NAT Gateway ────────────────────────────────────────────
+	// Subnets send outbound traffic through it with egress_via edges.
+	IdleTimeoutMinutes int `json:"idle_timeout_minutes,omitempty"` // 4-120, Azure's default 4
 
 	// ── Networking: Load Balancer ──────────────────────────────────────────
 	LBType          LBType `json:"lb_type,omitempty"`
@@ -475,6 +480,7 @@ const (
 	RelMounts      Relationship = "mounts"
 	RelReadsFrom   Relationship = "reads_from"
 	RelRoutesTo    Relationship = "routes_to"
+	RelEgressVia   Relationship = "egress_via"
 )
 
 // EdgeProps holds optional metadata on an edge.

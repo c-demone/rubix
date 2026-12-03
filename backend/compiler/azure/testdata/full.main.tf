@@ -65,6 +65,36 @@ resource "azurerm_subnet_network_security_group_association" "snet_compute_nsg_c
   network_security_group_id = azurerm_network_security_group.nsg_compute.id
 }
 
+resource "azurerm_public_ip" "nat_hub_pip" {
+  name                = "nat-hub-pip"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  allocation_method   = "Static"
+  sku                 = "Standard"
+
+  tags = local.common_tags
+}
+
+resource "azurerm_nat_gateway" "nat_hub" {
+  name                    = "nat-hub"
+  resource_group_name     = azurerm_resource_group.rg_hpc_dev.name
+  location                = "canadacentral"
+  sku_name                = "Standard"
+  idle_timeout_in_minutes = 10
+
+  tags = local.common_tags
+}
+
+resource "azurerm_nat_gateway_public_ip_association" "nat_hub_pip" {
+  nat_gateway_id       = azurerm_nat_gateway.nat_hub.id
+  public_ip_address_id = azurerm_public_ip.nat_hub_pip.id
+}
+
+resource "azurerm_subnet_nat_gateway_association" "snet_compute_nat_hub" {
+  subnet_id      = azurerm_subnet.snet_compute.id
+  nat_gateway_id = azurerm_nat_gateway.nat_hub.id
+}
+
 resource "azurerm_linux_virtual_machine" "vm_login" {
   name                = "vm-login"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name

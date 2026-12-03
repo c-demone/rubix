@@ -141,6 +141,22 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Note = "plus data processed, billed by use"
 		return l
 
+	case ir.TypeNATGateway:
+		h, err := e.hourly(region, "NAT gateway",
+			fmt.Sprintf("serviceName eq 'NAT Gateway' and armRegionName eq '%s' and priceType eq 'Consumption'", region),
+			func(it Item) bool { return it.SkuName == "Standard" && strings.Contains(it.MeterName, "Gateway") })
+		if err != nil {
+			return e.missing(l, err)
+		}
+		ip, err := e.publicIP(region, false)
+		if err != nil {
+			return e.missing(l, err)
+		}
+		l.Kind, l.Monthly = "priced", round2((h+ip)*HoursPerMonth)
+		l.Detail = "Standard · public IP"
+		l.Note = "plus data processed, billed by use"
+		return l
+
 	case ir.TypeObjectStorage:
 		l.Kind, l.Detail = "usage", "storage account"
 		l.Note = "billed by data stored and operations"

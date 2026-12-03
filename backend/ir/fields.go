@@ -106,6 +106,8 @@ var Relationships = []RelationshipRule{
 	// Documents data access today; becomes a role assignment with batch C.
 	{RelReadsFrom, "reads from", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeObjectStorage, TypeFileShare}, false},
 	{RelRoutesTo, "routes to", []ResourceType{TypeLoadBalancer}, []ResourceType{TypeVirtualMachine}, false},
+	// The subnet's outbound internet traffic leaves through the NAT gateway.
+	{RelEgressVia, "sends outbound traffic through", []ResourceType{TypeSubnet}, []ResourceType{TypeNATGateway}, false},
 }
 
 // RelationshipRuleFor looks up one relationship's rule.
@@ -172,6 +174,11 @@ var types = []TypeInfo{
 			{Path: "properties.ingress", Label: "Inbound rules", Kind: KindRules,
 				Help: "Azure checks rules in priority order (lowest first); the first match wins."},
 			{Path: "properties.egress", Label: "Outbound rules", Kind: KindRules},
+		}},
+	{Type: TypeNATGateway, Label: "NAT gateway", Category: "Networking", Parents: inRG, NamePrefix: "nat",
+		Defaults: Properties{IdleTimeoutMinutes: 4}, Fields: []Field{
+			{Path: "properties.idle_timeout_minutes", Label: "Idle timeout (minutes)", Kind: KindNumber, Min: num(4), Max: num(120),
+				Placeholder: "4", Help: "How long an idle outbound connection stays open. Connect subnets to it to give them a fixed outbound address."},
 		}},
 	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, NamePrefix: "lb",
 		Defaults: Properties{LBType: LBTypeNetwork, LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{

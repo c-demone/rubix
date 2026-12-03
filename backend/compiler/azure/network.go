@@ -15,6 +15,8 @@ func init() {
 	// The NSG association uses the NSG the subnet is protected by.
 	register(ir.TypeSubnet, 30, graph.Out(ir.RelProtectedBy), plain((*compiler).genSubnet))
 	register(ir.TypeSecurityGroup, 40, nil, plain((*compiler).genSecurityGroup))
+	// The subnet associations use the subnets that send traffic through it.
+	register(ir.TypeNATGateway, 45, graph.In(ir.RelEgressVia, "serves"), plain((*compiler).genNATGateway))
 	// The backend pool associations use the NICs of the VMs it routes to.
 	register(ir.TypeLoadBalancer, 50, graph.Out(ir.RelRoutesTo), plain((*compiler).genLoadBalancer))
 }
@@ -173,6 +175,60 @@ func (c *compiler) genSecurityGroup(r ir.Resource) string {
 	}
 
 	fmt.Fprintf(&b, "\n  tags = local.common_tags\n}\n")
+	return b.String()
+}
+
+// genNATGateway generates a NAT gateway with its own static public IP, and
+// associates every subnet that has an egress_via edge to it. Outbound
+// traffic from those subnets leaves from that one fixed address, which
+// takes precedence over VM public IPs and default outbound access.
+func (c *compiler) genNATGateway(r ir.Resource) string {
+	name := tfName(r.Name)
+	rg, region := c.resolveResourceGroup(r), c.resolveRegion(r)
+	idle := r.Properties.IdleTimeoutMinutes
+	if idle == 0 {
+		idle = 4
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, `resource "azurerm_public_ip" "%s_pip" {
+  name                = "%s-pip"
+  resource_group_name = %s
+  location            = %q
+  allocation_method   = "Static"
+  sku                 = "Standard"
+
+  tags = local.common_tags
+}
+
+resource "azurerm_nat_gateway" %q {
+  name                    = %q
+  resource_group_name     = %s
+  location                = %q
+  sku_name                = "Standard"
+  idle_timeout_in_minutes = %d
+
+  tags = local.common_tags
+}
+
+resource "azurerm_nat_gateway_public_ip_association" "%s_pip" {
+  nat_gateway_id       = azurerm_nat_gateway.%s.id
+  public_ip_address_id = azurerm_public_ip.%s_pip.id
+}
+`, name, r.Name, rg, region, name, r.Name, rg, region, idle, name, name, name)
+
+	for _, e := range c.edgesTo(r.ID) {
+		if e.Relationship != ir.RelEgressVia {
+			continue
+		}
+		if sn := c.resourceByID(e.Source); sn != nil && sn.Type == ir.TypeSubnet {
+			fmt.Fprintf(&b, `
+resource "azurerm_subnet_nat_gateway_association" "%s_%s" {
+  subnet_id      = azurerm_subnet.%s.id
+  nat_gateway_id = azurerm_nat_gateway.%s.id
+}
+`, tfName(sn.Name), name, tfName(sn.Name), name)
+		}
+	}
 	return b.String()
 }
 

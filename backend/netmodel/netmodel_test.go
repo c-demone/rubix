@@ -492,3 +492,47 @@ func TestPropertyExposureWithSubnetNSG(t *testing.T) {
 		}
 	}
 }
+
+// nat gives snet-a (vm-a's subnet) a NAT gateway.
+func nat(d *ir.Diagram, id string) {
+	d.Resources = append(d.Resources, res(id, ir.TypeNATGateway, "rg", ir.Properties{}))
+	d.Edges = append(d.Edges, edge("snet-a", id, ir.RelEgressVia))
+}
+
+func TestNATGatewayEgress(t *testing.T) {
+	d := net1()
+	nat(d, "nat-a")
+	m := Build(d)
+	// vm-a has its own public IP, but the NAT gateway takes outbound traffic.
+	if e := m.EgressIP("vm-a"); e.Kind != "nat_gateway" || e.Via != "nat-a" {
+		t.Errorf("vm-a egress: %+v", e)
+	}
+	if r := m.Reachable("vm-a", Internet, 443, "tcp"); !r.Allowed || !strings.Contains(r.Reason, "nat-a's fixed public IP") {
+		t.Errorf("vm-a → internet: %+v", r)
+	}
+	// The public IP still accepts inbound traffic.
+	if r := m.Reachable(Internet, "vm-a", 443, "tcp"); !r.Allowed {
+		t.Errorf("internet → vm-a:443: %+v", r)
+	}
+	// vm-b's subnet has no NAT gateway: default outbound.
+	if e := m.EgressIP("vm-b"); e.Kind != "default_outbound" {
+		t.Errorf("vm-b egress: %+v", e)
+	}
+}
+
+func TestNATGatewayProblems(t *testing.T) {
+	d := net1()
+	nat(d, "nat-a")
+	nat(d, "nat-b")
+	d.Resources[5].Properties.PublicIPSKU = ir.PublicIPSKUBasic // vm-a
+	d.Resources = append(d.Resources, res("lb", ir.TypeLoadBalancer, "snet-a", ir.Properties{LBSKU: ir.LBSKUBasic}))
+	d.Edges = append(d.Edges, edge("lb", "vm-a", ir.RelRoutesTo))
+	var got []string
+	for _, p := range Build(d).Problems() {
+		got = append(got, p.Rule+" "+p.Resource+" "+p.Field)
+	}
+	want := "net.one-nat snet-a , net.nat-basic vm-a properties.public_ip_sku, net.nat-basic lb properties.lb_sku"
+	if strings.Join(got, ", ") != want {
+		t.Errorf("got  %s\nwant %s", strings.Join(got, ", "), want)
+	}
+}
