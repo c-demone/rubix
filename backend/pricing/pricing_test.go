@@ -43,6 +43,8 @@ var fixture = []Item{
 	{UnitPrice: 1.25, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Deployment", ServiceName: "Azure Firewall", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 1.25, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Secured Virtual Hub Deployment", ServiceName: "Azure Firewall", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.016, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Data Processed", ServiceName: "Azure Firewall", UnitOfMeasure: "1 GB", Type: "Consumption"},
+	{UnitPrice: 0.000243, ArmRegionName: "canadacentral", SkuName: "125 MBps", ProductName: "Azure Managed Lustre", MeterName: "125 MBps Capacity", ServiceName: "Azure Managed Lustre", UnitOfMeasure: "1 GiB/Hour", Type: "Consumption"},
+	{UnitPrice: 0.000397, ArmRegionName: "canadacentral", SkuName: "250 MBps", ProductName: "Azure Managed Lustre", MeterName: "250 MBps Capacity", ServiceName: "Azure Managed Lustre", UnitOfMeasure: "1 GiB/Hour", Type: "Consumption"},
 	// Premium file shares: per provisioned GiB per month.
 	{UnitPrice: 0.16, ArmRegionName: "canadacentral", SkuName: "Premium LRS", ProductName: "Premium Files", MeterName: "Premium LRS Provisioned", ServiceName: "Storage", UnitOfMeasure: "1 GiB/Month", Type: "Consumption"},
 	// Reservations share names but must never be picked.
@@ -296,5 +298,16 @@ func TestScaleSetPriced(t *testing.T) {
 		if l.Kind != "priced" || !near(l.Monthly, 4*(c.hourly*730+5.28)) || l.Detail != c.detail {
 			t.Errorf("spot=%v: %+v", c.spot, l)
 		}
+	}
+}
+
+// Managed Lustre is priced per GiB of capacity, hourly here.
+func TestLustrePriced(t *testing.T) {
+	srv, _ := fakeAPI(t, 100)
+	d := &ir.Diagram{Metadata: ir.Metadata{Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"}, Resources: []ir.Resource{
+		{ID: "amlfs", Type: ir.TypeLustre, Name: "amlfs-x", Provider: ir.ProviderAzure, Properties: ir.Properties{LustreThroughput: "250", LustreCapacityTiB: 8}}}}
+	l := Run(context.Background(), client(srv.URL, ""), d, "USD").Lines[0]
+	if l.Kind != "priced" || !near(l.Monthly, 0.000397*8*1024*730) || l.Detail != "8 TiB · 250 MB/s per TiB" {
+		t.Errorf("%+v", l)
 	}
 }

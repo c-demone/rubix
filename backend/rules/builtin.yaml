@@ -107,6 +107,49 @@ rules:
       storage that crosses it will be slow; use Standard, or keep that traffic
       inside one network so it doesn't pass the firewall.
 
+  - id: storage.lustre-ports
+    title: Lustre traffic blocked
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: >-
+      linked(resource, "reads_from").exists(l, l.type == "storage.lustre" &&
+        !(reachable(resource, l, 988) && reachable(l, resource, 988) &&
+          reachable(resource, l, 1021) && reachable(l, resource, 1021)))
+    message: "{name} mounts a Lustre file system, but the network blocks Lustre traffic between them"
+    hint: >-
+      Lustre clients and the file system talk on TCP 988 and 1019-1023, in both
+      directions. Allow those ports between the client subnet and the Lustre
+      subnet in each NSG on the way (Azure's default VirtualNetwork rules allow
+      them), and make sure no route sends that traffic through a firewall that
+      blocks it. Use Check connectivity to see which rule stops it.
+
+  - id: storage.lustre-subnet-size
+    title: Small subnet for Managed Lustre
+    severity: warning
+    pillar: reliability
+    applies_to: [storage.lustre]
+    when: subnet_bits(resource) > 24
+    message: "{name} is in a subnet smaller than a /24"
+    hint: >-
+      Azure Managed Lustre needs more addresses as it grows, and the subnet
+      can't be changed after it's created. Azure recommends at least a /24;
+      `az amlfs get-subnets-size` gives the exact size for a tier and capacity.
+
+  - id: storage.lustre-large
+    title: Lustre larger than the standard limit
+    severity: info
+    pillar: operations
+    applies_to: [storage.lustre]
+    when: >-
+      has(resource.properties.lustre_capacity_tib) && has(resource.properties.lustre_throughput) &&
+      resource.properties.lustre_capacity_tib >
+        {"40": 1536, "125": 512, "250": 256, "500": 128}[resource.properties.lustre_throughput]
+    message: "{name} is larger than Azure allows without a support request"
+    hint: >-
+      Azure Managed Lustre goes beyond its standard maximum size on request.
+      Open a support ticket before deploying, or the deployment is refused.
+
   - id: storage.public-blob-access
     title: Anonymous blob access
     severity: warning

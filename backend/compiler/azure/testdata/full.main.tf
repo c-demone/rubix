@@ -422,6 +422,23 @@ resource "azurerm_storage_account" "stdatalake" {
   tags = local.common_tags
 }
 
+resource "azurerm_managed_lustre_file_system" "amlfs_scratch" {
+  name                   = "amlfs-scratch"
+  resource_group_name    = azurerm_resource_group.rg_hpc_dev.name
+  location               = "canadacentral"
+  sku_name               = "AMLFS-Durable-Premium-250"
+  subnet_id              = azurerm_subnet.snet_compute.id
+  storage_capacity_in_tb = 16
+  zones                  = ["2"]
+
+  maintenance_window {
+    day_of_week        = "Saturday"
+    time_of_day_in_utc = "22:00"
+  }
+
+  tags = local.common_tags
+}
+
 resource "azurerm_storage_account" "share_home_sa" {
   name                     = "sharehomesa"
   resource_group_name      = azurerm_resource_group.rg_hpc_dev.name

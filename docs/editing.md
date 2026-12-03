@@ -86,6 +86,22 @@ Instances have no public IPs; reach them through a load balancer (*routes to*), 
 firewall DNAT rule or Bastion. Connect the scale set to an NSG like a VM. Rubix creates it
 with manual upgrades and no overprovisioning, which suits HPC pools.
 
+### Azure Managed Lustre
+
+A Lustre file system is fast shared scratch for HPC jobs. Add it to a subnet (at least a
+/24, which can't change after it's created), then connect each VM or scale set that
+mounts it with *reads from*.
+
+- **Throughput per TiB** decides speed, and each tier has its own sizes: 40 MB/s from 48
+  TiB in steps of 48, 125 MB/s from 16 in steps of 16, 250 MB/s from 8 in steps of 8, 500
+  MB/s from 4 in steps of 4. Total throughput is capacity × throughput per TiB, so 16 TiB
+  at 125 MB/s gives 2 GB/s.
+- **Advanced:** the availability zone (put it where the compute is) and the weekly
+  30-minute maintenance window (Saturday 22:00 UTC unless you change it).
+
+Clients reach it on TCP 988 and 1019-1023 in both directions; Review warns when an NSG or
+route blocks them. Importing from and exporting to Blob storage comes later.
+
 ### Load balancers
 
 A load balancer has one rule: a protocol and a port it forwards to the VMs it *routes to*,

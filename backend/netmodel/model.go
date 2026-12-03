@@ -148,7 +148,9 @@ func Build(d *ir.Diagram) *Model {
 	}
 	for _, r := range d.Resources {
 		switch r.Type {
-		case ir.TypeVirtualMachine, ir.TypeScaleSet: // a scale set stands for all its instances: same subnet, NSG and routes
+		case ir.TypeVirtualMachine, ir.TypeScaleSet, ir.TypeLustre:
+			// A scale set stands for all its instances, a Lustre file system for its
+			// servers: same subnet, NSGs and routes.
 			h := &host{res: r, publicIP: r.Properties.PublicIP, basicIP: r.Properties.PublicIPSKU == ir.PublicIPSKUBasic,
 				forwards: r.Properties.IPForwarding}
 			h.subnet = m.subnets[m.parent(r, ir.RelDeployedIn, ir.TypeSubnet)]
@@ -926,4 +928,13 @@ func (m *Model) NextHop(vmID string) bool {
 		}
 	}
 	return false
+}
+
+// SubnetBits is the prefix length of the subnet a VM, scale set or Lustre file
+// system sits in (24 for a /24), or 0 when it isn't in one.
+func (m *Model) SubnetBits(id string) int {
+	if h := m.anyHost(id); h != nil && h.subnet != nil && h.subnet.net.IsValid() {
+		return h.subnet.net.Bits()
+	}
+	return 0
 }

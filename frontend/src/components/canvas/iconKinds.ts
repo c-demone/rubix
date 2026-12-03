@@ -6,20 +6,20 @@ import type { ResourceType } from "../../types/ir"
  * and to a simple stand-in glyph otherwise.
  */
 export type IconKind =
-  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "storage" | "fileshare"
+  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "storage" | "fileshare" | "lustre"
   | "sql" | "keyvault" | "aks" | "appgw"
 
 const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
 
 export const KIND_COLOR: Record<IconKind, string> = {
   rg: CMP, vnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, afw: NET, appgw: NET,
-  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, sql: DAT, keyvault: SEC,
+  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, lustre: STO, sql: DAT, keyvault: SEC,
 }
 
 export const KIND_LABEL: Record<IconKind, string> = {
   rg: "Resource group", vnet: "Virtual network", subnet: "Subnet", nsg: "Network security group",
   vm: "Virtual machine", vmss: "VM scale set", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", rt: "Route table", afw: "Azure Firewall", storage: "Storage account",
-  fileshare: "File share", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
+  fileshare: "File share", lustre: "Azure Managed Lustre", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
 }
 
 export const GLYPH: Record<IconKind, string> = {
@@ -35,6 +35,7 @@ export const GLYPH: Record<IconKind, string> = {
   rt: '<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4l4 6M7 18h4l4-6h2"/>',
   nat: '<rect x="3" y="9" width="8" height="6" rx="1"/><path d="M11 12h9M17 9l3 3-3 3"/>',
   storage: '<rect x="4" y="4" width="16" height="5" rx="1"/><rect x="4" y="11" width="16" height="5" rx="1"/><path d="M8 19h8"/>',
+  lustre: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/><path d="M8 4v16M16 4v16" opacity=".5"/>',
   fileshare: '<path d="M3 7h7l2 2h9v10H3z"/>',
   sql: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
   keyvault: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v4M15 12v3"/>',
@@ -57,4 +58,5 @@ export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
   "storage.block": "disk",
   "storage.object": "storage",
   "storage.fileshare": "fileshare",
+  "storage.lustre": "lustre",
 }

@@ -102,6 +102,7 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `caf_prefix(type)` | string | Azure's naming prefix for a type (`"vm-"`, `"vnet-"`, …), or `""`. |
 | `egress(resource)` | string | How a VM reaches the internet: `"virtual_appliance"` (a VM appliance or an Azure Firewall), `"none"`, `"nat_gateway"`, `"public_ip"` or `"default_outbound"`. |
 | `next_hop(resource)` | bool | A route table sends traffic to this VM's fixed address (it's a virtual appliance). |
+| `subnet_bits(resource)` | int | Prefix length of the subnet a VM, scale set or Lustre file system sits in (24 for a /24), or 0. |
 
 `src` and `dst` are a resource (`resource`, or one from `linked(...)` or
 `diagram.resources`), a resource id (`"vm-login"`), or `"internet"`.

@@ -20,6 +20,7 @@ export const BLURB: Record<string, string> = {
   "storage.block": "Extra disk for a VM",
   "storage.object": "Blobs, datasets, backups",
   "storage.fileshare": "Shared NFS or SMB folder",
+  "storage.lustre": "Parallel file system for HPC (Managed Lustre)",
 }
 
 const PARENT_WORD: Record<string, string> = {

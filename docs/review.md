@@ -52,6 +52,9 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `fw.allow-all` | warning | an Azure Firewall network rule allows any protocol from anywhere to anywhere | — |
 | `fw.threat-intel-off` | warning | an Azure Firewall ignores threat intelligence | Back to the default (alert and deny) |
 | `fw.basic-throughput` | info | a Basic firewall (250 Mbps) | — |
+| `storage.lustre-ports` | warning | a VM or scale set mounts a Lustre file system but an NSG or route blocks TCP 988 or 1019-1023 in either direction | — |
+| `storage.lustre-subnet-size` | warning | a Lustre file system's subnet is smaller than a /24 | — |
+| `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `vm.no-nsg` | info | a VM has no NSG, on itself or its subnet | — |
 | `naming.caf-prefix` | info | a name doesn't start with Azure's usual prefix for its type (`vm-`, `vnet-`, …) | — |
 | `net.internet-exposure` | info | lists every port the internet can reach, and how | — |

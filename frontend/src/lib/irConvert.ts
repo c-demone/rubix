@@ -21,6 +21,7 @@ function subtitle(r: Resource): string {
     }
     case "storage.block": return `${p.size_gb ?? ""} GB · ${s("disk_type") ?? ""}`
     case "storage.fileshare": return `${p.file_share_size_gb ?? ""} GB · ${s("file_share_protocol") ?? ""}`
+    case "storage.lustre": return `${p.lustre_capacity_tib ?? ""} TiB · ${s("lustre_throughput") ?? "125"} MB/s per TiB`
     case "network.load_balancer": {
       const rule = `${s("protocol") ?? "tcp"}/${p.port ?? 80}`
       return p.internal ? `internal · ${s("private_ip") ?? "dynamic"} · ${rule}` : `public · ${rule}`

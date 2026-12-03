@@ -51,6 +51,7 @@ func fullDiagram() *ir.Diagram {
 				PrivateIP: "10.0.1.4", IPForwarding: true}),
 			res("vmss", ir.TypeScaleSet, "vmss-compute", "snet", ir.Properties{Size: ir.VMSizeLarge, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				Instances: 4, Spot: true, SpotMaxPrice: 0.25, AcceleratedNetworking: true}),
+			res("amlfs", ir.TypeLustre, "amlfs-scratch", "snet", ir.Properties{LustreThroughput: "250", LustreCapacityTiB: 16, AvailabilityZone: "2"}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
@@ -65,6 +66,7 @@ func fullDiagram() *ir.Diagram {
 			edge("e13", "nat", "rg", ir.RelBelongsTo), edge("e14", "snet", "nat", ir.RelEgressVia),
 			edge("e15", "rt", "rg", ir.RelBelongsTo), edge("e16", "snet", "rt", ir.RelRoutedBy),
 			edge("e17", "vmss", "nsg", ir.RelProtectedBy), edge("e18", "lb", "vmss", ir.RelRoutesTo),
+			edge("e19", "vmss", "amlfs", ir.RelReadsFrom),
 		},
 	}
 }

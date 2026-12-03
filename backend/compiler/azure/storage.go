@@ -341,3 +341,33 @@ func fileShareAccessTierToAzure(t ir.FileShareAccessTier) string {
 		return "TransactionOptimized"
 	}
 }
+
+func init() {
+	register(ir.TypeLustre, 85, nil, plain((*compiler).genLustre))
+}
+
+// genLustre writes an Azure Managed Lustre file system in its subnet. The SKU
+// is the throughput tier; zone 1 and a Saturday 22:00 UTC maintenance window
+// unless the diagram says otherwise.
+func (c *compiler) genLustre(r ir.Resource) string {
+	p := r.Properties
+	zone := strOrDefault(p.AvailabilityZone, "1")
+	return fmt.Sprintf(`resource "azurerm_managed_lustre_file_system" %q {
+  name                   = %q
+  resource_group_name    = %s
+  location               = %q
+  sku_name               = "AMLFS-Durable-Premium-%s"
+  subnet_id              = %s
+  storage_capacity_in_tb = %d
+  zones                  = [%q]
+
+  maintenance_window {
+    day_of_week        = %q
+    time_of_day_in_utc = %q
+  }
+
+  tags = local.common_tags
+}
+`, tfName(r.Name), r.Name, c.resolveResourceGroup(r), c.resolveRegion(r), strOrDefault(p.LustreThroughput, "125"),
+		c.resolveSubnetRef(r), p.LustreCapacityTiB, zone, strOrDefault(p.MaintenanceDay, "Saturday"), strOrDefault(p.MaintenanceTimeUTC, "22:00"))
+}

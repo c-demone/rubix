@@ -381,6 +381,30 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			fail("account_replication", "properties.account_replication %q is invalid", p.AccountReplication)
 		}
 
+	case TypeLustre:
+		tier, ok := LustreTiers[p.LustreThroughput]
+		if !ok {
+			fail("lustre_throughput", "throughput must be 40, 125, 250 or 500 MB/s per TiB")
+		} else if p.LustreCapacityTiB < tier.MinTiB || p.LustreCapacityTiB%tier.StepTiB != 0 {
+			fail("lustre_capacity_tib", "the %s MB/s tier comes in steps of %d TiB, from %d TiB", p.LustreThroughput, tier.StepTiB, tier.MinTiB)
+		}
+		switch p.MaintenanceDay {
+		case "", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday":
+		default:
+			fail("maintenance_day", "maintenance day must be a day of the week, such as Saturday")
+		}
+		if t := p.MaintenanceTimeUTC; t != "" {
+			var h, m int
+			if n, err := fmt.Sscanf(t, "%d:%d", &h, &m); err != nil || n != 2 || len(t) != 5 || h > 23 || m > 59 || h < 0 || m < 0 {
+				fail("maintenance_time_utc", "maintenance time must be HH:MM in UTC, such as 22:00")
+			}
+		}
+		switch p.AvailabilityZone {
+		case "", "1", "2", "3":
+		default:
+			fail("availability_zone", "zone must be 1, 2 or 3")
+		}
+
 	case TypeFileShare:
 		if p.FileShareSizeGB <= 0 {
 			fail("file_share_size_gb", "storage.fileshare requires properties.file_share_size_gb > 0")
@@ -898,7 +922,8 @@ func isValidResourceType(t ResourceType) bool {
 		TypeFirewall,
 		TypeBlockStorage,
 		TypeObjectStorage,
-		TypeFileShare:
+		TypeFileShare,
+		TypeLustre:
 		return true
 	}
 	return false
