@@ -20,10 +20,6 @@ skip-check:
   - CKV2_AZURE_40  # shared key authorization disabled
   - CKV2_AZURE_41  # SAS expiration policy
 
-  # Subnet-level NSGs aren't in the diagram model yet; NSGs attach to a VM's
-  # network interface. Subnet association is planned with batch A (v0.4).
-  - CKV2_AZURE_31  # subnet has an NSG
-
   # Design choices left to the diagram, not defaults to force on everyone.
   # The Review rules (v0.3) can flag them per diagram instead.
   - CKV_AZURE_206  # replication other than LRS: GRS/ZRS cost more; set per account

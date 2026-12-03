@@ -107,6 +107,21 @@
         }
       },
       {
+        "id": "nsg-compute",
+        "type": "network.security_group",
+        "name": "nsg-compute",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Compute nodes: traffic inside the VNet only (Azure's default rules)."
+        }
+      },
+      {
         "id": "vm-login",
         "type": "compute.virtual_machine",
         "name": "vm-login",
@@ -350,16 +365,28 @@
         "relationship": "belongs_to"
       },
       {
-        "id": "e100",
-        "source": "vm-login",
-        "target": "nsg-mgmt",
-        "relationship": "protected_by"
-      },
-      {
         "id": "e101",
         "source": "vm-sched",
         "target": "disk-shared",
         "relationship": "mounts"
+      },
+      {
+        "id": "e102",
+        "source": "snet-mgmt",
+        "target": "nsg-mgmt",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e103",
+        "source": "snet-compute",
+        "target": "nsg-compute",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e104",
+        "source": "nsg-compute",
+        "target": "rg",
+        "relationship": "belongs_to"
       }
     ]
   }

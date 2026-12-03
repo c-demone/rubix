@@ -60,12 +60,23 @@ rules:
     severity: info
     pillar: security
     applies_to: [compute.virtual_machine]
-    when: '!has_edge(resource, "protected_by")'
+    when: '!protected(resource)'
     message: "{name} has no NSG, so nothing filters its traffic inside the network"
     hint: >-
       Without a public IP it isn't reachable from the internet, but any VM in the
-      network can reach any of its ports. Protect it with an NSG that allows only
-      what it needs.
+      network can reach any of its ports. Protect its subnet (or the VM) with an NSG
+      that allows only what it needs.
+
+  - id: net.subnet-no-nsg
+    title: Subnet without an NSG
+    severity: warning
+    pillar: security
+    applies_to: [network.subnet]
+    when: '!protected(resource)'
+    message: "{name} has no NSG"
+    hint: >-
+      An NSG on the subnet filters traffic for everything in it, including
+      resources added later. Azure's own guidance is an NSG on every subnet.
 
   - id: naming.caf-prefix
     title: Name without the usual Azure prefix

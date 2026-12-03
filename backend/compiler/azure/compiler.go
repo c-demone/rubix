@@ -126,6 +126,11 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_virtual_network", n)
 		case ir.TypeSubnet:
 			add("azurerm_subnet", n)
+			for _, e := range c.edgesFrom(r.ID) {
+				if nsg := c.resourceByID(e.Target); e.Relationship == ir.RelProtectedBy && nsg != nil {
+					add("azurerm_subnet_network_security_group_association", n+"_"+tfName(nsg.Name))
+				}
+			}
 		case ir.TypeSecurityGroup:
 			add("azurerm_network_security_group", n)
 		case ir.TypeLoadBalancer:

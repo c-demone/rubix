@@ -51,7 +51,8 @@ type vnet struct {
 type subnet struct {
 	res  ir.Resource
 	net  netip.Prefix
-	vnet *vnet // nil if the subnet isn't in a VNet
+	vnet *vnet         // nil if the subnet isn't in a VNet
+	nsgs []ir.Resource // subnet NSGs (Azure allows one; more is reported)
 }
 
 // host is a VM's network interface.
@@ -96,6 +97,11 @@ func Build(d *ir.Diagram) *Model {
 		s := &subnet{res: r}
 		s.net, _ = parsePrefix(r.Properties.CIDRBlock)
 		s.vnet = m.vnets[m.parent(r, ir.RelBelongsTo, ir.TypeVPC)]
+		for _, e := range ix.Out(r.ID, ir.RelProtectedBy) {
+			if nsg, ok := ix.Resource(e.Target); ok && nsg.Type == ir.TypeSecurityGroup {
+				s.nsgs = append(s.nsgs, nsg)
+			}
+		}
 		m.subnets[r.ID] = s
 	}
 	for _, r := range d.Resources {
@@ -161,6 +167,37 @@ func (h *host) space() []netip.Prefix {
 	return h.subnet.vnet.spaces
 }
 
+// chain is the NSGs that filter a host's traffic, in the order Azure checks
+// them: inbound, the subnet's NSG then the network interface's; outbound, the
+// other way round. Traffic must be allowed by each.
+func (h *host) chain(dir Direction) []ir.Resource {
+	var sub, nic []ir.Resource
+	if h.subnet != nil && len(h.subnet.nsgs) > 0 {
+		sub = h.subnet.nsgs[:1]
+	}
+	if len(h.nsgs) > 0 {
+		nic = h.nsgs[:1]
+	}
+	if dir == Inbound {
+		return append(append([]ir.Resource{}, sub...), nic...)
+	}
+	return append(append([]ir.Resource{}, nic...), sub...)
+}
+
+func (h *host) hasNSG() bool { return len(h.chain(Inbound)) > 0 }
+
+// Protected says an NSG filters a resource's traffic: for a VM, one on its
+// network interface or its subnet; for a subnet, one of its own.
+func (m *Model) Protected(id string) bool {
+	if h := m.hosts[id]; h != nil {
+		return h.hasNSG()
+	}
+	if s := m.subnets[id]; s != nil {
+		return len(s.nsgs) > 0
+	}
+	return false
+}
+
 func (h *host) private() addr {
 	if h.subnet == nil {
 		return addr{}
@@ -215,20 +252,24 @@ func (m *Model) route(vmID string, dst netip.Prefix) Route {
 // RULES AND EGRESS
 // ─────────────────────────────────────────────────────────────────────────────
 
-// EffectiveRules returns the rules filtering a VM's network interface, in
-// evaluation order per direction (inbound first).
+// EffectiveRules returns the rules filtering a VM's traffic, inbound first.
+// Within a direction they come NSG by NSG in the order Azure checks them
+// (subnet then network interface inbound, the reverse outbound), each NSG's
+// rules by priority.
 func (m *Model) EffectiveRules(vmID string) []Rule {
 	h := m.hosts[vmID]
-	if h == nil || len(h.nsgs) == 0 {
+	if h == nil || !h.hasNSG() {
 		return nil
 	}
 	var out []Rule
 	for _, dir := range []Direction{Inbound, Outbound} {
-		for _, r := range effective(h.nsgs[0], dir) {
-			if r.Default {
-				r.NSG, r.NSGName = h.nsgs[0].ID, h.nsgs[0].Name
+		for _, nsg := range h.chain(dir) {
+			for _, r := range effective(nsg, dir) {
+				if r.Default {
+					r.NSG, r.NSGName = nsg.ID, nsg.Name
+				}
+				out = append(out, r)
 			}
-			out = append(out, r)
 		}
 	}
 	return out
@@ -334,14 +375,19 @@ func lowerFirst(s string) string {
 	return strings.ToLower(s[:1]) + s[1:]
 }
 
-// filter runs a host's NIC NSG for one direction. With no NSG, Azure doesn't
-// filter at all: allowed, no rule.
+// filter runs a host's NSGs for one direction, in Azure's order. The first
+// that denies decides; if all allow, the last one checked is reported. With
+// no NSG, Azure doesn't filter at all: allowed, no rule.
 func (m *Model) filter(h *host, dir Direction, src, dst addr, proto string, port int) (*Rule, bool) {
-	if len(h.nsgs) == 0 {
-		return nil, true
+	var last *Rule
+	for _, nsg := range h.chain(dir) {
+		r := evaluate(nsg, dir, src, dst, proto, port, h.space())
+		if !r.Allow {
+			return &r, false
+		}
+		last = &r
 	}
-	r := evaluate(h.nsgs[0], dir, src, dst, proto, port, h.space())
-	return &r, r.Allow
+	return last, true
 }
 
 func (m *Model) denied(path []Step, r *Rule, format string, who string) Result {
@@ -496,7 +542,7 @@ func (m *Model) throughLB(l *lb, port int, proto string, start Step, only string
 // internet source. With no NSG, a Standard public IP or load balancer still
 // blocks inbound traffic (secure by default); a Basic one lets it all in.
 func (m *Model) publicArrive(d *host, basic bool, via string, port int, proto string, path []Step) Result {
-	if len(d.nsgs) == 0 && !basic {
+	if !d.hasNSG() && !basic {
 		path = append(path, m.step(d.res.ID, "no NSG"))
 		return Result{Reason: fmt.Sprintf("%s has no NSG, and Standard public IPs and load balancers block inbound traffic unless an NSG allows it", d.res.Name), Path: path}
 	}

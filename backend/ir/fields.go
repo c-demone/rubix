@@ -99,8 +99,9 @@ const SSHKeyFromConnection = "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
 var Relationships = []RelationshipRule{
 	{RelBelongsTo, "belongs to", nil, []ResourceType{TypeVPC, TypeResourceGroup}, true},
 	{RelDeployedIn, "deployed in", nil, []ResourceType{TypeSubnet}, true},
-	// Only VMs: the compiler attaches the NSG to the VM's network interface.
-	{RelProtectedBy, "protected by", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeSecurityGroup}, false},
+	// A VM's NSG goes on its network interface; a subnet's on the subnet.
+	// Azure applies both when both are set.
+	{RelProtectedBy, "protected by", []ResourceType{TypeVirtualMachine, TypeSubnet}, []ResourceType{TypeSecurityGroup}, false},
 	{RelMounts, "mounts", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeBlockStorage}, false},
 	// Documents data access today; becomes a role assignment with batch C.
 	{RelReadsFrom, "reads from", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeObjectStorage, TypeFileShare}, false},

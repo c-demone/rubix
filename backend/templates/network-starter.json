@@ -61,6 +61,21 @@
         "properties": {
           "cidr_block": "10.10.1.0/24"
         }
+      },
+      {
+        "id": "nsg-default",
+        "type": "network.security_group",
+        "name": "nsg-default",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Default subnet: traffic inside the VNet only (Azure's default rules)."
+        }
       }
     ],
     "edges": [
@@ -74,6 +89,18 @@
         "id": "e2",
         "source": "snet",
         "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e3",
+        "source": "snet",
+        "target": "nsg-default",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e4",
+        "source": "nsg-default",
+        "target": "rg",
         "relationship": "belongs_to"
       }
     ]

@@ -34,6 +34,7 @@ type state struct {
 //	reachable(src, dst, port)          bool  can src reach dst on TCP port
 //	reachable(src, dst, port, proto)   bool  ... on "tcp", "udp", "icmp" or "*"
 //	exposed(resource)                  bool  the internet can reach it on some port
+//	protected(resource)                bool  an NSG filters its traffic (its own or its subnet's)
 //	has_edge(resource, relationship)   bool  it has a drawn connection of that kind
 //	linked(resource, relationship)     list  the resources it connects to that way
 //	caf_prefix(type)                   string  the Azure naming prefix for a type, or ""
@@ -54,6 +55,9 @@ func newEnv(s *state) (*cel.Env, error) {
 		cel.Function("exposed",
 			cel.Overload("exposed_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
 				cel.UnaryBinding(s.exposed))),
+		cel.Function("protected",
+			cel.Overload("protected_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
+				cel.UnaryBinding(s.protected))),
 		cel.Function("has_edge",
 			cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,
 				cel.BinaryBinding(func(r, rel ref.Val) ref.Val {
@@ -175,4 +179,14 @@ func (s *state) linked(r, rel ref.Val) ([]ir.Resource, ref.Val) {
 		}
 	}
 	return out, nil
+}
+
+// protected says an NSG filters a VM's traffic: on its network interface or
+// on its subnet. For a subnet, whether it has its own NSG.
+func (s *state) protected(r ref.Val) ref.Val {
+	id, err := endpoint(r)
+	if err != nil {
+		return err
+	}
+	return types.Bool(s.net.Protected(id))
 }

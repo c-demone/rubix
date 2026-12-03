@@ -96,6 +96,7 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `reachable(src, dst, port)` | bool | Can `src` reach `dst` on this TCP port? Uses the [network model](network-model.md): NSG rules, routes, public IPs and load balancers. |
 | `reachable(src, dst, port, proto)` | bool | The same for `"tcp"`, `"udp"`, `"icmp"` or `"*"`. |
 | `exposed(resource)` | bool | The internet can reach it on at least one port. |
+| `protected(resource)` | bool | An NSG filters its traffic: for a VM, on its network interface or its subnet; for a subnet, its own. |
 | `has_edge(resource, rel)` | bool | It has a drawn connection of that kind: `"protected_by"`, `"mounts"`, `"reads_from"`, `"routes_to"`, `"belongs_to"`, `"deployed_in"`. |
 | `linked(resource, rel)` | list | The resources it connects to that way, each in the same form as `resource`. |
 | `caf_prefix(type)` | string | Azure's naming prefix for a type (`"vm-"`, `"vnet-"`, …), or `""`. |

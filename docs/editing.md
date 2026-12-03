@@ -93,7 +93,7 @@ Esc to close it.
 
 | Connection | From | To |
 |---|---|---|
-| protected by | virtual machine | network security group |
+| protected by | virtual machine or subnet | network security group |
 | mounts | virtual machine | managed disk |
 | reads from | virtual machine | storage account, file share |
 | routes to | load balancer | virtual machine |

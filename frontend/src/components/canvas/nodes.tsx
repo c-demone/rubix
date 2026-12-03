@@ -82,6 +82,10 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
     >
       <NodeResizer isVisible={selected} minWidth={160} minHeight={100} />
       <ReviewMark id={id} />
+      {/* Invisible anchors so lines from a container (a subnet protected by an
+          NSG) can be drawn; connections are made with right-click › Connect to. */}
+      <Handle type="target" position={Position.Left} className="rx-container__anchor" isConnectable={false} />
+      <Handle type="source" position={Position.Right} className="rx-container__anchor" isConnectable={false} />
       <div className="rx-container__label">
         <ResourceIcon kind={data.kind} size={22} />
         <span>{data.name}</span>

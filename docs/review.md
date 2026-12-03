@@ -44,7 +44,8 @@ Each finding shows:
 | `net.rdp-from-internet` | error | the internet can reach a VM on port 3389 | as above |
 | `net.public-ip-on-compute` | warning | a VM has its own public IP | remove the public IP |
 | `storage.public-blob-access` | warning | a storage account allows anonymous blob access | turn it off |
-| `vm.no-nsg` | info | a VM has no NSG | — |
+| `net.subnet-no-nsg` | warning | a subnet has no NSG | — |
+| `vm.no-nsg` | info | a VM has no NSG, on itself or its subnet | — |
 | `naming.caf-prefix` | info | a name doesn't start with Azure's usual prefix for its type (`vm-`, `vnet-`, …) | — |
 | `net.internet-exposure` | info | lists every port the internet can reach, and how | — |
 

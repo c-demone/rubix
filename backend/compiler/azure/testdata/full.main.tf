@@ -33,13 +33,6 @@ resource "azurerm_virtual_network" "vnet_hub" {
   tags = local.common_tags
 }
 
-resource "azurerm_subnet" "snet_compute" {
-  name                 = "snet-compute"
-  resource_group_name  = azurerm_resource_group.rg_hpc_dev.name
-  virtual_network_name = azurerm_virtual_network.vnet_hub.name
-  address_prefixes     = ["10.0.1.0/24"]
-}
-
 resource "azurerm_network_security_group" "nsg_compute" {
   name                = "nsg-compute"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -58,6 +51,18 @@ resource "azurerm_network_security_group" "nsg_compute" {
   }
 
   tags = local.common_tags
+}
+
+resource "azurerm_subnet" "snet_compute" {
+  name                 = "snet-compute"
+  resource_group_name  = azurerm_resource_group.rg_hpc_dev.name
+  virtual_network_name = azurerm_virtual_network.vnet_hub.name
+  address_prefixes     = ["10.0.1.0/24"]
+}
+
+resource "azurerm_subnet_network_security_group_association" "snet_compute_nsg_compute" {
+  subnet_id                 = azurerm_subnet.snet_compute.id
+  network_security_group_id = azurerm_network_security_group.nsg_compute.id
 }
 
 resource "azurerm_linux_virtual_machine" "vm_login" {

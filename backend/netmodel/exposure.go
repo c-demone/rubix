@@ -54,26 +54,48 @@ func (m *Model) ExposedToInternet() []Exposure {
 	return out
 }
 
-// exposedVia works out every port a public address opens on a VM by walking
-// its inbound rules in order and keeping track of what is still undecided.
+// exposedVia works out every port a public address opens on a VM. Each NSG
+// is walked in priority order, keeping track of what is still undecided;
+// with a subnet NSG and a NIC NSG, a port is open only where both allow it,
+// and the NIC rule (the last one checked) is reported.
 func (m *Model) exposedVia(h *host, basic bool, via, viaName string) []Exposure {
 	mk := func(p string, from, to int, r *Rule) Exposure {
 		return Exposure{VM: h.res.ID, VMName: h.res.Name, Via: via, ViaName: viaName, Protocol: p, FromPort: from, ToPort: to, Rule: r}
 	}
-	if len(h.nsgs) == 0 {
+	chain := h.chain(Inbound)
+	if len(chain) == 0 {
 		if !basic {
 			return nil
 		}
 		return []Exposure{mk("*", 0, 65535, nil)}
 	}
+	open := allowedFromInternet(chain[0], h)
+	for _, nsg := range chain[1:] {
+		open = intersect(open, allowedFromInternet(nsg, h))
+	}
+	out := make([]Exposure, 0, len(open))
+	for _, o := range open {
+		out = append(out, mk(o.proto, o.from, o.to, o.rule))
+	}
+	return out
+}
+
+// opening is a port range one NSG lets in from the internet, and the rule that does.
+type opening struct {
+	proto    string
+	from, to int
+	rule     *Rule
+}
+
+func allowedFromInternet(nsg ir.Resource, h *host) []opening {
 	open := map[string]spans{"Tcp": {{0, 65535}}, "Udp": {{0, 65535}}, "Icmp": {{0, 0}}}
-	var out []Exposure
-	for _, r := range effective(h.nsgs[0], Inbound) {
+	var out []opening
+	for _, r := range effective(nsg, Inbound) {
 		if !covers(r.Source, publicAny, h.space()) || !covers(r.Dest, h.private(), h.space()) {
 			continue
 		}
 		if r.Default {
-			r.NSG, r.NSGName = h.nsgs[0].ID, h.nsgs[0].Name
+			r.NSG, r.NSGName = nsg.ID, nsg.Name
 		}
 		rule := r
 		for _, p := range []string{"Tcp", "Udp", "Icmp"} {
@@ -88,9 +110,23 @@ func (m *Model) exposedVia(h *host, basic bool, via, viaName string) []Exposure 
 			open[p] = rest
 			if r.Allow {
 				for _, s := range hit {
-					out = append(out, mk(p, s[0], s[1], &rule))
+					out = append(out, opening{p, s[0], s[1], &rule})
 				}
 			}
+		}
+	}
+	return out
+}
+
+// intersect keeps the port ranges both lists open, with the rule from b.
+func intersect(a, b []opening) []opening {
+	var out []opening
+	for _, x := range a {
+		for _, y := range b {
+			if x.proto != y.proto || y.to < x.from || y.from > x.to {
+				continue
+			}
+			out = append(out, opening{x.proto, max(x.from, y.from), min(x.to, y.to), y.rule})
 		}
 	}
 	return out
@@ -148,6 +184,16 @@ func (m *Model) Problems() []ir.Issue {
 			}
 		}
 		seen = append(seen, s)
+	}
+	for _, r := range m.ix.All() {
+		if s := m.subnets[r.ID]; s != nil && len(s.nsgs) > 1 {
+			names := make([]string, len(s.nsgs))
+			for i, n := range s.nsgs {
+				names[i] = n.Name
+			}
+			out = append(out, ir.Issue{Rule: "net.one-nsg", Resource: r.ID,
+				Message: fmt.Sprintf("A subnet can have only one NSG, but %s is protected by %s. Merge the rules into one NSG.", r.Name, strings.Join(names, " and "))})
+		}
 	}
 	for _, id := range m.ids {
 		if h := m.hosts[id]; len(h.nsgs) > 1 {
