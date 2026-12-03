@@ -138,12 +138,12 @@ func (m *Model) Problems() []ir.Issue {
 			continue
 		}
 		if len(s.vnet.spaces) > 0 && !containedIn(s.net, s.vnet.spaces) {
-			out = append(out, ir.Issue{Resource: r.ID, Field: "properties.cidr_block",
+			out = append(out, ir.Issue{Rule: "net.subnet-outside-vnet", Resource: r.ID, Field: "properties.cidr_block",
 				Message: fmt.Sprintf("%s isn't inside %s's address space (%s)", s.net, s.vnet.res.Name, joinPrefixes(s.vnet.spaces))})
 		}
 		for _, o := range seen {
 			if o.vnet == s.vnet && o.net.Overlaps(s.net) {
-				out = append(out, ir.Issue{Resource: r.ID, Field: "properties.cidr_block",
+				out = append(out, ir.Issue{Rule: "net.subnet-overlap", Resource: r.ID, Field: "properties.cidr_block",
 					Message: fmt.Sprintf("%s overlaps %s (%s) in the same network", s.net, o.res.Name, o.net)})
 			}
 		}
@@ -155,7 +155,7 @@ func (m *Model) Problems() []ir.Issue {
 			for i, n := range h.nsgs {
 				names[i] = n.Name
 			}
-			out = append(out, ir.Issue{Resource: id,
+			out = append(out, ir.Issue{Rule: "net.one-nsg", Resource: id,
 				Message: fmt.Sprintf("A network interface can have only one NSG, but %s is protected by %s. Merge the rules into one NSG.", h.res.Name, strings.Join(names, " and "))})
 		}
 	}
@@ -173,11 +173,11 @@ func (m *Model) Problems() []ir.Issue {
 				list = "egress"
 			}
 			if rule.Priority < 100 || rule.Priority > 4096 {
-				out = append(out, ir.Issue{Resource: r.ID, Field: fmt.Sprintf("properties.%s[%d].priority", list, i),
+				out = append(out, ir.Issue{Rule: "net.rule-priority", Resource: r.ID, Field: fmt.Sprintf("properties.%s[%d].priority", list, i),
 					Message: fmt.Sprintf("Priority %d is outside 100-4096, the range Azure allows for NSG rules", rule.Priority)})
 			}
 			if at[rule.Direction][rule.Priority] {
-				out = append(out, ir.Issue{Resource: r.ID, Field: fmt.Sprintf("properties.%s[%d].priority", list, i),
+				out = append(out, ir.Issue{Rule: "net.rule-priority", Resource: r.ID, Field: fmt.Sprintf("properties.%s[%d].priority", list, i),
 					Message: fmt.Sprintf("Priority %d is already used by another %s rule; each rule needs its own", rule.Priority, strings.ToLower(string(rule.Direction)))})
 			}
 			at[rule.Direction][rule.Priority] = true

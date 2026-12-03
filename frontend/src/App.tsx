@@ -16,6 +16,9 @@ import { FileMenu } from "./components/files/FileMenu"
 import { useDocument } from "./state/document"
 import { menuAction } from "./lib/menuActions"
 import { Inspector } from "./components/inspector/Inspector"
+import { ReviewBadge } from "./components/review/ReviewBadge"
+import { ReviewPanel } from "./components/review/ReviewPanel"
+import { useReview } from "./state/review"
 import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
@@ -37,6 +40,16 @@ import { useSettings } from "./state/settings"
 
 /** Shortcut prefix for tooltips: ⌘ on macOS, Ctrl+ elsewhere. */
 const MOD = /darwin|mac/i.test(window.rubix?.platform ?? navigator.platform) ? "⌘" : "Ctrl+"
+
+/** Zooms to a box when the Review panel asks for it. */
+function FocusOnRequest() {
+  const { fitView } = useReactFlow()
+  const focus = useReview((s) => s.focus)
+  useEffect(() => {
+    if (focus) void fitView({ nodes: [{ id: focus.id }], padding: 0.8, maxZoom: 1.2, duration: 400 })
+  }, [focus, fitView])
+  return null
+}
 
 /** Re-fits the diagram whenever the layout around the canvas changes. */
 function FitOnResize({ layoutKey }: { layoutKey: string }) {
@@ -105,7 +118,14 @@ export default function App() {
     return off
   }, [])
 
+  const reviewOpen = useReview((s) => s.open)
   function run(a: Action, confirmText?: string) {
+    // Errors would fail the compile anyway; show them instead of starting a run.
+    const errors = useReview.getState().counts.error
+    if (a !== "destroy" && errors > 0) {
+      useReview.getState().setOpen(true, `Fix the ${errors === 1 ? "error" : `${errors} errors`} below before ${a === "plan" ? "Plan" : "Deploy"}. Destroy still works.`)
+      return
+    }
     stopMock.current()
     if (backend === "up" && conn) void runAction(a, conn, confirmText)
     else stopMock.current = playMockRun(a, addrs) // no backend: scripted preview
@@ -128,6 +148,9 @@ export default function App() {
   useEditKeys(page === "design" && !picker && !settings && !confirm && !menu, menuFor)
   // Refit the diagram when the space around the canvas changes: dock, toolbox.
   const layoutKey = `${!open ? "none" : minimized ? "bar" : height}:${toolboxOpen ? "tb" : ""}`
+  // A new diagram starts with the Review panel closed.
+  const diagramId = diagram?.metadata.id
+  useEffect(() => { useReview.getState().setOpen(false) }, [diagramId])
 
   function navigate(id: PageId) {
     if (id === "templates") return doc.setPicker(true)
@@ -169,6 +192,7 @@ export default function App() {
                   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg>
                 </button>
               </span>
+              <ReviewBadge />
               {costUsd !== undefined && <span className="rx-cost" title="Estimated monthly cost">{money(costUsd)}<small>/mo est.</small></span>}
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
               <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>
@@ -188,6 +212,7 @@ export default function App() {
                   <ReactFlowProvider>
                     <Canvas onMenu={setMenu} onCloseMenu={closeMenu}>
                       <FitOnResize layoutKey={layoutKey} />
+                      <FocusOnRequest />
                     </Canvas>
                   </ReactFlowProvider>
                 </main>
@@ -200,7 +225,7 @@ export default function App() {
                   </div>
                 ))}
               </div>
-              <Inspector />
+              {reviewOpen ? <ReviewPanel /> : <Inspector />}
               {assistantOpen && <AssistantPanel onOpenSettings={() => setSettings(true)} />}
             </div>
           )}

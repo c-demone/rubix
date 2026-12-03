@@ -251,6 +251,21 @@ func TestSchemaAndValidate(t *testing.T) {
 	if len(out.Issues) != 1 || out.Issues[0].Resource != "vnet" || !strings.Contains(out.Issues[0].Message, "vnet belongs to vnet") {
 		t.Fatalf("loop: %s", b)
 	}
+	// POST /review: the same issues as findings, with counts.
+	_, b = do(t, "POST", ts.URL+"/review", d, token)
+	var rep struct {
+		Issues   []ir.Issue
+		Findings []struct{ Rule, Severity, Resource, Source string }
+		Counts   map[string]int
+	}
+	_ = json.Unmarshal(b, &rep)
+	if len(rep.Findings) != 1 || rep.Findings[0].Rule != "graph.loop" || rep.Findings[0].Severity != "error" ||
+		rep.Findings[0].Source != "Rubix" || rep.Counts["error"] != 1 || len(rep.Issues) != 1 {
+		t.Fatalf("review: %s", b)
+	}
+	if resp, _ := do(t, "POST", ts.URL+"/review", nil, ""); resp.StatusCode != 401 {
+		t.Fatalf("review without token: %d", resp.StatusCode)
+	}
 	if resp, _ := do(t, "POST", ts.URL+"/validate", nil, ""); resp.StatusCode != 401 {
 		t.Fatalf("no token: %d", resp.StatusCode)
 	}

@@ -171,10 +171,36 @@ export interface TypeInfo {
 export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean }
 export interface EditorSchema { version: string; types: TypeInfo[]; relationships: RelationshipRule[]; ssh_key_from_connection: string }
 /** One validation problem, located on a resource or edge field. */
-export interface Issue { resource?: string; edge?: string; field?: string; message: string }
+export interface Issue { rule?: string; resource?: string; edge?: string; field?: string; message: string }
+
+export type Severity = "error" | "warning" | "info"
+export type Pillar = "reliability" | "security" | "cost" | "operations" | "performance"
+/** One step of a network path. at is a resource id or "internet". */
+export interface Hop { at: string; name: string; note?: string }
+/** One step of a fix: set a field on a resource, or remove a connection. */
+export type FixOp =
+  | { op: "set"; resource: string; path: string; value?: unknown }
+  | { op: "remove_edge"; edge: string }
+export interface Fix { label: string; ops: FixOp[] }
+/** One item in the Review panel, from POST /review. */
+export interface Finding {
+  rule: string
+  severity: Severity
+  pillar?: Pillar
+  message: string
+  hint?: string
+  source: string
+  resource?: string
+  edge?: string
+  field?: string
+  path?: Hop[]
+  fix?: Fix
+}
+export interface ReviewReport { issues: Issue[]; findings: Finding[]; counts: Record<Severity, number> }
 
 export const getSchema = (b: Backend) => call<EditorSchema>(b, "GET", "/schema")
 export const validateDiagram = (b: Backend, d: Diagram) => call<{ issues: Issue[] }>(b, "POST", "/validate", d)
+export const reviewDiagram = (b: Backend, d: Diagram) => call<ReviewReport>(b, "POST", "/review", d)
 
 export const getStatus = (b: Backend) => call<{ status: string; version: string }>(b, "GET", "/status")
 export const listTemplates = (b: Backend) => call<TemplateInfo[]>(b, "GET", "/templates")

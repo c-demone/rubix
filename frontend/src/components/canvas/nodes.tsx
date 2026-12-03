@@ -7,6 +7,7 @@ import { useToolbox } from "../../state/toolbox"
 import type { ResourceType } from "../../types/ir"
 import { KIND_COLOR, type IconKind } from "./iconKinds"
 import { ResourceIcon } from "./ResourceIcon"
+import { ReviewMark } from "../review/ReviewMark"
 import "./nodes.css"
 
 export interface ResourceData extends Record<string, unknown> {
@@ -57,6 +58,7 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
       className={`rx-node ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
+      <ReviewMark id={id} />
       <Handle type="target" position={Position.Left} />
       <div className="rx-node__text">
         <b>{data.name}</b>
@@ -79,6 +81,7 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <NodeResizer isVisible={selected} minWidth={160} minHeight={100} />
+      <ReviewMark id={id} />
       <div className="rx-container__label">
         <ResourceIcon kind={data.kind} size={22} />
         <span>{data.name}</span>
