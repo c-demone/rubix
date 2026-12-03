@@ -6,19 +6,19 @@ import type { ResourceType } from "../../types/ir"
  * and to a simple stand-in glyph otherwise.
  */
 export type IconKind =
-  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "disk" | "lb" | "nat" | "storage" | "fileshare"
+  | "rg" | "vnet" | "subnet" | "nsg" | "vm" | "disk" | "lb" | "nat" | "rt" | "storage" | "fileshare"
   | "sql" | "keyvault" | "aks" | "appgw"
 
 const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
 
 export const KIND_COLOR: Record<IconKind, string> = {
-  rg: CMP, vnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, appgw: NET,
+  rg: CMP, vnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, appgw: NET,
   vm: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, sql: DAT, keyvault: SEC,
 }
 
 export const KIND_LABEL: Record<IconKind, string> = {
   rg: "Resource group", vnet: "Virtual network", subnet: "Subnet", nsg: "Network security group",
-  vm: "Virtual machine", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", storage: "Storage account",
+  vm: "Virtual machine", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", rt: "Route table", storage: "Storage account",
   fileshare: "File share", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
 }
 
@@ -30,6 +30,7 @@ export const GLYPH: Record<IconKind, string> = {
   vm: '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M9 21h6M12 17v4"/>',
   disk: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>',
   lb: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11L5 17M12 11l7 6"/>',
+  rt: '<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4l4 6M7 18h4l4-6h2"/>',
   nat: '<rect x="3" y="9" width="8" height="6" rx="1"/><path d="M11 12h9M17 9l3 3-3 3"/>',
   storage: '<rect x="4" y="4" width="16" height="5" rx="1"/><rect x="4" y="11" width="16" height="5" rx="1"/><path d="M8 19h8"/>',
   fileshare: '<path d="M3 7h7l2 2h9v10H3z"/>',
@@ -47,6 +48,7 @@ export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
   "network.security_group": "nsg",
   "network.load_balancer": "lb",
   "network.nat_gateway": "nat",
+  "network.route_table": "rt",
   "compute.virtual_machine": "vm",
   "storage.block": "disk",
   "storage.object": "storage",

@@ -21,7 +21,7 @@ type Line struct {
 	Name     string  `json:"name"`
 	Monthly  float64 `json:"monthly"`
 	// Kind: "priced"; "usage" (billed by use, not counted: blob storage,
-	// data processed); "free" (resource groups, VNets, subnets, NSGs);
+	// data processed); "free" (resource groups, VNets, subnets, NSGs, route tables);
 	// "missing" (no price found, or the price list can't be reached).
 	Kind   string `json:"kind"`
 	Detail string `json:"detail,omitempty"` // "Standard_D8s_v5 · Linux · 30 GB P4 OS disk"
@@ -77,7 +77,7 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 	l := Line{Resource: r.ID, Name: r.Name, Kind: "free"}
 	p := r.Properties
 	switch r.Type {
-	case ir.TypeResourceGroup, ir.TypeVPC, ir.TypeSubnet, ir.TypeSecurityGroup:
+	case ir.TypeResourceGroup, ir.TypeVPC, ir.TypeSubnet, ir.TypeSecurityGroup, ir.TypeRouteTable:
 		return l
 
 	case ir.TypeVirtualMachine:

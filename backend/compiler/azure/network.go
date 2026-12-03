@@ -17,6 +17,7 @@ func init() {
 	register(ir.TypeSecurityGroup, 40, nil, plain((*compiler).genSecurityGroup))
 	// The subnet associations use the subnets that send traffic through it.
 	register(ir.TypeNATGateway, 45, graph.In(ir.RelEgressVia, "serves"), plain((*compiler).genNATGateway))
+	register(ir.TypeRouteTable, 46, graph.In(ir.RelRoutedBy, "routes"), plain((*compiler).genRouteTable))
 	// The backend pool associations use the NICs of the VMs it routes to.
 	register(ir.TypeLoadBalancer, 50, graph.Out(ir.RelRoutesTo), plain((*compiler).genLoadBalancer))
 }
@@ -111,9 +112,10 @@ func (c *compiler) peerings() [][2]ir.Resource {
 }
 
 // genPeering writes one direction of a peering: Azure needs a peering on each
-// VNet. Traffic between the two VNets is allowed; traffic forwarded from
-// elsewhere (through a firewall or NVA) and gateway transit are not, until
-// route tables arrive.
+// VNet. Traffic between the two VNets is allowed, and so is traffic a virtual
+// appliance forwards across it (a hub firewall routing spoke to spoke); NSGs
+// still decide what gets through. Gateway transit stays off: Rubix has no
+// VPN or ExpressRoute gateways yet.
 func (c *compiler) genPeering(local, remote ir.Resource) string {
 	l, r := tfName(local.Name), tfName(remote.Name)
 	return fmt.Sprintf(`resource "azurerm_virtual_network_peering" "%s_to_%s" {
@@ -122,7 +124,7 @@ func (c *compiler) genPeering(local, remote ir.Resource) string {
   virtual_network_name         = azurerm_virtual_network.%s.name
   remote_virtual_network_id    = azurerm_virtual_network.%s.id
   allow_virtual_network_access = true
-  allow_forwarded_traffic      = false
+  allow_forwarded_traffic      = true
   allow_gateway_transit        = false
   use_remote_gateways          = false
 }
@@ -264,6 +266,49 @@ resource "azurerm_nat_gateway_public_ip_association" "%s_pip" {
 resource "azurerm_subnet_nat_gateway_association" "%s_%s" {
   subnet_id      = azurerm_subnet.%s.id
   nat_gateway_id = azurerm_nat_gateway.%s.id
+}
+`, tfName(sn.Name), name, tfName(sn.Name), name)
+		}
+	}
+	return b.String()
+}
+
+// genRouteTable writes the route table with its routes, and one association
+// per subnet that uses it.
+func (c *compiler) genRouteTable(r ir.Resource) string {
+	name := tfName(r.Name)
+	var b strings.Builder
+	fmt.Fprintf(&b, `resource "azurerm_route_table" %q {
+  name                = %q
+  resource_group_name = %s
+  location            = %q
+`, name, r.Name, c.resolveResourceGroup(r), c.resolveRegion(r))
+	for _, rt := range r.Properties.Routes {
+		// Aligned the way terraform fmt would.
+		w := len("address_prefix")
+		if rt.NextHopType == ir.NextHopVirtualAppliance {
+			w = len("next_hop_in_ip_address")
+		}
+		fmt.Fprintf(&b, "\n  route {\n    %-*s = %q\n    %-*s = %q\n    %-*s = %q\n",
+			w, "name", rt.Name, w, "address_prefix", rt.AddressPrefix, w, "next_hop_type", rt.NextHopType)
+		if rt.NextHopType == ir.NextHopVirtualAppliance {
+			fmt.Fprintf(&b, "    next_hop_in_ip_address = %q\n", rt.NextHopIP)
+		}
+		b.WriteString("  }\n")
+	}
+	b.WriteString(`
+  tags = local.common_tags
+}
+`)
+	for _, e := range c.edgesTo(r.ID) {
+		if e.Relationship != ir.RelRoutedBy {
+			continue
+		}
+		if sn := c.resourceByID(e.Source); sn != nil && sn.Type == ir.TypeSubnet {
+			fmt.Fprintf(&b, `
+resource "azurerm_subnet_route_table_association" "%s_%s" {
+  subnet_id      = azurerm_subnet.%s.id
+  route_table_id = azurerm_route_table.%s.id
 }
 `, tfName(sn.Name), name, tfName(sn.Name), name)
 		}

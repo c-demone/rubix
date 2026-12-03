@@ -60,3 +60,8 @@
 .rx-rules__add{height:26px;font-size:11px;align-self:flex-start;margin-top:2px}
 
 @media (max-width:1100px){.rx-insp{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-12px 0 40px rgba(0,0,0,.3)}}
+.rx-routes__top{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+.rx-routes__bottom{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rx-routes__bottom label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rx-routes__bottom label:nth-child(3){grid-column:span 2}
+.rx-routes__bottom label span{font-size:10px;color:var(--text-dim);letter-spacing:.03em}

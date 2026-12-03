@@ -95,6 +95,32 @@ resource "azurerm_subnet_nat_gateway_association" "snet_compute_nat_hub" {
   nat_gateway_id = azurerm_nat_gateway.nat_hub.id
 }
 
+resource "azurerm_route_table" "rt_compute" {
+  name                = "rt-compute"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+
+  route {
+    name                   = "to-firewall"
+    address_prefix         = "0.0.0.0/0"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.0.1.4"
+  }
+
+  route {
+    name           = "drop-onprem"
+    address_prefix = "192.168.0.0/16"
+    next_hop_type  = "None"
+  }
+
+  tags = local.common_tags
+}
+
+resource "azurerm_subnet_route_table_association" "snet_compute_rt_compute" {
+  subnet_id      = azurerm_subnet.snet_compute.id
+  route_table_id = azurerm_route_table.rt_compute.id
+}
+
 resource "azurerm_linux_virtual_machine" "vm_login" {
   name                = "vm-login"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -131,11 +157,13 @@ resource "azurerm_network_interface" "vm_login_nic" {
   name                = "vm-login-nic"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
   location            = "canadacentral"
+  enable_ip_forwarding          = true
 
   ip_configuration {
     name                          = "internal"
     subnet_id                     = azurerm_subnet.snet_compute.id
-    private_ip_address_allocation = "Dynamic"
+    private_ip_address_allocation = "Static"
+    private_ip_address            = "10.0.1.4"
     public_ip_address_id          = null
   }
 

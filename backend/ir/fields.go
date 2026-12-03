@@ -24,6 +24,7 @@ const (
 	KindCIDRList FieldKind = "cidrlist" // several address spaces
 	KindList     FieldKind = "list"     // several strings (Options, when set, are suggestions)
 	KindRules    FieldKind = "rules"    // NSG security rules
+	KindRoutes   FieldKind = "routes"   // route table routes
 	KindSSHKey   FieldKind = "sshkey"   // public key, or the connection's key
 )
 
@@ -112,6 +113,8 @@ var Relationships = []RelationshipRule{
 	// One edge peers two VNets both ways; its direction doesn't matter.
 	{Relationship: RelPeeredWith, Label: "peered with", Sources: []ResourceType{TypeVPC}, Targets: []ResourceType{TypeVPC}, Symmetric: true},
 	// The subnet's outbound internet traffic leaves through the NAT gateway.
+	// The subnet's traffic follows the route table's routes.
+	{Relationship: RelRoutedBy, Label: "uses routes from", Sources: []ResourceType{TypeSubnet}, Targets: []ResourceType{TypeRouteTable}},
 	{Relationship: RelEgressVia, Label: "sends outbound traffic through", Sources: []ResourceType{TypeSubnet}, Targets: []ResourceType{TypeNATGateway}},
 }
 
@@ -185,6 +188,10 @@ var types = []TypeInfo{
 			{Path: "properties.idle_timeout_minutes", Label: "Idle timeout (minutes)", Kind: KindNumber, Min: num(4), Max: num(120),
 				Placeholder: "4", Help: "How long an idle outbound connection stays open. Connect subnets to it to give them a fixed outbound address."},
 		}},
+	{Type: TypeRouteTable, Label: "Route table", Category: "Networking", Parents: inRG, NamePrefix: "rt", Fields: []Field{
+		{Path: "properties.routes", Label: "Routes", Kind: KindRoutes,
+			Help: "Azure picks the most specific matching route; a route here beats Azure's own route for the same range. Connect subnets to use it."},
+	}},
 	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, NamePrefix: "lb",
 		Defaults: Properties{LBType: LBTypeNetwork, LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{
 			{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,
@@ -217,6 +224,10 @@ var types = []TypeInfo{
 			{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
 				Placeholder: "image default"},
 			{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true},
+			{Path: "properties.private_ip", Label: "Private IP address", Kind: KindText, Advanced: true, Placeholder: "dynamic",
+				Help: "A fixed address in the subnet. Routes that send traffic to this VM need one."},
+			{Path: "properties.ip_forwarding", Label: "IP forwarding", Kind: KindBool, Advanced: true,
+				Help: "Lets the VM pass on traffic addressed to others: needed for a firewall or router (a virtual appliance)."},
 			{Path: "properties.accelerated_networking", Label: "Accelerated networking", Kind: KindBool, Advanced: true,
 				Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
 			{Path: "properties.boot_diagnostics", Label: "Boot diagnostics", Kind: KindBool, Advanced: true},

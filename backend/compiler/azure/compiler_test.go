@@ -34,7 +34,12 @@ func fullDiagram() *ir.Diagram {
 				IngressRules: []ir.SecurityRule{{Name: "ssh", Protocol: "tcp", ToPort: 22, CIDR: "10.0.0.0/8"}}}),
 			res("nat", ir.TypeNATGateway, "nat-hub", "rg", ir.Properties{IdleTimeoutMinutes: 10}),
 			res("lb", ir.TypeLoadBalancer, "lb-front", "snet", ir.Properties{LBType: ir.LBTypeApplication, Port: 80}),
-			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey}),
+			res("rt", ir.TypeRouteTable, "rt-compute", "rg", ir.Properties{Routes: []ir.RouteEntry{
+				{Name: "to-firewall", AddressPrefix: "0.0.0.0/0", NextHopType: ir.NextHopVirtualAppliance, NextHopIP: "10.0.1.4"},
+				{Name: "drop-onprem", AddressPrefix: "192.168.0.0/16", NextHopType: ir.NextHopNone},
+			}}),
+			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey,
+				PrivateIP: "10.0.1.4", IPForwarding: true}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
@@ -47,6 +52,7 @@ func fullDiagram() *ir.Diagram {
 			edge("e9", "vm", "nsg", ir.RelProtectedBy), edge("e10", "lb", "vm", ir.RelRoutesTo),
 			edge("e11", "vm", "disk", ir.RelMounts), edge("e12", "snet", "nsg", ir.RelProtectedBy),
 			edge("e13", "nat", "rg", ir.RelBelongsTo), edge("e14", "snet", "nat", ir.RelEgressVia),
+			edge("e15", "rt", "rg", ir.RelBelongsTo), edge("e16", "snet", "rt", ir.RelRoutedBy),
 		},
 	}
 }
@@ -260,6 +266,7 @@ func TestEveryTypeRegistered(t *testing.T) {
 func TestCompileRejectsNetworkProblems(t *testing.T) {
 	d := fullDiagram()
 	d.Resources[2].Properties.CIDRBlock = "10.2.0.0/24" // snet-compute outside vnet-hub (10.0.0.0/16, 10.1.0.0/16)
+	d.Resources[7].Properties.PrivateIP = ""            // would be outside the moved subnet too
 	if _, err := (Compiler{}).Compile(d); err == nil || !strings.Contains(err.Error(), "isn't inside vnet-hub's address space") {
 		t.Fatalf("compile: %v", err)
 	}

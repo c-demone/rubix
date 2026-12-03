@@ -3,6 +3,7 @@ import type { FieldSpec } from "../../lib/api"
 import { humanize } from "../../lib/messages"
 import { isSshPublicKey } from "../../lib/sshKey"
 import { RulesEditor } from "./RulesEditor"
+import { RoutesEditor } from "./RoutesEditor"
 
 export interface FieldProps {
   spec: FieldSpec
@@ -58,6 +59,14 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection 
         <div className="rx-insp__field">
           <span className="rx-insp__label">{spec.label}</span>
           <RulesEditor dir={spec.path.endsWith("egress") ? "out" : "in"} value={(value as never[]) ?? []} onChange={onChange} errors={errors} />
+          {spec.help && <small className="dim">{spec.help}</small>}
+        </div>
+      )
+    case "routes":
+      return (
+        <div className="rx-insp__field">
+          <span className="rx-insp__label">{spec.label}</span>
+          <RoutesEditor value={(value as never[]) ?? []} onChange={onChange} errors={errors} />
           {spec.help && <small className="dim">{spec.help}</small>}
         </div>
       )

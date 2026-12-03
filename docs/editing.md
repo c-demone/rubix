@@ -39,7 +39,7 @@ counts the problems in the selected resource; **OK** means none.
 
 Network settings Azure would reject are caught the same way: a subnet outside its VNet's
 address range, two subnets that overlap, a virtual machine protected by more than one NSG
-(Azure allows one per network interface), and NSG rules with the same priority or a
+(Azure allows one per network interface), a subnet using more than one route table, and NSG rules with the same priority or a
 priority outside 100–4096. Every NSG rule also needs an address: use `0.0.0.0/0` for any
 address.
 
@@ -68,6 +68,22 @@ Each rule has a name, allow/deny, protocol, ports and an address range:
   (`10.0.0.0/8`) or a single IP. `0.0.0.0/0` means the whole internet and is flagged.
 - **Priority:** blank numbers the rules in order from 100. Azure checks rules from the
   lowest number up; the first match wins.
+
+### Route table routes
+
+A route table changes where its subnets send traffic, typically through a firewall. Each
+route has a name, a destination range and a next hop:
+
+- **Destination:** the range it applies to, such as `0.0.0.0/0` (the internet) or a
+  spoke's `10.2.0.0/16`. The most specific matching route wins, and a route here replaces
+  Azure's own route for exactly the same range.
+- **Next hop:** *Virtual appliance* (a firewall or router VM, by its fixed private IP),
+  *Internet*, *Virtual network* (stay in the subnet's VNet) or *Drop*.
+
+Connect each subnet that should use it (*uses routes from*). The VM you route through
+needs a fixed **Private IP address** and **IP forwarding** turned on (both under the VM's
+advanced fields); Review warns if forwarding is off. A fixed address must be inside the
+VM's subnet and not one of the five Azure keeps (the first four and the last).
 
 ### Connections
 
@@ -98,6 +114,7 @@ Esc to close it.
 | reads from | virtual machine | storage account, file share |
 | routes to | load balancer | virtual machine |
 | sends outbound traffic through | subnet | NAT gateway |
+| uses routes from | subnet | route table |
 | peered with | virtual network | virtual network (one connection peers both ways) |
 
 *Deployed in* and *belongs to* aren't drawn as lines; they come from where a box sits, so

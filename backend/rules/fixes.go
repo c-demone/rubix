@@ -20,6 +20,10 @@ var fixers = map[string]Fixer{
 	"net.rdp-from-internet":      narrowToVNet("RDP"),
 	"net.public-ip-on-compute":   removePublicIP,
 	"storage.public-blob-access": blockPublicBlobs,
+	"net.appliance-no-forwarding": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+		return &review.Fix{Label: "Turn on IP forwarding for " + vm.Name,
+			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.ip_forwarding", Value: true}}}
+	},
 }
 
 // narrowToVNet changes the NSG rule that lets the traffic in so it only

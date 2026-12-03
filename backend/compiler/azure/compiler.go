@@ -122,6 +122,13 @@ func (c *compiler) addressIndex() map[string]string {
 		switch r.Type {
 		case ir.TypeResourceGroup:
 			add("azurerm_resource_group", n)
+		case ir.TypeRouteTable:
+			add("azurerm_route_table", n)
+			for _, e := range c.edgesTo(r.ID) {
+				if s := c.resourceByID(e.Source); e.Relationship == ir.RelRoutedBy && s != nil {
+					add("azurerm_subnet_route_table_association", tfName(s.Name)+"_"+n)
+				}
+			}
 		case ir.TypeVPC:
 			add("azurerm_virtual_network", n)
 			for _, p := range c.peerings() {

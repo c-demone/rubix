@@ -38,8 +38,9 @@ type state struct {
 //	has_edge(resource, relationship)   bool  it has a drawn connection of that kind
 //	linked(resource, relationship)     list  the resources it connects to that way
 //	caf_prefix(type)                   string  the Azure naming prefix for a type, or ""
-//	egress(resource)                   string  how a VM reaches the internet: "nat_gateway",
-//	                                           "public_ip" or "default_outbound"
+//	egress(resource)                   string  how a VM reaches the internet: "virtual_appliance",
+//	                                           "none", "nat_gateway", "public_ip" or "default_outbound"
+//	next_hop(resource)                 bool    a route table sends traffic to this VM (an appliance)
 //
 // src and dst are a resource (as in `resource`), a resource id, or "internet".
 func newEnv(s *state) (*cel.Env, error) {
@@ -63,6 +64,9 @@ func newEnv(s *state) (*cel.Env, error) {
 		cel.Function("egress",
 			cel.Overload("egress_dyn", []*cel.Type{cel.DynType}, cel.StringType,
 				cel.UnaryBinding(s.egress))),
+		cel.Function("next_hop",
+			cel.Overload("next_hop_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
+				cel.UnaryBinding(s.nextHop))),
 		cel.Function("has_edge",
 			cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,
 				cel.BinaryBinding(func(r, rel ref.Val) ref.Val {
@@ -205,12 +209,22 @@ func (s *state) protected(r ref.Val) ref.Val {
 	return types.Bool(s.net.Protected(id))
 }
 
-// egress says how a VM's internet traffic leaves Azure: through its subnet's
-// NAT gateway, its own public IP, or Azure's default outbound access.
+// egress says how a VM's internet traffic leaves its subnet: through a virtual
+// appliance, nowhere (a None route), its subnet's NAT gateway, its own public
+// IP, or Azure's default outbound access.
 func (s *state) egress(r ref.Val) ref.Val {
 	id, err := endpoint(r)
 	if err != nil {
 		return err
 	}
 	return types.String(s.net.EgressIP(id).Kind)
+}
+
+// nextHop: a route table points at this VM's fixed address.
+func (s *state) nextHop(r ref.Val) ref.Val {
+	id, err := endpoint(r)
+	if err != nil {
+		return err
+	}
+	return types.Bool(s.net.NextHop(id))
 }

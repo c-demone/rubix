@@ -111,6 +111,7 @@ const (
 	TypeSecurityGroup ResourceType = "network.security_group"
 	TypeLoadBalancer  ResourceType = "network.load_balancer"
 	TypeNATGateway    ResourceType = "network.nat_gateway"
+	TypeRouteTable    ResourceType = "network.route_table"
 
 	// Storage
 	TypeBlockStorage  ResourceType = "storage.block"
@@ -181,6 +182,8 @@ type Properties struct {
 	AvailabilitySet         string         `json:"availability_set,omitempty"`
 	UltraSSDEnabled         bool           `json:"ultra_ssd_enabled,omitempty"`
 	AcceleratedNetworking   bool           `json:"accelerated_networking,omitempty"`
+	PrivateIP               string         `json:"private_ip,omitempty"`    // static private address; blank = dynamic
+	IPForwarding            bool           `json:"ip_forwarding,omitempty"` // forwards traffic for others (firewall, router)
 	BootDiagnostics         bool           `json:"boot_diagnostics,omitempty"`
 	EncryptionAtHost        bool           `json:"encryption_at_host,omitempty"`
 	ProximityPlacementGroup string         `json:"proximity_placement_group,omitempty"`
@@ -211,6 +214,10 @@ type Properties struct {
 	// ── Networking: NAT Gateway ────────────────────────────────────────────
 	// Subnets send outbound traffic through it with egress_via edges.
 	IdleTimeoutMinutes int `json:"idle_timeout_minutes,omitempty"` // 4-120, Azure's default 4
+
+	// ── Networking: Route Table ────────────────────────────────────────────
+	// Subnets use it with routed_by edges.
+	Routes []RouteEntry `json:"routes,omitempty"`
 
 	// ── Networking: Load Balancer ──────────────────────────────────────────
 	LBType          LBType `json:"lb_type,omitempty"`
@@ -456,6 +463,22 @@ type SecurityRule struct {
 	Action      string `json:"action,omitempty"`    // "allow" | "deny"
 }
 
+// RouteEntry is one user-defined route in a route table.
+type RouteEntry struct {
+	Name          string `json:"name"`
+	AddressPrefix string `json:"address_prefix"` // destination, e.g. 0.0.0.0/0 or 10.2.0.0/16
+	NextHopType   string `json:"next_hop_type"`  // see NextHop* below
+	NextHopIP     string `json:"next_hop_ip,omitempty"`
+}
+
+// Next hop types a user route can use.
+const (
+	NextHopVirtualAppliance = "VirtualAppliance" // a VM or firewall at NextHopIP
+	NextHopInternet         = "Internet"
+	NextHopVnetLocal        = "VnetLocal"
+	NextHopNone             = "None" // drop the traffic
+)
+
 // ─────────────────────────────────────────────────────────────────────────────
 // EDGES
 // ─────────────────────────────────────────────────────────────────────────────
@@ -482,6 +505,7 @@ const (
 	RelRoutesTo    Relationship = "routes_to"
 	RelEgressVia   Relationship = "egress_via"
 	RelPeeredWith  Relationship = "peered_with" // VNet ↔ VNet, either direction
+	RelRoutedBy    Relationship = "routed_by"   // subnet → route table
 )
 
 // EdgeProps holds optional metadata on an edge.

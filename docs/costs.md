@@ -17,7 +17,7 @@ which needs no account or sign-in, in the currency chosen in **Settings** (CAD o
 | NAT gateway | Its hourly charge, plus its public IP |
 | File share | Premium: provisioned size × price per GB. Standard: billed by use |
 | Storage account | Billed by use (data stored and operations), so it's listed but not added up |
-| Resource group, VNet, subnet, NSG | Free |
+| Resource group, VNet, subnet, NSG, route table | Free |
 
 The estimate is **list price**: no discounts, reservations, savings plans or tax.
 Charges that depend on use (data stored, data processed by a load balancer or NAT gateway, traffic over VNet peering, disk

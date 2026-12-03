@@ -46,12 +46,13 @@ Each finding shows:
 | `storage.public-blob-access` | warning | a storage account allows anonymous blob access | turn it off |
 | `net.subnet-no-nsg` | warning | a subnet has no NSG | — |
 | `net.default-outbound` | warning | a VM has no NAT gateway or public IP, so it relies on default outbound access, which new virtual networks don't have | — |
+| `net.appliance-no-forwarding` | warning | a route sends traffic through a VM whose IP forwarding is off, so the traffic is dropped | Turns IP forwarding on |
 | `vm.no-nsg` | info | a VM has no NSG, on itself or its subnet | — |
 | `naming.caf-prefix` | info | a name doesn't start with Azure's usual prefix for its type (`vm-`, `vnet-`, …) | — |
 | `net.internet-exposure` | info | lists every port the internet can reach, and how | — |
 
 Problems Azure would reject outright (overlapping subnets, two NSGs on a VM, two NAT gateways
-on a subnet, a Basic public IP or load balancer in a NAT gateway's subnet, peered networks
+on a subnet, a Basic public IP or load balancer in a NAT gateway's subnet, two route tables on a subnet, peered networks
 with overlapping address spaces, clashing rule priorities, invalid fields, dependency
 loops) are errors too. See
 [Writing rules](rules.md) to add your own.
