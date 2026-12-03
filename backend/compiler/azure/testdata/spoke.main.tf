@@ -58,11 +58,36 @@ resource "azurerm_virtual_network" "vnet_lab_spoke" {
   tags = local.common_tags
 }
 
+resource "azurerm_network_security_group" "nsg_compute" {
+  name                = "nsg-compute"
+  resource_group_name = azurerm_resource_group.rg_hpc.name
+  location            = "canadacentral"
+
+  security_rule {
+    name                       = "ssh-from-hub"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "22"
+    source_address_prefix      = "10.0.0.0/16"
+    destination_address_prefix = "*"
+  }
+
+  tags = local.common_tags
+}
+
 resource "azurerm_subnet" "snet_compute" {
   name                 = "snet-compute"
   resource_group_name  = azurerm_resource_group.rg_hpc.name
   virtual_network_name = azurerm_virtual_network.vnet_hpc.name
   address_prefixes     = ["10.20.1.0/24"]
+}
+
+resource "azurerm_subnet_network_security_group_association" "snet_compute_nsg_compute" {
+  subnet_id                 = azurerm_subnet.snet_compute.id
+  network_security_group_id = azurerm_network_security_group.nsg_compute.id
 }
 
 resource "azurerm_virtual_network_peering" "vnet_hpc_to_hub" {

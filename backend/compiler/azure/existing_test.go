@@ -28,6 +28,8 @@ func spokeDiagram() *ir.Diagram {
 			res("rg", ir.TypeResourceGroup, "rg-hpc", "", ir.Properties{}),
 			res("spoke", ir.TypeVPC, "vnet-hpc", "rg", ir.Properties{CIDRBlock: "10.20.0.0/16"}),
 			res("snet", ir.TypeSubnet, "snet-compute", "spoke", ir.Properties{CIDRBlock: "10.20.1.0/24"}),
+			res("nsg", ir.TypeSecurityGroup, "nsg-compute", "rg", ir.Properties{SecurityGroupDescription: "compute subnet rules",
+				IngressRules: []ir.SecurityRule{{Name: "ssh-from-hub", Protocol: "tcp", ToPort: 22, CIDR: "10.0.0.0/16"}}}),
 			res("lab", ir.TypeVPC, "vnet-lab-spoke", "rg", ir.Properties{CIDRBlock: "10.21.0.0/16"}),
 			res("hub", ir.TypeExistingVNet, "hub", "", ir.Properties{ExistingID: hubID, CIDRBlock: "10.0.0.0/16"}),
 			res("labhub", ir.TypeExistingVNet, "lab-hub", "", ir.Properties{ExistingID: labID, CIDRBlock: "10.9.0.0/16",
@@ -38,6 +40,7 @@ func spokeDiagram() *ir.Diagram {
 		Edges: []ir.Edge{
 			edge("e1", "spoke", "rg", ir.RelBelongsTo), edge("e2", "snet", "spoke", ir.RelBelongsTo),
 			edge("e3", "lab", "rg", ir.RelBelongsTo),
+			edge("e4", "nsg", "rg", ir.RelBelongsTo), edge("e5", "snet", "nsg", ir.RelProtectedBy),
 			edge("p1", "spoke", "hub", ir.RelPeeredWith),
 			edge("p2", "labhub", "lab", ir.RelPeeredWith), // direction doesn't matter
 			edge("p3", "spoke", "shared", ir.RelPeeredWith),
