@@ -66,6 +66,12 @@ All notable changes to Rubix are recorded here. The format follows
   downloads and local storage. Rubix Server (v3) will add an API-backed store.
 - Edit › Undo and Redo are in the desktop menu and undo diagram edits (or typing, in a text
   field outside the inspector).
+- The compiler writes `main.tf` in dependency order, worked out by a new resource graph
+  (`backend/graph`): every resource comes after its container, its structural edges and
+  whatever its code references. Ties go by type, then name, so the same diagram always
+  gives the same file. Each resource type now declares its dependencies next to the code
+  that emits it, instead of a fixed list. Visible change: a load balancer is now written
+  after the VMs it routes to.
 - CI runs the backend suite on Windows too, including a real Credential Manager round
   trip. Golden files and templates keep LF line endings on every checkout.
 - `protected_by` and `reads_from` must start at a VM. The compiler only attaches an NSG to a
@@ -98,6 +104,9 @@ All notable changes to Rubix are recorded here. The format follows
 - The built docs site (`site/`) was committed by mistake; it's removed and ignored.
 - Quitting and then choosing Cancel at a prompt no longer leaves the backend stopped
   (rubixd now stops on `will-quit`).
+- Resources that need each other (a VNet that belongs to itself, two containers inside
+  each other) are reported on each resource in the loop, and stop the compile with a
+  message naming the loop. Before, a VNet that belonged to itself crashed the backend.
 - Windows: connection secrets are stored in Windows Credential Manager. Before, the Windows
   build had no keychain and rubixd only started in demo mode, so a real subscription
   couldn't be used. Secrets larger than one credential (a base64 PFX certificate) are

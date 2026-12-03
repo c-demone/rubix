@@ -4,8 +4,18 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
 )
+
+func init() {
+	register(ir.TypeResourceGroup, 10, nil, plain((*compiler).genResourceGroup))
+	register(ir.TypeVPC, 20, nil, plain((*compiler).genVNet))
+	register(ir.TypeSubnet, 30, nil, plain((*compiler).genSubnet))
+	register(ir.TypeSecurityGroup, 40, nil, plain((*compiler).genSecurityGroup))
+	// The backend pool associations use the NICs of the VMs it routes to.
+	register(ir.TypeLoadBalancer, 50, graph.Out(ir.RelRoutesTo), plain((*compiler).genLoadBalancer))
+}
 
 // genResourceGroup generates an azurerm_resource_group block. Its location
 // falls back to the diagram region like every other resource.

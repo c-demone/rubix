@@ -37,6 +37,11 @@ Problems are checked as you type and shown under the field, for example an addre
 range with host bits set or a disk with no size. The badge in the inspector header
 counts the problems in the selected resource; **OK** means none.
 
+Some problems involve more than one resource. If resources end up needing each other,
+for example a VNet that belongs to itself, none of them can be created first. Each
+resource in the loop shows a message naming the whole loop, such as *vnet-a belongs to
+vnet-b, which belongs to vnet-a*. Remove one of the links to fix it.
+
 Only settings that Rubix turns into Terraform are offered. Settings that need resources
 Rubix cannot create yet (DDoS plans, Key Vault encryption, backup vaults, user-assigned
 identities) appear once those resources are supported. Passwords are never stored in a

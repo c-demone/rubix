@@ -5,8 +5,14 @@ import (
 	"strings"
 
 	base "github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
 )
+
+func init() {
+	// The NIC's NSG association uses the NSG the VM is protected by.
+	register(ir.TypeVirtualMachine, 60, graph.Out(ir.RelProtectedBy), (*compiler).genVirtualMachine)
+}
 
 // vmSizeMap maps abstract t-shirt sizes to Azure VM SKUs.
 // Power users can override via resource.ProviderOverride["size"].
