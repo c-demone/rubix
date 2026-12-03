@@ -63,6 +63,21 @@ picking one opens a new, unsaved copy, so the template itself never changes.
 Hover a template for **Rename**, **Export…** (a `.rbx` file to share) and **✕**
 (delete). **Import…** adds a template from a `.rbx` file someone shared with you.
 
+## The file format
+
+An `.rbx` file is the diagram as plain JSON text, so it can live in git and be reviewed
+like code. Rubix writes it the same way every time:
+
+- the diagram, its metadata, each resource and each connection keep a fixed key order
+  (id, type, name… for a resource); other settings are in alphabetical order
+- positions and sizes on the canvas are whole pixels, so moving a box by less than a
+  pixel doesn't change the file
+- empty values are left out, and each value is on its own line
+
+So saving a diagram you haven't changed gives the same file apart from `updated_at`,
+and a real change (say an NSG rule's source) shows up as a one- or two-line diff.
+Resources stay in the order the editor keeps them in.
+
 ## Where things are kept (desktop)
 
 Your diagrams are wherever you save them. Rubix's own files live in its data folder

@@ -9,8 +9,56 @@ import type { Diagram } from "../types/ir"
 export const EXT = ".rbx"
 export const IR_VERSION = "1.0.0"
 
+/**
+ * Writes a diagram in its canonical form, so the same diagram always gives the
+ * same text and a change shows up in git as a small diff:
+ * - known objects (diagram, metadata, resource, canvas, edge) keep a fixed,
+ *   readable key order; every other object has its keys sorted
+ * - canvas positions and sizes are whole pixels, so a nudge below a pixel
+ *   isn't a change
+ * - empty values (undefined, null) are left out
+ * - two-space indent, one value per line, newline at the end
+ * Array order is kept: resources are listed in the order the editor needs
+ * them (containers before what they hold).
+ */
 export function toText(d: Diagram): string {
-  return JSON.stringify({ ...d, metadata: { ...d.metadata, updated_at: new Date().toISOString() } }, null, 2) + "\n"
+  return JSON.stringify(canonical({ ...d, metadata: { ...d.metadata, updated_at: new Date().toISOString() } }, "diagram"), null, 2) + "\n"
+}
+
+type Kind = keyof typeof ORDER
+const ORDER = {
+  diagram: ["$schema", "version", "metadata", "resources", "edges"],
+  metadata: ["id", "name", "description", "provider", "region", "target", "created_at", "updated_at"],
+  target: ["connection", "tenant", "scope"],
+  resource: ["id", "type", "name", "provider", "region", "container_id", "properties", "canvas", "provider_override"],
+  canvas: ["x", "y", "width", "height"],
+  edge: ["id", "source", "target", "relationship", "properties"],
+} as const
+
+/** What kind of object sits under a key, for the fixed key orders above. */
+const CHILD: Partial<Record<Kind, Record<string, Kind>>> = {
+  diagram: { metadata: "metadata", resources: "resource", edges: "edge" },
+  metadata: { target: "target" },
+  resource: { canvas: "canvas" },
+}
+
+function canonical(v: unknown, kind?: Kind): unknown {
+  if (Array.isArray(v)) return v.map((x) => canonical(x, kind))
+  if (v === null || typeof v !== "object") return v
+  const o = v as Record<string, unknown>
+  const fixed: readonly string[] = kind ? ORDER[kind] : []
+  const keys = [...fixed.filter((k) => k in o), ...Object.keys(o).filter((k) => !fixed.includes(k)).sort()]
+  const out: Record<string, unknown> = {}
+  for (const k of keys) {
+    const x = o[k]
+    if (x === undefined || x === null) continue
+    if (kind === "canvas" && typeof x === "number") {
+      out[k] = Math.round(x) + 0 // + 0 turns -0 into 0
+      continue
+    }
+    out[k] = canonical(x, kind ? CHILD[kind]?.[k] : undefined)
+  }
+  return out
 }
 
 /** Parses a file and checks it is a Rubix diagram, with a message a person can act on. */
