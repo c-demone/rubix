@@ -335,6 +335,57 @@ resource "azurerm_network_interface_backend_address_pool_association" "lb_front_
   backend_address_pool_id = azurerm_lb_backend_address_pool.lb_front_pool.id
 }
 
+resource "azurerm_linux_virtual_machine_scale_set" "vmss_compute" {
+  name                = "vmss-compute"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  sku                 = "Standard_B4ms"
+  instances           = 4
+  admin_username      = "azureuser"
+  overprovision       = false
+  upgrade_mode        = "Manual"
+  priority            = "Spot"
+  eviction_policy     = "Delete"
+  max_bid_price       = 0.25
+  #checkov:skip=CKV_AZURE_97:encryption at host needs a subscription feature; it's a per-diagram setting
+  disable_password_authentication = true
+
+  admin_ssh_key {
+    username   = "azureuser"
+    public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
+  }
+
+  source_image_reference {
+    publisher = "Canonical"
+    offer     = "0001-com-ubuntu-server-jammy"
+    sku       = "22_04-lts-gen2"
+    version   = "latest"
+  }
+
+  os_disk {
+    caching              = "ReadWrite"
+    storage_account_type = "Premium_LRS"
+    disk_size_gb         = 30
+  }
+
+  network_interface {
+    name                          = "nic"
+    primary                       = true
+    network_security_group_id     = azurerm_network_security_group.nsg_compute.id
+    enable_accelerated_networking = true
+
+    ip_configuration {
+      name      = "internal"
+      primary   = true
+      subnet_id = azurerm_subnet.snet_compute.id
+
+      load_balancer_backend_address_pool_ids = [azurerm_lb_backend_address_pool.lb_front_pool.id]
+    }
+  }
+
+  tags = local.common_tags
+}
+
 resource "azurerm_managed_disk" "disk_scratch" {
   name                 = "disk-scratch"
   resource_group_name  = azurerm_resource_group.rg_hpc_dev.name

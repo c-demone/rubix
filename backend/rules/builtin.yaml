@@ -13,7 +13,7 @@ rules:
     title: SSH reachable from the internet
     severity: error
     pillar: security
-    applies_to: [compute.virtual_machine]
+    applies_to: [compute.virtual_machine, compute.scale_set]
     when: reachable("internet", resource, 22)
     message: "{name} accepts SSH (port 22) from the internet"
     hint: >-
@@ -24,7 +24,7 @@ rules:
     title: RDP reachable from the internet
     severity: error
     pillar: security
-    applies_to: [compute.virtual_machine]
+    applies_to: [compute.virtual_machine, compute.scale_set]
     when: reachable("internet", resource, 3389)
     message: "{name} accepts Remote Desktop (port 3389) from the internet"
     hint: >-
@@ -46,7 +46,7 @@ rules:
     title: No explicit way out to the internet
     severity: warning
     pillar: reliability
-    applies_to: [compute.virtual_machine]
+    applies_to: [compute.virtual_machine, compute.scale_set]
     when: egress(resource) == "default_outbound"
     message: "{name} relies on Azure's default outbound access to reach the internet"
     hint: >-
@@ -124,7 +124,7 @@ rules:
     title: Virtual machine without an NSG
     severity: info
     pillar: security
-    applies_to: [compute.virtual_machine]
+    applies_to: [compute.virtual_machine, compute.scale_set]
     when: '!protected(resource)'
     message: "{name} has no NSG, so nothing filters its traffic inside the network"
     hint: >-

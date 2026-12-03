@@ -106,11 +106,11 @@ var Relationships = []RelationshipRule{
 	{Relationship: RelDeployedIn, Label: "deployed in", Targets: []ResourceType{TypeSubnet}, Structural: true},
 	// A VM's NSG goes on its network interface; a subnet's on the subnet.
 	// Azure applies both when both are set.
-	{Relationship: RelProtectedBy, Label: "protected by", Sources: []ResourceType{TypeVirtualMachine, TypeSubnet}, Targets: []ResourceType{TypeSecurityGroup}},
+	{Relationship: RelProtectedBy, Label: "protected by", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet, TypeSubnet}, Targets: []ResourceType{TypeSecurityGroup}},
 	{Relationship: RelMounts, Label: "mounts", Sources: []ResourceType{TypeVirtualMachine}, Targets: []ResourceType{TypeBlockStorage}},
 	// Documents data access today; becomes a role assignment with batch C.
-	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare}},
-	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine}},
+	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare}},
+	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine, TypeScaleSet}},
 	// One edge peers two VNets both ways; its direction doesn't matter.
 	{Relationship: RelPeeredWith, Label: "peered with", Sources: []ResourceType{TypeVPC}, Targets: []ResourceType{TypeVPC}, Symmetric: true},
 	// The subnet's outbound internet traffic leaves through the NAT gateway.
@@ -153,6 +153,15 @@ var diskSKUs = opts(
 	"Standard_LRS", "Standard HDD (LRS)",
 	"Premium_ZRS", "Premium SSD (ZRS)",
 	"StandardSSD_ZRS", "Standard SSD (ZRS)",
+)
+
+// VM sizes and images, shared by VMs and scale sets.
+var (
+	vmSizes = opts("tiny", "Tiny · Standard_B1ls", "small", "Small · Standard_B1s", "medium", "Medium · Standard_B2s",
+		"large", "Large · Standard_B4ms", "xlarge", "X-large · Standard_B8ms")
+	vmImages = opts(
+		"ubuntu-22.04", "Ubuntu 22.04 LTS", "ubuntu-20.04", "Ubuntu 20.04 LTS", "debian-12", "Debian 12",
+		"rhel-9", "Red Hat Enterprise Linux 9", "windows-2022", "Windows Server 2022", "windows-2019", "Windows Server 2019")
 )
 
 var (
@@ -219,14 +228,10 @@ var types = []TypeInfo{
 		}},
 	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Parents: inSubnet, NamePrefix: "vm",
 		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection}, Fields: []Field{
-			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: opts(
-				"tiny", "Tiny · Standard_B1ls", "small", "Small · Standard_B1s", "medium", "Medium · Standard_B2s",
-				"large", "Large · Standard_B4ms", "xlarge", "X-large · Standard_B8ms")},
+			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: vmSizes},
 			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3",
 				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
-			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: opts(
-				"ubuntu-22.04", "Ubuntu 22.04 LTS", "ubuntu-20.04", "Ubuntu 20.04 LTS", "debian-12", "Debian 12",
-				"rhel-9", "Red Hat Enterprise Linux 9", "windows-2022", "Windows Server 2022", "windows-2019", "Windows Server 2019")},
+			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
 			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
 				Help: "Linux only. The connection's key is set on the Connections page."},
 			{Path: "properties.admin_username", Label: "Admin username", Kind: KindText, Placeholder: "azureuser"},
@@ -246,6 +251,34 @@ var types = []TypeInfo{
 			{Path: "properties.accelerated_networking", Label: "Accelerated networking", Kind: KindBool, Advanced: true,
 				Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
 			{Path: "properties.boot_diagnostics", Label: "Boot diagnostics", Kind: KindBool, Advanced: true},
+			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
+				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
+			{Path: "properties.identity_type", Label: "Managed identity", Kind: KindEnum, Advanced: true,
+				Options: opts("system_assigned", "System-assigned")},
+			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
+		}},
+	{Type: TypeScaleSet, Label: "VM scale set", Category: "Compute", Parents: inSubnet, NamePrefix: "vmss",
+		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection, Instances: 2}, Fields: []Field{
+			{Path: "properties.instances", Label: "Instances", Kind: KindNumber, Required: true, Min: num(0), Max: num(1000), Placeholder: "2",
+				Help: "How many identical VMs. 0 keeps the pool defined but empty (a scheduler such as Slurm or CycleCloud can grow it)."},
+			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: vmSizes},
+			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3",
+				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
+			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
+			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
+				Help: "Linux only. The connection's key is set on the Connections page."},
+			{Path: "properties.admin_username", Label: "Admin username", Kind: KindText, Placeholder: "azureuser"},
+			{Path: "properties.spot", Label: "Spot", Kind: KindBool,
+				Help: "Azure's spare capacity at a large discount. Azure can take the VMs back at short notice: fine for jobs that checkpoint or can rerun."},
+			{Path: "properties.spot_eviction", Label: "When Azure takes Spot VMs back", Kind: KindEnum, Advanced: true,
+				Options: opts("Delete", "Delete them (no further charge)", "Deallocate", "Stop them (disks kept and billed)")},
+			{Path: "properties.spot_max_price", Label: "Spot price limit (USD/hour per VM)", Kind: KindNumber, Advanced: true, Min: num(0),
+				Placeholder: "regular price", Help: "Azure evicts the VMs when the Spot price goes above this. Blank pays up to the regular price, so price never evicts them."},
+			{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
+				Placeholder: "image default"},
+			{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true},
+			{Path: "properties.accelerated_networking", Label: "Accelerated networking", Kind: KindBool, Advanced: true,
+				Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
 			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
 				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
 			{Path: "properties.identity_type", Label: "Managed identity", Kind: KindEnum, Advanced: true,

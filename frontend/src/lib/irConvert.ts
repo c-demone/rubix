@@ -15,6 +15,10 @@ function subtitle(r: Resource): string {
     case "network.vpc":
     case "network.subnet": return s("cidr_block") ?? ""
     case "compute.virtual_machine": return (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
+    case "compute.scale_set": {
+      const size = (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
+      return `${p.instances ?? 0} × ${size}${p.spot ? " · Spot" : ""}`
+    }
     case "storage.block": return `${p.size_gb ?? ""} GB · ${s("disk_type") ?? ""}`
     case "storage.fileshare": return `${p.file_share_size_gb ?? ""} GB · ${s("file_share_protocol") ?? ""}`
     case "network.load_balancer": {

@@ -396,3 +396,21 @@ func TestFirewallRules(t *testing.T) {
 		t.Error("want fw.basic-throughput")
 	}
 }
+
+// SSH open to the internet through a load balancer is caught on scale sets
+// too, with the same Fix.
+func TestScaleSetSSHFromInternet(t *testing.T) {
+	d := web()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "vmss", Type: ir.TypeScaleSet, Name: "vmss-web", Provider: ir.ProviderAzure, ContainerID: "snet",
+			Properties: ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: ir.SSHKeyFromConnection, Instances: 3}},
+		ir.Resource{ID: "lb", Type: ir.TypeLoadBalancer, Name: "lb-ssh", Provider: ir.ProviderAzure, ContainerID: "snet",
+			Properties: ir.Properties{LBType: ir.LBTypeNetwork, Protocol: "tcp", Port: 22}})
+	d.Edges = append(d.Edges,
+		ir.Edge{ID: "e2", Source: "vmss", Target: "nsg", Relationship: ir.RelProtectedBy},
+		ir.Edge{ID: "e3", Source: "lb", Target: "vmss", Relationship: ir.RelRoutesTo})
+	f, ok := byRule(builtinEngine(t).Check(d))["net.ssh-from-internet@vmss"]
+	if !ok || f.Fix == nil || !strings.Contains(f.Fix.Label, "Allow SSH only from vnet-web") {
+		t.Errorf("finding: %+v", f)
+	}
+}

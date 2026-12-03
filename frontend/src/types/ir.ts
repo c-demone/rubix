@@ -68,6 +68,7 @@ export type ResourceType =
   | "management.resource_group"
   // Compute
   | "compute.virtual_machine"
+  | "compute.scale_set"
   // Networking
   | "network.vpc"
   | "network.subnet"
@@ -85,6 +86,7 @@ export type ResourceType =
 export const ResourceTypes = {
   ResourceGroup:  "management.resource_group"  as ResourceType,
   VirtualMachine: "compute.virtual_machine"    as ResourceType,
+  ScaleSet:       "compute.scale_set"          as ResourceType,
   VPC:            "network.vpc"                as ResourceType,
   Subnet:         "network.subnet"             as ResourceType,
   SecurityGroup:  "network.security_group"     as ResourceType,
@@ -145,6 +147,11 @@ export interface Properties {
   ultra_ssd_enabled?:        boolean
   accelerated_networking?:   boolean
   private_ip?:               string
+  // ── Compute: scale set (plus the VM fields above) ────────────────────────
+  instances?:      number
+  spot?:           boolean
+  spot_eviction?:  "Delete" | "Deallocate"
+  spot_max_price?: number
   ip_forwarding?:            boolean
   boot_diagnostics?:         boolean
   encryption_at_host?:       boolean

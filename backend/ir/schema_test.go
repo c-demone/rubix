@@ -1310,3 +1310,27 @@ func TestInternalLoadBalancerIP(t *testing.T) {
 	clash.Resources = append(clash.Resources, lb)
 	assertInvalid(t, clash, "10.0.1.20 is already web-server's address")
 }
+
+func TestScaleSet(t *testing.T) {
+	ss := func(p Properties) Diagram {
+		d := validDiagram()
+		d.Resources = append(d.Resources, Resource{ID: "vmss", Type: TypeScaleSet, Name: "vmss-hpc", Provider: ProviderAzure,
+			ContainerID: "subnet-1", Properties: p})
+		return d
+	}
+	base := Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection, Instances: 4}
+	assertValid(t, ss(base))
+	spot := base
+	spot.Spot, spot.SpotEviction, spot.SpotMaxPrice = true, "Deallocate", 0.5
+	assertValid(t, ss(spot))
+
+	for want, p := range map[string]Properties{
+		"0 to 1000 instances":                      {Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: "k", Instances: 1001},
+		"doesn't give scale set instances public":  {Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: "k", PublicIP: true},
+		"Spot settings only apply":                 {Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: "k", SpotEviction: "Delete"},
+		"eviction must be Delete or Deallocate":    {Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: "k", Spot: true, SpotEviction: "Stop"},
+		"compute.scale_set requires properties.os": {Size: VMSizeSmall, SSHKey: "k"},
+	} {
+		assertInvalid(t, ss(p), want)
+	}
+}

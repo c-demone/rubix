@@ -104,6 +104,7 @@ const (
 
 	// Compute
 	TypeVirtualMachine ResourceType = "compute.virtual_machine"
+	TypeScaleSet       ResourceType = "compute.scale_set" // identical VMs: an HPC compute pool
 
 	// Networking
 	TypeVPC           ResourceType = "network.vpc"
@@ -189,8 +190,16 @@ type Properties struct {
 	EncryptionAtHost        bool           `json:"encryption_at_host,omitempty"`
 	ProximityPlacementGroup string         `json:"proximity_placement_group,omitempty"`
 	IdentityType            VMIdentityType `json:"identity_type,omitempty"`
-	VMExtensions            []VMExtension  `json:"vm_extensions,omitempty"`
-	DataDisks               []DataDiskRef  `json:"data_disks,omitempty"`
+
+	// ── Compute: Scale Set ─────────────────────────────────────────────────
+	// A scale set uses the VM fields above (size, OS, key, disk...) for every
+	// instance, plus these.
+	Instances    int           `json:"instances,omitempty"`      // how many VMs; 0 keeps the pool empty
+	Spot         bool          `json:"spot,omitempty"`           // Azure Spot: spare capacity at a discount, can be taken back
+	SpotEviction string        `json:"spot_eviction,omitempty"`  // Delete (default) | Deallocate
+	SpotMaxPrice float64       `json:"spot_max_price,omitempty"` // USD per hour per VM; 0 = up to the regular price
+	VMExtensions []VMExtension `json:"vm_extensions,omitempty"`
+	DataDisks    []DataDiskRef `json:"data_disks,omitempty"`
 
 	// ── Networking: VPC / VNet ─────────────────────────────────────────────
 	CIDRBlock            string   `json:"cidr_block,omitempty"`
