@@ -28,7 +28,10 @@ All notable changes to Rubix are recorded here. The format follows
   box; boxes with problems get a marker. Plan and Deploy open the panel instead of
   starting while there are errors. Export saves the review as Markdown. Backed by
   `POST /review`, which also returns the issues `POST /validate` does, so each edit is
-  checked with one request. New user guide page: Review.
+  checked with one request. Network checks appear under their own rule names
+  (`net.subnet-overlap`, `net.subnet-outside-vnet`, `net.one-nsg`, `net.rule-priority`)
+  with hints, and a VM with two NSGs gets a one-click Fix that keeps the first.
+  New user guide page: Review.
 - `.rbx` files get the Rubix document icon on macOS and Windows, and double-clicking one (or
   Open With, or dropping it on the Dock icon) opens it in Rubix; a running Rubix takes the
   file instead of starting a second copy. The icon artwork and the script that draws it

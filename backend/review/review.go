@@ -91,7 +91,7 @@ func Run(d *ir.Diagram, sources ...Source) Report {
 	issues := compiler.Issues(d)
 	var out []Finding
 	for _, is := range issues {
-		out = append(out, fromIssue(is))
+		out = append(out, fromIssue(d, is))
 	}
 	// Rule-based findings need a diagram that is valid to begin with.
 	if len(issues) == 0 {
@@ -122,7 +122,7 @@ func Run(d *ir.Diagram, sources ...Source) Report {
 
 // fromIssue: a problem the validator or compiler found. They stop a deploy,
 // so they are errors.
-func fromIssue(is ir.Issue) Finding {
+func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 	rule := is.Rule
 	if rule == "" {
 		rule = "schema"
@@ -135,6 +135,45 @@ func fromIssue(is ir.Issue) Finding {
 		f.Hint = "Remove one of the links in the loop, for example with Move to… or by deleting a connection."
 	case rule == "schema" && is.Field != "":
 		f.Hint = "Open the resource to fix the highlighted field."
+	case rule == "net.subnet-outside-vnet":
+		f.Pillar = Reliability
+		f.Hint = "Pick an address range inside the VNet's address space, or add a range to the VNet."
+	case rule == "net.subnet-overlap":
+		f.Pillar = Reliability
+		f.Hint = "Give each subnet its own range; Azure rejects overlapping subnets in one VNet."
+	case rule == "net.rule-priority":
+		f.Pillar = Security
+		f.Hint = "Give each rule a unique priority between 100 and 4096, or leave it empty to number rules automatically."
+	case rule == "net.one-nsg":
+		f.Pillar = Security
+		f.Hint = "Move the rules you need into one NSG, then remove the other connections."
+		f.Fix = keepFirstNSG(d, is.Resource)
 	}
 	return f
+}
+
+// keepFirstNSG removes every protected_by connection of a VM but its first.
+// The compiler and the network model use the first one, so the result is what
+// the rules were already checked against.
+func keepFirstNSG(d *ir.Diagram, vm string) *Fix {
+	name := map[string]string{}
+	for _, r := range d.Resources {
+		name[r.ID] = r.Name
+	}
+	var keep string
+	var ops []Op
+	for _, e := range d.Edges {
+		if e.Source != vm || e.Relationship != ir.RelProtectedBy {
+			continue
+		}
+		if keep == "" {
+			keep = e.Target
+			continue
+		}
+		ops = append(ops, Op{Op: "remove_edge", Edge: e.ID})
+	}
+	if len(ops) == 0 {
+		return nil
+	}
+	return &Fix{Label: "Keep only " + name[keep] + " on " + name[vm], Ops: ops}
 }

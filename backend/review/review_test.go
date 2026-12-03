@@ -66,3 +66,27 @@ func TestEmptyIsAList(t *testing.T) {
 		t.Fatal("findings and issues encode as [] not null")
 	}
 }
+
+func TestNetworkChecksBecomeFindings(t *testing.T) {
+	d := diagram()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "snet", Type: ir.TypeSubnet, Name: "snet", Provider: ir.ProviderAzure, ContainerID: "vnet", Properties: ir.Properties{CIDRBlock: "10.0.1.0/24"}},
+		ir.Resource{ID: "nsg1", Type: ir.TypeSecurityGroup, Name: "nsg-a", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{SecurityGroupDescription: "a"}},
+		ir.Resource{ID: "nsg2", Type: ir.TypeSecurityGroup, Name: "nsg-b", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{SecurityGroupDescription: "b"}},
+		ir.Resource{ID: "vm", Type: ir.TypeVirtualMachine, Name: "vm-1", Provider: ir.ProviderAzure, ContainerID: "snet",
+			Properties: ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: ir.SSHKeyFromConnection}},
+	)
+	d.Edges = []ir.Edge{
+		{ID: "e1", Source: "vm", Target: "nsg1", Relationship: ir.RelProtectedBy},
+		{ID: "e2", Source: "vm", Target: "nsg2", Relationship: ir.RelProtectedBy},
+	}
+	rep := Run(d)
+	if len(rep.Findings) != 1 {
+		t.Fatalf("findings: %+v", rep.Findings)
+	}
+	f := rep.Findings[0]
+	if f.Rule != "net.one-nsg" || f.Pillar != Security || f.Hint == "" || f.Fix == nil ||
+		f.Fix.Label != "Keep only nsg-a on vm-1" || len(f.Fix.Ops) != 1 || f.Fix.Ops[0].Edge != "e2" {
+		t.Fatalf("finding: %+v fix %+v", f, f.Fix)
+	}
+}
