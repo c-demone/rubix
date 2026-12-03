@@ -72,20 +72,41 @@ var osImageMap = map[string]azureImage{
 	},
 }
 
+// VMSize is the Azure size a VM is deployed with: provider_override.size if
+// set, else the size its t-shirt size maps to, else Standard_B1s. Cost
+// estimates use it too, so they price what is deployed.
+func VMSize(r ir.Resource) string {
+	if override, ok := r.ProviderOverride["size"].(string); ok && override != "" {
+		return override
+	}
+	if s := vmSizeMap[r.Properties.Size]; s != "" {
+		return s
+	}
+	return "Standard_B1s" // safe default
+}
+
+// IsWindows says whether a VM runs Windows (a windows-* image).
+func IsWindows(r ir.Resource) bool { return strings.HasPrefix(r.Properties.OS, "windows") }
+
+// OSDisk is the OS disk's storage SKU and size in GB (Premium_LRS, 30 GB by default).
+func OSDisk(r ir.Resource) (sku string, sizeGB int) {
+	sku, sizeGB = string(r.Properties.RootVolumeSKU), r.Properties.RootVolumeGB
+	if sku == "" {
+		sku = "Premium_LRS"
+	}
+	if sizeGB == 0 {
+		sizeGB = 30
+	}
+	return sku, sizeGB
+}
+
 // genVirtualMachine generates azurerm_linux_virtual_machine or
 // azurerm_windows_virtual_machine HCL from a compute.virtual_machine resource.
 func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 	p := r.Properties
 	name := tfName(r.Name)
 
-	// Resolve VM size — provider_override takes precedence over abstract size
-	vmSize := vmSizeMap[p.Size]
-	if override, ok := r.ProviderOverride["size"].(string); ok && override != "" {
-		vmSize = override
-	}
-	if vmSize == "" {
-		vmSize = "Standard_B1s" // safe default
-	}
+	vmSize := VMSize(r)
 
 	// Resolve OS image
 	image, ok := osImageMap[p.OS]
@@ -101,7 +122,7 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 	subnetRef := c.resolveSubnetRef(r)
 
 	// Determine if Windows (affects resource type + auth block)
-	isWindows := strings.HasPrefix(p.OS, "windows")
+	isWindows := IsWindows(r)
 
 	resourceType := "azurerm_linux_virtual_machine"
 	if isWindows {
@@ -132,14 +153,7 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 `, name)
 
 	// OS disk
-	rootSizeGB := p.RootVolumeGB
-	if rootSizeGB == 0 {
-		rootSizeGB = 30
-	}
-	rootSKU := string(p.RootVolumeSKU)
-	if rootSKU == "" {
-		rootSKU = "Premium_LRS"
-	}
+	rootSKU, rootSizeGB := OSDisk(r)
 	fmt.Fprintf(&b, `
   os_disk {
     caching              = "ReadWrite"

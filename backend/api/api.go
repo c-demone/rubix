@@ -7,6 +7,7 @@
 package api
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/pricing"
 	"github.com/c-demone/rubix/backend/review"
 	"github.com/c-demone/rubix/backend/rules"
 	"github.com/c-demone/rubix/backend/templates"
@@ -34,6 +36,8 @@ type Config struct {
 	Logger  *log.Logger
 	// Home is where ~/.ssh is looked up. Defaults to the user's home folder.
 	Home string
+	// Prices answers POST /cost. Nil turns cost estimates off.
+	Prices *pricing.Client
 }
 
 // New builds the HTTP handler.
@@ -51,6 +55,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /schema", s.schema)
 	mux.HandleFunc("POST /validate", s.validate)
 	mux.HandleFunc("POST /review", s.review)
+	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -189,6 +194,30 @@ func (s *server) review(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, review.Run(&d, reviewSources()...))
+}
+
+// cost estimates a diagram's monthly cost from Azure's retail price list, in
+// the currency asked for (?currency=CAD or USD; CAD by default).
+func (s *server) cost(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Prices == nil {
+		writeErr(w, http.StatusServiceUnavailable, "cost estimates are turned off")
+		return
+	}
+	cur := strings.ToUpper(r.URL.Query().Get("currency"))
+	if cur == "" {
+		cur = "CAD"
+	}
+	if cur != "CAD" && cur != "USD" {
+		writeErr(w, http.StatusBadRequest, "currency must be CAD or USD")
+		return
+	}
+	var d ir.Diagram
+	if !decode(w, r, &d) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	writeJSON(w, 200, pricing.Run(ctx, s.cfg.Prices, &d, cur))
 }
 
 // reviewSources are the checks Review runs on a valid diagram: the built-in

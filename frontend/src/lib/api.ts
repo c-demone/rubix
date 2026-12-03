@@ -202,6 +202,29 @@ export const getSchema = (b: Backend) => call<EditorSchema>(b, "GET", "/schema")
 export const validateDiagram = (b: Backend, d: Diagram) => call<{ issues: Issue[] }>(b, "POST", "/validate", d)
 export const reviewDiagram = (b: Backend, d: Diagram) => call<ReviewReport>(b, "POST", "/review", d)
 
+/** One resource's share of a cost estimate. */
+export interface CostLine {
+  resource: string
+  name: string
+  monthly: number
+  /** priced; usage (billed by use, not counted); free; missing (no price). */
+  kind: "priced" | "usage" | "free" | "missing"
+  detail?: string
+  note?: string
+}
+/** From POST /cost: list prices from Azure's retail price list. */
+export interface CostEstimate {
+  currency: "CAD" | "USD"
+  monthly: number
+  lines: CostLine[]
+  as_of?: string
+  stale?: boolean
+  offline?: boolean
+  missing: number
+}
+export const estimateCost = (b: Backend, d: Diagram, currency: string) =>
+  call<CostEstimate>(b, "POST", `/cost?currency=${encodeURIComponent(currency)}`, d)
+
 export const getStatus = (b: Backend) => call<{ status: string; version: string }>(b, "GET", "/status")
 export const listTemplates = (b: Backend) => call<TemplateInfo[]>(b, "GET", "/templates")
 export const listConnections = (b: Backend) => call<Connection[]>(b, "GET", "/connections")

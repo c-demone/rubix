@@ -32,6 +32,18 @@ var storageClassMap = map[ir.StorageClass]string{
 	ir.StorageClassArchive:    "Archive",
 }
 
+// DiskSKU is the storage SKU a managed disk is deployed with: disk_sku if
+// set, else the SKU its disk_type maps to, else Premium_LRS.
+func DiskSKU(r ir.Resource) string {
+	if s := string(r.Properties.DiskSKU); s != "" {
+		return s
+	}
+	if s := diskSKUMap[r.Properties.DiskType]; s != "" {
+		return s
+	}
+	return "Premium_LRS" // safe default
+}
+
 // genManagedDisk generates an azurerm_managed_disk block.
 // If the disk is referenced by a VM via a mounts edge, also generates
 // the azurerm_virtual_machine_data_disk_attachment.
@@ -40,14 +52,7 @@ func (c *compiler) genManagedDisk(r ir.Resource) string {
 	p := r.Properties
 	rgName := c.resolveResourceGroup(r)
 
-	// Resolve SKU — explicit DiskSKU beats abstract DiskType
-	sku := string(p.DiskSKU)
-	if sku == "" {
-		sku = diskSKUMap[p.DiskType]
-	}
-	if sku == "" {
-		sku = "Premium_LRS" // safe default
-	}
+	sku := DiskSKU(r)
 
 	var b strings.Builder
 	fmt.Fprintf(&b, `resource "azurerm_managed_disk" %q {

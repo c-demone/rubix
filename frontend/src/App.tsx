@@ -17,6 +17,9 @@ import { useDocument } from "./state/document"
 import { menuAction } from "./lib/menuActions"
 import { Inspector } from "./components/inspector/Inspector"
 import { ReviewBadge } from "./components/review/ReviewBadge"
+import { CostBadge } from "./components/cost/CostBadge"
+import { useCost } from "./state/cost"
+import { formatAmount } from "./lib/money"
 import { ReviewPanel } from "./components/review/ReviewPanel"
 import { useReview } from "./state/review"
 import { ComingSoon } from "./components/shell/ComingSoon"
@@ -100,6 +103,10 @@ export default function App() {
   const conn = useSelectedConnection()
   // Re-check the diagram after every change; the inspector shows the results.
   useEffect(() => { if (diagram && backend === "up") useSchema.getState().validate(diagram) }, [diagram, backend])
+  // Re-price it too (debounced; prices come from Azure's list, cached by rubixd).
+  const currency = useSettings((s) => s.currency)
+  const estimate = useCost((s) => s.estimate)
+  useEffect(() => { if (diagram && backend === "up") useCost.getState().update(diagram, currency) }, [diagram, backend, currency])
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])
 
   // Recent files, user templates and any unsaved work from last time.
@@ -193,7 +200,7 @@ export default function App() {
                 </button>
               </span>
               <ReviewBadge />
-              {costUsd !== undefined && <span className="rx-cost" title="Estimated monthly cost">{money(costUsd)}<small>/mo est.</small></span>}
+              <CostBadge fallbackUsd={costUsd} />
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
               <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>
               <button className="rx-btn destroy" disabled={!canRun} onClick={() => (backend === "up" ? setConfirm(true) : run("destroy"))}>Destroy</button>
@@ -221,7 +228,7 @@ export default function App() {
                 ) : (
                   <div className="rx-dockslot" style={{ height }}>
                     <DockResizeHandle />
-                    <DeployDock target={conn ? { tenant: conn.tenant, scope: conn.scope } : undefined} estimatedMonthly={costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
+                    <DeployDock target={conn ? { tenant: conn.tenant, scope: conn.scope } : undefined} estimatedMonthly={estimate ? formatAmount(estimate.monthly, estimate.currency) : costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
                   </div>
                 ))}
               </div>
