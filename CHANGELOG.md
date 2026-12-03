@@ -7,6 +7,19 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `.rbx` files get the Rubix document icon on macOS and Windows, and double-clicking one (or
+  Open With, or dropping it on the Dock icon) opens it in Rubix; a running Rubix takes the
+  file instead of starting a second copy. The icon artwork and the script that draws it
+  are in `frontend/build/file-icons/` (dark page in use; a light variant is kept there too).
+- Files: File › New, Open…, Open Recent, Save, Save As… and Save as Template…, saving
+  `.rbx` files (the diagram with its layout, as JSON). The desktop app has a native menu; a browser
+  gets a File menu in the top bar. Unsaved changes show as a dot in the top bar and the
+  window title, and Rubix asks before closing, opening or starting over on top of them.
+- Autosave: unsaved work is copied every few seconds; after a crash Rubix offers to
+  restore it.
+- My templates: save any diagram as a template (name, description, tags); the start screen
+  lists them with rename, export and delete, plus Import…. The start screen also gains
+  Blank diagram, Open… and Recent.
 - Documentation site (MkDocs Material) at https://c-demone.github.io/rubix/: home, install
   (downloads, checksums, first launch per OS, requirements), quickstart, connections and
   editing, plus the developer pages. `mkdocs build --strict` runs on every PR that touches
@@ -48,6 +61,11 @@ All notable changes to Rubix are recorded here. The format follows
 - Settings › Currency: CAD (default) or USD for every cost in the app.
 
 ### Changed
+- Diagrams are read and written through a `DiagramStore` interface: on the desktop the
+  Electron main process does it (only to files you picked or opened); a plain browser uses
+  downloads and local storage. Rubix Server (v3) will add an API-backed store.
+- Edit › Undo and Redo are in the desktop menu and undo diagram edits (or typing, in a text
+  field outside the inspector).
 - CI runs the backend suite on Windows too, including a real Credential Manager round
   trip. Golden files and templates keep LF line endings on every checkout.
 - `protected_by` and `reads_from` must start at a VM. The compiler only attaches an NSG to a
@@ -71,6 +89,9 @@ All notable changes to Rubix are recorded here. The format follows
   build-time file globbing.
 
 ### Fixed
+- The built docs site (`site/`) was committed by mistake; it's removed and ignored.
+- Quitting and then choosing Cancel at a prompt no longer leaves the backend stopped
+  (rubixd now stops on `will-quit`).
 - Windows: connection secrets are stored in Windows Credential Manager. Before, the Windows
   build had no keychain and rubixd only started in demo mode, so a real subscription
   couldn't be used. Secrets larger than one credential (a base64 PFX certificate) are

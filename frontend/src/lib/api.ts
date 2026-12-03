@@ -11,6 +11,15 @@ declare global {
       platform?: string
       backend: () => Promise<Backend | null>
       onStatus: (cb: (text: string) => void) => () => void
+      /** File operations, done by the main process (electron/files.ts). */
+      files?: Omit<import("./store/types").DiagramStore, "kind"> & {
+        /** After "Save" in the close prompt: the save worked, close the window. */
+        closeAfterSave: () => void
+      }
+      /** File and Edit menu actions. */
+      onMenu?: (cb: (action: string) => void) => () => void
+      /** Call once onMenu is subscribed: files opened from the OS are sent after it. */
+      ready?: () => void
     }
   }
 }
