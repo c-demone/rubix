@@ -14,7 +14,7 @@
   --md-typeset-a-color: #50b4ff;
   --md-default-bg-color: #0a111e;
 }
-.md-header__button.md-logo img { height: 1.6rem; }
+.md-header__button.md-logo img { height: 1.8rem; }
 .md-typeset img[alt^="The Rubix"] { border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
 
 /* ── Design system page: swatches and live samples, same values as the app ── */
@@ -68,3 +68,8 @@
 .rx-demo-node b { display: block; color: var(--bright); font-weight: 600; font-size: 12.5px; }
 .rx-demo-node small { color: var(--dim); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .rx-demo-pill.ok i { animation: none; } }
+
+/* Home page: the full logo (mark and wordmark) above the title. */
+.rx-hero { text-align: center; margin: 0.5rem 0 1.2rem; }
+.rx-hero__logo { width: 6.5rem; height: auto; }
+.rx-hero h1 { margin: 0.4rem 0 0; }
