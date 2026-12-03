@@ -124,6 +124,13 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_resource_group", n)
 		case ir.TypeVPC:
 			add("azurerm_virtual_network", n)
+			for _, p := range c.peerings() {
+				if p[0].ID == r.ID {
+					add("azurerm_virtual_network_peering", n+"_to_"+tfName(p[1].Name))
+				} else if p[1].ID == r.ID {
+					add("azurerm_virtual_network_peering", n+"_to_"+tfName(p[0].Name))
+				}
+			}
 		case ir.TypeSubnet:
 			add("azurerm_subnet", n)
 			for _, e := range c.edgesFrom(r.ID) {
@@ -249,6 +256,12 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 			return "", fmt.Errorf("resource %s (%s): %w", resource.ID, resource.Name, err)
 		}
 		b.WriteString(hcl)
+		b.WriteString("\n")
+	}
+	for _, p := range c.peerings() {
+		b.WriteString(c.genPeering(p[0], p[1]))
+		b.WriteString("\n")
+		b.WriteString(c.genPeering(p[1], p[0]))
 		b.WriteString("\n")
 	}
 	return b.String(), nil

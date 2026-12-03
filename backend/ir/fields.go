@@ -78,6 +78,9 @@ type RelationshipRule struct {
 	Targets      []ResourceType `json:"targets"`
 	// Structural relationships are drawn by nesting boxes, not as lines.
 	Structural bool `json:"structural,omitempty"`
+	// Symmetric relationships mean the same in either direction (peering):
+	// an edge B → A already connects A and B.
+	Symmetric bool `json:"symmetric,omitempty"`
 }
 
 // Schema is what GET /schema returns.
@@ -97,17 +100,19 @@ const SSHKeyFromConnection = "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
 // Relationships is the single table of allowed connections. The validator
 // enforces it and the editor only offers connections it allows.
 var Relationships = []RelationshipRule{
-	{RelBelongsTo, "belongs to", nil, []ResourceType{TypeVPC, TypeResourceGroup}, true},
-	{RelDeployedIn, "deployed in", nil, []ResourceType{TypeSubnet}, true},
+	{Relationship: RelBelongsTo, Label: "belongs to", Targets: []ResourceType{TypeVPC, TypeResourceGroup}, Structural: true},
+	{Relationship: RelDeployedIn, Label: "deployed in", Targets: []ResourceType{TypeSubnet}, Structural: true},
 	// A VM's NSG goes on its network interface; a subnet's on the subnet.
 	// Azure applies both when both are set.
-	{RelProtectedBy, "protected by", []ResourceType{TypeVirtualMachine, TypeSubnet}, []ResourceType{TypeSecurityGroup}, false},
-	{RelMounts, "mounts", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeBlockStorage}, false},
+	{Relationship: RelProtectedBy, Label: "protected by", Sources: []ResourceType{TypeVirtualMachine, TypeSubnet}, Targets: []ResourceType{TypeSecurityGroup}},
+	{Relationship: RelMounts, Label: "mounts", Sources: []ResourceType{TypeVirtualMachine}, Targets: []ResourceType{TypeBlockStorage}},
 	// Documents data access today; becomes a role assignment with batch C.
-	{RelReadsFrom, "reads from", []ResourceType{TypeVirtualMachine}, []ResourceType{TypeObjectStorage, TypeFileShare}, false},
-	{RelRoutesTo, "routes to", []ResourceType{TypeLoadBalancer}, []ResourceType{TypeVirtualMachine}, false},
+	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare}},
+	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine}},
+	// One edge peers two VNets both ways; its direction doesn't matter.
+	{Relationship: RelPeeredWith, Label: "peered with", Sources: []ResourceType{TypeVPC}, Targets: []ResourceType{TypeVPC}, Symmetric: true},
 	// The subnet's outbound internet traffic leaves through the NAT gateway.
-	{RelEgressVia, "sends outbound traffic through", []ResourceType{TypeSubnet}, []ResourceType{TypeNATGateway}, false},
+	{Relationship: RelEgressVia, Label: "sends outbound traffic through", Sources: []ResourceType{TypeSubnet}, Targets: []ResourceType{TypeNATGateway}},
 }
 
 // RelationshipRuleFor looks up one relationship's rule.

@@ -135,7 +135,7 @@ from its category:
 
 | Category | Colour | Kinds |
 |---|---|---|
-| Networking | Go cyan | VNet, subnet, NSG, load balancer, application gateway |
+| Networking | Go cyan | VNet, subnet, NSG, load balancer, NAT gateway, application gateway |
 | Compute and management | Azure light | Resource group, VM, AKS |
 | Storage | Cost green | Managed disk, storage account, file share |
 | Data | Terraform violet | Azure SQL |

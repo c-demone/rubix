@@ -90,6 +90,45 @@ func (c *compiler) genVNet(r ir.Resource) string {
 	return b.String()
 }
 
+// peerings lists the peered VNet pairs in edge order, each pair once. The
+// validator refuses self-peering and a second edge between the same pair.
+//
+// Peerings are edges, not resources, and a ring of peerings (hub and spokes
+// peered to each other) is fine, so they aren't in the resource graph: they're
+// written after every resource, when both VNets exist.
+func (c *compiler) peerings() [][2]ir.Resource {
+	var out [][2]ir.Resource
+	for _, e := range c.diagram.Edges {
+		if e.Relationship != ir.RelPeeredWith {
+			continue
+		}
+		a, b := c.resourceByID(e.Source), c.resourceByID(e.Target)
+		if a != nil && b != nil && a.Type == ir.TypeVPC && b.Type == ir.TypeVPC && a.ID != b.ID {
+			out = append(out, [2]ir.Resource{*a, *b})
+		}
+	}
+	return out
+}
+
+// genPeering writes one direction of a peering: Azure needs a peering on each
+// VNet. Traffic between the two VNets is allowed; traffic forwarded from
+// elsewhere (through a firewall or NVA) and gateway transit are not, until
+// route tables arrive.
+func (c *compiler) genPeering(local, remote ir.Resource) string {
+	l, r := tfName(local.Name), tfName(remote.Name)
+	return fmt.Sprintf(`resource "azurerm_virtual_network_peering" "%s_to_%s" {
+  name                         = %q
+  resource_group_name          = %s
+  virtual_network_name         = azurerm_virtual_network.%s.name
+  remote_virtual_network_id    = azurerm_virtual_network.%s.id
+  allow_virtual_network_access = true
+  allow_forwarded_traffic      = false
+  allow_gateway_transit        = false
+  use_remote_gateways          = false
+}
+`, l, r, "peer-"+local.Name+"-to-"+remote.Name, c.resolveResourceGroup(local), l, r)
+}
+
 // genSubnet generates an azurerm_subnet block.
 func (c *compiler) genSubnet(r ir.Resource) string {
 	name := tfName(r.Name)

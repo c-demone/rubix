@@ -98,6 +98,7 @@ Esc to close it.
 | reads from | virtual machine | storage account, file share |
 | routes to | load balancer | virtual machine |
 | sends outbound traffic through | subnet | NAT gateway |
+| peered with | virtual network | virtual network (one connection peers both ways) |
 
 *Deployed in* and *belongs to* aren't drawn as lines; they come from where a box sits, so
 use **Move to** to change them.

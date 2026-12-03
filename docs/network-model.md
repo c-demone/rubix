@@ -13,9 +13,9 @@ deploys nothing. The Review rules (v0.3) are built on it, for example
 | Can A reach B on a port? | `Reachable(src, dst, port, proto)` | *denied: nsg-mgmt rule no-b (120) blocks it arriving at vm-a*, with the path and the deciding rule |
 | What can the internet reach? | `ExposedToInternet()` | *vm-web-1 tcp/80 via lb-web (nsg-app rule http)* |
 | Which rules filter this VM? | `EffectiveRules(vm)` | custom rules by priority, then Azure's defaults |
-| Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `0.0.0.0/0 → Internet`, … |
+| Which routes does it use? | `EffectiveRoutes(vm)` | `10.20.0.0/16 → VnetLocal`, `10.21.0.0/16 → VNetPeering`, `0.0.0.0/0 → Internet`, … |
 | How does it reach the internet? | `EgressIP(vm)` | its subnet's NAT gateway, its own public IP, or Azure's default outbound access |
-| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities, two NAT gateways on a subnet, Basic public IPs or load balancers in a NAT gateway's subnet |
+| Would Azure reject the network? | `Problems()` | subnet outside its VNet, overlapping subnets, two NSGs on one network interface, clashing or out-of-range rule priorities, two NAT gateways on a subnet, Basic public IPs or load balancers in a NAT gateway's subnet, peered VNets whose address spaces overlap |
 
 `src` is a VM or `internet`; `dst` is a VM, a load balancer or `internet`.
 
@@ -41,12 +41,18 @@ the field to fix. The compiler also refuses to build a diagram that has them.
   (`*`, `0.0.0.0/0`, `Internet`) opens a port to it; a rule for one public range
   (`203.0.113.0/24`) lets that range in without counting as internet exposure.
   Note that `0.0.0.0/0` also covers addresses inside the VNet.
-- **Service tags:** `Internet`, `VirtualNetwork` (the VM's own VNet address space) and
-  `AzureLoadBalancer`.
+- **Service tags:** `Internet`, `VirtualNetwork` (the VM's own VNet address space and those
+  of the VNets peered with it) and `AzureLoadBalancer`.
 - **Routes** are Azure's system routes: the VNet's address space to `VnetLocal`,
   `0.0.0.0/0` to `Internet`, and the private ranges outside the VNet (`10/8`,
   `172.16/12`, `192.168/16`, `100.64/10`) to `None`, so two VNets without peering can't
   talk privately. The longest matching prefix wins.
+- **Peering.** A *peered with* connection between two VNets peers them both ways: the
+  compiler writes a peering on each VNet, and each gets a `VNetPeering` route to the
+  other's address space. Peering isn't transitive: if spokes A and B are both peered with
+  a hub, A and B still can't reach each other privately, and the reason says so. Routing
+  spoke-to-spoke traffic through a firewall in the hub needs route tables (next in v0.4).
+  Peered VNets can't have overlapping address spaces.
 - **Load balancers** (as Rubix deploys them today): one public frontend, one rule where
   the frontend port equals the backend port (default TCP 80), and the backends they
   *route to*. A load balancer forwards only that port, whatever the NSG allows.
@@ -62,9 +68,9 @@ the field to fix. The compiler also refuses to build a diagram that has them.
 
 | Area | Covered | Not yet | When |
 |---|---|---|---|
-| VNets, subnets | Address spaces, subnet inside VNet, overlaps | Overlap between VNets (matters once peering exists) | v0.4 |
+| VNets, subnets | Address spaces, subnet inside VNet, overlaps, overlap between peered VNets | — | — |
 | NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
-| Routes | System routes | Route tables (UDRs), VNet peering and its non-transitivity | v0.4 |
+| Routes | System routes, VNet peering (not transitive) | Route tables (UDRs); forwarded traffic and gateway transit over peering | v0.4 |
 | Egress | NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer; routing 0.0.0.0/0 through a firewall (needs route tables) | v0.4 |
 | Load balancers | Public, one frontend and rule | Internal load balancers (the `internal` setting isn't emitted yet), several rules, NAT rules | v1.1 |
 | Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |

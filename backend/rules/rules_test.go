@@ -309,3 +309,23 @@ func TestTemplatesHaveNoErrors(t *testing.T) {
 		}
 	}
 }
+
+// Peering is symmetric: has_edge and linked see it from both VNets.
+func TestSymmetricEdges(t *testing.T) {
+	d := web()
+	d.Resources = append(d.Resources, ir.Resource{ID: "hub", Type: ir.TypeVPC, Name: "vnet-hub", Provider: ir.ProviderAzure,
+		ContainerID: "rg", Properties: ir.Properties{CIDRBlock: "10.0.0.0/16"}})
+	d.Edges = append(d.Edges, ir.Edge{ID: "p", Source: "hub", Target: "vnet", Relationship: ir.RelPeeredWith})
+	e, err := New(&Pack{Name: "t", Rules: []Rule{{ID: "t.peer", Title: "t", Severity: review.Info, Pillar: review.Reliability,
+		AppliesTo: []ir.ResourceType{ir.TypeVPC}, When: `has_edge(resource, "peered_with") && size(linked(resource, "peered_with")) == 1`, Message: "{name}"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range e.Check(d) {
+		got = append(got, f.Message)
+	}
+	if strings.Join(got, ",") != "vnet-web,vnet-hub" {
+		t.Errorf("fired on %v, want both VNets", got)
+	}
+}

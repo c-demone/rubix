@@ -33,6 +33,14 @@ All notable changes to Rubix are recorded here. The format follows
   gateway or public IP relies on default outbound access, which virtual networks created
   after March 31, 2026 don't have. Rule function `egress(resource)`. The cost estimate
   prices NAT gateways (hourly charge plus public IP).
+- VNet peering: connect two virtual networks (*peered with*; either direction, one
+  connection peers both ways). The compiler writes a peering on each VNet after both
+  exist, so hub-and-spoke rings work. The network model adds `VNetPeering` routes and
+  widens the `VirtualNetwork` tag to peered VNets, and peering isn't transitive: two
+  spokes of one hub can't reach each other, and Review says why. Peered VNets with
+  overlapping address spaces, a VNet peered with itself and a second connection between
+  the same pair are errors. The editor's schema marks relationships as `symmetric`. The
+  Architecture and Design system pages cover NAT gateways and peering.
 
 ### Changed
 - The docs workflow publishes to GitHub Pages only when the repo is public, so pushes

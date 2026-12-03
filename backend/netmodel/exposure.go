@@ -164,6 +164,7 @@ func (s spans) cut(from, to int) (in, out spans) {
 //   - subnets in the same VNet that overlap
 //   - a VM protected by more than one NSG (a network interface takes one)
 //   - two rules in one NSG direction with the same priority
+//   - peered VNets whose address spaces overlap
 func (m *Model) Problems() []ir.Issue {
 	var out []ir.Issue
 	// Subnets, in diagram order so the later one of a pair carries the message.
@@ -257,6 +258,16 @@ func (m *Model) Problems() []ir.Issue {
 					Message: fmt.Sprintf("Priority %d is already used by another %s rule; each rule needs its own", rule.Priority, strings.ToLower(string(rule.Direction)))})
 			}
 			at[rule.Direction][rule.Priority] = true
+		}
+	}
+	for _, p := range m.peered {
+		for _, x := range p.a.spaces {
+			for _, y := range p.b.spaces {
+				if x.Overlaps(y) {
+					out = append(out, ir.Issue{Rule: "net.peering-overlap", Resource: p.a.res.ID, Edge: p.edge,
+						Message: fmt.Sprintf("%s and %s can't be peered: their address spaces overlap (%s and %s)", p.a.res.Name, p.b.res.Name, x, y)})
+				}
+			}
 		}
 	}
 	return out

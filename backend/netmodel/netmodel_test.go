@@ -536,3 +536,87 @@ func TestNATGatewayProblems(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", strings.Join(got, ", "), want)
 	}
 }
+
+// hubSpoke: spokes a and b peered with the hub, not with each other. The hub
+// VM's NSG allows SSH only from the VirtualNetwork tag.
+func hubSpoke() *ir.Diagram {
+	return &ir.Diagram{
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "", ir.Properties{}),
+			res("hub", ir.TypeVPC, "rg", ir.Properties{CIDRBlock: "10.0.0.0/16"}),
+			res("snet-hub", ir.TypeSubnet, "hub", ir.Properties{CIDRBlock: "10.0.1.0/24"}),
+			res("a", ir.TypeVPC, "rg", ir.Properties{CIDRBlock: "10.1.0.0/16"}),
+			res("snet-a", ir.TypeSubnet, "a", ir.Properties{CIDRBlock: "10.1.1.0/24"}),
+			res("b", ir.TypeVPC, "rg", ir.Properties{CIDRBlock: "10.2.0.0/16"}),
+			res("snet-b", ir.TypeSubnet, "b", ir.Properties{CIDRBlock: "10.2.1.0/24"}),
+			res("nsg-hub", ir.TypeSecurityGroup, "rg", ir.Properties{IngressRules: []ir.SecurityRule{
+				rule("ssh-vnet", "tcp", 22, "VirtualNetwork", "allow"),
+				rule("deny-rest", "*", 0, "*", "deny"),
+			}}),
+			res("vm-hub", ir.TypeVirtualMachine, "snet-hub", ir.Properties{}),
+			res("vm-a", ir.TypeVirtualMachine, "snet-a", ir.Properties{}),
+			res("vm-b", ir.TypeVirtualMachine, "snet-b", ir.Properties{}),
+		},
+		Edges: []ir.Edge{
+			edge("hub", "a", ir.RelPeeredWith),
+			edge("b", "hub", ir.RelPeeredWith), // direction doesn't matter
+			edge("snet-hub", "nsg-hub", ir.RelProtectedBy),
+		},
+	}
+}
+
+func TestPeering(t *testing.T) {
+	m := Build(hubSpoke())
+	cases := []struct {
+		src, dst string
+		port     int
+		allowed  bool
+		reason   string
+	}{
+		// The peered VNets are in the hub's VirtualNetwork tag.
+		{"vm-a", "vm-hub", 22, true, "nsg-hub rule ssh-vnet (100) allows it"},
+		{"vm-b", "vm-hub", 22, true, "nsg-hub rule ssh-vnet (100) allows it"},
+		{"vm-a", "vm-hub", 443, false, "nsg-hub rule deny-rest (110) blocks it"},
+		{"vm-hub", "vm-b", 8080, true, "vm-b has no NSG"},
+		// Not transitive: a and b both peer with the hub, not with each other.
+		{"vm-a", "vm-b", 22, false, "both are peered with hub, but peering isn't transitive"},
+	}
+	for _, c := range cases {
+		r := m.Reachable(c.src, c.dst, c.port, "tcp")
+		if r.Allowed != c.allowed || !strings.Contains(r.Reason, c.reason) {
+			t.Errorf("%s → %s:%d: allowed=%v %q; want %v containing %q", c.src, c.dst, c.port, r.Allowed, r.Reason, c.allowed, c.reason)
+		}
+	}
+	r := m.Reachable("vm-a", "vm-hub", 22, "tcp")
+	if len(r.Path) < 2 || r.Path[1].Note != "route 10.0.0.0/16 → VNetPeering" {
+		t.Errorf("path: %+v", r.Path)
+	}
+
+	var routes []string
+	for _, rt := range m.EffectiveRoutes("vm-hub") {
+		routes = append(routes, rt.Prefix.String()+" "+rt.NextHop)
+	}
+	want := "10.0.0.0/16 VnetLocal, 10.1.0.0/16 VNetPeering, 10.2.0.0/16 VNetPeering, 0.0.0.0/0 Internet"
+	if got := strings.Join(routes[:4], ", "); got != want {
+		t.Errorf("hub routes: %s", got)
+	}
+	for _, rt := range m.EffectiveRoutes("vm-a") {
+		if rt.Prefix.String() == "10.2.0.0/16" {
+			t.Error("spoke a has a route to spoke b")
+		}
+	}
+	if p := m.Problems(); len(p) != 0 {
+		t.Errorf("problems: %+v", p)
+	}
+}
+
+func TestPeeringOverlap(t *testing.T) {
+	d := hubSpoke()
+	d.Resources[3].Properties.CIDRBlock = "10.0.0.0/8" // a now covers the hub
+	d.Resources[4].Properties.CIDRBlock = "10.200.1.0/24"
+	p := Build(d).Problems()
+	if len(p) != 1 || p[0].Rule != "net.peering-overlap" || p[0].Edge != "hub-a" ||
+		p[0].Message != "hub and a can't be peered: their address spaces overlap (10.0.0.0/16 and 10.0.0.0/8)" {
+		t.Fatalf("problems: %+v", p)
+	}
+}

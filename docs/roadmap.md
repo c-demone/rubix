@@ -230,7 +230,7 @@ The IR has placeholder fields for these but the compiler ignores them in PoC.
 ### 11. Networking — Advanced
 
 **What's missing:**
-- VNet peering (`azurerm_virtual_network_peering`)
+- ~~VNet peering (`azurerm_virtual_network_peering`)~~ — done in v0.4
 - VPN Gateway (`azurerm_virtual_network_gateway`)
 - ExpressRoute
 - ~~NAT Gateway (`azurerm_nat_gateway`)~~ — done in v0.4

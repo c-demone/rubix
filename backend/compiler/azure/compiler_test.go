@@ -268,3 +268,61 @@ func TestCompileRejectsNetworkProblems(t *testing.T) {
 		t.Fatalf("check: %+v", issues)
 	}
 }
+
+// hubSpoke: a hub peered with two spokes, and the spokes peered with each
+// other, so the peerings form a ring.
+func hubSpoke() *ir.Diagram {
+	return &ir.Diagram{
+		Version:  ir.Version,
+		Metadata: ir.Metadata{ID: "d2", Name: "hub-spoke", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "rg-net", "", ir.Properties{}),
+			res("rg2", ir.TypeResourceGroup, "rg-spoke", "", ir.Properties{}),
+			res("hub", ir.TypeVPC, "vnet-hub", "rg", ir.Properties{CIDRBlock: "10.0.0.0/16"}),
+			res("a", ir.TypeVPC, "vnet-a", "rg", ir.Properties{CIDRBlock: "10.1.0.0/16"}),
+			res("b", ir.TypeVPC, "vnet-b", "rg2", ir.Properties{CIDRBlock: "10.2.0.0/16"}),
+		},
+		Edges: []ir.Edge{
+			edge("p1", "hub", "a", ir.RelPeeredWith),
+			edge("p2", "b", "hub", ir.RelPeeredWith),
+			edge("p3", "a", "b", ir.RelPeeredWith),
+		},
+	}
+}
+
+func TestPeeringsEmittedBothWays(t *testing.T) {
+	r := compile(t, hubSpoke())
+	hcl := r.Files["main.tf"]
+	got := regexp.MustCompile(`resource "azurerm_virtual_network_peering" "(\w+)"`).FindAllStringSubmatch(hcl, -1)
+	var names []string
+	for _, m := range got {
+		names = append(names, m[1])
+	}
+	want := "vnet_hub_to_vnet_a vnet_a_to_vnet_hub vnet_b_to_vnet_hub vnet_hub_to_vnet_b vnet_a_to_vnet_b vnet_b_to_vnet_a"
+	if strings.Join(names, " ") != want {
+		t.Fatalf("peerings %v, want %s", names, want)
+	}
+	// Each side lives in its own VNet's resource group.
+	if !strings.Contains(hcl, `name                         = "peer-vnet-b-to-vnet-hub"
+  resource_group_name          = azurerm_resource_group.rg_spoke.name
+  virtual_network_name         = azurerm_virtual_network.vnet_b.name
+  remote_virtual_network_id    = azurerm_virtual_network.vnet_hub.id`) {
+		t.Errorf("vnet-b → hub peering:\n%s", hcl)
+	}
+	// Peerings come after both VNets.
+	if strings.Index(hcl, `"azurerm_virtual_network_peering"`) < strings.LastIndex(hcl, `"azurerm_virtual_network"`) {
+		t.Error("a peering is written before a VNet")
+	}
+	if r.Index["azurerm_virtual_network_peering.vnet_b_to_vnet_a"] != "b" || r.Index["azurerm_virtual_network_peering.vnet_a_to_vnet_b"] != "a" {
+		t.Errorf("index: %v", r.Index)
+	}
+	declared := map[string]bool{}
+	for _, m := range regexp.MustCompile(`resource "(azurerm_\w+)" "(\w+)"`).FindAllStringSubmatch(hcl, -1) {
+		declared[m[1]+"."+m[2]] = true
+	}
+	for _, m := range regexp.MustCompile(`\b(azurerm_\w+)\.(\w+)\.(?:id|name)\b`).FindAllStringSubmatch(hcl, -1) {
+		if !declared[m[1]+"."+m[2]] {
+			t.Errorf("reference to undeclared resource %s.%s", m[1], m[2])
+		}
+	}
+}
