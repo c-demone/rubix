@@ -1,0 +1,79 @@
+# Rubix's built-in rules. Same format as any rule pack: see docs/rules.md.
+#
+# Each rule runs on every resource of the types in applies_to. `when` is a CEL
+# expression over `resource` (the resource as JSON, as in an .rbx file) and
+# `diagram`; the rule fires when it is true. {name}, {type} and {id} in the
+# message are filled in from the resource.
+name: Rubix
+version: "1"
+description: Built-in security, reliability and operations checks.
+
+rules:
+  - id: net.ssh-from-internet
+    title: SSH reachable from the internet
+    severity: error
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    when: reachable("internet", resource, 22)
+    message: "{name} accepts SSH (port 22) from the internet"
+    hint: >-
+      Bots scan the internet for open SSH ports. Allow SSH only from your own
+      network or a jump host, or reach the VM through Azure Bastion.
+
+  - id: net.rdp-from-internet
+    title: RDP reachable from the internet
+    severity: error
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    when: reachable("internet", resource, 3389)
+    message: "{name} accepts Remote Desktop (port 3389) from the internet"
+    hint: >-
+      Open RDP is one of the most attacked services on the internet. Allow it
+      only from your own network, or reach the VM through Azure Bastion.
+
+  - id: net.public-ip-on-compute
+    title: Public IP on a virtual machine
+    severity: warning
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    when: has(resource.properties.public_ip) && resource.properties.public_ip
+    message: "{name} has its own public IP address"
+    hint: >-
+      Every public IP is another way in. Put VMs that serve traffic behind a load
+      balancer, and reach the others through a jump host or Azure Bastion.
+
+  - id: storage.public-blob-access
+    title: Anonymous blob access
+    severity: warning
+    pillar: security
+    applies_to: [storage.object]
+    when: >-
+      (has(resource.properties.allow_blob_public_access) && resource.properties.allow_blob_public_access) ||
+      (has(resource.properties.public_access) && resource.properties.public_access)
+    message: "{name} lets anyone read its blobs without signing in"
+    hint: >-
+      Turn anonymous access off unless the account serves public files, such as
+      a static website. Give VMs access with their identity instead.
+
+  - id: vm.no-nsg
+    title: Virtual machine without an NSG
+    severity: info
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    when: '!has_edge(resource, "protected_by")'
+    message: "{name} has no NSG, so nothing filters its traffic inside the network"
+    hint: >-
+      Without a public IP it isn't reachable from the internet, but any VM in the
+      network can reach any of its ports. Protect it with an NSG that allows only
+      what it needs.
+
+  - id: naming.caf-prefix
+    title: Name without the usual Azure prefix
+    severity: info
+    pillar: operations
+    when: caf_prefix(resource.type) != "" && !resource.name.startsWith(caf_prefix(resource.type))
+    message: "{name} doesn't start with the usual Azure prefix for its type"
+    hint: >-
+      Azure's naming convention starts each name with a short code for its type
+      (rg-, vnet-, snet-, nsg-, lb-, vm-, disk-, st, share-), so resources are
+      easy to tell apart in the portal and in bills.

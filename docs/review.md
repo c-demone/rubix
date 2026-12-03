@@ -33,8 +33,24 @@ Each finding shows:
 - the resource and what's wrong, with a hint on how to fix it
 - for network findings, the path traffic takes (for example
   *the internet → vm-login public IP → vm-login*) and the rule that decides it
-- the rule that found it (for example `schema` or `graph.loop`) and where that rule
-  comes from (**Rubix** for built-in checks)
+- the rule that found it (for example `net.ssh-from-internet` or `graph.loop`) and where
+  that rule comes from (**Rubix** for built-in checks)
+
+## Built-in rules
+
+| Rule | Severity | Fires when | Fix |
+|---|---|---|---|
+| `net.ssh-from-internet` | error | the internet can reach a VM on port 22 | narrow the NSG rule to the VM's VNet, or remove a Basic public IP with no NSG |
+| `net.rdp-from-internet` | error | the internet can reach a VM on port 3389 | as above |
+| `net.public-ip-on-compute` | warning | a VM has its own public IP | remove the public IP |
+| `storage.public-blob-access` | warning | a storage account allows anonymous blob access | turn it off |
+| `vm.no-nsg` | info | a VM has no NSG | — |
+| `naming.caf-prefix` | info | a name doesn't start with Azure's usual prefix for its type (`vm-`, `vnet-`, …) | — |
+| `net.internet-exposure` | info | lists every port the internet can reach, and how | — |
+
+Problems Azure would reject outright (overlapping subnets, two NSGs on a VM, clashing
+rule priorities, invalid fields, dependency loops) are errors too. See
+[Writing rules](rules.md) to add your own.
 
 Click a finding to select its box and zoom to it. **Edit** opens the box in the
 inspector, with the field highlighted. When Rubix knows the fix, **Fix** makes the change

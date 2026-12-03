@@ -1,0 +1,107 @@
+package rules
+
+import (
+	"fmt"
+
+	"github.com/c-demone/rubix/backend/graph"
+	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/netmodel"
+	"github.com/c-demone/rubix/backend/review"
+)
+
+// Fixer builds the one-click fix for a finding, or returns nil when there is
+// no safe fix. reached is the path a reachable() call found, if the rule
+// made one. Fixers are Go because a fix has to understand the diagram; a
+// rule in a YAML pack gets one by registering a fixer for its id.
+type Fixer func(d *ir.Diagram, ix *graph.Index, r ir.Resource, reached *netmodel.Result) *review.Fix
+
+var fixers = map[string]Fixer{
+	"net.ssh-from-internet":      narrowToVNet("SSH"),
+	"net.rdp-from-internet":      narrowToVNet("RDP"),
+	"net.public-ip-on-compute":   removePublicIP,
+	"storage.public-blob-access": blockPublicBlobs,
+}
+
+// narrowToVNet changes the NSG rule that lets the traffic in so it only
+// allows the VM's own VNet. If no rule decided it (a Basic public IP with no
+// NSG), it removes the public IP instead.
+func narrowToVNet(what string) Fixer {
+	return func(d *ir.Diagram, ix *graph.Index, vm ir.Resource, reached *netmodel.Result) *review.Fix {
+		if reached == nil {
+			return nil
+		}
+		dec := reached.Decided
+		if dec == nil {
+			return removePublicIP(d, ix, vm, reached)
+		}
+		if dec.Default {
+			return nil
+		}
+		nsg, ok := ix.Resource(dec.NSG)
+		if !ok {
+			return nil
+		}
+		space, vnet := vnetSpace(ix, vm)
+		if space == "" {
+			return nil
+		}
+		i := 0
+		for _, cr := range netmodel.CustomRules(nsg) {
+			if cr.Direction != netmodel.Inbound {
+				continue
+			}
+			if cr.Name == dec.Name && cr.Priority == dec.Priority {
+				return &review.Fix{
+					Label: fmt.Sprintf("Allow %s only from %s (%s) in %s rule %s", what, vnet, space, nsg.Name, dec.Name),
+					Ops:   []review.Op{{Op: "set", Resource: nsg.ID, Path: fmt.Sprintf("properties.ingress[%d].cidr", i), Value: space}},
+				}
+			}
+			i++
+		}
+		return nil
+	}
+}
+
+// vnetSpace finds the VM's VNet and its first address range, following the
+// same links the compiler does: deployed_in or container to the subnet, then
+// belongs_to or container to the VNet.
+func vnetSpace(ix *graph.Index, vm ir.Resource) (cidr, name string) {
+	parent := func(r ir.Resource, rel ir.Relationship, t ir.ResourceType) (ir.Resource, bool) {
+		for _, e := range ix.Out(r.ID, rel) {
+			if p, ok := ix.Resource(e.Target); ok && p.Type == t {
+				return p, true
+			}
+		}
+		p, ok := ix.Resource(r.ContainerID)
+		return p, ok && p.Type == t
+	}
+	snet, ok := parent(vm, ir.RelDeployedIn, ir.TypeSubnet)
+	if !ok {
+		return "", ""
+	}
+	vnet, ok := parent(snet, ir.RelBelongsTo, ir.TypeVPC)
+	if !ok || vnet.Properties.CIDRBlock == "" {
+		return "", ""
+	}
+	return vnet.Properties.CIDRBlock, vnet.Name
+}
+
+func removePublicIP(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+	return &review.Fix{
+		Label: "Remove the public IP from " + vm.Name,
+		Ops: []review.Op{
+			{Op: "set", Resource: vm.ID, Path: "properties.public_ip"},
+			{Op: "set", Resource: vm.ID, Path: "properties.public_ip_sku"},
+		},
+	}
+}
+
+func blockPublicBlobs(_ *ir.Diagram, _ *graph.Index, st ir.Resource, _ *netmodel.Result) *review.Fix {
+	return &review.Fix{
+		Label: "Block anonymous access to " + st.Name,
+		Ops: []review.Op{
+			{Op: "set", Resource: st.ID, Path: "properties.allow_blob_public_access"},
+			{Op: "set", Resource: st.ID, Path: "properties.public_access"},
+		},
+	}
+}

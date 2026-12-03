@@ -1,0 +1,271 @@
+package rules
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/review"
+	"github.com/c-demone/rubix/backend/templates"
+)
+
+func builtin(t *testing.T) *Engine {
+	t.Helper()
+	e, err := Builtin()
+	if err != nil {
+		t.Fatalf("built-in pack: %v", err)
+	}
+	return e
+}
+
+func TestBuiltinPack(t *testing.T) {
+	e := builtin(t)
+	ids := map[string]bool{}
+	for _, r := range e.Rules() {
+		ids[r.ID] = true
+	}
+	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
+		"storage.public-blob-access", "vm.no-nsg", "naming.caf-prefix"} {
+		if !ids[want] {
+			t.Errorf("missing built-in rule %s", want)
+		}
+	}
+	for id := range fixers {
+		if !ids[id] {
+			t.Errorf("fixer registered for %s, which isn't a rule", id)
+		}
+	}
+}
+
+func TestParseRejects(t *testing.T) {
+	ok := "name: p\nrules:\n  - id: a.b\n    title: T\n    severity: error\n    pillar: security\n    when: \"true\"\n    message: m\n"
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Fatalf("valid pack: %v", err)
+	}
+	cases := map[string]string{
+		"unknown key":  strings.Replace(ok, "severity:", "serverity:", 1),
+		"no name":      strings.Replace(ok, "name: p\n", "", 1),
+		"bad id":       strings.Replace(ok, "id: a.b", "id: SSH", 1),
+		"bad severity": strings.Replace(ok, "severity: error", "severity: high", 1),
+		"bad pillar":   strings.Replace(ok, "pillar: security", "pillar: speed", 1),
+		"empty when":   strings.Replace(ok, `when: "true"`, `when: ""`, 1),
+		"no message":   strings.Replace(ok, "    message: m\n", "", 1),
+		"unknown type": strings.Replace(ok, "    when:", "    applies_to: [compute.lambda]\n    when:", 1),
+		"duplicate id": ok + "  - id: a.b\n    title: T\n    severity: info\n    pillar: cost\n    when: \"true\"\n    message: m\n",
+		"no rules":     "name: p\nrules: []\n",
+		"not yaml":     "name: [",
+	}
+	for name, src := range cases {
+		if _, err := Parse([]byte(src)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestCompileErrorsNameTheRule(t *testing.T) {
+	pack := func(when string) *Pack {
+		return &Pack{Name: "mine", Rules: []Rule{{ID: "x.y", Title: "T", Severity: review.Info, Pillar: review.Cost, When: when, Message: "m"}}}
+	}
+	if _, err := New(pack("resource.name ==")); err == nil || !strings.Contains(err.Error(), "rule pack mine, rule x.y: when:") {
+		t.Errorf("syntax error: %v", err)
+	}
+	if _, err := New(pack("1 + 1")); err == nil || !strings.Contains(err.Error(), "must be true or false") {
+		t.Errorf("non-bool: %v", err)
+	}
+	if _, err := New(pack("reachable(1)")); err == nil {
+		t.Error("wrong arguments to a function compiled")
+	}
+	if _, err := New(pack("true"), pack("true")); err == nil || !strings.Contains(err.Error(), "also used in pack") {
+		t.Errorf("duplicate across packs: %v", err)
+	}
+}
+
+// web: a VNet, a subnet, an NSG allowing SSH from anywhere, a VM with a
+// public IP, and a storage account with anonymous blob access.
+func web() *ir.Diagram {
+	res := func(id string, t ir.ResourceType, name, container string, p ir.Properties) ir.Resource {
+		return ir.Resource{ID: id, Type: t, Name: name, Provider: ir.ProviderAzure, ContainerID: container, Properties: p}
+	}
+	return &ir.Diagram{
+		Version:  ir.Version,
+		Metadata: ir.Metadata{ID: "d", Name: "web", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "rg-web", "", ir.Properties{}),
+			res("vnet", ir.TypeVPC, "vnet-web", "rg", ir.Properties{CIDRBlock: "10.30.0.0/16"}),
+			res("snet", ir.TypeSubnet, "snet-app", "vnet", ir.Properties{CIDRBlock: "10.30.1.0/24"}),
+			res("nsg", ir.TypeSecurityGroup, "nsg-app", "rg", ir.Properties{SecurityGroupDescription: "app",
+				IngressRules: []ir.SecurityRule{
+					{Name: "https", Protocol: "tcp", ToPort: 443, CIDR: "0.0.0.0/0"},
+					{Name: "ssh", Protocol: "tcp", ToPort: 22, CIDR: "0.0.0.0/0"},
+				}}),
+			res("vm", ir.TypeVirtualMachine, "vm-web", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04",
+				SSHKey: ir.SSHKeyFromConnection, PublicIP: true}),
+			res("st", ir.TypeObjectStorage, "stweb", "rg", ir.Properties{AllowBlobPublicAccess: true}),
+		},
+		Edges: []ir.Edge{{ID: "e1", Source: "vm", Target: "nsg", Relationship: ir.RelProtectedBy}},
+	}
+}
+
+func byRule(fs []review.Finding) map[string]review.Finding {
+	m := map[string]review.Finding{}
+	for _, f := range fs {
+		m[f.Rule+"@"+f.Resource] = f
+	}
+	return m
+}
+
+func TestBuiltinRulesOnADiagram(t *testing.T) {
+	got := byRule(builtin(t).Check(web()))
+
+	ssh, ok := got["net.ssh-from-internet@vm"]
+	if !ok {
+		t.Fatalf("SSH from the internet not found: %v", got)
+	}
+	if ssh.Severity != review.Error || ssh.Pillar != review.Security || ssh.Source != "Rubix" ||
+		ssh.Message != "vm-web accepts SSH (port 22) from the internet" {
+		t.Errorf("ssh finding: %+v", ssh)
+	}
+	var hops []string
+	for _, h := range ssh.Path {
+		hops = append(hops, h.Name)
+	}
+	if strings.Join(hops, " → ") != "the internet → vm-web public IP → vm-web" {
+		t.Errorf("path: %v", hops)
+	}
+	if ssh.Fix == nil || ssh.Fix.Label != "Allow SSH only from vnet-web (10.30.0.0/16) in nsg-app rule ssh" ||
+		len(ssh.Fix.Ops) != 1 || ssh.Fix.Ops[0].Path != "properties.ingress[1].cidr" || ssh.Fix.Ops[0].Value != "10.30.0.0/16" {
+		t.Errorf("ssh fix: %+v", ssh.Fix)
+	}
+	if _, ok := got["net.rdp-from-internet@vm"]; ok {
+		t.Error("RDP isn't open")
+	}
+	if f, ok := got["net.public-ip-on-compute@vm"]; !ok || f.Severity != review.Warning || f.Fix == nil || len(f.Fix.Ops) != 2 {
+		t.Errorf("public IP: %+v", f)
+	}
+	if f, ok := got["storage.public-blob-access@st"]; !ok || f.Fix == nil {
+		t.Errorf("public blobs: %+v", f)
+	}
+	if _, ok := got["vm.no-nsg@vm"]; ok {
+		t.Error("vm has an NSG")
+	}
+	// st doesn't start with "st"? It does: no naming finding. snet-app, rg-web… all fine.
+	for k := range got {
+		if strings.HasPrefix(k, "naming.") {
+			t.Errorf("unexpected naming finding %s", k)
+		}
+	}
+}
+
+func TestFixWithoutNSGRemovesThePublicIP(t *testing.T) {
+	d := web()
+	d.Edges = nil
+	d.Resources[4].Properties.PublicIPSKU = ir.PublicIPSKUBasic // Basic: open with no NSG
+	got := byRule(builtin(t).Check(d))
+	ssh, ok := got["net.ssh-from-internet@vm"]
+	if !ok || ssh.Fix == nil || ssh.Fix.Label != "Remove the public IP from vm-web" {
+		t.Fatalf("ssh: %+v", ssh)
+	}
+	if _, ok := got["vm.no-nsg@vm"]; !ok {
+		t.Error("vm.no-nsg should fire")
+	}
+}
+
+func TestReviewIntegration(t *testing.T) {
+	rep := review.Run(web(), builtin(t).Source(), Exposure)
+	if rep.Counts["error"] != 1 || rep.Counts["warning"] != 2 {
+		t.Fatalf("counts %v: %+v", rep.Counts, rep.Findings)
+	}
+	var exposures []string
+	for _, f := range rep.Findings {
+		if f.Rule == "net.internet-exposure" {
+			exposures = append(exposures, f.Message)
+		}
+	}
+	want := []string{
+		"Reachable from the internet: vm-web tcp/443 via vm-web public IP (nsg-app rule https (100))",
+		"Reachable from the internet: vm-web tcp/22 via vm-web public IP (nsg-app rule ssh (110))",
+	}
+	if strings.Join(exposures, "\n") != strings.Join(want, "\n") {
+		t.Errorf("exposures:\n%s", strings.Join(exposures, "\n"))
+	}
+	if rep.Findings[0].Rule != "net.ssh-from-internet" {
+		t.Errorf("errors come first: %+v", rep.Findings[0])
+	}
+}
+
+func TestFunctions(t *testing.T) {
+	cases := map[string]bool{
+		`has_edge(resource, "protected_by")`:                                true,
+		`has_edge(resource, "mounts")`:                                      false,
+		`linked(resource, "protected_by")[0].name == "nsg-app"`:             true,
+		`size(linked(resource, "protected_by")) == 1`:                       true,
+		`exposed(resource)`:                                                 true,
+		`reachable("internet", "vm", 443)`:                                  true,
+		`reachable("internet", resource, 53, "udp")`:                        false,
+		`caf_prefix(resource.type) == "vm-"`:                                true,
+		`resource.properties.public_ip && resource.name.startsWith("vm-")`:  true,
+		`diagram.resources.exists(r, r.type == "storage.object")`:           true,
+		`size(diagram.resources) == 6 && diagram.region == "canadacentral"`: true,
+	}
+	for when, want := range cases {
+		e, err := New(&Pack{Name: "t", Rules: []Rule{{ID: "t.t", Title: "t", Severity: review.Info, Pillar: review.Security,
+			AppliesTo: []ir.ResourceType{ir.TypeVirtualMachine}, When: when, Message: "m"}}})
+		if err != nil {
+			t.Errorf("%s: %v", when, err)
+			continue
+		}
+		fs := e.Check(web())
+		if fired := len(fs) == 1 && fs[0].Severity == review.Info; fired != want {
+			t.Errorf("%s: fired=%v want %v (%+v)", when, fired, want, fs)
+		}
+	}
+}
+
+func TestRuntimeErrorsBecomeWarnings(t *testing.T) {
+	e, err := New(&Pack{Name: "mine", Rules: []Rule{{ID: "x.y", Title: "T", Severity: review.Error, Pillar: review.Cost,
+		AppliesTo: []ir.ResourceType{ir.TypeVirtualMachine}, When: `resource.properties.no_such_thing == 1`, Message: "m"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := e.Check(web())
+	if len(fs) != 1 || fs[0].Severity != review.Warning || !strings.Contains(fs[0].Message, "Rule x.y couldn't be checked on vm-web") ||
+		fs[0].Source != "mine" {
+		t.Fatalf("got %+v", fs)
+	}
+}
+
+func TestCostLimitStopsRunawayRules(t *testing.T) {
+	d := web()
+	for i := 0; i < 300; i++ {
+		d.Resources = append(d.Resources, ir.Resource{ID: fmt.Sprintf("r%d", i), Type: ir.TypeResourceGroup,
+			Name: fmt.Sprintf("rg-%d", i), Provider: ir.ProviderAzure})
+	}
+	e, err := New(&Pack{Name: "mine", Rules: []Rule{{ID: "x.slow", Title: "T", Severity: review.Info, Pillar: review.Cost,
+		AppliesTo: []ir.ResourceType{ir.TypeVirtualMachine},
+		When:      `diagram.resources.all(a, diagram.resources.all(b, diagram.resources.all(c, true)))`, Message: "m"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := e.Check(d)
+	if len(fs) != 1 || fs[0].Severity != review.Warning || !strings.Contains(fs[0].Message, "couldn't be checked") {
+		t.Fatalf("got %+v", fs)
+	}
+}
+
+// The shipped templates are examples: none may have an error.
+func TestTemplatesHaveNoErrors(t *testing.T) {
+	all, err := templates.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tp := range all {
+		d := tp.Diagram
+		rep := review.Run(&d, builtin(t).Source(), Exposure)
+		for _, f := range rep.Findings {
+			if f.Severity == review.Error || strings.Contains(f.Message, "couldn't be checked") {
+				t.Errorf("%s: %s %s: %s", tp.ID, f.Rule, f.Resource, f.Message)
+			}
+		}
+	}
+}
