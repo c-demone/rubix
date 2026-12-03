@@ -436,6 +436,31 @@ func (m *Manager) Open(ctx context.Context, id string, target ir.Target) (*Sessi
 	return s, nil
 }
 
+// TokenSource is a Method that can get a short-lived access token for read-only
+// lookups against the cloud's management API (live options, preflight). The
+// token is only ever held in memory and never logged.
+type TokenSource interface {
+	Token(ctx context.Context, e Env) (string, error)
+}
+
+// ErrNoToken means a connection's method can't be used for read-only lookups.
+var ErrNoToken = errors.New("this sign-in method can't be used for lookups yet")
+
+// Token returns the connection and a management API token for it. Methods
+// that aren't TokenSources answer ErrNoToken.
+func (m *Manager) Token(ctx context.Context, id string) (Connection, string, error) {
+	c, mt, err := m.load(id)
+	if err != nil {
+		return c, "", err
+	}
+	ts, ok := mt.(TokenSource)
+	if !ok {
+		return c, "", ErrNoToken
+	}
+	tok, err := ts.Token(ctx, m.env(c))
+	return c, tok, err
+}
+
 func (m *Manager) load(id string) (Connection, Method, error) {
 	c, err := m.Get(id)
 	if err != nil {

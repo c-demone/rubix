@@ -11,25 +11,43 @@ interface ReviewState {
   notice: string | null
   /** A request to zoom the canvas to a box; n changes on every request. */
   focus: { id: string; n: number } | null
+  /** Findings from POST /review (rules, exposure, validation). */
+  base: Finding[] | null
+  /** Findings from POST /preflight (sizes and quota in the connection's subscription). */
+  preflight: Finding[]
   setReport: (findings: Finding[] | null, counts?: Record<Severity, number>) => void
+  setPreflight: (findings: Finding[]) => void
   setOpen: (open: boolean, notice?: string | null) => void
   focusOn: (id: string) => void
 }
 
 const none = { error: 0, warning: 0, info: 0 }
+const order: Severity[] = ["error", "warning", "info"]
+
+/** Review's findings with preflight's added, most severe first (stable within a severity). */
+export function merge(base: Finding[] | null, preflight: Finding[]): { findings: Finding[] | null; counts: Record<Severity, number> } {
+  if (!base) return { findings: null, counts: none }
+  const findings = [...base, ...preflight].map((f, i) => ({ f, i }))
+    .sort((a, b) => order.indexOf(a.f.severity) - order.indexOf(b.f.severity) || a.i - b.i).map((x) => x.f)
+  const counts = { ...none }
+  for (const f of findings) counts[f.severity]++
+  return { findings, counts }
+}
 
 export const useReview = create<ReviewState>()((set) => ({
   findings: null,
   counts: none,
+  base: null,
+  preflight: [],
   open: false,
   notice: null,
   focus: null,
-  setReport: (findings, counts) => set({ findings, counts: counts ?? none }),
+  setReport: (findings) => set((s) => ({ base: findings, ...merge(findings, s.preflight) })),
+  setPreflight: (preflight) => set((s) => ({ preflight, ...merge(s.base, preflight) })),
   setOpen: (open, notice = null) => set({ open, notice }),
   focusOn: (id) => set((s) => ({ focus: { id, n: (s.focus?.n ?? 0) + 1 } })),
 }))
 
-const order: Severity[] = ["error", "warning", "info"]
 
 /** The most severe finding on each resource, for the markers on the boxes. */
 export function worstByResource(findings: Finding[] | null): Map<string, Severity> {

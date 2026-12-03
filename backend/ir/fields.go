@@ -50,6 +50,9 @@ type Field struct {
 	Help        string    `json:"help,omitempty"`
 	// Advanced fields start collapsed in the inspector.
 	Advanced bool `json:"advanced,omitempty"`
+	// Live names the list Azure can supply for this field (GET /options/{live}):
+	// "vm_size", "disk_sku" or "region". Options, when set, are the fallback.
+	Live string `json:"live,omitempty"`
 }
 
 // TypeInfo describes one resource type for editors.
@@ -145,7 +148,7 @@ func opts(pairs ...string) []Option {
 var commonFields = []Field{
 	{Path: "name", Label: "Name", Kind: KindText, Required: true,
 		Help: "Becomes the Azure resource name."},
-	{Path: "region", Label: "Region", Kind: KindText, Placeholder: "same as the diagram", Advanced: true,
+	{Path: "region", Label: "Region", Kind: KindText, Placeholder: "same as the diagram", Advanced: true, Live: "region",
 		Help: "Azure region, e.g. canadacentral. Blank uses the diagram's region."},
 }
 
@@ -250,7 +253,7 @@ var types = []TypeInfo{
 	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Parents: inSubnet, NamePrefix: "vm",
 		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection}, Fields: []Field{
 			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: vmSizes},
-			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3",
+			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3", Live: "vm_size",
 				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
 			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
 			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
@@ -264,7 +267,7 @@ var types = []TypeInfo{
 				Options: opts("1", "Zone 1", "2", "Zone 2", "3", "Zone 3")},
 			{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
 				Placeholder: "image default"},
-			{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true},
+			{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true, Live: "disk_sku"},
 			{Path: "properties.private_ip", Label: "Private IP address", Kind: KindText, Advanced: true, Placeholder: "dynamic",
 				Help: "A fixed address in the subnet. Routes that send traffic to this VM need one."},
 			{Path: "properties.ip_forwarding", Label: "IP forwarding", Kind: KindBool, Advanced: true,
@@ -283,7 +286,7 @@ var types = []TypeInfo{
 			{Path: "properties.instances", Label: "Instances", Kind: KindNumber, Required: true, Min: num(0), Max: num(1000), Placeholder: "2",
 				Help: "How many identical VMs. 0 keeps the pool defined but empty (a scheduler such as Slurm or CycleCloud can grow it)."},
 			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: vmSizes},
-			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3",
+			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3", Live: "vm_size",
 				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
 			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
 			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
@@ -297,7 +300,7 @@ var types = []TypeInfo{
 				Placeholder: "regular price", Help: "Azure evicts the VMs when the Spot price goes above this. Blank pays up to the regular price, so price never evicts them."},
 			{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
 				Placeholder: "image default"},
-			{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true},
+			{Path: "properties.root_volume_sku", Label: "OS disk type", Kind: KindEnum, Options: diskSKUs, Advanced: true, Live: "disk_sku"},
 			{Path: "properties.accelerated_networking", Label: "Accelerated networking", Kind: KindBool, Advanced: true,
 				Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
 			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
@@ -311,7 +314,7 @@ var types = []TypeInfo{
 			{Path: "properties.size_gb", Label: "Size (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(65536)},
 			{Path: "properties.disk_type", Label: "Disk type", Kind: KindEnum, Required: true, Options: opts(
 				"premium", "Premium SSD", "ssd", "SSD (premium)", "hdd", "Standard HDD", "ultra", "Ultra disk")},
-			{Path: "properties.disk_sku", Label: "Exact SKU", Kind: KindEnum, Options: diskSKUs, Advanced: true,
+			{Path: "properties.disk_sku", Label: "Exact SKU", Kind: KindEnum, Options: diskSKUs, Advanced: true, Live: "disk_sku",
 				Help: "Overrides Disk type."},
 			{Path: "properties.iops", Label: "IOPS", Kind: KindNumber, Min: num(100), Advanced: true, Help: "Ultra disks only."},
 			{Path: "properties.throughput_mbps", Label: "Throughput (MB/s)", Kind: KindNumber, Min: num(1), Advanced: true,

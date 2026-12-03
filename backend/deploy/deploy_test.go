@@ -14,6 +14,7 @@ import (
 	"github.com/c-demone/rubix/backend/auth/keystore"
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/options"
 )
 
 // ---- translator -------------------------------------------------------------
@@ -304,3 +305,55 @@ func TestCancelInterruptsRun(t *testing.T) {
 }
 
 var _ = context.Background
+
+type fakePreflight struct {
+	fs  []options.Finding
+	err error
+}
+
+func (f fakePreflight) Preflight(context.Context, *ir.Diagram, string) ([]options.Finding, error) {
+	return f.fs, f.err
+}
+
+// Preflight: a size the subscription can't use stops Deploy before Terraform
+// runs, but only warns on Plan; quota is always a warning; connections that
+// can't look things up skip it.
+func TestPipelinePreflight(t *testing.T) {
+	cases := []struct {
+		name   string
+		pf     fakePreflight
+		action Action
+		status Status // the run's end
+		log    string
+	}{
+		{"apply blocked", fakePreflight{fs: []options.Finding{{Resource: "rg-1", Error: true, Message: "vm: Standard_X isn't offered in canadacentral"}}},
+			ActionApply, Failed, "error vm: Standard_X isn't offered in canadacentral"},
+		{"plan warned", fakePreflight{fs: []options.Finding{{Resource: "rg-1", Error: true, Message: "vm: Standard_X isn't offered in canadacentral"}}},
+			ActionPlan, Done, "warn vm: Standard_X isn't offered in canadacentral"},
+		{"quota warns", fakePreflight{fs: []options.Finding{{Resource: "rg-1", Message: "need 8 vCPUs"}}}, ActionApply, Done, "warn need 8 vCPUs"},
+		{"all good", fakePreflight{}, ActionApply, Done, "info every VM size is offered here and the vCPU quota has room"},
+		{"no token", fakePreflight{err: auth.ErrNoToken}, ActionApply, Done, "info skipped the size and quota check"},
+	}
+	for _, c := range cases {
+		svc, conn, d := setup(t)
+		svc.Preflight = c.pf
+		d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+		run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: c.action})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := wait(t, run)
+		var logs []string
+		for _, e := range ev {
+			if e.Kind == KindLog {
+				logs = append(logs, e.Level+" "+e.Message)
+			}
+		}
+		if end := ev[len(ev)-1]; end.Status != c.status || !strings.Contains(strings.Join(logs, "\n"), c.log) {
+			t.Errorf("%s: end %s, logs:\n%s", c.name, end.Status, strings.Join(logs, "\n"))
+		}
+		if c.status == Failed && (stepStatus(ev, StepPreflight) != Failed || stepStatus(ev, StepCompile) != "") {
+			t.Errorf("%s: preflight %q, compile %q", c.name, stepStatus(ev, StepPreflight), stepStatus(ev, StepCompile))
+		}
+	}
+}

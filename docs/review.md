@@ -57,6 +57,8 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `storage.lustre-ports` | warning | a VM or scale set mounts a Lustre file system but an NSG or route blocks TCP 988 or 1019-1023 in either direction | — |
 | `storage.lustre-subnet-size` | warning | a Lustre file system's subnet is smaller than a /24 | — |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
+| `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |
+| `preflight.quota` | warning | the VMs and scale sets need more vCPUs than the subscription's quota has free in the region (family, regional total or Spot) | — |
 | `vm.no-nsg` | info | a VM has no NSG, on itself or its subnet | — |
 | `naming.caf-prefix` | info | a name doesn't start with Azure's usual prefix for its type (`vm-`, `vnet-`, …) | — |
 | `net.internet-exposure` | info | lists every port the internet can reach, and how | — |

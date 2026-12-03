@@ -10,6 +10,7 @@ export const STEPS: Record<Action, { id: string; label: string }[]> = {
   plan: [
     { id: "validate", label: "Validate diagram" },
     { id: "auth", label: "Check sign-in & target" },
+    { id: "preflight", label: "Check VM sizes & quota" },
     { id: "compile", label: "Compile to Terraform" },
     { id: "init", label: "terraform init" },
     { id: "plan", label: "terraform plan" },
@@ -18,6 +19,7 @@ export const STEPS: Record<Action, { id: string; label: string }[]> = {
   apply: [
     { id: "validate", label: "Validate diagram" },
     { id: "auth", label: "Check sign-in & target" },
+    { id: "preflight", label: "Check VM sizes & quota" },
     { id: "compile", label: "Compile to Terraform" },
     { id: "init", label: "terraform init" },
     { id: "plan", label: "terraform plan" },

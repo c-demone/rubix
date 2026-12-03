@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
 	"github.com/c-demone/rubix/backend/review"
 	"github.com/c-demone/rubix/backend/rules"
@@ -39,6 +41,8 @@ type Config struct {
 	Home string
 	// Prices answers POST /cost. Nil turns cost estimates off.
 	Prices *pricing.Client
+	// Options answers GET /options/{field}. Nil serves the built-in lists.
+	Options *options.Service
 }
 
 // New builds the HTTP handler.
@@ -58,6 +62,8 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /review", s.review)
 	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("POST /handoff", s.handoff)
+	mux.HandleFunc("GET /options/{field}", s.options)
+	mux.HandleFunc("POST /preflight", s.preflight)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -185,6 +191,83 @@ func (s *server) handoff(w http.ResponseWriter, r *http.Request) {
 		hs = []azure.Handoff{}
 	}
 	writeJSON(w, 200, map[string][]azure.Handoff{"handoffs": hs})
+}
+
+// options returns a field's pick list (vm_size, disk_sku, region): from the
+// connection's subscription when ?connection= can look things up, otherwise
+// from the price list or Rubix's own list. Never an error for a missing or
+// signed-out connection: the answer says where it came from and why.
+func (s *server) options(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	cur := strings.ToUpper(q.Get("currency"))
+	if cur != "USD" {
+		cur = "CAD"
+	}
+	svc := s.cfg.Options
+	if svc == nil {
+		svc = &options.Service{}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	l, err := svc.List(ctx, r.PathValue("field"), q.Get("region"), q.Get("connection"), cur)
+	if errors.Is(err, options.ErrUnknownField) {
+		writeErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, 200, l)
+}
+
+// preflight checks a diagram's VM sizes and vCPU quota against the
+// subscription of ?connection=, as Review findings, so problems show before
+// Plan or Deploy. Connections that can't look things up get no findings and
+// a "skipped" reason; so does any failure to ask Azure (Review stays usable).
+func (s *server) preflight(w http.ResponseWriter, r *http.Request) {
+	var d ir.Diagram
+	if !decode(w, r, &d) {
+		return
+	}
+	out := struct {
+		Findings []review.Finding `json:"findings"`
+		Skipped  string           `json:"skipped,omitempty"`
+	}{Findings: []review.Finding{}}
+	conn := r.URL.Query().Get("connection")
+	if conn == "" || s.cfg.Options == nil {
+		out.Skipped = "no connection"
+		writeJSON(w, 200, out)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	fs, err := s.cfg.Options.Preflight(ctx, &d, conn)
+	if err != nil {
+		out.Skipped = err.Error()
+		writeJSON(w, 200, out)
+		return
+	}
+	for _, f := range fs {
+		out.Findings = append(out.Findings, preflightFinding(f))
+	}
+	writeJSON(w, 200, out)
+}
+
+// preflightFinding turns a preflight result into a Review finding. Both kinds
+// are warnings in Review (Plan stays free to run); the message says when
+// Deploy will stop.
+func preflightFinding(f options.Finding) review.Finding {
+	rf := review.Finding{Rule: "preflight.size", Severity: review.Warning, Pillar: review.Reliability,
+		Source: "Your subscription", Resource: f.Resource, Field: "provider_override.size", Message: f.Message}
+	if f.Quota {
+		rf.Rule, rf.Field = "preflight.quota", ""
+		rf.Hint = "Request more vCPU quota for this family and region (Azure portal › Quotas), pick a size from a family with room, or use fewer instances."
+		return rf
+	}
+	rf.Message += ". Deploy stops on this."
+	rf.Hint = "Pick another size: the inspector's Exact Azure size lists the ones your subscription can use in this region, or choose another region or zone."
+	return rf
 }
 
 // schema describes resource types, their editable fields and the allowed

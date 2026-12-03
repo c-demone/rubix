@@ -154,6 +154,8 @@ export interface FieldSpec {
   placeholder?: string
   help?: string
   advanced?: boolean
+  /** Azure can supply this field's choices: GET /options/{live}. */
+  live?: "vm_size" | "disk_sku" | "region"
 }
 export interface TypeInfo {
   type: ResourceType
@@ -202,9 +204,39 @@ export const getSchema = (b: Backend) => call<EditorSchema>(b, "GET", "/schema")
 export const validateDiagram = (b: Backend, d: Diagram) => call<{ issues: Issue[] }>(b, "POST", "/validate", d)
 export const reviewDiagram = (b: Backend, d: Diagram) => call<ReviewReport>(b, "POST", "/review", d)
 
+/** VM sizes and vCPU quota checked against the connection's subscription, as Review findings. */
+export const getPreflight = (b: Backend, d: Diagram, connection: string) =>
+  call<{ findings: Finding[]; skipped?: string }>(b, "POST", `/preflight?connection=${encodeURIComponent(connection)}`, d)
+
 /** The request for the owner of an existing network to create their side of a spoke-only peering. */
 export interface Handoff { hub: string; spoke: string; title: string; markdown: string }
 export const getHandoffs = (b: Backend, d: Diagram) => call<{ handoffs: Handoff[] }>(b, "POST", "/handoff", d)
+
+/** One choice from GET /options/{field}. Disabled ones carry the reason. */
+export interface LiveOption {
+  value: string
+  label: string
+  disabled?: boolean
+  reason?: string
+  /** Linux pay-as-you-go per hour, in the currency asked for. */
+  hourly?: number
+  vcpus?: number
+  memory_gb?: number
+  gpus?: number
+  zones?: string[]
+}
+export interface OptionsList {
+  field: string
+  region?: string
+  /** azure: the connection's subscription; price-list: Azure's public prices; built-in: Rubix's list. */
+  source: "azure" | "price-list" | "built-in"
+  updated?: string
+  stale?: boolean
+  note?: string
+  options: LiveOption[]
+}
+export const getOptions = (b: Backend, field: string, q: { region?: string; connection?: string; currency?: string }) =>
+  call<OptionsList>(b, "GET", `/options/${field}?` + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString())
 
 /** One resource's share of a cost estimate. */
 export interface CostLine {

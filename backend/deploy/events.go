@@ -11,14 +11,15 @@ import (
 
 // Step names, in pipeline order. The UI renders them as the dock's step list.
 const (
-	StepValidate = "validate"
-	StepAuth     = "auth"
-	StepCompile  = "compile"
-	StepInit     = "init"
-	StepPlan     = "plan"
-	StepApply    = "apply"
-	StepDestroy  = "destroy"
-	StepDone     = "done"
+	StepValidate  = "validate"
+	StepAuth      = "auth"
+	StepPreflight = "preflight"
+	StepCompile   = "compile"
+	StepInit      = "init"
+	StepPlan      = "plan"
+	StepApply     = "apply"
+	StepDestroy   = "destroy"
+	StepDone      = "done"
 )
 
 // Status of a step or a resource.

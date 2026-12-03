@@ -7,6 +7,25 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Choices from Azure.
+  - **Exact Azure size**, the disk type fields and **Region** now list what the
+    connection's subscription can use in the resource's region. Each size shows its
+    vCPUs, memory, GPUs and hourly price. Sizes the subscription can't use show the
+    reason.
+  - Without a usable connection, sizes come from Azure's public price list; in demo mode,
+    from a built-in list.
+  - Each list says where it came from. Lists are cached for a day, and the last list is
+    used if Azure can't be reached.
+  - New endpoint `GET /options/{field}`; `RUBIX_ARM_URL` picks another Azure cloud.
+- Preflight: Plan and Deploy check VM sizes and vCPU quota before Terraform runs (new step
+  **Check VM sizes & quota**).
+  - A size that isn't offered in its region or zone, or that the subscription can't use,
+    stops Deploy and is a warning on Plan.
+  - Quota that may run out is a warning.
+  - Review shows the same findings as you edit (`preflight.size`, `preflight.quota`), so
+    they appear before you click Plan. New endpoint `POST /preflight`.
+  - Read-only. It works with browser sign-in and service principal secrets; other
+    connections skip it.
 - Existing virtual networks: peer a spoke with your organisation's hub without managing
   the hub.
   - Add **Existing virtual network** from the toolbox and give it the hub's Azure

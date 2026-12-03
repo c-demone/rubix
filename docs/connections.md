@@ -45,6 +45,15 @@ Each connection has its own SSH public key, used for Linux VMs whose diagram has
 of its own. Open **SSH key** on a connection card to set it, or click **Use ~/.ssh key**.
 Only public keys (`.pub`) are ever read.
 
+## Lookups
+
+Rubix also uses the connection, read-only, to fill the inspector's VM size, disk type and
+region choices from your subscription, and to check sizes and vCPU quota before Plan and
+Deploy (see [Choices from Azure](editing.md#choices-from-azure)). It does this with
+browser sign-in and with a service principal secret. Other methods fall back to Azure's
+public price list. The answers are cached for a day in the Rubix cache folder; they say
+what the subscription can use, never anything secret.
+
 ## Where things are kept
 
 - `connection.json` (no secrets), mode `0600`, in a per-connection folder (`0700`) under
