@@ -7,6 +7,7 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Licence: Rubix is now open source under the AGPL-3.0 (`LICENSE`).
 - Choices from Azure.
   - **Exact Azure size**, the disk type fields and **Region** now list what the
     connection's subscription can use in the resource's region. Each size shows its
