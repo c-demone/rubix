@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "description": "Rubix desktop app",
   "author": "c-demone <c.demone@hotmail.com>",
+  "license": "AGPL-3.0-only",
   "homepage": "https://github.com/c-demone/rubix",
   "repository": {
     "type": "git",

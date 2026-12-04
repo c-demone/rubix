@@ -9,6 +9,7 @@
 <a href="https://github.com/c-demone/rubix/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/c-demone/rubix?include_prereleases&sort=semver"></a>
 <img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/c-demone/rubix?filename=backend%2Fgo.mod">
 <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-0078d4">
+<a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-c0392b"></a>
 </p>
 
 Draw your architecture. See what it costs. Deploy it.
@@ -64,3 +65,8 @@ git tag v0.2.0 && git push origin v0.2.0   # v0.2.0-rc.1 publishes a pre-release
 The `release` workflow runs the full CI suite, builds the app on macOS, Windows and
 Linux with the version baked in (`rubixd --version`), and publishes a GitHub Release
 with the installers, standalone `rubixd` archives and SHA-256 checksums.
+
+## License
+
+Rubix is open source under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0-only).
