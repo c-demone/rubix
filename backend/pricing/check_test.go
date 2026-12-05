@@ -84,8 +84,30 @@ func TestFindFallsBackToAKeyword(t *testing.T) {
 	if err != nil || !strings.HasPrefix(used, "armRegionName eq 'canadacentral' and contains(productName, 'Lustre')") {
 		t.Fatal(err, used)
 	}
-	if len(cands) == 0 || cands[0].ServiceName != "Azure Managed Lustre" {
+	if len(cands) == 0 || cands[0].ServiceName != "Storage" || cands[0].SkuName != "AMLFS-Durable-Premium-125" {
 		t.Errorf("%+v", cands)
+	}
+}
+
+// Load balancers and NAT gateways aren't priced per region: when the region
+// has nothing, every region is searched and the answer says which one.
+func TestFindSearchesEveryRegion(t *testing.T) {
+	srv, _ := fakeAPI(t, 100)
+	lk := Lookup{What: "NAT gateway", Filter: "armRegionName eq 'canadacentral' and serviceName eq 'NAT Gateway'", Keyword: "NAT Gateway"}
+	cands, used, err := Find(context.Background(), client(srv.URL, ""), "USD", "canadacentral", lk, 0)
+	if err != nil || used != "contains(productName, 'NAT Gateway')" {
+		t.Fatal(err, used)
+	}
+	if len(cands) != 2 || cands[0].Region != "Global" || cands[1].MeterName != "Standard Gateway" {
+		t.Errorf("%+v", cands)
+	}
+}
+
+func TestNetworkRegion(t *testing.T) {
+	for region, want := range map[string]string{"canadacentral": "Global", "eastus": "Global", "usgovvirginia": "US Gov", "usdodeast": "US Gov"} {
+		if got := NetworkRegion(region); got != want {
+			t.Errorf("%s: %s", region, got)
+		}
 	}
 }
 
