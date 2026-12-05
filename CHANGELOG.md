@@ -141,6 +141,12 @@ All notable changes to Rubix are recorded here. The format follows
     `US Gov`), not the resource's region, so they showed *no price*.
   - Managed Lustre is under the Storage service (SKU `AMLFS-Durable-Premium-<tier>`,
     per GiB-hour), not a service of its own.
+- Standard load balancers were priced at 0: the price list also has a free
+  "… Rules - Free" meter, and the cheapest match was taken. Free meters are skipped now.
+- The price list throttles bursts of questions. Rubix now retries throttled (429) and
+  failed (5xx) answers, waiting as Azure asks (`Retry-After`) or 1, 2, 4, 8 seconds. When
+  it still can't get a price, the estimate says why, for example *price list can't be
+  reached (price list answered 429 Too Many Requests)*.
 - `make price-check` tests a Standard SSD disk (it tested Premium twice).
 - `make price-check` now searches every region when the resource's region has nothing,
   and shows each price's region.
