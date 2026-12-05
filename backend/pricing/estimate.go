@@ -279,6 +279,9 @@ func (e *estimator) missing(l Line, err error) Line {
 	if errors.Is(err, ErrOffline) {
 		e.est.Offline = true
 		l.Note = "price list can't be reached"
+		if _, why, ok := strings.Cut(err.Error(), " ("); ok {
+			l.Note += " (" + why // what went wrong, e.g. "price list answered 429 Too Many Requests)"
+		}
 	}
 	return l
 }
@@ -317,6 +320,11 @@ func pick(items []Item, ok func(Item) bool) (Item, bool) {
 	found := false
 	for _, it := range items {
 		if it.Type != "" && it.Type != "Consumption" {
+			continue
+		}
+		// Some meters have a free twin ("… Rules - Free", price 0) for an
+		// allowance; never pick it as the price.
+		if strings.HasSuffix(strings.TrimSpace(it.MeterName), "Free") {
 			continue
 		}
 		if ok(it) && (!found || it.UnitPrice < best.UnitPrice) {

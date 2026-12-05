@@ -37,6 +37,8 @@ var fixture = []Item{
 	{UnitPrice: 0.005, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "IP Addresses", MeterName: "Standard IPv4 Static Public IP", ServiceName: "Virtual Network", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.0036, ArmRegionName: "canadacentral", SkuName: "Basic", ProductName: "IP Addresses", MeterName: "Basic IPv4 Static Public IP", ServiceName: "Virtual Network", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.025, ArmRegionName: "Global", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Included LB Rules and Outbound Rules", ServiceName: "Load Balancer", UnitOfMeasure: "1 Hour", Type: "Consumption"},
+	// The free twin the price list also has (make price-check, Dec 5): never the price.
+	{UnitPrice: 0, ArmRegionName: "Global", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Included LB Rules and Outbound Rules - Free", ServiceName: "Load Balancer", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.005, ArmRegionName: "Global", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Data Processed", ServiceName: "Load Balancer", UnitOfMeasure: "1 GB", Type: "Consumption"},
 	{UnitPrice: 0.045, ArmRegionName: "Global", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Gateway", ServiceName: "NAT Gateway", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.045, ArmRegionName: "Global", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Data Processed", ServiceName: "NAT Gateway", UnitOfMeasure: "1 GB", Type: "Consumption"},
@@ -236,7 +238,7 @@ func TestOfflineUsesStaleCacheOrSaysSo(t *testing.T) {
 		t.Errorf("offline: %+v", cold)
 	}
 	for _, l := range cold.Lines {
-		if l.Kind == "missing" && l.Note != "price list can't be reached" && !strings.Contains(l.Note, "provisioned performance") {
+		if l.Kind == "missing" && !strings.HasPrefix(l.Note, "price list can't be reached") && !strings.Contains(l.Note, "provisioned performance") {
 			t.Errorf("offline note: %+v", l)
 		}
 	}

@@ -20,6 +20,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -116,7 +118,37 @@ func (c *Client) fetch(ctx context.Context, currency, filter string, pages int) 
 	next := c.BaseURL + "?" + q.Encode()
 	var out []Item
 	for i := 0; next != "" && i < pages; i++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, next, nil)
+		body, err := c.get(ctx, next)
+		if err != nil {
+			return nil, err
+		}
+		var p page
+		if err := json.Unmarshal(body, &p); err != nil {
+			return nil, fmt.Errorf("reading the price list: %w", err)
+		}
+		out = append(out, p.Items...)
+		next = p.NextPageLink
+	}
+	return out, nil
+}
+
+// retries is how many times a throttled (429) or failing (5xx) page is asked
+// for again. The price list throttles bursts, such as make price-check's.
+const retries = 4
+
+// retryWait is the wait before a retry: Retry-After when Azure sends it,
+// otherwise 1, 2, 4, 8 seconds. Tests make it short.
+var retryWait = func(attempt int, retryAfter string) time.Duration {
+	if s, err := strconv.Atoi(strings.TrimSpace(retryAfter)); err == nil && s > 0 && s <= 30 {
+		return time.Duration(s) * time.Second
+	}
+	return time.Duration(1<<attempt) * time.Second
+}
+
+// get fetches one page, retrying throttling and server errors.
+func (c *Client) get(ctx context.Context, u string) ([]byte, error) {
+	for attempt := 0; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -129,17 +161,19 @@ func (c *Client) fetch(ctx context.Context, currency, filter string, pages int) 
 		if err != nil {
 			return nil, err
 		}
-		if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusOK {
+			return body, nil
+		}
+		retryable := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
+		if !retryable || attempt >= retries {
 			return nil, fmt.Errorf("price list answered %s", resp.Status)
 		}
-		var p page
-		if err := json.Unmarshal(body, &p); err != nil {
-			return nil, fmt.Errorf("reading the price list: %w", err)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(retryWait(attempt, resp.Header.Get("Retry-After"))):
 		}
-		out = append(out, p.Items...)
-		next = p.NextPageLink
 	}
-	return out, nil
 }
 
 func cacheKey(currency, filter string) string {
