@@ -34,7 +34,7 @@ func CheckDiagram(region string) *ir.Diagram {
 			Properties:       ir.Properties{OS: "ubuntu-22.04", Instances: 4, Spot: true}},
 		r("disk-premium", ir.TypeBlockStorage, "disk-premium", ir.Properties{SizeGB: 1024, DiskType: ir.DiskTypePremium}),
 		r("disk-premium-zrs", ir.TypeBlockStorage, "disk-premium-zrs", ir.Properties{SizeGB: 256, DiskSKU: ir.DiskSKUAzurePremiumZRS}),
-		r("disk-ssd", ir.TypeBlockStorage, "disk-ssd", ir.Properties{SizeGB: 256, DiskType: ir.DiskTypeSSD}),
+		r("disk-ssd", ir.TypeBlockStorage, "disk-ssd", ir.Properties{SizeGB: 256, DiskSKU: ir.DiskSKUAzureStandardSSDLRS}),
 		r("disk-hdd", ir.TypeBlockStorage, "disk-hdd", ir.Properties{SizeGB: 1024, DiskType: ir.DiskTypeHDD}),
 		r("lb-public", ir.TypeLoadBalancer, "lb-public", ir.Properties{}),
 		r("lb-internal", ir.TypeLoadBalancer, "lb-internal", ir.Properties{Internal: true}),
@@ -108,19 +108,19 @@ func Lookups(r ir.Resource, region string) []Lookup {
 	case ir.TypeBlockStorage:
 		return disk(azure.DiskSKU(r), p.SizeGB)
 	case ir.TypeLoadBalancer:
-		out := []Lookup{{What: "Load Balancer", Filter: in + "serviceName eq 'Load Balancer'", Keyword: "Load Balancer"}}
+		out := []Lookup{{What: "Load Balancer", Filter: fmt.Sprintf("armRegionName eq '%s' and serviceName eq 'Load Balancer'", NetworkRegion(region)), Keyword: "Load Balancer"}}
 		if !p.Internal {
 			out = append(out, ip)
 		}
 		return out
 	case ir.TypeNATGateway:
-		return []Lookup{{What: "NAT gateway", Filter: in + "serviceName eq 'NAT Gateway'", Keyword: "NAT Gateway"}, ip}
+		return []Lookup{{What: "NAT gateway", Filter: fmt.Sprintf("armRegionName eq '%s' and serviceName eq 'NAT Gateway'", NetworkRegion(region)), Keyword: "NAT Gateway"}, ip}
 	case ir.TypeFirewall:
 		return []Lookup{{What: "Azure Firewall", Filter: in + "serviceName eq 'Azure Firewall'", Keyword: "Firewall"}, ip}
 	case ir.TypeFileShare:
 		return []Lookup{{What: "Premium Files", Filter: in + "serviceName eq 'Storage' and productName eq 'Premium Files'", Keyword: "Files"}}
 	case ir.TypeLustre:
-		return []Lookup{{What: "Azure Managed Lustre", Filter: in + "serviceName eq 'Azure Managed Lustre'", Keyword: "Lustre"}}
+		return []Lookup{{What: "Azure Managed Lustre", Filter: in + "serviceName eq 'Storage' and productName eq 'Azure Managed Lustre'", Keyword: "Lustre"}}
 	}
 	return nil
 }
@@ -129,6 +129,7 @@ func Lookups(r ir.Resource, region string) []Lookup {
 type Candidate struct {
 	ServiceName, ProductName, SkuName, MeterName, Unit string
 	UnitPrice                                          float64
+	Region                                             string // armRegionName: "Global" for some network services
 }
 
 // Find runs a lookup and returns its distinct prices, sorted, at most limit.
@@ -141,6 +142,12 @@ func Find(ctx context.Context, c *Client, currency, region string, l Lookup, lim
 		used = fmt.Sprintf("armRegionName eq '%s' and contains(productName, '%s')", region, l.Keyword)
 		items, _, _, err = c.Query(ctx, currency, used)
 	}
+	// Some services aren't priced per region (load balancers and NAT gateways
+	// are under "Global"): search every region, and show which one.
+	if err == nil && len(items) == 0 && l.Keyword != "" {
+		used = fmt.Sprintf("contains(productName, '%s')", l.Keyword)
+		items, _, _, err = c.Query(ctx, currency, used)
+	}
 	if err != nil {
 		return nil, used, err
 	}
@@ -149,7 +156,7 @@ func Find(ctx context.Context, c *Client, currency, region string, l Lookup, lim
 		if it.Type != "" && it.Type != "Consumption" {
 			continue
 		}
-		k := Candidate{it.ServiceName, it.ProductName, it.SkuName, it.MeterName, it.UnitOfMeasure, it.UnitPrice}
+		k := Candidate{it.ServiceName, it.ProductName, it.SkuName, it.MeterName, it.UnitOfMeasure, it.UnitPrice, it.ArmRegionName}
 		if !seen[k] {
 			seen[k] = true
 			cands = append(cands, k)

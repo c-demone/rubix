@@ -107,9 +107,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, "   nothing: the service or product name may be wrong, or it isn't sold in this region")
 		default:
 			tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(tw, "   SERVICE\tPRODUCT\tSKU\tMETER\tUNIT\tPRICE")
+			fmt.Fprintln(tw, "   SERVICE\tPRODUCT\tSKU\tMETER\tUNIT\tPRICE\tREGION")
 			for _, k := range cands {
-				fmt.Fprintf(tw, "   %s\t%s\t%s\t%s\t%s\t%g\n", k.ServiceName, k.ProductName, k.SkuName, k.MeterName, k.Unit, k.UnitPrice)
+				fmt.Fprintf(tw, "   %s\t%s\t%s\t%s\t%s\t%g\t%s\n", k.ServiceName, k.ProductName, k.SkuName, k.MeterName, k.Unit, k.UnitPrice, k.Region)
 			}
 			tw.Flush()
 		}

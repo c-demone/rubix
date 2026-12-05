@@ -134,6 +134,17 @@ All notable changes to Rubix are recorded here. The format follows
   on a subnet are an error; rule functions `next_hop(resource)` and new `egress()` values.
   A fixed private IP must be a usable address in the VM's subnet and not used twice.
 
+### Fixed
+- Cost estimates for load balancers, NAT gateways and Azure Managed Lustre (found with
+  `make price-check`).
+  - Load balancer and NAT gateway prices are listed under the region `Global` (or
+    `US Gov`), not the resource's region, so they showed *no price*.
+  - Managed Lustre is under the Storage service (SKU `AMLFS-Durable-Premium-<tier>`,
+    per GiB-hour), not a service of its own.
+- `make price-check` tests a Standard SSD disk (it tested Premium twice).
+- `make price-check` now searches every region when the resource's region has nothing,
+  and shows each price's region.
+
 ### Changed
 - Docs site: the Rubix logo heads the home page, and the header and browser tab use the
   logo mark (cut from the app icon).

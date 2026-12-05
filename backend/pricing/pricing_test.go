@@ -36,15 +36,16 @@ var fixture = []Item{
 	// Network.
 	{UnitPrice: 0.005, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "IP Addresses", MeterName: "Standard IPv4 Static Public IP", ServiceName: "Virtual Network", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.0036, ArmRegionName: "canadacentral", SkuName: "Basic", ProductName: "IP Addresses", MeterName: "Basic IPv4 Static Public IP", ServiceName: "Virtual Network", UnitOfMeasure: "1 Hour", Type: "Consumption"},
-	{UnitPrice: 0.025, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Included LB Rules and Outbound Rules", ServiceName: "Load Balancer", UnitOfMeasure: "1 Hour", Type: "Consumption"},
-	{UnitPrice: 0.005, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Data Processed", ServiceName: "Load Balancer", UnitOfMeasure: "1 GB", Type: "Consumption"},
-	{UnitPrice: 0.045, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Gateway", ServiceName: "NAT Gateway", UnitOfMeasure: "1 Hour", Type: "Consumption"},
-	{UnitPrice: 0.045, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Data Processed", ServiceName: "NAT Gateway", UnitOfMeasure: "1 GB", Type: "Consumption"},
+	{UnitPrice: 0.025, ArmRegionName: "Global", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Included LB Rules and Outbound Rules", ServiceName: "Load Balancer", UnitOfMeasure: "1 Hour", Type: "Consumption"},
+	{UnitPrice: 0.005, ArmRegionName: "Global", SkuName: "Standard", ProductName: "Load Balancer", MeterName: "Standard Data Processed", ServiceName: "Load Balancer", UnitOfMeasure: "1 GB", Type: "Consumption"},
+	{UnitPrice: 0.045, ArmRegionName: "Global", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Gateway", ServiceName: "NAT Gateway", UnitOfMeasure: "1 Hour", Type: "Consumption"},
+	{UnitPrice: 0.045, ArmRegionName: "Global", SkuName: "Standard", ProductName: "NAT Gateway", MeterName: "Standard Data Processed", ServiceName: "NAT Gateway", UnitOfMeasure: "1 GB", Type: "Consumption"},
 	{UnitPrice: 1.25, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Deployment", ServiceName: "Azure Firewall", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 1.25, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Secured Virtual Hub Deployment", ServiceName: "Azure Firewall", UnitOfMeasure: "1 Hour", Type: "Consumption"},
 	{UnitPrice: 0.016, ArmRegionName: "canadacentral", SkuName: "Standard", ProductName: "Azure Firewall", MeterName: "Standard Data Processed", ServiceName: "Azure Firewall", UnitOfMeasure: "1 GB", Type: "Consumption"},
-	{UnitPrice: 0.000243, ArmRegionName: "canadacentral", SkuName: "125 MBps", ProductName: "Azure Managed Lustre", MeterName: "125 MBps Capacity", ServiceName: "Azure Managed Lustre", UnitOfMeasure: "1 GiB/Hour", Type: "Consumption"},
-	{UnitPrice: 0.000397, ArmRegionName: "canadacentral", SkuName: "250 MBps", ProductName: "Azure Managed Lustre", MeterName: "250 MBps Capacity", ServiceName: "Azure Managed Lustre", UnitOfMeasure: "1 GiB/Hour", Type: "Consumption"},
+	// Real names (make price-check, Dec 5): Lustre is under Storage.
+	{UnitPrice: 0.000243, ArmRegionName: "canadacentral", SkuName: "AMLFS-Durable-Premium-125", ProductName: "Azure Managed Lustre", MeterName: "Provisioned Capacity", ServiceName: "Storage", UnitOfMeasure: "1 GiB/Hour", Type: "Consumption"},
+	{UnitPrice: 0.000397, ArmRegionName: "canadacentral", SkuName: "AMLFS-Durable-Premium-250", ProductName: "Azure Managed Lustre", MeterName: "Provisioned Capacity", ServiceName: "Storage", UnitOfMeasure: "1 GiB/Hour", Type: "Consumption"},
 	// Premium file shares: per provisioned GiB per month.
 	{UnitPrice: 0.16, ArmRegionName: "canadacentral", SkuName: "Premium LRS", ProductName: "Premium Files", MeterName: "Premium LRS Provisioned", ServiceName: "Storage", UnitOfMeasure: "1 GiB/Month", Type: "Consumption"},
 	// Reservations share names but must never be picked.

@@ -144,15 +144,15 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		if tier == "" {
 			tier = "125"
 		}
-		items, err := e.query(fmt.Sprintf("serviceName eq 'Azure Managed Lustre' and armRegionName eq '%s' and priceType eq 'Consumption'", region))
+		// Listed under Storage: SKU AMLFS-Durable-Premium-<tier>, meter
+		// "Provisioned Capacity", per GiB by the hour (checked Dec 5 with
+		// make price-check).
+		items, err := e.query(fmt.Sprintf("serviceName eq 'Storage' and productName eq 'Azure Managed Lustre' and armRegionName eq '%s' and priceType eq 'Consumption'", region))
 		if err != nil {
 			return e.missing(l, err)
 		}
-		// Priced per GiB of capacity, by the hour or the month; the tier's
-		// throughput (125 MBps, ...) is in the SKU or meter name.
 		it, found := pick(items, func(it Item) bool {
-			name := " " + it.SkuName + " " + it.MeterName
-			return strings.Contains(name, " "+tier+" MB") && strings.Contains(it.UnitOfMeasure, "GiB")
+			return strings.HasSuffix(it.SkuName, "-"+tier) && strings.Contains(it.UnitOfMeasure, "GiB")
 		})
 		if !found {
 			return e.missing(l, fmt.Errorf("no Azure Managed Lustre %s MB/s price in %s", tier, region))
@@ -181,7 +181,7 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 			return l
 		}
 		h, err := e.hourly(region, "lb",
-			fmt.Sprintf("serviceName eq 'Load Balancer' and armRegionName eq '%s' and priceType eq 'Consumption'", region),
+			fmt.Sprintf("serviceName eq 'Load Balancer' and armRegionName eq '%s' and priceType eq 'Consumption'", NetworkRegion(region)),
 			func(it Item) bool {
 				return it.SkuName == "Standard" && strings.Contains(it.MeterName, "Included LB Rules")
 			})
@@ -202,7 +202,7 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 
 	case ir.TypeNATGateway:
 		h, err := e.hourly(region, "NAT gateway",
-			fmt.Sprintf("serviceName eq 'NAT Gateway' and armRegionName eq '%s' and priceType eq 'Consumption'", region),
+			fmt.Sprintf("serviceName eq 'NAT Gateway' and armRegionName eq '%s' and priceType eq 'Consumption'", NetworkRegion(region)),
 			func(it Item) bool { return it.SkuName == "Standard" && strings.Contains(it.MeterName, "Gateway") })
 		if err != nil {
 			return e.missing(l, err)
@@ -281,6 +281,16 @@ func (e *estimator) missing(l Line, err error) Line {
 		l.Note = "price list can't be reached"
 	}
 	return l
+}
+
+// NetworkRegion is where the price list keeps load balancer and NAT gateway
+// prices: one price for every public region ("Global"), and another for US
+// Government regions ("US Gov"). Checked Dec 5 with make price-check.
+func NetworkRegion(region string) string {
+	if strings.HasPrefix(region, "usgov") || strings.HasPrefix(region, "usdod") {
+		return "US Gov"
+	}
+	return "Global"
 }
 
 func (e *estimator) query(filter string) ([]Item, error) {

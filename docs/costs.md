@@ -56,8 +56,11 @@ each disk family, public and internal load balancers, a NAT gateway, each firewa
 a premium file share and each Lustre tier) against the live price list. It reads the
 public price list only: no account, nothing deployed, nothing cached. For anything not
 fully priced it prints what the price list has for that service (service, product, SKU,
-meter, unit and price), so the right name can be read off and fixed in
-`backend/pricing/estimate.go`. It exits 0 when everything is priced, 1 when something
+meter, unit, price and region), so the right name can be read off and fixed in
+`backend/pricing/estimate.go`. When the service name finds nothing it searches product
+names in the region, then in every region: some services aren't priced per region (load
+balancers and NAT gateways are listed under `Global`, or `US Gov` for US Government
+regions). It exits 0 when everything is priced, 1 when something
 isn't and 2 when the price list can't be reached.
 
 The price list is the only service rubixd contacts for estimates. It sends the region, VM
