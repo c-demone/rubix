@@ -79,7 +79,7 @@ export function fromText(text: string, what = "This file"): Diagram {
   return { ...o, edges: Array.isArray(o.edges) ? o.edges : [] } as Diagram
 }
 
-/** "HPC cluster (Slurm-style)" → "hpc-cluster-slurm-style". */
+/** "HPC cluster (Slurm)" → "hpc-cluster-slurm". */
 export function slug(name: string): string {
   return name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "diagram"
 }

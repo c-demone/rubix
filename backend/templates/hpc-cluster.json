@@ -1,6 +1,6 @@
 {
   "id": "hpc-cluster",
-  "name": "HPC cluster (Slurm-style)",
+  "name": "HPC cluster (Slurm)",
   "description": "Login node, Slurm controller, four compute nodes on a private network, shared disk, NFS scratch and a dataset account. Compute nodes use Standard_D8s_v5 so it is cheap to try; switch to HB/HC-series for real jobs.",
   "tags": [
     "HPC",
@@ -16,7 +16,7 @@
     "version": "1.0.0",
     "metadata": {
       "id": "tpl-hpc",
-      "name": "HPC cluster (Slurm-style)",
+      "name": "HPC cluster (Slurm)",
       "description": "Login node, Slurm controller, four compute nodes on a private network, shared disk, NFS scratch and a dataset account. Compute nodes use Standard_D8s_v5 so it is cheap to try; switch to HB/HC-series for real jobs.",
       "provider": "azure",
       "region": "canadacentral",
