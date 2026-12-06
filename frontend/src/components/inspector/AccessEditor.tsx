@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { EditorSchema, Issue } from "../../lib/api"
-import { grant, grants, grantsOf, hasSystemIdentity, PRINCIPAL_TYPES, rolesFor, setRole, type Grant } from "../../lib/grants"
+import { customRolesFor, grant, grants, grantsOf, hasSystemIdentity, PRINCIPAL_TYPES, roleValue, rolesFor, setRole, type Grant } from "../../lib/grants"
 import { useDiagram } from "../../state/diagram"
 import type { Diagram, Resource } from "../../types/ir"
 
@@ -30,15 +30,17 @@ export function AccessEditor({ diagram, resource: r, schema, issues }: {
   const row = (g: Grant, other: string) => {
     const msgs = g.edge ? issues.filter((i) => i.edge === g.edge).map((i) => i.message) : []
     const scopeType = diagram.resources.find((x) => x.id === g.scope)?.type
+    const value = roleValue(g)
+    const custom = customRolesFor(diagram, g.scope)
     return (
       <li key={`${g.principal}|${g.scope}|${g.role}`} className={msgs.length ? "bad" : ""}>
         <div className="rx-access__row">
           <b title={other}>{other}</b>
           {g.edge ? (
-            <select aria-label={`Role for ${other}`} value={g.role}
+            <select aria-label={`Role for ${other}`} value={value}
               onChange={(e) => edit(`Change ${name(g.principal)}'s role on ${name(g.scope)}`, (d) => setRole(d, g.edge!, e.target.value))}>
-              {!roles.some((x) => x.name === g.role) && <option value={g.role}>{g.role || "Pick a role"}</option>}
-              {scopeType && <RoleOptions schema={schema} type={scopeType} />}
+              {!roles.some((x) => x.name === value) && !custom.some((x) => `custom:${x.id}` === value) && <option value={value}>{g.role || "Pick a role"}</option>}
+              {scopeType && <RoleOptions schema={schema} type={scopeType} custom={custom} />}
             </select>
           ) : (
             <span className="rx-access__derived" title="Granted because of a reads from connection; remove that connection to remove it">
@@ -90,8 +92,8 @@ export function AccessEditor({ diagram, resource: r, schema, issues }: {
   </>)
 }
 
-/** Roles that can be granted on a type, grouped as the catalog groups them. */
-function RoleOptions({ schema, type }: { schema: EditorSchema | null; type: Resource["type"] }) {
+/** Roles that can be granted on a type, grouped as the catalog groups them, then the diagram's custom roles. */
+function RoleOptions({ schema, type, custom }: { schema: EditorSchema | null; type: Resource["type"]; custom: Resource[] }) {
   const roles = rolesFor(schema, type)
   const group = (kind: string, label: string) => {
     const list = roles.filter((x) => x.kind === kind)
@@ -99,7 +101,12 @@ function RoleOptions({ schema, type }: { schema: EditorSchema | null; type: Reso
       <optgroup label={label}>{list.map((x) => <option key={x.name} value={x.name} title={x.description}>{x.name}</option>)}</optgroup>
     ) : null
   }
-  return <>{group("data", "Data access")}{group("control", "Manage")}{group("privileged", "Broad (avoid for workloads)")}</>
+  return <>
+    {custom.length > 0 && (
+      <optgroup label="Custom">{custom.map((x) => <option key={x.id} value={`custom:${x.id}`} title={x.properties.description}>{x.name}</option>)}</optgroup>
+    )}
+    {group("data", "Data access")}{group("control", "Manage")}{group("privileged", "Broad (avoid for workloads)")}
+  </>
 }
 
 /**
@@ -114,7 +121,7 @@ function AddGrant({ diagram, schema, fixed, side, onAdd }: {
   const [other, setOther] = useState("")
   const [role, setRoleName] = useState("")
   const candidates = diagram.resources.filter((x) => x.id !== fixed.id &&
-    (side === "scope" ? PRINCIPAL_TYPES.includes(x.type) : rolesFor(schema, x.type).length > 0))
+    (side === "scope" ? PRINCIPAL_TYPES.includes(x.type) : rolesFor(schema, x.type).length > 0 && x.type !== "identity.role_definition"))
   if (!schema?.roles?.length) return null
   if (!open) {
     return (
@@ -125,6 +132,7 @@ function AddGrant({ diagram, schema, fixed, side, onAdd }: {
     )
   }
   const scopeType = side === "scope" ? fixed.type : diagram.resources.find((x) => x.id === other)?.type
+  const scopeId = side === "scope" ? fixed.id : other
   const close = () => { setOpen(false); setOther(""); setRoleName("") }
   return (
     <div className="rx-access__add">
@@ -134,7 +142,7 @@ function AddGrant({ diagram, schema, fixed, side, onAdd }: {
       </select>
       <select aria-label="Role" value={role} onChange={(e) => setRoleName(e.target.value)} disabled={!scopeType}>
         <option value="">Role…</option>
-        {scopeType && <RoleOptions schema={schema} type={scopeType} />}
+        {scopeType && <RoleOptions schema={schema} type={scopeType} custom={customRolesFor(diagram, scopeId)} />}
       </select>
       <div className="rx-access__btns">
         <button className="rx-btn" disabled={!other || !role} onClick={() => { onAdd(other, role); close() }}>Grant</button>

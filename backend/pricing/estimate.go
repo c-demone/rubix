@@ -77,7 +77,7 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 	l := Line{Resource: r.ID, Name: r.Name, Kind: "free"}
 	p := r.Properties
 	switch r.Type {
-	case ir.TypeResourceGroup, ir.TypeVPC, ir.TypeSubnet, ir.TypeSecurityGroup, ir.TypeRouteTable, ir.TypeManagedIdentity:
+	case ir.TypeResourceGroup, ir.TypeVPC, ir.TypeSubnet, ir.TypeSecurityGroup, ir.TypeRouteTable, ir.TypeManagedIdentity, ir.TypeRoleDefinition:
 		return l
 	case ir.TypeExistingVNet:
 		l.Note = "someone else's network, billed to its owner; traffic over the peering is billed per GB each way"

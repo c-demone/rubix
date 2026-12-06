@@ -57,6 +57,9 @@ func fullDiagram() *ir.Diagram {
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
 			res("id", ir.TypeManagedIdentity, "id-hpc-compute", "rg", ir.Properties{}),
+			res("role", ir.TypeRoleDefinition, "HPC job runner", "rg", ir.Properties{SecurityGroupDescription: "Start and stop compute nodes",
+				RoleActions:    []string{"Microsoft.Compute/virtualMachineScaleSets/read", "Microsoft.Compute/virtualMachineScaleSets/start/action"},
+				RoleNotActions: []string{"Microsoft.Compute/virtualMachineScaleSets/delete"}}),
 		},
 		Edges: []ir.Edge{
 			edge("e1", "vnet", "rg", ir.RelBelongsTo), edge("e2", "snet", "vnet", ir.RelBelongsTo),
@@ -74,6 +77,8 @@ func fullDiagram() *ir.Diagram {
 			edge("e23", "vm", "st", ir.RelReadsFrom), // vm-login's system identity gets Blob Data Reader
 			{ID: "e24", Source: "id", Target: "st", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage Blob Data Contributor"}},
 			{ID: "e25", Source: "id", Target: "fs", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage File Data SMB Share Reader"}},
+			edge("e26", "role", "rg", ir.RelBelongsTo),
+			{ID: "e27", Source: "vm", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role_definition": "role"}},
 		},
 	}
 	// A Spot pool needs a size that can run as Spot (not B-series).
@@ -525,7 +530,7 @@ func TestManagedIdentities(t *testing.T) {
 	}
 	var edges []ir.Edge
 	for _, e := range d.Edges {
-		if e.Relationship != ir.RelUsesIdentity {
+		if e.Relationship != ir.RelUsesIdentity && e.Relationship != ir.RelHasRole {
 			edges = append(edges, e)
 		}
 	}
@@ -560,5 +565,43 @@ func TestRoleAssignments(t *testing.T) {
 	if res.Index["azurerm_role_assignment.vmss_compute_amlfs_scratch_r"] != "amlfs" ||
 		res.Index["azurerm_role_assignment.vm_login_stdatalake_sbdr"] != "st" {
 		t.Errorf("index: %v", res.Index)
+	}
+}
+
+func TestCustomRoles(t *testing.T) {
+	d := fullDiagram()
+	res := compile(t, d)
+	hcl := res.Files["main.tf"]
+	for _, want := range []string{
+		`resource "azurerm_role_definition" "role_hpc_job_runner" {`,
+		"  scope       = azurerm_resource_group.rg_hpc_dev.id",
+		`    not_actions      = ["Microsoft.Compute/virtualMachineScaleSets/delete"]`,
+		"  assignable_scopes = [azurerm_resource_group.rg_hpc_dev.id]",
+		"  role_definition_id = azurerm_role_definition.role_hpc_job_runner.role_definition_resource_id",
+	} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(hcl, "azurerm_subscription") {
+		t.Error("a resource-group role needs no subscription data block")
+	}
+	if strings.Index(hcl, `resource "azurerm_role_definition"`) > strings.Index(hcl, `resource "azurerm_role_assignment"`) {
+		t.Error("role assignment written before its role")
+	}
+	if res.Index["azurerm_role_definition.role_hpc_job_runner"] != "role" {
+		t.Errorf("index: %v", res.Index)
+	}
+
+	// Grantable on the whole subscription: defined there, once.
+	for i := range d.Resources {
+		if d.Resources[i].ID == "role" {
+			d.Resources[i].Properties.RoleAssignableAt = ir.RoleAssignableSubscription
+		}
+	}
+	hcl = compile(t, d).Files["main.tf"]
+	if strings.Count(hcl, `data "azurerm_subscription" "current" {}`) != 1 ||
+		!strings.Contains(hcl, "  assignable_scopes = [data.azurerm_subscription.current.id]") {
+		t.Errorf("subscription role:\n%s", hcl[strings.Index(hcl, "data \"azurerm_subscription\""):])
 	}
 }

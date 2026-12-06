@@ -44,6 +44,26 @@ function ListInput({ value, onChange, placeholder, mono, invalid }: {
   )
 }
 
+/**
+ * Several strings, one per line (a custom role's permissions). Like
+ * ListInput, the text is kept while typing so a new empty line survives.
+ */
+function LinesInput({ id, value, onChange, placeholder, invalid }: {
+  id: string; value: string[]; onChange: (v: string[]) => void; placeholder?: string; invalid?: boolean
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const shown = draft ?? value.join("\n")
+  return (
+    <textarea id={id} rows={Math.min(10, Math.max(2, value.length * 2 + 1))} className="mono" value={shown} placeholder={placeholder}
+      aria-invalid={invalid} spellCheck={false}
+      onFocus={() => setDraft(value.join("\n"))} onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        onChange(e.target.value.split("\n").map((x) => x.trim()).filter(Boolean))
+      }} />
+  )
+}
+
 /** One field of the inspector form, drawn according to its kind. */
 export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [], region = "" }: FieldProps) {
   const own = errors.get("") ?? []
@@ -93,7 +113,7 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection,
       const unknown = v && !opts.some((o) => o.value === v)
       control = (
         <select id={id} value={v} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)}>
-          {(!spec.required || !v) && <option value="">{spec.required ? "Choose…" : "Default"}</option>}
+          {(!spec.required || !v) && <option value="">{spec.required ? "Choose…" : spec.placeholder ?? "Default"}</option>}
           {unknown && <option value={v}>{v}</option>}
           {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
@@ -111,6 +131,10 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection,
         <textarea id={id} rows={4} className="mono" value={str(value)} placeholder={spec.placeholder} spellCheck={false}
           aria-invalid={invalid} onChange={(e) => onChange(e.target.value, true)} />
       )
+      break
+    case "lines":
+      control = <LinesInput id={id} value={(value as string[] | undefined) ?? []} placeholder={spec.placeholder}
+        invalid={invalid || [...errors.keys()].some((k) => k.startsWith("["))} onChange={(v) => onChange(v, true)} />
       break
     case "cidrlist":
     case "list":

@@ -130,6 +130,9 @@ const (
 	// VMs, scale sets and storage accounts use (uses_identity), so roles can be
 	// granted once and outlive the resources that use it.
 	TypeManagedIdentity ResourceType = "identity.managed_identity"
+	// A custom Azure role: permissions of your own choosing, granted like a
+	// built-in role. Not drawn on the canvas; edited from its resource group.
+	TypeRoleDefinition ResourceType = "identity.role_definition"
 )
 
 // CanvasPosition holds the x/y coordinates of the node on the React Flow canvas.
@@ -235,7 +238,18 @@ type Properties struct {
 	PrivateEndpointNetworkPolicies string   `json:"private_endpoint_network_policies,omitempty"`
 	NATGateway                     string   `json:"nat_gateway,omitempty"`
 
-	// ── Networking: Security Group ─────────────────────────────────────────
+	// ── Identity: custom role ──────────────────────────────────────────────
+	// Permissions in Azure's form: "Microsoft.Storage/storageAccounts/read",
+	// with * wildcards. Data actions act on data (blobs, files, secrets).
+	RoleActions        []string `json:"role_actions,omitempty"`
+	RoleNotActions     []string `json:"role_not_actions,omitempty"`
+	RoleDataActions    []string `json:"role_data_actions,omitempty"`
+	RoleNotDataActions []string `json:"role_not_data_actions,omitempty"`
+	// RoleAssignableAt: where the role can be granted: its resource group
+	// (default) or the whole subscription.
+	RoleAssignableAt RoleAssignableAt `json:"role_assignable_at,omitempty"`
+
+	// ── Networking: Security Group (description also used by custom roles) ─
 	SecurityGroupDescription string         `json:"description,omitempty"`
 	IngressRules             []SecurityRule `json:"ingress,omitempty"`
 	EgressRules              []SecurityRule `json:"egress,omitempty"`
@@ -344,6 +358,14 @@ const (
 	VMSizeMedium VMSize = "medium" // Azure: Standard_B2s   AWS: t3.small  GCP: e2-medium
 	VMSizeLarge  VMSize = "large"  // Azure: Standard_B4ms  AWS: t3.medium GCP: e2-standard-4
 	VMSizeXLarge VMSize = "xlarge" // Azure: Standard_B8ms  AWS: t3.large  GCP: e2-standard-8
+)
+
+// RoleAssignableAt is where a custom role can be granted.
+type RoleAssignableAt string
+
+const (
+	RoleAssignableResourceGroup RoleAssignableAt = ""
+	RoleAssignableSubscription  RoleAssignableAt = "subscription"
 )
 
 // VMIdentityType says whether a resource gets a system-assigned managed

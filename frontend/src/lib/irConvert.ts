@@ -3,6 +3,7 @@ import type { ResourceData } from "../components/canvas/nodes"
 import { KIND_BY_TYPE } from "../components/canvas/iconKinds"
 import type { Diagram, Resource } from "../types/ir"
 import { grants } from "./grants"
+import { onCanvas } from "./offCanvas"
 import { isContainer, layout, LEAF_H, LEAF_W } from "./layout"
 
 /** Relationships that the canvas shows by nesting, not by drawing a line. */
@@ -113,7 +114,9 @@ function byDepth(d: Diagram): Resource[] {
 const hasSavedLayout = (d: Diagram) =>
   d.resources.filter((r) => isContainer(r.type)).every((r) => r.canvas.width && r.canvas.height)
 
-export function toFlow(d: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[] } {
+export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[] } {
+  // Custom roles and the like are resources but not boxes.
+  const d: Diagram = { ...all, resources: all.resources.filter(onCanvas) }
   const auto = hasSavedLayout(d) ? undefined : layout(d)
   const ids = new Set(d.resources.map((r) => r.id))
 

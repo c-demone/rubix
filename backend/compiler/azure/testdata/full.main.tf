@@ -48,6 +48,21 @@ resource "azurerm_user_assigned_identity" "id_hpc_compute" {
   tags = local.common_tags
 }
 
+resource "azurerm_role_definition" "role_hpc_job_runner" {
+  name        = "HPC job runner"
+  scope       = azurerm_resource_group.rg_hpc_dev.id
+  description = "Start and stop compute nodes"
+
+  permissions {
+    actions          = ["Microsoft.Compute/virtualMachineScaleSets/read", "Microsoft.Compute/virtualMachineScaleSets/start/action"]
+    not_actions      = ["Microsoft.Compute/virtualMachineScaleSets/delete"]
+    data_actions     = []
+    not_data_actions = []
+  }
+
+  assignable_scopes = [azurerm_resource_group.rg_hpc_dev.id]
+}
+
 resource "azurerm_network_security_group" "nsg_compute" {
   name                = "nsg-compute"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -491,6 +506,13 @@ resource "azurerm_role_assignment" "id_hpc_compute_share_home_sfdssr" {
   scope                = azurerm_storage_share.share_home.resource_manager_id
   role_definition_name = "Storage File Data SMB Share Reader"
   principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
+}
+
+# vm-login → vmss-compute (custom role HPC job runner)
+resource "azurerm_role_assignment" "vm_login_vmss_compute_hjr" {
+  scope              = azurerm_linux_virtual_machine_scale_set.vmss_compute.id
+  role_definition_id = azurerm_role_definition.role_hpc_job_runner.role_definition_resource_id
+  principal_id       = azurerm_linux_virtual_machine.vm_login.identity[0].principal_id
 }
 
 # vm-login → stdatalake (reads from)

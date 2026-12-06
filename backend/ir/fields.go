@@ -27,6 +27,7 @@ const (
 	KindRoutes   FieldKind = "routes"   // route table routes
 	KindFWRules  FieldKind = "fwrules"  // Azure Firewall rules
 	KindSSHKey   FieldKind = "sshkey"   // public key, or the connection's key
+	KindLines    FieldKind = "lines"    // several strings, one per line (role permissions)
 )
 
 // Option is one choice of an enum (or a suggestion for a list).
@@ -96,6 +97,9 @@ type TypeInfo struct {
 	Parents []ResourceType `json:"parents,omitempty"`
 	// NamePrefix starts the name of a new resource ("vm" → vm-1, "st" → st1).
 	NamePrefix string `json:"name_prefix"`
+	// OffCanvas types aren't drawn or in the toolbox: they're edited from
+	// another box's inspector (custom roles, from their resource group).
+	OffCanvas bool `json:"off_canvas,omitempty"`
 	// Defaults are the properties a new resource starts with: enough to pass
 	// validation, except address ranges, which the editor picks so they don't
 	// overlap what is already in the diagram.
@@ -417,6 +421,21 @@ var types = []TypeInfo{
 	// Nothing to set: what it may do comes from the roles granted to it, and
 	// what uses it from uses_identity connections.
 	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", Parents: inRG, NamePrefix: "id", Fields: []Field{}},
+	{Type: TypeRoleDefinition, Label: "Custom role", Category: "Identity", Parents: inRG, NamePrefix: "Custom role", OffCanvas: true,
+		Defaults: Properties{RoleDataActions: []string{"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"}},
+		Fields: []Field{
+			{Path: "properties.description", Label: "Description", Kind: KindText, Placeholder: "Read job outputs and submit jobs"},
+			{Path: "properties.role_actions", Label: "Actions", Kind: KindLines, Placeholder: "Microsoft.Compute/virtualMachines/read",
+				Help: "Management operations it allows, one per line. * is a wildcard: Microsoft.Compute/virtualMachines/*/read."},
+			{Path: "properties.role_data_actions", Label: "Data actions", Kind: KindLines, Placeholder: "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+				Help: "Operations on data (blobs, files, secrets), one per line."},
+			{Path: "properties.role_not_actions", Label: "Except actions", Kind: KindLines, Advanced: true,
+				Help: "Taken back out of Actions, e.g. */delete. This doesn't deny: another role can still allow them."},
+			{Path: "properties.role_not_data_actions", Label: "Except data actions", Kind: KindLines, Advanced: true},
+			{Path: "properties.role_assignable_at", Label: "Can be granted on", Kind: KindEnum, Placeholder: "Its resource group",
+				Options: opts("subscription", "The whole subscription"),
+				Help:    "Defining a role for the subscription needs permission to create roles there (Owner or User Access Administrator)."},
+		}},
 }
 
 // EditorSchema returns the schema served at GET /schema.
@@ -428,6 +447,11 @@ func EditorSchema() Schema {
 			// Its Azure name comes from its ID, and it stays where its owner put it.
 			common = []Field{{Path: "name", Label: "Name", Kind: KindText, Required: true,
 				Help: "A label for the diagram only: the network keeps its own name in Azure."}}
+		}
+		if t.Type == TypeRoleDefinition {
+			// A role has no region, and its name is unique across the directory.
+			common = []Field{{Path: "name", Label: "Name", Kind: KindText, Required: true,
+				Help: "The role's name in Azure. It must be unique in your directory, so include what it's for."}}
 		}
 		t.Fields = append(append([]Field{}, common...), t.Fields...)
 		out[i] = t

@@ -27,7 +27,7 @@ func TestBuiltinPack(t *testing.T) {
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
-		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity"} {
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -533,5 +533,27 @@ func TestIdentityRules(t *testing.T) {
 	d.Edges = append(d.Edges, ir.Edge{ID: "g", Source: "id", Target: "rg", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Contributor"}})
 	if _, ok := byRule(e.Check(d))["identity.privileged-role@id"]; !ok {
 		t.Error("want identity.privileged-role on id-web")
+	}
+}
+
+func TestBroadCustomRole(t *testing.T) {
+	e := builtinEngine(t)
+	for _, c := range []struct {
+		actions []string
+		want    bool
+	}{
+		{[]string{"*"}, true},
+		{[]string{"Microsoft.Authorization/roleAssignments/write"}, true},
+		{[]string{"Microsoft.Authorization/*"}, true},
+		{[]string{"Microsoft.Compute/virtualMachines/read", "Microsoft.Compute/virtualMachines/start/action"}, false},
+		{[]string{"Microsoft.Authorization/*/read"}, false},
+	} {
+		d := web()
+		d.Resources = append(d.Resources, ir.Resource{ID: "role", Type: ir.TypeRoleDefinition, Name: "Job runner", Provider: ir.ProviderAzure,
+			ContainerID: "rg", Properties: ir.Properties{RoleActions: c.actions}})
+		_, got := byRule(e.Check(d))["identity.broad-custom-role@role"]
+		if got != c.want {
+			t.Errorf("%v: flagged=%v", c.actions, got)
+		}
 	}
 }

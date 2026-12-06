@@ -7,6 +7,21 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Custom roles (`identity.role_definition`, written as `azurerm_role_definition`).
+  - Defined in a resource group's inspector (**Custom roles › New custom role**), not
+    drawn on the canvas; schema types can now be `off_canvas`. A custom role has
+    actions, data actions, exceptions (one per line, new `lines` field kind) and where
+    it can be granted: its resource group, or the whole subscription
+    (`data "azurerm_subscription" "current"` is added when needed).
+  - Granted like a built-in role, from a *Custom* group in the role picker
+    (`has_role` edges with `role_definition` in their properties; assignments use
+    `role_definition_id`). A custom role's inspector lists who holds it and can delete
+    it with its grants.
+  - Validation: Azure's permission form, at least one action, names unique and not a
+    built-in role's, grants only where the role can be granted. Review:
+    `identity.broad-custom-role`.
+- Enum fields show their placeholder as the unset choice (*Its resource group*, *Off*)
+  instead of *Default*.
 - Role assignments.
   - Grant a built-in role to a managed identity, or to a VM, scale set or storage
     account's system-assigned identity, on a resource group, storage account, file

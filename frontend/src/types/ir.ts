@@ -85,6 +85,7 @@ export type ResourceType =
   | "storage.lustre"
   // Identity
   | "identity.managed_identity"
+  | "identity.role_definition"   // custom role; not drawn, edited from its resource group
 
 // Resource type constants - use these instead of raw strings
 export const ResourceTypes = {
@@ -104,6 +105,7 @@ export const ResourceTypes = {
   FileShare:      "storage.fileshare"          as ResourceType,
   Lustre:         "storage.lustre"             as ResourceType,
   ManagedIdentity: "identity.managed_identity" as ResourceType,
+  RoleDefinition: "identity.role_definition" as ResourceType,
 } as const
 
 // Mirror of Go IsContainer() - drives React Flow node rendering.
@@ -188,6 +190,15 @@ export interface Properties {
   service_endpoints?:                 string[]
   private_endpoint_network_policies?: string
   nat_gateway?:                       string
+
+  // ── Identity: custom role (description is shared with security groups) ─
+  /** Permissions in Azure's form, e.g. Microsoft.Storage/storageAccounts/read; * is a wildcard. */
+  role_actions?:          string[]
+  role_not_actions?:      string[]
+  role_data_actions?:     string[]
+  role_not_data_actions?: string[]
+  /** Where it can be granted: its resource group (unset) or the whole subscription. */
+  role_assignable_at?:    "subscription"
 
   // ── Networking: Security Group ───────────────────────────────────────────
   description?:   string

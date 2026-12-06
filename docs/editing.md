@@ -204,6 +204,27 @@ kind of resource (Reader, Virtual Machine Contributor, Network Contributor, …)
 workload holds a broad role (`identity.privileged-role`): anyone who controls it can use
 its identity. Pick the narrowest role that does the job.
 
+#### Custom roles
+
+When no built-in role fits, define your own with just the permissions a job needs. Custom
+roles aren't boxes on the canvas: select a resource group and use **Custom roles › New
+custom role** in its inspector. A custom role has:
+
+- a **name**, unique in your directory (Azure's rule), and a description;
+- **Actions**: management operations, one per line, in Azure's form
+  (`Microsoft.Compute/virtualMachineScaleSets/start/action`), with `*` as a wildcard;
+- **Data actions**: operations on data
+  (`Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read`);
+- **Except actions** and **Except data actions** (Advanced), taken back out of the
+  lists above. They don't deny: another role can still allow them;
+- **Can be granted on**: its resource group (default), or the whole subscription.
+  Defining a role for the subscription needs permission to create roles there.
+
+Custom roles appear at the top of the role picker, under *Custom*, wherever they can be
+granted. A role's inspector shows who it's granted to, leads back to its resource group,
+and has **Delete role**, which also removes every grant of it. Review warns when a custom
+role allows `*` or changing who has access (`identity.broad-custom-role`).
+
 *Reads from* grants access too. When a VM or scale set reads from a storage account it
 gets **Storage Blob Data Reader** on it, and from an SMB file share **Storage File Data
 SMB Share Reader** (NFS shares and Lustre are reached over the network, with no role).

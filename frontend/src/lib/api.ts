@@ -140,7 +140,7 @@ export interface CheckResult { status: CheckStatus; identity?: Identity; error?:
 
 // ---- editor schema and validation --------------------------------------------
 
-export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey"
+export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey" | "lines"
 export interface FieldOption { value: string; label: string }
 /** One editable value of a resource. `path` is "name", "properties.cidr_block", "provider_override.size"… */
 export interface FieldSpec {
@@ -173,6 +173,8 @@ export interface TypeInfo {
   name_prefix: string
   /** Properties a new resource starts with. */
   defaults: Properties
+  /** Not drawn and not in the toolbox: edited from another box's inspector (custom roles). */
+  off_canvas?: boolean
   /** provider_override values a new resource starts with (a scale set's exact size). */
   override_defaults?: Record<string, unknown>
   fields: FieldSpec[]

@@ -240,6 +240,22 @@ rules:
       Data Reader, or a resource-specific one such as Virtual Machine
       Contributor.
 
+  - id: identity.broad-custom-role
+    title: Custom role that can change anything, or who has access
+    severity: warning
+    pillar: security
+    applies_to: [identity.role_definition]
+    when: >-
+      has(resource.properties.role_actions) &&
+      resource.properties.role_actions.exists(a, a == "*" || a == "*/write" ||
+        (a.startsWith("Microsoft.Authorization/") && (a.endsWith("/write") || a.endsWith("/*") || a.endsWith("*"))))
+    message: "{name} allows every action, or changing who has access"
+    hint: >-
+      A custom role with * (or Microsoft.Authorization write) is as broad as
+      Contributor or Owner, which defeats the point of a custom role. List
+      the operations the job needs, e.g. Microsoft.Compute/virtualMachines/read
+      and .../start/action.
+
   - id: identity.reads-without-identity
     title: Reads from storage without an identity
     severity: warning

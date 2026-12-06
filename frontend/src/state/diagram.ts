@@ -34,8 +34,10 @@ interface DiagramState {
   editResource: (id: string, label: string, fn: (r: Resource) => Resource, group?: string) => void
   /** Removes a drawn connection (edge) by id. */
   removeEdge: (id: string) => void
-  /** Selects one box (or none). */
+  /** Selects one box (or none). A resource that isn't a box (a custom role) opens in the inspector instead. */
   select: (id: string | null) => void
+  /** The off-canvas resource open in the inspector (a custom role), if any. */
+  editing: string | null
   /** Copies a box next to itself and selects the copy. */
   duplicate: (id: string) => void
   /** Deletes a box, everything inside it and its connections. */
@@ -68,8 +70,9 @@ export const useDiagram = create<DiagramState>((set, get) => ({
   dirty: false,
   history: hist.empty(),
   dragStart: null,
+  editing: null,
 
-  load: (d) => set({ ...show(d), dirty: false, history: hist.empty(), dragStart: null }),
+  load: (d) => set({ ...show(d), dirty: false, history: hist.empty(), dragStart: null, editing: null }),
 
   onNodesChange: (changes) => {
     const moves = changes.toArray().filter((c) => c.type === "position")
@@ -80,6 +83,8 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     set((s) => ({
       nodes: changes.applyTo(s.nodes),
       dirty: s.dirty || moves.length > 0,
+      // Picking a box on the canvas closes an off-canvas resource.
+      editing: changes.toArray().some((c) => c.type === "select" && c.selected) ? null : s.editing,
     }))
     // Drop: the drag becomes one undo step, unless nothing actually moved.
     const start = get().dragStart
@@ -167,6 +172,7 @@ export const useDiagram = create<DiagramState>((set, get) => ({
   },
 
   select: (id) => set((s) => ({
+    editing: id && !s.nodes.some((n) => n.id === id) ? id : null,
     nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })),
     edges: s.edges.some((e) => e.selected) ? s.edges.map((e) => ({ ...e, selected: false })) : s.edges,
   })),
@@ -182,11 +188,12 @@ export const useDiagram = create<DiagramState>((set, get) => ({
   },
 }))
 
-/** The one selected resource, if exactly one box is selected. */
+/** The one selected resource, if exactly one box is selected, else the off-canvas one being edited. */
 export const useSelectedResource = () =>
   useDiagram((s) => {
     const sel = s.nodes.filter((n) => n.selected)
-    return sel.length === 1 ? s.diagram?.resources.find((r) => r.id === sel[0].id) : undefined
+    if (sel.length === 1) return s.diagram?.resources.find((r) => r.id === sel[0].id)
+    return s.editing && !sel.length ? s.diagram?.resources.find((r) => r.id === s.editing) : undefined
   })
 
 /** Labels for the Undo/Redo buttons and menu items; undefined when unavailable. */
