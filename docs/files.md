@@ -32,9 +32,11 @@ unsaved changes. Rubix asks before anything would replace them: closing the wind
 **New**, **Open** or picking a template. You can **Save**, **Don't Save** or **Cancel**.
 
 !!! note "In a browser"
-    When Rubix runs in a web browser rather than the desktop app, **Save As** downloads the
-    file and recent files are kept in the browser's storage. The **File** button in the top
-    bar has the same commands as the desktop menu.
+    When Rubix runs in a web browser rather than the desktop app, Chrome and Edge show
+    their own save and open dialogs, so you pick where the file goes, and **Save** writes
+    back to that file. Other browsers ask for a name and download the file. Recent files
+    are kept in the browser's storage. The **File** button in the top bar has the same
+    commands as the desktop menu.
 
 ## Opening from Finder or File Explorer
 

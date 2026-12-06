@@ -6,6 +6,12 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- In a browser, **Save As** only asked for a name and downloaded the file. Chrome and
+  Edge now show the system save dialog so you pick where it goes, **Open** uses the open
+  dialog, and **Save** writes back to the file you picked. The open picker also accepts
+  `.rbx` files, not only `.json`.
+
 ### Added
 - Key vaults (`security.key_vault`, toolbox › Security), written as `azurerm_key_vault`
   with RBAC authorization only and purge protection on by default.
