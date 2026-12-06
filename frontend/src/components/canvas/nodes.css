@@ -58,3 +58,7 @@
 /* role grants: dashed violet lines (the Grants menu is in grants.css) */
 .rx-edge--grant .react-flow__edge-path{stroke:var(--grant);stroke-dasharray:3 4;animation:none;stroke-width:1.4}
 .rx-edge--grant .react-flow__edge-text{fill:var(--grant)}
+
+/* identity badge: a small ID card in the box's bottom-right corner; the tooltip names the identity */
+.rx-idbadge{position:absolute;right:8px;bottom:6px;width:16px;height:16px;display:flex;color:var(--grant);opacity:.85;pointer-events:auto}
+.rx-idbadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

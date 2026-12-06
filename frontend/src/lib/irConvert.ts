@@ -21,14 +21,22 @@ const arrow: EdgeMarker = { type: MarkerType.ArrowClosed, width: 14, height: 14 
  * switch (or the selection) shows them.
  */
 export function grantEdges(d: Diagram, xOf?: (id: string) => number): Edge[] {
-  const ids = new Set(d.resources.map((r) => r.id))
-  const lines = new Map<string, { source: string; target: string; roles: string[] }>()
+  const drawn = new Set(d.resources.filter(onCanvas).map((r) => r.id))
+  const name = (id: string) => d.resources.find((r) => r.id === id)?.name ?? id
+  // A managed identity isn't drawn: its grants start from the boxes that run as it.
+  const from = (principal: string): { id: string; via?: string }[] =>
+    drawn.has(principal) ? [{ id: principal }]
+      : d.edges.filter((e) => e.relationship === "uses_identity" && e.target === principal && drawn.has(e.source)).map((e) => ({ id: e.source, via: principal }))
+  const lines = new Map<string, { source: string; target: string; roles: string[]; via: Set<string> }>()
   for (const g of grants(d)) {
-    if (!ids.has(g.principal) || !ids.has(g.scope)) continue
-    const k = `${g.principal}>${g.scope}`
-    const line = lines.get(k) ?? { source: g.principal, target: g.scope, roles: [] }
-    line.roles.push(shortRole(g.role))
-    lines.set(k, line)
+    if (!drawn.has(g.scope)) continue
+    for (const s of from(g.principal)) {
+      const k = `${s.id}>${g.scope}`
+      const line = lines.get(k) ?? { source: s.id, target: g.scope, roles: [], via: new Set<string>() }
+      if (!line.roles.includes(shortRole(g.role))) line.roles.push(shortRole(g.role))
+      if (s.via) line.via.add(name(s.via))
+      lines.set(k, line)
+    }
   }
   // Boxes connect out on the right and in on the left, so a line whose
   // scope is left of its principal is drawn from the scope, with the arrow
@@ -39,9 +47,23 @@ export function grantEdges(d: Diagram, xOf?: (id: string) => number): Edge[] {
     return {
       id: `grant:${k}`, source: flip ? l.target : l.source, target: flip ? l.source : l.target, label: l.roles.join(", "),
       ...(flip ? { markerStart: head } : { markerEnd: head }), selectable: false, deletable: false, focusable: false,
-      className: "rx-edge--grant", hidden: true, data: { grant: true, principal: l.source, scope: l.target },
+      className: "rx-edge--grant", hidden: true,
+      data: { grant: true, principal: l.source, scope: l.target, via: [...l.via] },
     }
   })
+}
+
+/**
+ * The identity badge's tooltip for a VM, scale set or storage account, or
+ * undefined when it has no identity: "Runs as id-web and its own identity".
+ */
+export function identityNote(d: Diagram, r: Resource): string | undefined {
+  const own = r.properties.identity_type === "system_assigned"
+  const used = d.edges.filter((e) => e.source === r.id && e.relationship === "uses_identity")
+    .map((e) => d.resources.find((x) => x.id === e.target)?.name ?? e.target)
+  if (!own && !used.length) return undefined
+  if (!used.length) return "Has its own (system-assigned) identity"
+  return `Runs as ${used.join(", ")}${own ? " and its own identity" : ""}`
 }
 
 /** "Storage Blob Data Reader" → "Blob Data Reader": the label sits on a short line. */
@@ -130,12 +152,12 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
       position: box ? { x: box.x, y: box.y } : { x: r.canvas.x, y: r.canvas.y },
       ...(container ? { style: { width: box?.w ?? r.canvas.width, height: box?.h ?? r.canvas.height } } : { width: LEAF_W, height: LEAF_H }),
       ...(parent ? { parentId: parent, extent: "parent" as const } : {}),
-      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r) },
+      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), identity: identityNote(all, r) },
     }
   })
 
   const edges: Edge[] = d.edges
-    .filter((e) => !STRUCTURAL.has(e.relationship) && e.relationship !== GRANT)
+    .filter((e) => !STRUCTURAL.has(e.relationship) && e.relationship !== GRANT && ids.has(e.source) && ids.has(e.target))
     .map((e) => ({
       id: e.id, source: e.source, target: e.target, label: e.relationship.replace("_", " "),
       markerEnd: arrow, ...(SYMMETRIC.has(e.relationship) ? { markerStart: arrow } : {}),
@@ -146,7 +168,7 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
     const n = at.get(id)
     return n ? n.position.x + (n.parentId ? xOf(n.parentId) : 0) : 0
   }
-  return { nodes, edges: [...edges, ...routeEdges(d), ...grantEdges(d, xOf)] }
+  return { nodes, edges: [...edges, ...routeEdges(d), ...grantEdges(all, xOf)] }
 }
 
 /** Copies what the user did on the canvas (moves, resizes) back into the diagram. */

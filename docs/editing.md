@@ -173,12 +173,20 @@ A managed identity lets a VM, scale set or storage account sign in to other Azur
 (storage, Key Vault, Lustre) without a password or key in its configuration. There are two
 kinds, and a resource can have both:
 
-- **System-assigned:** turn on **System-assigned identity** (Advanced) on the VM, scale set
-  or storage account. Azure creates it with the resource and deletes it with the resource.
-- **User-assigned:** add a **Managed identity** from the toolbox (Identity) to a resource
-  group, then connect each resource that should run as it (*uses identity*). It's a
-  resource of its own, so one identity can serve a whole pool of VMs, and the roles
-  granted to it survive when those VMs are replaced.
+- **Its own identity** (system-assigned): Azure creates it with the resource and deletes it
+  with the resource.
+- **Managed identities** (user-assigned): resources of their own, so one identity can serve
+  a whole pool of VMs, and the roles granted to it survive when those VMs are replaced.
+
+Both are set in the **Identity** section of a VM's, scale set's or storage account's
+inspector: tick *Its own identity*, and use **+ Use a managed identity** to pick an
+existing one or make a *New identity* (in the same resource group). ✕ stops using one.
+
+Like reference architectures, the canvas doesn't draw identities as boxes: a box with any
+identity shows a small ID-card badge, and hovering it says which ("Runs as id-web and its
+own identity"). A resource group's inspector lists its managed identities; click one to
+see what uses it and its roles, rename it, or delete it. With the Grants view on, an
+identity's grants are drawn from the boxes that run as it.
 
 Managed identities are free. On their own they can't do anything: the roles granted to
 them decide what they may access.

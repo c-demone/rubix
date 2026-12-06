@@ -6,6 +6,16 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Managed identities aren't boxes on the canvas any more, as in reference architectures.
+  A VM, scale set or storage account with an identity shows a small badge (its tooltip
+  names the identity), and the inspector's new **Identity** section turns its own
+  identity on or off and picks, makes or drops the managed identities it uses. A
+  resource group's inspector lists its managed identities; each opens to show what uses
+  it and its roles. With the Grants view on, an identity's grants are drawn from the
+  boxes that run as it. The IR and generated Terraform don't change.
+- The grant count badges on boxes are gone (they were meant to go in #40).
+
 ### Added
 - Custom roles (`identity.role_definition`, written as `azurerm_role_definition`).
   - Defined in a resource group's inspector (**Custom roles › New custom role**), not

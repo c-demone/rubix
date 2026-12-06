@@ -17,6 +17,8 @@ export interface ResourceData extends Record<string, unknown> {
   type: ResourceType
   name: string
   subtitle?: string
+  /** Tooltip for the identity badge; unset when the resource has no identity. */
+  identity?: string
 }
 export type ResourceNodeType = Node<ResourceData, "resource">
 export type ContainerNodeType = Node<ResourceData, "container">
@@ -62,6 +64,11 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <ReviewMark id={id} />
+      {data.identity && (
+        <span className="rx-idbadge" title={data.identity} aria-label={data.identity}>
+          <svg viewBox="0 0 24 24" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2.2" /><path d="M5.5 16.5c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 13h3" /></svg>
+        </span>
+      )}
       <Handle type="target" position={Position.Left} />
       <div className="rx-node__text">
         <b>{data.name}</b>
