@@ -256,6 +256,48 @@ rules:
       the operations the job needs, e.g. Microsoft.Compute/virtualMachines/read
       and .../start/action.
 
+  - id: kv.purge-protection-off
+    title: Key vault without purge protection
+    severity: warning
+    pillar: reliability
+    applies_to: [security.key_vault]
+    when: >-
+      has(resource.properties.kv_purge_protection_off) && resource.properties.kv_purge_protection_off
+    message: "{name} lets deleted secrets be purged before the recovery period ends"
+    hint: >-
+      With purge protection, a deleted secret, key or certificate can always be
+      recovered until the period ends, even if someone (or something) with
+      access tries to destroy it for good. Leave it off only for throwaway
+      vaults: once on, Azure won't let it be turned off.
+
+  - id: kv.all-networks
+    title: Key vault open to all networks
+    severity: info
+    pillar: security
+    applies_to: [security.key_vault]
+    when: >-
+      !has(resource.properties.kv_network) || resource.properties.kv_network == ""
+    message: "{name} accepts connections from any network (roles still decide what callers can do)"
+    hint: >-
+      Choose Selected networks to let in only the subnets of what uses the
+      vault and the address ranges you list. Private only, with private
+      endpoints, comes with private networking.
+
+  - id: kv.subnet-no-endpoint
+    title: Can't reach a key vault on selected networks
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: >-
+      parent(resource).type == "network.subnet" &&
+      !(has(parent(resource).properties.service_endpoints) && "Microsoft.KeyVault" in parent(resource).properties.service_endpoints) &&
+      (linked(resource, "reads_from") + linked(resource, "has_role")).exists(v, v.type == "security.key_vault" &&
+        has(v.properties.kv_network) && v.properties.kv_network == "selected")
+    message: "{name} uses a key vault that only lets in selected networks, but its subnet has no Microsoft.KeyVault service endpoint"
+    hint: >-
+      A vault on selected networks lets in subnets with the Microsoft.KeyVault
+      service endpoint. Without it, this VM's requests are refused.
+
   - id: identity.reads-without-identity
     title: Reads from storage without an identity
     severity: warning

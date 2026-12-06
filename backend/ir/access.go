@@ -33,10 +33,11 @@ type Role struct {
 }
 
 var (
-	scopeAll     = []ResourceType{TypeResourceGroup, TypeVirtualMachine, TypeScaleSet, TypeObjectStorage, TypeFileShare, TypeLustre, TypeManagedIdentity, TypeVPC}
+	scopeAll     = []ResourceType{TypeResourceGroup, TypeVirtualMachine, TypeScaleSet, TypeObjectStorage, TypeFileShare, TypeLustre, TypeManagedIdentity, TypeVPC, TypeKeyVault}
 	scopeStorage = []ResourceType{TypeResourceGroup, TypeObjectStorage}
 	scopeFiles   = []ResourceType{TypeResourceGroup, TypeObjectStorage, TypeFileShare}
 	scopeVMs     = []ResourceType{TypeResourceGroup, TypeVirtualMachine, TypeScaleSet}
+	scopeVault   = []ResourceType{TypeResourceGroup, TypeKeyVault}
 )
 
 // Roles is the built-in role catalog, data roles first. Custom roles join it
@@ -48,6 +49,14 @@ var Roles = []Role{
 	{Name: "Storage File Data SMB Share Reader", Kind: RoleData, Scopes: scopeFiles, Description: "Read files in SMB shares"},
 	{Name: "Storage File Data SMB Share Contributor", Kind: RoleData, Scopes: scopeFiles, Description: "Read, write and delete files in SMB shares"},
 	{Name: "Storage File Data SMB Share Elevated Contributor", Kind: RoleData, Scopes: scopeFiles, Description: "As Contributor, and change file permissions"},
+	{Name: "Key Vault Secrets User", Kind: RoleData, Scopes: scopeVault, Description: "Read secrets"},
+	{Name: "Key Vault Secrets Officer", Kind: RoleData, Scopes: scopeVault, Description: "Create, change and delete secrets"},
+	{Name: "Key Vault Crypto User", Kind: RoleData, Scopes: scopeVault, Description: "Encrypt, decrypt, sign and verify with keys"},
+	{Name: "Key Vault Crypto Officer", Kind: RoleData, Scopes: scopeVault, Description: "Manage keys"},
+	{Name: "Key Vault Certificate User", Kind: RoleData, Scopes: scopeVault, Description: "Read certificates, including their private keys"},
+	{Name: "Key Vault Certificates Officer", Kind: RoleData, Scopes: scopeVault, Description: "Manage certificates"},
+	{Name: "Key Vault Reader", Kind: RoleControl, Scopes: scopeVault, Description: "See vaults and the names of what's in them, not the values"},
+	{Name: "Key Vault Administrator", Kind: RolePrivileged, Scopes: scopeVault, Description: "Everything in the vault: secrets, keys, certificates"},
 	{Name: "Virtual Machine User Login", Kind: RoleData, Scopes: scopeVMs, Description: "Sign in to VMs as a regular user (Entra ID sign-in)"},
 	{Name: "Virtual Machine Administrator Login", Kind: RoleData, Scopes: scopeVMs, Description: "Sign in to VMs as an administrator (Entra ID sign-in)"},
 	{Name: "Reader", Kind: RoleControl, Scopes: scopeAll, Description: "See everything, change nothing"},
@@ -155,6 +164,8 @@ func ReadRole(target Resource) string {
 		if target.Properties.FileShareProtocol != FileShareProtocolNFS {
 			return "Storage File Data SMB Share Reader"
 		}
+	case TypeKeyVault:
+		return "Key Vault Secrets User"
 	}
 	return ""
 }
@@ -216,4 +227,45 @@ func Grants(d *Diagram) []Grant {
 		}
 	}
 	return out
+}
+
+// KeyVaultEndpoint is the service endpoint a subnet needs to reach a vault
+// that only lets in selected networks.
+const KeyVaultEndpoint = "Microsoft.KeyVault"
+
+// VaultClientSubnets are the subnets of the VMs and scale sets that use a key
+// vault: ones that read from it, or hold a role on it. With "selected
+// networks" these are the subnets the vault lets in. In diagram order.
+func VaultClientSubnets(d *Diagram, vault string) []Resource {
+	byID := map[string]Resource{}
+	for _, r := range d.Resources {
+		byID[r.ID] = r
+	}
+	var out []Resource
+	seen := map[string]bool{}
+	for _, e := range d.Edges {
+		if e.Target != vault || (e.Relationship != RelReadsFrom && e.Relationship != RelHasRole) {
+			continue
+		}
+		client, ok := byID[e.Source]
+		if !ok || (client.Type != TypeVirtualMachine && client.Type != TypeScaleSet) {
+			continue
+		}
+		subnet, ok := byID[client.ContainerID]
+		if ok && subnet.Type == TypeSubnet && !seen[subnet.ID] {
+			seen[subnet.ID] = true
+			out = append(out, subnet)
+		}
+	}
+	return out
+}
+
+// HasEndpoint says whether a subnet has a service endpoint.
+func HasEndpoint(subnet Resource, endpoint string) bool {
+	for _, s := range subnet.Properties.ServiceEndpoints {
+		if s == endpoint {
+			return true
+		}
+	}
+	return false
 }

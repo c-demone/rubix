@@ -27,7 +27,7 @@ func TestBuiltinPack(t *testing.T) {
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
-		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role"} {
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -555,5 +555,41 @@ func TestBroadCustomRole(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%v: flagged=%v", c.actions, got)
 		}
+	}
+}
+
+func TestKeyVaultRules(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	d.Resources = append(d.Resources, ir.Resource{ID: "kv", Type: ir.TypeKeyVault, Name: "kv-web", Provider: ir.ProviderAzure, ContainerID: "rg"})
+	d.Edges = append(d.Edges, ir.Edge{ID: "r", Source: "vm", Target: "kv", Relationship: ir.RelReadsFrom})
+	got := byRule(e.Check(d))
+	if _, ok := got["kv.all-networks@kv"]; !ok {
+		t.Error("want kv.all-networks")
+	}
+	if _, ok := got["kv.subnet-no-endpoint@vm"]; ok {
+		t.Error("all networks: no endpoint needed")
+	}
+
+	kv := &d.Resources[len(d.Resources)-1]
+	kv.Properties.KeyVaultNetwork = "selected"
+	kv.Properties.KeyVaultPurgeProtectionOff = true
+	got = byRule(e.Check(d))
+	if _, ok := got["kv.purge-protection-off@kv"]; !ok {
+		t.Error("want kv.purge-protection-off")
+	}
+	f, ok := got["kv.subnet-no-endpoint@vm"]
+	if !ok || f.Fix == nil || f.Fix.Ops[0].Resource != d.Resources[4].ContainerID || f.Fix.Ops[0].Path != "properties.service_endpoints" {
+		t.Fatalf("want kv.subnet-no-endpoint with a fix: %+v", f)
+	}
+
+	// With the endpoint, it's fine.
+	for i := range d.Resources {
+		if d.Resources[i].ID == d.Resources[4].ContainerID {
+			d.Resources[i].Properties.ServiceEndpoints = []string{"Microsoft.Storage", "Microsoft.KeyVault"}
+		}
+	}
+	if _, ok := byRule(e.Check(d))["kv.subnet-no-endpoint@vm"]; ok {
+		t.Error("the subnet has the endpoint now")
 	}
 }

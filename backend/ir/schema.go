@@ -133,6 +133,11 @@ const (
 	// A custom Azure role: permissions of your own choosing, granted like a
 	// built-in role. Not drawn on the canvas; edited from its resource group.
 	TypeRoleDefinition ResourceType = "identity.role_definition"
+
+	// Security
+	// Azure Key Vault: secrets, keys and certificates. Access is by Azure
+	// roles only (RBAC), never access policies.
+	TypeKeyVault ResourceType = "security.key_vault"
 )
 
 // CanvasPosition holds the x/y coordinates of the node on the React Flow canvas.
@@ -325,10 +330,24 @@ type Properties struct {
 	// A parallel file system in its own subnet. Throughput is per TiB, and
 	// each tier has its own minimum size and step (see LustreTiers).
 	// AvailabilityZone (above) picks its zone; "1" when blank.
-	LustreThroughput   string `json:"lustre_throughput,omitempty"`    // MB/s per TiB: "40", "125", "250" or "500"
-	LustreCapacityTiB  int    `json:"lustre_capacity_tib,omitempty"`  // a multiple of the tier's step
-	MaintenanceDay     string `json:"maintenance_day,omitempty"`      // Sunday..Saturday; Saturday when blank
-	MaintenanceTimeUTC string `json:"maintenance_time_utc,omitempty"` // HH:MM; 22:00 when blank
+	LustreThroughput string `json:"lustre_throughput,omitempty"`
+
+	// ── Security: Key Vault ────────────────────────────────────────────────
+	KeyVaultSKU string `json:"kv_sku,omitempty"` // "standard" (default) or "premium" (HSM-backed keys)
+	// Days a deleted vault or secret can be recovered: 7 to 90, 90 when 0.
+	KeyVaultSoftDeleteDays int `json:"kv_soft_delete_days,omitempty"`
+	// KeyVaultPurgeProtectionOff lets deleted items be purged before the
+	// soft-delete period ends. Purge protection is on unless this is set; it
+	// can't be turned off again once a vault has it.
+	KeyVaultPurgeProtectionOff bool `json:"kv_purge_protection_off,omitempty"`
+	// KeyVaultNetwork: "" (all networks), "selected" (the subnets of what
+	// reads from it, and KeyVaultAllowedIPs) or "private" (no public access:
+	// needs private endpoints, which come with private networking).
+	KeyVaultNetwork    string   `json:"kv_network,omitempty"`
+	KeyVaultAllowedIPs []string `json:"kv_allowed_ips,omitempty"`       // MB/s per TiB: "40", "125", "250" or "500"
+	LustreCapacityTiB  int      `json:"lustre_capacity_tib,omitempty"`  // a multiple of the tier's step
+	MaintenanceDay     string   `json:"maintenance_day,omitempty"`      // Sunday..Saturday; Saturday when blank
+	MaintenanceTimeUTC string   `json:"maintenance_time_utc,omitempty"` // HH:MM; 22:00 when blank
 }
 
 // LustreTier is one Azure Managed Lustre throughput tier: its smallest size,

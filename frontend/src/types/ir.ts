@@ -86,6 +86,8 @@ export type ResourceType =
   // Identity
   | "identity.managed_identity"
   | "identity.role_definition"   // custom role; not drawn, edited from its resource group
+  // Security
+  | "security.key_vault"
 
 // Resource type constants - use these instead of raw strings
 export const ResourceTypes = {
@@ -106,6 +108,7 @@ export const ResourceTypes = {
   Lustre:         "storage.lustre"             as ResourceType,
   ManagedIdentity: "identity.managed_identity" as ResourceType,
   RoleDefinition: "identity.role_definition" as ResourceType,
+  KeyVault:       "security.key_vault"        as ResourceType,
 } as const
 
 // Mirror of Go IsContainer() - drives React Flow node rendering.
@@ -199,6 +202,16 @@ export interface Properties {
   role_not_data_actions?: string[]
   /** Where it can be granted: its resource group (unset) or the whole subscription. */
   role_assignable_at?:    "subscription"
+
+  // ── Security: Key Vault ─────────────────────────────────────────────────
+  kv_sku?:                  "standard" | "premium"
+  /** Days deleted items can be recovered: 7–90, 90 when unset. */
+  kv_soft_delete_days?:     number
+  /** Purge protection is on unless this is set. */
+  kv_purge_protection_off?: boolean
+  /** Unset: all networks; "selected": the subnets of what uses it, and kv_allowed_ips; "private": no public access. */
+  kv_network?:              "selected" | "private"
+  kv_allowed_ips?:          string[]
 
   // ── Networking: Security Group ───────────────────────────────────────────
   description?:   string

@@ -133,6 +133,8 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_firewall_policy_rule_collection_group", n+"_rules")
 		case ir.TypeManagedIdentity:
 			add("azurerm_user_assigned_identity", n)
+		case ir.TypeKeyVault:
+			add("azurerm_key_vault", n)
 		case ir.TypeRoleDefinition:
 			idx["azurerm_role_definition."+roleDefName(r)] = r.ID
 		case ir.TypeRouteTable:
@@ -295,6 +297,7 @@ func tfName(name string) string {
 func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 	var b strings.Builder
 	b.WriteString(hclHeader(c.diagram.Metadata.Name))
+	b.WriteString(c.dataSources())
 	for _, resource := range order {
 		e, ok := emitters[resource.Type]
 		if !ok {

@@ -242,6 +242,11 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Note = "plus data processed, billed by use"
 		return l
 
+	case ir.TypeKeyVault:
+		l.Kind, l.Detail = "usage", "key vault"
+		l.Note = "billed by operations (and HSM keys on Premium); no monthly fee"
+		return l
+
 	case ir.TypeObjectStorage:
 		l.Kind, l.Detail = "usage", "storage account"
 		l.Note = "billed by data stored and operations"

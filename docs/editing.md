@@ -167,6 +167,33 @@ The firewall blocks everything no rule allows. Each rule has a kind:
 Send subnets' traffic through it with a route table whose next hop is *Azure Firewall*.
 Threat intelligence (advanced) defaults to alert and deny; Basic can only alert.
 
+### Key vaults
+
+A **Key vault** (toolbox › Security) holds secrets, keys and certificates. Rubix creates
+vaults that are accessed with Azure roles only (RBAC), never the older access policies, so
+who can read a secret shows in the vault's **Access** list like any other grant.
+
+- **Reads from** a vault gives the VM or scale set's identity **Key Vault Secrets User**
+  (read secrets), as reading storage gives a data role. Other key vault roles (Secrets
+  Officer, Crypto User, Certificates Officer, …) are in the role picker.
+- **Network access:**
+  - *All networks* (default): any network can try; roles decide who gets in. Review notes
+    it (`kv.all-networks`).
+  - *Selected networks*: only the subnets of the VMs and scale sets that use the vault
+    (reads from or a role on it), plus the **Allowed IP ranges** you list. Those subnets
+    need the **Microsoft.KeyVault** service endpoint; Review warns when one doesn't
+    (`kv.subnet-no-endpoint`) and **Fix** adds it.
+  - *Private only*: no public access at all. It needs private endpoints, which come with
+    private networking, so for now nothing can reach it from a VM.
+- **Advanced:** tier (Standard, or Premium for HSM-backed keys), how many days deleted
+  items can be recovered (7–90, default 90), and **Allow purging deleted items early**.
+  Purge protection is on by default: nobody, including an attacker, can destroy a secret
+  for good before the recovery period ends. Review warns if you turn it off
+  (`kv.purge-protection-off`); once a vault has it, Azure won't turn it off.
+
+Vault names are global (they become `<name>.vault.azure.net`): 3 to 24 letters, digits
+and single hyphens, starting with a letter.
+
 ### Managed identities
 
 A managed identity lets a VM, scale set or storage account sign in to other Azure services
@@ -303,7 +330,7 @@ Esc to close it.
 |---|---|---|
 | protected by | virtual machine or subnet | network security group |
 | mounts | virtual machine | managed disk |
-| reads from | virtual machine | storage account, file share |
+| reads from | virtual machine, scale set | storage account, file share, Lustre, key vault |
 | routes to | load balancer | virtual machine |
 | sends outbound traffic through | subnet | NAT gateway |
 | uses routes from | subnet | route table |

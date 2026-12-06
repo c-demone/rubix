@@ -30,7 +30,7 @@ func fullDiagram() *ir.Diagram {
 		Resources: []ir.Resource{
 			res("rg", ir.TypeResourceGroup, "rg-hpc-dev", "", ir.Properties{}),
 			res("vnet", ir.TypeVPC, "vnet-hub", "rg", ir.Properties{CIDRBlock: "10.0.0.0/16", AdditionalCIDRs: []string{"10.1.0.0/16"}}),
-			res("snet", ir.TypeSubnet, "snet-compute", "vnet", ir.Properties{CIDRBlock: "10.0.1.0/24"}),
+			res("snet", ir.TypeSubnet, "snet-compute", "vnet", ir.Properties{CIDRBlock: "10.0.1.0/24", ServiceEndpoints: []string{"Microsoft.KeyVault"}}),
 			res("nsg", ir.TypeSecurityGroup, "nsg-compute", "rg", ir.Properties{SecurityGroupDescription: "compute subnet rules",
 				IngressRules: []ir.SecurityRule{{Name: "ssh", Protocol: "tcp", ToPort: 22, CIDR: "10.0.0.0/8"}}}),
 			res("nat", ir.TypeNATGateway, "nat-hub", "rg", ir.Properties{IdleTimeoutMinutes: 10}),
@@ -57,6 +57,7 @@ func fullDiagram() *ir.Diagram {
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
 			res("id", ir.TypeManagedIdentity, "id-hpc-compute", "rg", ir.Properties{}),
+			res("kv", ir.TypeKeyVault, "kv-hpc-dev", "rg", ir.Properties{KeyVaultNetwork: "selected", KeyVaultAllowedIPs: []string{"203.0.113.0/24"}}),
 			res("role", ir.TypeRoleDefinition, "HPC job runner", "rg", ir.Properties{SecurityGroupDescription: "Start and stop compute nodes",
 				RoleActions:    []string{"Microsoft.Compute/virtualMachineScaleSets/read", "Microsoft.Compute/virtualMachineScaleSets/start/action"},
 				RoleNotActions: []string{"Microsoft.Compute/virtualMachineScaleSets/delete"}}),
@@ -78,6 +79,8 @@ func fullDiagram() *ir.Diagram {
 			{ID: "e24", Source: "id", Target: "st", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage Blob Data Contributor"}},
 			{ID: "e25", Source: "id", Target: "fs", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage File Data SMB Share Reader"}},
 			edge("e26", "role", "rg", ir.RelBelongsTo),
+			edge("e28", "kv", "rg", ir.RelBelongsTo),
+			edge("e29", "vmss", "kv", ir.RelReadsFrom), // id-hpc-compute gets Key Vault Secrets User
 			{ID: "e27", Source: "vm", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role_definition": "role"}},
 		},
 	}
@@ -164,6 +167,8 @@ func TestVNetAddressSpaceEmittedOnce(t *testing.T) {
 func TestNoCredentialsInOutput(t *testing.T) {
 	r := compile(t, fullDiagram())
 	all := r.Files["main.tf"] + r.Files["providers.tf"]
+	// A key vault names its tenant by reference to the signed-in session, not a value.
+	all = strings.ReplaceAll(all, "tenant_id                     = data.azurerm_client_config.current.tenant_id", "")
 	for _, bad := range []string{"client_secret", "client_id", "tenant_id", "subscription_id", "ARM_"} {
 		if strings.Contains(all, bad) {
 			t.Errorf("generated Terraform mentions %q", bad)
@@ -603,5 +608,80 @@ func TestCustomRoles(t *testing.T) {
 	if strings.Count(hcl, `data "azurerm_subscription" "current" {}`) != 1 ||
 		!strings.Contains(hcl, "  assignable_scopes = [data.azurerm_subscription.current.id]") {
 		t.Errorf("subscription role:\n%s", hcl[strings.Index(hcl, "data \"azurerm_subscription\""):])
+	}
+}
+
+func TestKeyVault(t *testing.T) {
+	d := fullDiagram()
+	hcl := compile(t, d).Files["main.tf"]
+	block := func() string {
+		i := strings.Index(hcl, `resource "azurerm_key_vault" "kv_hpc_dev" {`)
+		if i < 0 {
+			t.Fatalf("no key vault in\n%s", hcl)
+		}
+		return hcl[i : i+strings.Index(hcl[i:], "\n}\n")]
+	}
+	for _, want := range []string{
+		"tenant_id                     = data.azurerm_client_config.current.tenant_id",
+		"purge_protection_enabled      = true",
+		"enable_rbac_authorization     = true",
+		"default_action             = \"Deny\"",
+		`ip_rules                   = ["203.0.113.0/24"]`,
+		"virtual_network_subnet_ids = [azurerm_subnet.snet_compute.id]",
+	} {
+		if !strings.Contains(block(), want) {
+			t.Errorf("missing %q in\n%s", want, block())
+		}
+	}
+	if strings.Count(hcl, `data "azurerm_client_config" "current" {}`) != 1 {
+		t.Error("want one client config data block")
+	}
+	if !strings.Contains(hcl, `role_definition_name = "Key Vault Secrets User"`) ||
+		!strings.Contains(hcl, "scope                = azurerm_key_vault.kv_hpc_dev.id") {
+		t.Error("reads from the vault should grant Key Vault Secrets User")
+	}
+
+	// The subnet loses its endpoint: the vault doesn't list it (Review says why).
+	for i := range d.Resources {
+		switch d.Resources[i].ID {
+		case "snet":
+			d.Resources[i].Properties.ServiceEndpoints = nil
+		case "kv":
+			d.Resources[i].Properties.KeyVaultPurgeProtectionOff = true
+		}
+	}
+	hcl = compile(t, d).Files["main.tf"]
+	if b := block(); !strings.Contains(b, "virtual_network_subnet_ids = []") || !strings.Contains(b, "purge_protection_enabled      = false") {
+		t.Errorf("got\n%s", b)
+	}
+
+	// All networks, then private only.
+	for i := range d.Resources {
+		if d.Resources[i].ID == "kv" {
+			d.Resources[i].Properties.KeyVaultNetwork = ""
+		}
+	}
+	hcl = compile(t, d).Files["main.tf"]
+	if b := block(); !strings.Contains(b, `default_action = "Allow"`) || !strings.Contains(b, "public_network_access_enabled = true") {
+		t.Errorf("all networks:\n%s", b)
+	}
+	for i := range d.Resources {
+		if d.Resources[i].ID == "kv" {
+			d.Resources[i].Properties.KeyVaultNetwork = "private"
+		}
+	}
+	hcl = compile(t, d).Files["main.tf"]
+	if b := block(); !strings.Contains(b, "public_network_access_enabled = false") || !strings.Contains(b, "ip_rules                   = []") {
+		t.Errorf("private:\n%s", b)
+	}
+}
+
+func TestDiskEncryptionVault(t *testing.T) {
+	c := &compiler{diagram: *fullDiagram()}
+	if got := c.vaultForSecret("https://KV-hpc-dev.vault.azure.net/secrets/disk/abc"); got != "azurerm_key_vault.kv_hpc_dev.id" {
+		t.Errorf("in the diagram: %s", got)
+	}
+	if got := c.vaultForSecret("https://elsewhere.vault.azure.net/secrets/disk"); !strings.HasPrefix(got, `""`) {
+		t.Errorf("not in the diagram: %s", got)
 	}
 }

@@ -193,3 +193,46 @@ func TestPermissionForm(t *testing.T) {
 		}
 	}
 }
+
+func withVault(name string) Diagram {
+	d := grantsDiagram()
+	d.Resources = append(d.Resources, Resource{ID: "kv", Type: TypeKeyVault, Name: name, Provider: ProviderAzure, ContainerID: "rg-1"})
+	return d
+}
+
+func TestKeyVaultValidation(t *testing.T) {
+	assertValid(t, withVault("kv-web-prod"))
+	for _, bad := range []string{"kv", "1vault", "kv-", "kv--web", "kv_web", "kv-this-name-is-much-too-long"} {
+		assertInvalid(t, withVault(bad), "a key vault's name is 3 to 24")
+	}
+	last := func(d *Diagram) *Properties { return &d.Resources[len(d.Resources)-1].Properties }
+	for _, c := range []struct {
+		edit func(p *Properties)
+		want string
+	}{
+		{func(p *Properties) { p.KeyVaultSoftDeleteDays = 5 }, "7 to 90 days"},
+		{func(p *Properties) { p.KeyVaultSKU = "gold" }, "kv_sku must be"},
+		{func(p *Properties) { p.KeyVaultNetwork = "vpn" }, "kv_network must be"},
+		{func(p *Properties) { p.KeyVaultAllowedIPs = []string{"office"} }, `"office" isn't an IP address`},
+	} {
+		d := withVault("kv-web")
+		c.edit(last(&d))
+		assertInvalid(t, d, c.want)
+	}
+}
+
+func TestReadingAVaultGrantsSecretsUser(t *testing.T) {
+	d := withVault("kv-web")
+	d.Edges = append(d.Edges, Edge{ID: "r4", Source: "vm-1", Target: "kv", Relationship: RelReadsFrom})
+	assertValid(t, d)
+	found := false
+	for _, g := range Grants(&d) {
+		found = found || (g.Scope == "kv" && g.Role == "Key Vault Secrets User" && g.Principal == "id-1")
+	}
+	if !found {
+		t.Errorf("%+v", Grants(&d))
+	}
+	if s := VaultClientSubnets(&d, "kv"); len(s) != 1 || s[0].ID != "subnet-1" {
+		t.Errorf("client subnets: %+v", s)
+	}
+}
