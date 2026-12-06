@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { formatMoney, USD_TO_CAD } from "../../lib/money"
-import { useSettings, type Currency, type IconSetId, type LlmProvider } from "../../state/settings"
+import { useSettings, type Currency, type IconSetId, type LineLabels, type LlmProvider } from "../../state/settings"
 import { GLYPH, type IconKind } from "../canvas/iconKinds"
 import "../panels.css"
 
@@ -19,13 +19,19 @@ const SETS: { id: IconSetId; label: string; note: string }[] = [
   { id: "azure", label: "Azure", note: "Official Azure icons where installed, generic for the rest." },
 ]
 
+const LINE_LABELS: { id: LineLabels; label: string; note: string }[] = [
+  { id: "ports", label: "Ports", note: "tcp/80 on a load balancer's lines, 443 to storage; nothing on other lines" },
+  { id: "relationship", label: "Connection names", note: "reads from, protected by…: handy while building" },
+  { id: "off", label: "None", note: "Hover a line to see what it is" },
+]
+
 const CURRENCIES: { id: Currency; label: string }[] = [
   { id: "CAD", label: "Canadian dollar (CAD)" },
   { id: "USD", label: "US dollar (USD)" },
 ]
 
 export function SettingsDialog({ onClose, onOpenConnections }: { onClose: () => void; onOpenConnections: () => void }) {
-  const { iconSet, setIconSet, llm, setLlm, currency, setCurrency } = useSettings()
+  const { iconSet, setIconSet, llm, setLlm, currency, setCurrency, lineLabels, setLineLabels } = useSettings()
   const azure = useAzurePackInstalled()
 
   return (
@@ -47,7 +53,17 @@ export function SettingsDialog({ onClose, onOpenConnections }: { onClose: () => 
               <span><b>{c.label}</b><small>e.g. {formatMoney(900, c.id)}/mo</small></span>
             </label>
           ))}
-          <p className="dim">Estimates are converted from USD list prices at a fixed {USD_TO_CAD} until live pricing lands.</p>
+          <p className="dim">Prices come from Azure's public price list in this currency. Offline, Rubix falls back to USD list prices converted at {USD_TO_CAD}.</p>
+        </section>
+
+        <section>
+          <h3>Line labels</h3>
+          {LINE_LABELS.map((l) => (
+            <label key={l.id} className="rx-radio">
+              <input type="radio" name="linelabels" checked={lineLabels === l.id} onChange={() => setLineLabels(l.id)} />
+              <span><b>{l.label}</b><small>{l.note}</small></span>
+            </label>
+          ))}
         </section>
 
         <section>

@@ -14,6 +14,8 @@
   --ir:#ffd54f;
   --go:#00bcd4;
   --grant:#a78bfa; /* role grant lines and badges */
+  /* connection lines by kind (lib/lines.ts) */
+  --line-traffic:#4fa3ff; --line-security:#e0a33a; --line-identity:var(--grant); --line-structure:#7b8798;
   --terraform:#7c4dff;
   --infracost:#69f0ae;
   --electron:#4fc3f7;
@@ -46,6 +48,7 @@
 }
 [data-theme="light"]{
   --grant:#7c3aed;
+  --line-traffic:#1c6fd1; --line-security:#b7791f; --line-structure:#7a8494;
   --bg:#eef2f7;
   --bg2:#f6f8fb;
   --bg3:#e4e8f0;

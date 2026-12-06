@@ -8,7 +8,8 @@ import { useSchema } from "../../state/schema"
 import { useToolbox } from "../../state/toolbox"
 import type { ResourceType } from "../../types/ir"
 import { DRAG_MIME, placementHint } from "../../lib/toolbox"
-import { nodeTypes } from "./nodeTypes"
+import { edgeTypes, nodeTypes } from "./nodeTypes"
+import { lineLabel } from "../../lib/lines"
 import type { MenuAt } from "./ContextMenu"
 
 /**
@@ -23,16 +24,22 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   const { nodes, edges, diagram, onNodesChange, onEdgesChange, select, connect, add } = useDiagram()
   const flow = useReactFlow()
   const grantLines = useSettings((s) => s.grantLines)
+  const lineLabels = useSettings((s) => s.lineLabels)
   const selectedId = useDiagram((s) => {
     const sel = s.nodes.filter((n) => n.selected)
     return sel.length === 1 ? sel[0].id : null
   })
   // Role grant lines: the selected box's, every one, or none.
   const shown = useMemo(() => edges.map((e) => {
+    if (!e.data?.grant && !e.data?.fixedLabel) {
+      // Ports, the relationship's name, or nothing (Settings › Line labels).
+      const label = lineLabel(lineLabels, String(e.data?.port ?? ""), String(e.data?.relationship ?? ""))
+      return e.label === label ? e : { ...e, label }
+    }
     if (!e.data?.grant) return e
     const hidden = grantLines === "off" || (grantLines === "selected" && e.source !== selectedId && e.target !== selectedId)
     return e.hidden === hidden ? e : { ...e, hidden }
-  }), [edges, grantLines, selectedId])
+  }), [edges, grantLines, selectedId, lineLabels])
 
   const valid: IsValidConnection = useCallback((c) => {
     const d = useDiagram.getState().diagram
@@ -86,7 +93,7 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   }
 
   return (
-    <ReactFlow nodes={nodes} edges={shown} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+    <ReactFlow nodes={nodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
       nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24}
       onDragOver={onDragOver} onDrop={onDrop}
