@@ -6,6 +6,16 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Connection lines read like a reference architecture. Traffic lines are labelled with
+  the port they carry (a load balancer's rule such as `tcp/80`, `443` to storage, `445`
+  to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre) and other lines have no
+  label. Hover a line to see what it is. Lines are solid and coloured by kind: traffic
+  blue, security amber, identity violet, the rest grey (route and grant lines stay
+  dashed). **Settings › Line labels** offers connection names or no labels instead.
+- Settings no longer says costs use a fixed exchange rate: prices come from Azure's
+  price list in your currency, with the fixed rate only as the offline fallback.
+
 ### Added
 - Custom roles (`identity.role_definition`, written as `azurerm_role_definition`).
   - Defined in a resource group's inspector (**Custom roles › New custom role**), not

@@ -1,10 +1,13 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
+import type { LineLabels } from "../lib/lines"
 
 export type IconSetId = "generic" | "azure"
 export type Theme = "dark" | "light"
 export type LlmProvider = "none" | "anthropic" | "openai-compatible" | "ollama"
 export type Currency = "CAD" | "USD"
+/** What connection lines are labelled with: ports (default), relationship names, or nothing. */
+export type { LineLabels }
 /** Which role-grant lines the canvas draws: none (default), the selected box's, or all. */
 export type GrantLines = "selected" | "all" | "off"
 
@@ -20,6 +23,7 @@ interface SettingsState {
   /** Every cost in the app is shown in this currency. */
   currency: Currency
   grantLines: GrantLines
+  lineLabels: LineLabels
   /**
    * @deprecated SSH keys are per connection now (state/connections.ts). Kept
    * only so an existing key seeds connections that have none; remove in v1.0.
@@ -32,6 +36,7 @@ interface SettingsState {
   toggleAssistant: (open?: boolean) => void
   setCurrency: (c: Currency) => void
   setGrantLines: (g: GrantLines) => void
+  setLineLabels: (l: LineLabels) => void
   setSshPublicKey: (k: string) => void
 }
 
@@ -44,6 +49,7 @@ export const useSettings = create<SettingsState>()(
       assistantOpen: false,
       currency: "CAD",
       grantLines: "off",
+      lineLabels: "ports",
       sshPublicKey: "",
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
@@ -52,16 +58,18 @@ export const useSettings = create<SettingsState>()(
       toggleAssistant: (open) => set((s) => ({ assistantOpen: open ?? !s.assistantOpen })),
       setCurrency: (currency) => set({ currency }),
       setGrantLines: (grantLines) => set({ grantLines }),
+      setLineLabels: (lineLabels) => set({ lineLabels }),
       setSshPublicKey: (sshPublicKey) => set({ sshPublicKey: sshPublicKey.trim() }),
     }),
     {
       name: "rubix.settings",
-      version: 5,
+      version: 6,
       // v1 had no theme, v2 no currency or SSH key, v3 no grant lines; keep everything else the user set.
       migrate: (old, from) => ({
         ...(from < 2 ? { theme: "dark" } : {}),
         ...(from < 3 ? { currency: "CAD", sshPublicKey: "" } : {}),
         ...(from < 5 ? { grantLines: "off" } : {}),
+        ...(from < 6 ? { lineLabels: "ports" } : {}),
         ...(old as object),
       }) as SettingsState,
     },

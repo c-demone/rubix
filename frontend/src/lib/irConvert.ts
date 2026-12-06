@@ -3,6 +3,7 @@ import type { ResourceData } from "../components/canvas/nodes"
 import { KIND_BY_TYPE } from "../components/canvas/iconKinds"
 import type { Diagram, Resource } from "../types/ir"
 import { grants } from "./grants"
+import { LINE_KIND, portLabel } from "./lines"
 import { onCanvas } from "./offCanvas"
 import { isContainer, layout, LEAF_H, LEAF_W } from "./layout"
 
@@ -39,7 +40,8 @@ export function grantEdges(d: Diagram, xOf?: (id: string) => number): Edge[] {
     return {
       id: `grant:${k}`, source: flip ? l.target : l.source, target: flip ? l.source : l.target, label: l.roles.join(", "),
       ...(flip ? { markerStart: head } : { markerEnd: head }), selectable: false, deletable: false, focusable: false,
-      className: "rx-edge--grant", hidden: true, data: { grant: true, principal: l.source, scope: l.target },
+      className: "rx-edge--grant", hidden: true, type: "rx",
+      data: { grant: true, fixedLabel: true, principal: l.source, scope: l.target, title: `${l.roles.join(", ")}` },
     }
   })
 }
@@ -64,7 +66,8 @@ export function routeEdges(d: Diagram): Edge[] {
     }
     for (const [fw, prefixes] of byHop) {
       out.push({
-        id: `route:${r.id}:${fw}`, source: r.id, target: fw, label: `routes ${prefixes.join(", ")}`,
+        id: `route:${r.id}:${fw}`, source: r.id, target: fw, label: `routes ${prefixes.join(", ")}`, type: "rx",
+        data: { fixedLabel: true, title: `${r.name} sends ${prefixes.join(", ")} to ${d.resources.find((x) => x.id === fw)?.name ?? fw}` },
         markerEnd: arrow, selectable: false, deletable: false, focusable: false, className: "rx-edge--route",
       })
     }
@@ -134,12 +137,24 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
     }
   })
 
+  // Drawn connections: labelled with their port (the Canvas switches to the
+  // relationship or nothing per the Line labels setting), coloured by kind,
+  // named on hover.
+  const byId = new Map(d.resources.map((r) => [r.id, r]))
   const edges: Edge[] = d.edges
-    .filter((e) => !STRUCTURAL.has(e.relationship) && e.relationship !== GRANT)
-    .map((e) => ({
-      id: e.id, source: e.source, target: e.target, label: e.relationship.replace("_", " "),
-      markerEnd: arrow, ...(SYMMETRIC.has(e.relationship) ? { markerStart: arrow } : {}),
-    }))
+    .filter((e) => !STRUCTURAL.has(e.relationship) && e.relationship !== GRANT && byId.has(e.source) && byId.has(e.target))
+    .map((e) => {
+      const src = byId.get(e.source)!, dst = byId.get(e.target)!
+      const kind = LINE_KIND[e.relationship] ?? "structure"
+      const head = { ...arrow, color: `var(--line-${kind})` }
+      const port = portLabel(e.relationship, src, dst)
+      const rel = e.relationship.replace("_", " ")
+      return {
+        id: e.id, source: e.source, target: e.target, type: "rx", label: port, className: `rx-edge--${kind}`,
+        markerEnd: head, ...(SYMMETRIC.has(e.relationship) ? { markerStart: head } : {}),
+        data: { port, relationship: rel, title: `${src.name} ${rel} ${dst.name}${port ? ` (${port})` : ""}` },
+      }
+    })
   // Absolute x of each box: positions are relative to the parent container.
   const at = new Map(nodes.map((n) => [n.id, n]))
   const xOf = (id: string): number => {
