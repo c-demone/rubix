@@ -217,7 +217,7 @@ with the roles. They're hidden by default, since a real design has many. **Grant
 the top bar chooses:
 
 - **Hide grant lines** (default): none; grants stay in the inspector.
-- **Selected box**: only the selected box's grants; other boxes show a small count badge.
+- **Selected box**: only the selected box's grants.
 - **All grants**: every grant, for a security review or an export.
 
 ### Choices from Azure
