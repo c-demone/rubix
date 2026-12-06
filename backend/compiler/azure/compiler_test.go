@@ -71,6 +71,9 @@ func fullDiagram() *ir.Diagram {
 			edge("e19", "vmss", "amlfs", ir.RelReadsFrom),
 			edge("e20", "id", "rg", ir.RelBelongsTo),
 			edge("e21", "vm", "id", ir.RelUsesIdentity), edge("e22", "vmss", "id", ir.RelUsesIdentity),
+			edge("e23", "vm", "st", ir.RelReadsFrom), // vm-login's system identity gets Blob Data Reader
+			{ID: "e24", Source: "id", Target: "st", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage Blob Data Contributor"}},
+			{ID: "e25", Source: "id", Target: "fs", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage File Data SMB Share Reader"}},
 		},
 	}
 	// A Spot pool needs a size that can run as Spot (not B-series).
@@ -529,5 +532,33 @@ func TestManagedIdentities(t *testing.T) {
 	d.Edges = edges
 	if strings.Contains(compile(t, d).Files["main.tf"], "identity {") {
 		t.Error("identity block without an identity")
+	}
+}
+
+func TestRoleAssignments(t *testing.T) {
+	d := fullDiagram()
+	d.Edges = append(d.Edges,
+		ir.Edge{ID: "g1", Source: "vmss", Target: "amlfs", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Reader"}},
+		ir.Edge{ID: "g2", Source: "id", Target: "rg", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Reader"}})
+	for i := range d.Resources {
+		if d.Resources[i].ID == "vmss" {
+			d.Resources[i].Properties.IdentityType = ir.VMIdentitySystemAssigned
+		}
+	}
+	res := compile(t, d)
+	hcl := res.Files["main.tf"]
+	for _, want := range []string{
+		"scope                = azurerm_managed_lustre_file_system.amlfs_scratch.id\n  role_definition_name = \"Reader\"\n  principal_id         = azurerm_linux_virtual_machine_scale_set.vmss_compute.identity[0].principal_id",
+		"scope                = azurerm_resource_group.rg_hpc_dev.id",
+		`resource "azurerm_role_assignment" "vm_login_stdatalake_sbdr"`,
+	} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	// Each role assignment belongs to the box it grants access to.
+	if res.Index["azurerm_role_assignment.vmss_compute_amlfs_scratch_r"] != "amlfs" ||
+		res.Index["azurerm_role_assignment.vm_login_stdatalake_sbdr"] != "st" {
+		t.Errorf("index: %v", res.Index)
 	}
 }

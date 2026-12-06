@@ -71,7 +71,9 @@ func Check(d *Diagram) []Issue {
 		return []Issue{}
 	}
 	for i := range v.errors.Issues {
-		v.errors.Issues[i].Rule = "schema"
+		if v.errors.Issues[i].Rule == "" {
+			v.errors.Issues[i].Rule = "schema"
+		}
 	}
 	return v.errors.Issues
 }
@@ -531,6 +533,54 @@ func (v *validator) checkEdges() {
 	v.validatePrivateIPs()
 	v.validateFirewalls()
 	v.validateIdentities()
+	v.validateGrants()
+}
+
+// validateGrants: each has_role edge names a role that can be granted on its
+// target, a principal holds each role on a scope once, and a resource that
+// holds a role has a system-assigned identity to hold it with.
+func (v *validator) validateGrants() {
+	byID := map[string]Resource{}
+	for _, r := range v.diagram.Resources {
+		byID[r.ID] = r
+	}
+	seen := map[[3]string]bool{}
+	noIdentity := map[string]bool{}
+	for i, e := range v.diagram.Edges {
+		if e.Relationship != RelHasRole {
+			continue
+		}
+		prefix := fmt.Sprintf("edges[%d] (%s)", i, e.ID)
+		src, ok1 := byID[e.Source]
+		dst, ok2 := byID[e.Target]
+		if !ok1 || !ok2 {
+			continue // reported as a missing end
+		}
+		name := EdgeRole(e)
+		role, known := RoleByName(name)
+		switch {
+		case name == "":
+			v.edgeError(prefix, e.ID, "properties.role", "%s's access to %s needs a role", src.Name, dst.Name)
+		case !known:
+			v.edgeError(prefix, e.ID, "properties.role", "%q isn't a role Rubix knows", name)
+		case !containsType(role.Scopes, dst.Type):
+			v.edgeError(prefix, e.ID, "properties.role", "%s can't be granted on a %s", name, strings.ToLower(TypeLabel(dst.Type)))
+		}
+		if e.Source == e.Target {
+			v.edgeError(prefix, e.ID, "target", "%s can't be granted a role on itself", src.Name)
+		}
+		k := [3]string{e.Source, e.Target, name}
+		if seen[k] {
+			v.edgeError(prefix, e.ID, "properties.role", "%s already has %s on %s", src.Name, name, dst.Name)
+		}
+		seen[k] = true
+		if src.Type != TypeManagedIdentity && !HasSystemIdentity(src) && !noIdentity[src.ID] {
+			noIdentity[src.ID] = true
+			msg := fmt.Sprintf("%s holds roles but has no system-assigned identity to hold them with", src.Name)
+			v.errors.Errors = append(v.errors.Errors, prefix+": "+msg)
+			v.errors.Issues = append(v.errors.Issues, Issue{Rule: "identity.no-identity", Resource: src.ID, Field: "properties.identity_type", Message: msg})
+		}
+	}
 }
 
 // validateIdentities: identity_type "user_assigned" (from diagrams made
@@ -1098,7 +1148,8 @@ func isValidRelationship(r Relationship) bool {
 		RelEgressVia,
 		RelPeeredWith,
 		RelRoutedBy,
-		RelUsesIdentity:
+		RelUsesIdentity,
+		RelHasRole:
 		return true
 	}
 	return false

@@ -217,6 +217,10 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_storage_share", n)
 		}
 	}
+	// A role assignment belongs to the box it grants access to.
+	for _, g := range c.grants() {
+		idx["azurerm_role_assignment."+g.name] = g.scope.ID
+	}
 	return idx
 }
 
@@ -313,6 +317,7 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 			b.WriteString("\n")
 		}
 	}
+	b.WriteString(c.genGrants())
 	return b.String(), nil
 }
 

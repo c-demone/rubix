@@ -166,6 +166,10 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 		f.Pillar = Reliability
 		f.Hint = "A subnet's outbound traffic can leave through only one NAT gateway. To add addresses, give that NAT gateway more public IPs."
 		f.Fix = keepFirst(d, is.Resource, ir.RelEgressVia)
+	case rule == "identity.no-identity":
+		f.Pillar = Security
+		f.Hint = "A role needs an identity to hold it. Turn on the system-assigned identity, or grant the role to a managed identity this resource uses instead."
+		f.Fix = &Fix{Label: "Turn on its system-assigned identity", Ops: []Op{{Op: "set", Resource: is.Resource, Path: "properties.identity_type", Value: "system_assigned"}}}
 	case rule == "compute.spot-burstable":
 		f.Pillar = Reliability
 		f.Hint = "Pick a size that can run as Spot (D, E, F, HB, HC series…), or turn Spot off."

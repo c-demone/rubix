@@ -24,6 +24,10 @@ var fixers = map[string]Fixer{
 		return &review.Fix{Label: "Use the default threat intelligence mode for " + fw.Name,
 			Ops: []review.Op{{Op: "set", Resource: fw.ID, Path: "properties.threat_intel_mode"}}}
 	},
+	"identity.reads-without-identity": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+		return &review.Fix{Label: "Turn on " + vm.Name + "'s system-assigned identity",
+			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.identity_type", Value: string(ir.VMIdentitySystemAssigned)}}}
+	},
 	"net.appliance-no-forwarding": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on IP forwarding for " + vm.Name,
 			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.ip_forwarding", Value: true}}}

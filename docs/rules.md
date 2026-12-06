@@ -104,6 +104,8 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `next_hop(resource)` | bool | A route table sends traffic to this VM's fixed address (it's a virtual appliance). |
 | `asymmetric(resource)` | bool | The internet reaches this VM or scale set directly (its public IP or a public load balancer), but its `0.0.0.0/0` route sends the replies through an appliance or firewall, or nowhere. A firewall DNAT rule doesn't count. |
 | `subnet_bits(resource)` | int | Prefix length of the subnet a VM, scale set or Lustre file system sits in (24 for a /24), or 0. |
+| `roles(resource)` | list of strings | Names of the roles it holds, including the ones *reads from* grants (`["Storage Blob Data Reader"]`). |
+| `has_identity(resource)` | bool | It has a system-assigned identity or uses a managed identity. |
 
 `src` and `dst` are a resource (`resource`, or one from `linked(...)` or
 `diagram.resources`), a resource id (`"vm-login"`), or `"internet"`.

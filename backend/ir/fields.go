@@ -118,6 +118,9 @@ type RelationshipRule struct {
 	// Symmetric relationships mean the same in either direction (peering):
 	// an edge B → A already connects A and B.
 	Symmetric bool `json:"symmetric,omitempty"`
+	// Grant relationships are role assignments: made in the inspector's
+	// Access and Roles lists (they need a role), not by drawing a line.
+	Grant bool `json:"grant,omitempty"`
 }
 
 // Schema is what GET /schema returns.
@@ -125,6 +128,8 @@ type Schema struct {
 	Version       string             `json:"version"`
 	Types         []TypeInfo         `json:"types"`
 	Relationships []RelationshipRule `json:"relationships"`
+	// Roles are the built-in Azure roles the Access lists offer.
+	Roles []Role `json:"roles"`
 	// SSHKeyFromConnection is the ssh_key value meaning "use the key set on the
 	// deploying connection" (sent to Terraform as admin_ssh_public_key).
 	SSHKeyFromConnection string `json:"ssh_key_from_connection"`
@@ -157,6 +162,7 @@ var Relationships = []RelationshipRule{
 	// The resource runs as this user-assigned managed identity (as well as
 	// its own system-assigned one, if it has one).
 	{Relationship: RelUsesIdentity, Label: "uses identity", Sources: identityUsers, Targets: []ResourceType{TypeManagedIdentity}},
+	{Relationship: RelHasRole, Label: "has a role on", Sources: principalTypes, Targets: grantScopes, Grant: true},
 }
 
 // identityUsers are the types that can use managed identities, system- or
@@ -426,5 +432,5 @@ func EditorSchema() Schema {
 		t.Fields = append(append([]Field{}, common...), t.Fields...)
 		out[i] = t
 	}
-	return Schema{Version: Version, Types: out, Relationships: Relationships, SSHKeyFromConnection: SSHKeyFromConnection}
+	return Schema{Version: Version, Types: out, Relationships: Relationships, Roles: Roles, SSHKeyFromConnection: SSHKeyFromConnection}
 }

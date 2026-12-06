@@ -113,6 +113,7 @@ func (e *Engine) Check(d *ir.Diagram) []review.Finding {
 	defer e.mu.Unlock()
 	e.st.ix = graph.NewIndex(d)
 	e.st.net = netmodel.Build(d)
+	e.st.grants = ir.Grants(d)
 	dmap := diagramMap(d)
 
 	var out []review.Finding

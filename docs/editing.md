@@ -180,8 +180,45 @@ kinds, and a resource can have both:
   resource of its own, so one identity can serve a whole pool of VMs, and the roles
   granted to it survive when those VMs are replaced.
 
-Managed identities are free. On their own they can't do anything: roles granted to them
-(coming next) decide what they may access.
+Managed identities are free. On their own they can't do anything: the roles granted to
+them decide what they may access.
+
+### Access and roles
+
+A role assignment gives **who** (a principal) a **role** on **what** (the scope), as
+Azure's *Access control (IAM)* does. Who is a managed identity, or a VM, scale set or
+storage account with its system-assigned identity on. What can be a resource group,
+storage account, file share, Lustre file system, VM, scale set, managed identity or
+virtual network.
+
+The inspector shows each grant from both ends:
+
+- **Access** (on what can be granted a role on): who has which role here. **Grant
+  access** picks who and a role.
+- **Roles** (on a principal): what it can reach. **Add role** picks where and a role.
+
+Roles are grouped: **data access** first (Storage Blob Data Reader, Storage File Data
+SMB Share Contributor, Virtual Machine User Login, …), then roles that **manage** one
+kind of resource (Reader, Virtual Machine Contributor, Network Contributor, …), then the
+**broad** ones (Contributor, Owner, User Access Administrator). Review warns when a
+workload holds a broad role (`identity.privileged-role`): anyone who controls it can use
+its identity. Pick the narrowest role that does the job.
+
+*Reads from* grants access too. When a VM or scale set reads from a storage account it
+gets **Storage Blob Data Reader** on it, and from an SMB file share **Storage File Data
+SMB Share Reader** (NFS shares and Lustre are reached over the network, with no role).
+The role goes to the reader's system-assigned identity if it has one, otherwise to each
+managed identity it uses. These grants show in the lists marked *from reads from* and
+locked: remove the connection to remove them. Without any identity, Review warns
+(`identity.reads-without-identity`) and **Fix** turns on its system-assigned identity.
+
+**On the canvas**, grants can be drawn as dashed violet lines from who to what, labelled
+with the roles. They're hidden by default, since a real design has many. **Grants** in
+the top bar chooses:
+
+- **Hide grant lines** (default): none; grants stay in the inspector.
+- **Selected box**: only the selected box's grants; other boxes show a small count badge.
+- **All grants**: every grant, for a security review or an export.
 
 ### Choices from Azure
 
@@ -251,6 +288,9 @@ Esc to close it.
 | uses routes from | subnet | route table |
 | peered with | virtual network | virtual network (one connection peers both ways) |
 | uses identity | virtual machine, scale set, storage account | managed identity |
+
+Role grants aren't drawn as connections: they need a role, so they're made in the
+inspector's Access and Roles lists (see [Access and roles](#access-and-roles)).
 
 *Deployed in* and *belongs to* aren't drawn as lines; they come from where a box sits, so
 use **Move to** to change them.

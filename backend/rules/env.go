@@ -26,6 +26,8 @@ type state struct {
 	// reached is the last reachable() call that came back true while the
 	// current rule was evaluated, so the finding can show its path.
 	reached *netmodel.Result
+	// grants are the diagram's role assignments (ir.Grants).
+	grants []ir.Grant
 }
 
 // Functions rules can call. Each is documented in docs/rules.md; add new
@@ -44,6 +46,8 @@ type state struct {
 //	asymmetric(resource)               bool    the internet reaches it directly, but its 0.0.0.0/0
 //	                                           route sends the replies through an appliance or nowhere
 //	subnet_bits(resource)              int     prefix length of its subnet (24 for a /24), or 0
+//	roles(resource)                    list    names of the roles it holds (including ones "reads from" grants)
+//	has_identity(resource)             bool    it has a system-assigned identity or uses a managed identity
 //
 // src and dst are a resource (as in `resource`), a resource id, or "internet".
 func newEnv(s *state) (*cel.Env, error) {
@@ -88,6 +92,31 @@ func newEnv(s *state) (*cel.Env, error) {
 						return err
 					}
 					return types.Int(s.net.SubnetBits(id))
+				}))),
+		cel.Function("roles",
+			cel.Overload("roles_dyn", []*cel.Type{cel.DynType}, cel.ListType(cel.StringType),
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					out := []string{}
+					for _, g := range s.grants {
+						if g.Principal == id {
+							out = append(out, g.Role)
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+		cel.Function("has_identity",
+			cel.Overload("has_identity_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					res, ok := s.ix.Resource(id)
+					return types.Bool(ok && (ir.HasSystemIdentity(res) || len(s.ix.Out(id, ir.RelUsesIdentity)) > 0))
 				}))),
 		cel.Function("has_edge",
 			cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,

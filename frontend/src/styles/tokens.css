@@ -13,6 +13,7 @@
   --azure-light:#50a8ff;
   --ir:#ffd54f;
   --go:#00bcd4;
+  --grant:#a78bfa; /* role grant lines and badges */
   --terraform:#7c4dff;
   --infracost:#69f0ae;
   --electron:#4fc3f7;
@@ -44,6 +45,7 @@
   color-scheme:dark;
 }
 [data-theme="light"]{
+  --grant:#7c3aed;
   --bg:#eef2f7;
   --bg2:#f6f8fb;
   --bg3:#e4e8f0;

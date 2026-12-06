@@ -479,3 +479,24 @@ resource "azurerm_storage_share" "share_home" {
   enabled_protocol     = "SMB"
 }
 
+# id-hpc-compute → stdatalake
+resource "azurerm_role_assignment" "id_hpc_compute_stdatalake_sbdc" {
+  scope                = azurerm_storage_account.stdatalake.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
+}
+
+# id-hpc-compute → share-home
+resource "azurerm_role_assignment" "id_hpc_compute_share_home_sfdssr" {
+  scope                = azurerm_storage_share.share_home.resource_manager_id
+  role_definition_name = "Storage File Data SMB Share Reader"
+  principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
+}
+
+# vm-login → stdatalake (reads from)
+resource "azurerm_role_assignment" "vm_login_stdatalake_sbdr" {
+  scope                = azurerm_storage_account.stdatalake.id
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = azurerm_linux_virtual_machine.vm_login.identity[0].principal_id
+}
+

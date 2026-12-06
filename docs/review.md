@@ -56,6 +56,8 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `fw.basic-throughput` | info | a Basic firewall (250 Mbps) | — |
 | `storage.lustre-ports` | warning | a VM or scale set mounts a Lustre file system but an NSG or route blocks TCP 988 or 1019-1023 in either direction | — |
 | `storage.lustre-subnet-size` | warning | a Lustre file system's subnet is smaller than a /24 | — |
+| `identity.privileged-role` | warning | a managed identity, VM, scale set or storage account holds Owner, Contributor or User Access Administrator | — |
+| `identity.reads-without-identity` | warning | a VM or scale set reads from a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |
 | `preflight.quota` | warning | the VMs and scale sets need more vCPUs than the subscription's quota has free in the region (family, regional total or Spot) | — |
@@ -66,7 +68,10 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 Problems Azure would reject outright (overlapping subnets, two NSGs on a VM, two NAT gateways
 on a subnet, a Basic public IP or load balancer in a NAT gateway's subnet, two route tables on a subnet, load balancer backends in another network, peered networks
 with overlapping address spaces, clashing rule priorities, a Spot scale set on a burstable
-B-series size (`compute.spot-burstable`, fixed by switching to Standard_D2s_v5), invalid
+B-series size (`compute.spot-burstable`, fixed by switching to Standard_D2s_v5), a role
+held by a VM, scale set or storage account with no system-assigned identity
+(`identity.no-identity`, fixed by turning it on), a role that can't be granted on its
+target, invalid
 fields, dependency loops) are errors too. See
 [Writing rules](rules.md) to add your own.
 

@@ -1,0 +1,175 @@
+package ir
+
+// Access: Azure role assignments in the diagram.
+//
+// A grant is who (a principal) gets which role on what (the scope). In the IR
+// it's a has_role edge from the principal to the scope, with the role's name in
+// its properties ({"role": "Storage Blob Data Reader"}). A principal is a
+// managed identity, or a VM, scale set or storage account with its
+// system-assigned identity on.
+//
+// "reads from" connections grant too: a VM or scale set that reads from a
+// storage account, or an SMB file share, gets the matching data role. Those
+// grants are derived here, not stored, so removing the connection removes the
+// grant and the two can never disagree.
+
+// RoleKind groups built-in roles for the picker and the rules.
+type RoleKind string
+
+const (
+	RoleData       RoleKind = "data"       // reads or writes data: blobs, files
+	RoleControl    RoleKind = "control"    // manages one kind of resource
+	RolePrivileged RoleKind = "privileged" // can change anything, or who has access
+)
+
+// Role is a built-in Azure role Rubix offers. Name is Azure's role name,
+// which Terraform takes as role_definition_name.
+type Role struct {
+	Name        string         `json:"name"`
+	Kind        RoleKind       `json:"kind"`
+	Description string         `json:"description"`
+	Scopes      []ResourceType `json:"scopes"` // what it can be granted on
+}
+
+var (
+	scopeAll     = []ResourceType{TypeResourceGroup, TypeVirtualMachine, TypeScaleSet, TypeObjectStorage, TypeFileShare, TypeLustre, TypeManagedIdentity, TypeVPC}
+	scopeStorage = []ResourceType{TypeResourceGroup, TypeObjectStorage}
+	scopeFiles   = []ResourceType{TypeResourceGroup, TypeObjectStorage, TypeFileShare}
+	scopeVMs     = []ResourceType{TypeResourceGroup, TypeVirtualMachine, TypeScaleSet}
+)
+
+// Roles is the built-in role catalog, data roles first. Custom roles join it
+// as resources of their own.
+var Roles = []Role{
+	{Name: "Storage Blob Data Reader", Kind: RoleData, Scopes: scopeStorage, Description: "Read and list blobs"},
+	{Name: "Storage Blob Data Contributor", Kind: RoleData, Scopes: scopeStorage, Description: "Read, write and delete blobs"},
+	{Name: "Storage Blob Data Owner", Kind: RoleData, Scopes: scopeStorage, Description: "Full blob access, including setting POSIX ACLs"},
+	{Name: "Storage File Data SMB Share Reader", Kind: RoleData, Scopes: scopeFiles, Description: "Read files in SMB shares"},
+	{Name: "Storage File Data SMB Share Contributor", Kind: RoleData, Scopes: scopeFiles, Description: "Read, write and delete files in SMB shares"},
+	{Name: "Storage File Data SMB Share Elevated Contributor", Kind: RoleData, Scopes: scopeFiles, Description: "As Contributor, and change file permissions"},
+	{Name: "Virtual Machine User Login", Kind: RoleData, Scopes: scopeVMs, Description: "Sign in to VMs as a regular user (Entra ID sign-in)"},
+	{Name: "Virtual Machine Administrator Login", Kind: RoleData, Scopes: scopeVMs, Description: "Sign in to VMs as an administrator (Entra ID sign-in)"},
+	{Name: "Reader", Kind: RoleControl, Scopes: scopeAll, Description: "See everything, change nothing"},
+	{Name: "Storage Account Contributor", Kind: RoleControl, Scopes: scopeStorage, Description: "Manage storage accounts, including their keys"},
+	{Name: "Virtual Machine Contributor", Kind: RoleControl, Scopes: scopeVMs, Description: "Manage VMs, not their network or sign-in"},
+	{Name: "Network Contributor", Kind: RoleControl, Scopes: []ResourceType{TypeResourceGroup, TypeVPC}, Description: "Manage networks"},
+	{Name: "Managed Identity Operator", Kind: RoleControl, Scopes: []ResourceType{TypeResourceGroup, TypeManagedIdentity}, Description: "Assign a managed identity to resources"},
+	{Name: "Contributor", Kind: RolePrivileged, Scopes: scopeAll, Description: "Change anything, but not who has access"},
+	{Name: "Owner", Kind: RolePrivileged, Scopes: scopeAll, Description: "Change anything, including who has access"},
+	{Name: "User Access Administrator", Kind: RolePrivileged, Scopes: scopeAll, Description: "Decide who has access"},
+}
+
+// TypeLabel is a type's name as the editor shows it ("Storage account").
+func TypeLabel(t ResourceType) string {
+	for _, ti := range types {
+		if ti.Type == t {
+			return ti.Label
+		}
+	}
+	return string(t)
+}
+
+// RoleByName finds a built-in role.
+func RoleByName(name string) (Role, bool) {
+	for _, r := range Roles {
+		if r.Name == name {
+			return r, true
+		}
+	}
+	return Role{}, false
+}
+
+// principalTypes can hold a role: managed identities, and the types with a
+// system-assigned identity.
+var principalTypes = append([]ResourceType{TypeManagedIdentity}, identityUsers...)
+
+// grantScopes are the types a role can be granted on.
+var grantScopes = scopeAll
+
+// Grant is one role assignment.
+type Grant struct {
+	Principal string `json:"principal"` // resource id
+	Scope     string `json:"scope"`     // resource id
+	Role      string `json:"role"`
+	// Edge is the has_role edge that holds it; empty for a derived grant.
+	Edge string `json:"edge,omitempty"`
+	// From is the reads_from edge a derived grant comes from.
+	From string `json:"from,omitempty"`
+}
+
+// EdgeRole is the role a has_role edge grants.
+func EdgeRole(e Edge) string {
+	s, _ := e.Properties["role"].(string)
+	return s
+}
+
+// HasSystemIdentity says whether r has a system-assigned identity.
+func HasSystemIdentity(r Resource) bool { return r.Properties.IdentityType == VMIdentitySystemAssigned }
+
+// ReadRole is the role "reads from" grants on a target, or "" when the target
+// is reached over the network, not with a role (NFS shares, Lustre).
+func ReadRole(target Resource) string {
+	switch target.Type {
+	case TypeObjectStorage:
+		return "Storage Blob Data Reader"
+	case TypeFileShare:
+		if target.Properties.FileShareProtocol != FileShareProtocolNFS {
+			return "Storage File Data SMB Share Reader"
+		}
+	}
+	return ""
+}
+
+// ReadPrincipals are who a "reads from" grant goes to for a reader: its own
+// system-assigned identity if it has one, otherwise each managed identity it
+// uses. None means it has no identity, so the read can't be granted.
+func ReadPrincipals(d *Diagram, reader Resource) []string {
+	if HasSystemIdentity(reader) {
+		return []string{reader.ID}
+	}
+	var out []string
+	for _, e := range d.Edges {
+		if e.Source == reader.ID && e.Relationship == RelUsesIdentity {
+			out = append(out, e.Target)
+		}
+	}
+	return out
+}
+
+// Grants lists every role assignment in the diagram: the has_role edges, then
+// the ones "reads from" connections derive (skipping any already granted).
+func Grants(d *Diagram) []Grant {
+	byID := map[string]Resource{}
+	for _, r := range d.Resources {
+		byID[r.ID] = r
+	}
+	var out []Grant
+	seen := map[[3]string]bool{}
+	add := func(g Grant) {
+		k := [3]string{g.Principal, g.Scope, g.Role}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, g)
+		}
+	}
+	for _, e := range d.Edges {
+		if e.Relationship == RelHasRole {
+			add(Grant{Principal: e.Source, Scope: e.Target, Role: EdgeRole(e), Edge: e.ID})
+		}
+	}
+	for _, e := range d.Edges {
+		reader, ok1 := byID[e.Source]
+		target, ok2 := byID[e.Target]
+		if e.Relationship != RelReadsFrom || !ok1 || !ok2 {
+			continue
+		}
+		role := ReadRole(target)
+		if role == "" {
+			continue
+		}
+		for _, p := range ReadPrincipals(d, reader) {
+			add(Grant{Principal: p, Scope: target.ID, Role: role, From: e.ID})
+		}
+	}
+	return out
+}

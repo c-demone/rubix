@@ -151,3 +151,22 @@ func TestSpotOnBurstableSizeHasAFix(t *testing.T) {
 		t.Fatalf("%+v", f)
 	}
 }
+
+func TestRoleWithoutIdentityHasAFix(t *testing.T) {
+	d := diagram()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "snet", Type: ir.TypeSubnet, Name: "snet", Provider: ir.ProviderAzure, ContainerID: "vnet", Properties: ir.Properties{CIDRBlock: "10.0.1.0/24"}},
+		ir.Resource{ID: "vm", Type: ir.TypeVirtualMachine, Name: "vm-1", Provider: ir.ProviderAzure, ContainerID: "snet",
+			Properties: ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: ir.SSHKeyFromConnection}},
+	)
+	d.Edges = []ir.Edge{{ID: "g", Source: "vm", Target: "rg", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Reader"}}}
+	var f *Finding
+	for _, x := range Run(d).Findings {
+		if x.Rule == "identity.no-identity" {
+			f = &x
+		}
+	}
+	if f == nil || f.Resource != "vm" || f.Fix == nil || f.Fix.Ops[0].Value != "system_assigned" {
+		t.Fatalf("%+v", f)
+	}
+}
