@@ -65,7 +65,7 @@ func TestSchemaCoversEveryType(t *testing.T) {
 		got[ti.Type] = true
 	}
 	for _, rt := range []ResourceType{TypeResourceGroup, TypeVPC, TypeSubnet, TypeSecurityGroup, TypeLoadBalancer,
-		TypeVirtualMachine, TypeBlockStorage, TypeObjectStorage, TypeFileShare} {
+		TypeVirtualMachine, TypeBlockStorage, TypeObjectStorage, TypeFileShare, TypeManagedIdentity} {
 		if !got[rt] {
 			t.Errorf("schema is missing %s", rt)
 		}

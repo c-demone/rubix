@@ -124,6 +124,12 @@ const (
 	TypeObjectStorage ResourceType = "storage.object"
 	TypeFileShare     ResourceType = "storage.fileshare"
 	TypeLustre        ResourceType = "storage.lustre" // Azure Managed Lustre
+
+	// Identity
+	// A user-assigned managed identity: an Entra ID identity of its own that
+	// VMs, scale sets and storage accounts use (uses_identity), so roles can be
+	// granted once and outlive the resources that use it.
+	TypeManagedIdentity ResourceType = "identity.managed_identity"
 )
 
 // CanvasPosition holds the x/y coordinates of the node on the React Flow canvas.
@@ -340,7 +346,11 @@ const (
 	VMSizeXLarge VMSize = "xlarge" // Azure: Standard_B8ms  AWS: t3.large  GCP: e2-standard-8
 )
 
-// VMIdentityType controls managed identity assignment on the VM.
+// VMIdentityType says whether a resource gets a system-assigned managed
+// identity (one Azure creates with the resource and deletes with it).
+// User-assigned identities are their own resources, connected with
+// uses_identity, so "user_assigned" here only means "no system-assigned one"
+// and needs such a connection.
 type VMIdentityType string
 
 const (
@@ -589,6 +599,9 @@ const (
 	RelEgressVia   Relationship = "egress_via"
 	RelPeeredWith  Relationship = "peered_with" // VNet ↔ VNet, either direction
 	RelRoutedBy    Relationship = "routed_by"   // subnet → route table
+	// RelUsesIdentity: a VM, scale set or storage account → the user-assigned
+	// managed identity it runs as (one resource can use several).
+	RelUsesIdentity Relationship = "uses_identity"
 )
 
 // EdgeProps holds optional metadata on an edge.

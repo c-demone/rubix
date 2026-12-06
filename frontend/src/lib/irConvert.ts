@@ -50,6 +50,7 @@ function subtitle(r: Resource): string {
     }
     case "storage.block": return `${p.size_gb ?? ""} GB · ${s("disk_type") ?? ""}`
     case "storage.fileshare": return `${p.file_share_size_gb ?? ""} GB · ${s("file_share_protocol") ?? ""}`
+    case "identity.managed_identity": return "user-assigned"
     case "storage.lustre": return `${p.lustre_capacity_tib ?? ""} TiB · ${s("lustre_throughput") ?? "125"} MB/s per TiB`
     case "network.existing_vnet": {
       const mode = s("hub_peering") ?? "spoke_only"

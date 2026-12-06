@@ -205,6 +205,14 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		v.resError(prefix, r.ID, "properties."+field, format, args...)
 	}
 
+	if containsType(identityUsers, r.Type) {
+		switch p.IdentityType {
+		case VMIdentityNone, VMIdentitySystemAssigned, VMIdentityUserAssigned:
+		default:
+			fail("identity_type", "identity_type must be system_assigned or blank")
+		}
+	}
+
 	switch r.Type {
 
 	case TypeVirtualMachine, TypeScaleSet:
@@ -522,6 +530,32 @@ func (v *validator) checkEdges() {
 	v.validatePeerings()
 	v.validatePrivateIPs()
 	v.validateFirewalls()
+	v.validateIdentities()
+}
+
+// validateIdentities: identity_type "user_assigned" (from diagrams made
+// before managed identities were resources) needs a uses_identity connection,
+// and a resource uses each identity at most once.
+func (v *validator) validateIdentities() {
+	uses := map[string]map[string]bool{}
+	for i, e := range v.diagram.Edges {
+		if e.Relationship != RelUsesIdentity {
+			continue
+		}
+		if uses[e.Source] == nil {
+			uses[e.Source] = map[string]bool{}
+		}
+		if uses[e.Source][e.Target] {
+			v.edgeError(fmt.Sprintf("edges[%d] (%s)", i, e.ID), e.ID, "target", "%s already uses this identity", e.Source)
+		}
+		uses[e.Source][e.Target] = true
+	}
+	for i, r := range v.diagram.Resources {
+		if r.Properties.IdentityType == VMIdentityUserAssigned && len(uses[r.ID]) == 0 {
+			v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.identity_type",
+				"%s is set to use a user-assigned identity but isn't connected to one: add a Managed identity and connect %s to it (uses identity)", r.Name, r.Name)
+		}
+	}
 }
 
 // checkFirewallRule checks one rule's fields for its kind.
@@ -994,7 +1028,8 @@ func isValidResourceType(t ResourceType) bool {
 		TypeBlockStorage,
 		TypeObjectStorage,
 		TypeFileShare,
-		TypeLustre:
+		TypeLustre,
+		TypeManagedIdentity:
 		return true
 	}
 	return false
@@ -1062,7 +1097,8 @@ func isValidRelationship(r Relationship) bool {
 		RelRoutesTo,
 		RelEgressVia,
 		RelPeeredWith,
-		RelRoutedBy:
+		RelRoutedBy,
+		RelUsesIdentity:
 		return true
 	}
 	return false

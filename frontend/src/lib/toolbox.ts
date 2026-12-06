@@ -3,7 +3,7 @@ import type { TypeInfo } from "./api"
 /** dataTransfer type for a resource dragged from the toolbox. */
 export const DRAG_MIME = "application/x-rubix-type"
 
-export const CATEGORY_ORDER = ["Management", "Networking", "Compute", "Storage"]
+export const CATEGORY_ORDER = ["Management", "Networking", "Compute", "Storage", "Identity"]
 
 /** One line under each item, so people know what they are adding. */
 export const BLURB: Record<string, string> = {
@@ -22,6 +22,7 @@ export const BLURB: Record<string, string> = {
   "storage.object": "Blobs, datasets, backups",
   "storage.fileshare": "Shared NFS or SMB folder",
   "storage.lustre": "Parallel file system for HPC (Managed Lustre)",
+  "identity.managed_identity": "An identity VMs and storage run as",
 }
 
 const PARENT_WORD: Record<string, string> = {

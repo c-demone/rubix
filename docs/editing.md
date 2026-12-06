@@ -59,8 +59,8 @@ resource in the loop shows a message naming the whole loop, such as *vnet-a belo
 vnet-b, which belongs to vnet-a*. Remove one of the links to fix it.
 
 Only settings that Rubix turns into Terraform are offered. Settings that need resources
-Rubix cannot create yet (DDoS plans, Key Vault encryption, backup vaults, user-assigned
-identities) appear once those resources are supported. Passwords are never stored in a
+Rubix cannot create yet (DDoS plans, Key Vault encryption, backup vaults) appear once those
+resources are supported. Passwords are never stored in a
 diagram.
 
 ### SSH keys
@@ -167,6 +167,22 @@ The firewall blocks everything no rule allows. Each rule has a kind:
 Send subnets' traffic through it with a route table whose next hop is *Azure Firewall*.
 Threat intelligence (advanced) defaults to alert and deny; Basic can only alert.
 
+### Managed identities
+
+A managed identity lets a VM, scale set or storage account sign in to other Azure services
+(storage, Key Vault, Lustre) without a password or key in its configuration. There are two
+kinds, and a resource can have both:
+
+- **System-assigned:** turn on **System-assigned identity** (Advanced) on the VM, scale set
+  or storage account. Azure creates it with the resource and deletes it with the resource.
+- **User-assigned:** add a **Managed identity** from the toolbox (Identity) to a resource
+  group, then connect each resource that should run as it (*uses identity*). It's a
+  resource of its own, so one identity can serve a whole pool of VMs, and the roles
+  granted to it survive when those VMs are replaced.
+
+Managed identities are free. On their own they can't do anything: roles granted to them
+(coming next) decide what they may access.
+
 ### Choices from Azure
 
 **Exact Azure size** (VMs and scale sets), the disk type fields and **Region** offer
@@ -234,6 +250,7 @@ Esc to close it.
 | sends outbound traffic through | subnet | NAT gateway |
 | uses routes from | subnet | route table |
 | peered with | virtual network | virtual network (one connection peers both ways) |
+| uses identity | virtual machine, scale set, storage account | managed identity |
 
 *Deployed in* and *belongs to* aren't drawn as lines; they come from where a box sits, so
 use **Move to** to change them.

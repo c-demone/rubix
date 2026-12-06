@@ -11,7 +11,7 @@ import (
 
 func init() {
 	// The NIC's NSG association uses the NSG the VM is protected by.
-	register(ir.TypeVirtualMachine, 60, graph.Out(ir.RelProtectedBy), (*compiler).genVirtualMachine)
+	register(ir.TypeVirtualMachine, 60, graph.All(graph.Out(ir.RelProtectedBy), usesIdentity), (*compiler).genVirtualMachine)
 }
 
 // vmSizeMap maps abstract t-shirt sizes to Azure VM SKUs.
@@ -218,21 +218,8 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 `)
 	}
 
-	// Managed identity
-	if p.IdentityType == ir.VMIdentitySystemAssigned {
-		fmt.Fprintf(&b, `
-  identity {
-    type = "SystemAssigned"
-  }
-`)
-	} else if p.IdentityType == ir.VMIdentityUserAssigned {
-		fmt.Fprintf(&b, `
-  identity {
-    type = "UserAssigned"
-    identity_ids = [] # TODO: add user assigned identity IDs
-  }
-`)
-	}
+	// Managed identities: its own (system-assigned) and the ones it uses.
+	b.WriteString(c.identityBlock(r, "  "))
 
 	// Tags from resource group propagation
 	fmt.Fprintf(&b, "\n  tags = local.common_tags\n")

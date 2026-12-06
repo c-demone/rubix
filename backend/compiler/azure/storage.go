@@ -11,7 +11,7 @@ import (
 func init() {
 	// A disk's attachment uses the VM that mounts it.
 	register(ir.TypeBlockStorage, 70, graph.In(ir.RelMounts, "attaches to"), plain((*compiler).genManagedDisk))
-	register(ir.TypeObjectStorage, 80, nil, plain((*compiler).genStorageAccount))
+	register(ir.TypeObjectStorage, 80, usesIdentity, plain((*compiler).genStorageAccount))
 	register(ir.TypeFileShare, 90, nil, plain((*compiler).genFileShare))
 }
 
@@ -211,6 +211,8 @@ func (c *compiler) genStorageAccount(r ir.Resource) string {
   }
 `)
 	}
+
+	b.WriteString(c.identityBlock(r, "  "))
 
 	fmt.Fprintf(&b, "\n  tags = local.common_tags\n}\n")
 	return b.String()

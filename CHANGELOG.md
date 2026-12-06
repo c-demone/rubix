@@ -6,6 +6,19 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Managed identities.
+  - **Managed identity** (new toolbox category *Identity*): a user-assigned identity in a
+    resource group, written as `azurerm_user_assigned_identity`. Free.
+  - VMs, scale sets and storage accounts connect to the identities they run as (*uses
+    identity*, new relationship `uses_identity`); one resource can use several.
+  - **System-assigned identity** is now on storage accounts too, as well as VMs and scale
+    sets. A resource can have both kinds; the compiler writes the matching `identity`
+    block (`SystemAssigned`, `UserAssigned` or both, with `identity_ids`) and creates
+    the identity first.
+  - `identity_type: user_assigned` from older diagrams needs a *uses identity*
+    connection. Before, it wrote an empty `identity_ids` list.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
