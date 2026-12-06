@@ -410,6 +410,30 @@ func webWithFirewall(rules ...ir.FirewallRule) *ir.Diagram {
 	return d
 }
 
+// The allow-all warning catches the rule people actually write: TCP (the
+// editor's default) on every port, not only protocol "any".
+func TestFirewallAllowAllVariants(t *testing.T) {
+	e := builtinEngine(t)
+	cases := []struct {
+		rule ir.FirewallRule
+		want bool
+	}{
+		{ir.FirewallRule{Name: "a", Kind: ir.FirewallRuleNetwork, Protocol: "any", Source: "*", Destination: "*", Ports: "*"}, true},
+		{ir.FirewallRule{Name: "b", Kind: ir.FirewallRuleNetwork, Protocol: "tcp", Source: "*", Destination: "*", Ports: "*"}, true},
+		{ir.FirewallRule{Name: "c", Kind: ir.FirewallRuleNetwork, Protocol: "udp", Source: "0.0.0.0/0", Destination: "*", Ports: "1-65535"}, true},
+		{ir.FirewallRule{Name: "d", Kind: ir.FirewallRuleNetwork, Protocol: "tcp", Source: "*", Destination: "*"}, true},
+		{ir.FirewallRule{Name: "e", Kind: ir.FirewallRuleNetwork, Protocol: "tcp", Source: "*", Destination: "*", Ports: "443"}, false},
+		{ir.FirewallRule{Name: "f", Kind: ir.FirewallRuleNetwork, Protocol: "tcp", Source: "10.0.0.0/16", Destination: "*", Ports: "*"}, false},
+		{ir.FirewallRule{Name: "g", Kind: ir.FirewallRuleNetwork, Protocol: "icmp", Source: "*", Destination: "*", Ports: "*"}, false},
+	}
+	for _, c := range cases {
+		_, got := byRule(e.Check(webWithFirewall(c.rule)))["fw.allow-all@afw"]
+		if got != c.want {
+			t.Errorf("rule %s (%s %s→%s ports %q): flagged=%v, want %v", c.rule.Name, c.rule.Protocol, c.rule.Source, c.rule.Destination, c.rule.Ports, got, c.want)
+		}
+	}
+}
+
 func TestFirewallRules(t *testing.T) {
 	d := webWithFirewall(
 		ir.FirewallRule{Name: "ssh", Kind: ir.FirewallRuleDNAT, Protocol: "tcp", Source: "*", Ports: "2222", TranslatedAddress: "10.30.1.10", TranslatedPort: 22},

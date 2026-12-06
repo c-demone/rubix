@@ -34,10 +34,43 @@ export function nextName(taken: Set<string>, base: string, hyphen = true): strin
   return `${stem}${sep}${n}`
 }
 
+type Box = { x: number; y: number; w: number; h: number }
+const boxOf = (r: Resource): Box => ({ x: r.canvas.x, y: r.canvas.y, w: r.canvas.width ?? LEAF_W, h: r.canvas.height ?? LEAF_H })
+/** Whether two boxes overlap or sit closer than PAD apart. */
+const crowds = (a: Box, b: Box) => a.x < b.x + b.w + PAD && b.x < a.x + a.w + PAD && a.y < b.y + b.h + PAD && b.y < a.y + a.h + PAD
+
 /**
- * Makes containers big enough for their children, up the chain. When a box
- * grows, neighbours below or to the right of it in the same container move
- * by the same amount, so containers never end up on top of each other.
+ * Moves siblings out of the way of id, which just grew or arrived. A sibling
+ * in the way goes right or down, whichever is the shorter move, and anything
+ * it then lands on moves too, so nothing ends up overlapping or crowded.
+ */
+function clearAround(res: Resource[], id: string): Resource[] {
+  const at = new Map(res.map((r) => [r.id, r]))
+  const parent = at.get(id)?.container_id
+  const siblings = res.filter((r) => r.container_id === parent).map((r) => r.id)
+  const queue = [id]
+  for (let guard = 0; queue.length && guard < 1000; guard++) {
+    const aid = queue.shift()!
+    const a = boxOf(at.get(aid)!)
+    for (const sid of siblings) {
+      if (sid === aid || sid === id) continue // the box that grew stays put
+      const s = at.get(sid)!
+      const b = boxOf(s)
+      if (!crowds(a, b)) continue
+      const dx = a.x + a.w + PAD - b.x
+      const dy = a.y + a.h + PAD - b.y
+      const moved = { ...s, canvas: { ...s.canvas, ...(dx <= dy ? { x: s.canvas.x + dx } : { y: s.canvas.y + dy }) } }
+      at.set(sid, moved)
+      queue.push(sid)
+    }
+  }
+  return res.map((r) => at.get(r.id)!)
+}
+
+/**
+ * Makes containers big enough for their children, up the chain. A container
+ * that grows pushes any neighbour it would now cover (or crowd) out of the
+ * way, and its own container grows to fit them in turn.
  */
 function fit(d: Diagram, id: string | undefined): Diagram {
   let res = d.resources
@@ -50,16 +83,8 @@ function fit(d: Diagram, id: string | undefined): Diagram {
     const w = Math.max(oldW, ...kids.map((k) => k.canvas.x + (k.canvas.width ?? LEAF_W) + PAD))
     const h = Math.max(oldH, ...kids.map((k) => k.canvas.y + (k.canvas.height ?? LEAF_H) + PAD))
     if (w === oldW && h === oldH) break
-    const { x, y } = box.canvas
-    const dw = w - oldW
-    const dh = h - oldH
-    res = res.map((r) => {
-      if (r.id === id) return { ...r, canvas: { ...r.canvas, width: w, height: h } }
-      if (r.container_id !== box.container_id) return r
-      const below = dh > 0 && r.canvas.y >= y + oldH
-      const right = dw > 0 && r.canvas.x >= x + oldW && r.canvas.y < y + h
-      return below || right ? { ...r, canvas: { ...r.canvas, x: r.canvas.x + (right ? dw : 0), y: r.canvas.y + (below ? dh : 0) } } : r
-    })
+    res = res.map((r) => (r.id === id ? { ...r, canvas: { ...r.canvas, width: w, height: h } } : r))
+    if (box.container_id) res = clearAround(res, id)
     id = box.container_id
   }
   return { ...d, resources: res }
@@ -111,7 +136,12 @@ export function remove(d: Diagram, id: string): Diagram {
   }
 }
 
-export interface ConnectOption { target: string; relationship: Relationship; label: string }
+/**
+ * A connection the context menu offers. `other` is the box at the far end;
+ * source/target say which way the edge points (an NSG's menu offers
+ * "subnet protected by NSG", with the subnet as source).
+ */
+export interface ConnectOption { other: string; source: string; target: string; relationship: Relationship; label: string }
 
 /** Whether a connection of this kind already joins a to b (or b to a, for a symmetric one like peering). */
 function linked(d: Diagram, a: string, b: string, rule: RelationshipRule): boolean {
@@ -119,17 +149,35 @@ function linked(d: Diagram, a: string, b: string, rule: RelationshipRule): boole
     ((e.source === a && e.target === b) || (!!rule.symmetric && e.source === b && e.target === a)))
 }
 
-/** Connections the schema allows from id, minus ones that already exist. Structural ones are done by Move to. */
+/**
+ * Connections the schema allows with id, in either direction, minus ones that
+ * already exist. Structural ones are done by Move to. Connections id starts
+ * come first; ones that end at it ("snet-a protected by" this NSG) follow.
+ */
 export function connectOptions(d: Diagram, id: string, schema: EditorSchema): ConnectOption[] {
-  const src = d.resources.find((r) => r.id === id)
-  if (!src) return []
+  const me = d.resources.find((r) => r.id === id)
+  if (!me) return []
   const out: ConnectOption[] = []
+  const seen = new Set<string>()
+  const offer = (source: Resource, target: Resource, rule: RelationshipRule, other: string) => {
+    const key = `${rule.relationship}:${[source.id, target.id].sort().join("|")}`
+    if (seen.has(key) || linked(d, source.id, target.id, rule) || (rule.symmetric && linked(d, target.id, source.id, rule))) return
+    seen.add(key)
+    out.push({ other, source: source.id, target: target.id, relationship: rule.relationship, label: rule.label })
+  }
   for (const rule of schema.relationships) {
-    if (rule.structural || (rule.sources?.length && !rule.sources.includes(src.type))) continue
-    for (const t of d.resources) {
-      if (t.id === id || !rule.targets.includes(t.type)) continue
-      if (linked(d, id, t.id, rule)) continue
-      out.push({ target: t.id, relationship: rule.relationship, label: rule.label })
+    if (rule.structural) continue
+    const from = (r: Resource) => !rule.sources?.length || rule.sources.includes(r.type)
+    for (const o of d.resources) {
+      if (o.id === id) continue
+      if (from(me) && rule.targets.includes(o.type)) offer(me, o, rule, o.id)
+    }
+  }
+  for (const rule of schema.relationships) {
+    if (rule.structural || !rule.targets.includes(me.type)) continue
+    for (const o of d.resources) {
+      if (o.id === id || (rule.sources?.length && !rule.sources.includes(o.type))) continue
+      offer(o, me, rule, o.id)
     }
   }
   return out
@@ -139,6 +187,33 @@ export function connectOptions(d: Diagram, id: string, schema: EditorSchema): Co
 export function connect(d: Diagram, source: string, target: string, relationship: Relationship): Diagram {
   const id = nextName(new Set(d.edges.map((e) => e.id)), `e-${source}-${relationship}`)
   return { ...d, edges: [...d.edges, { id, source, target, relationship }] }
+}
+
+/**
+ * Firewalls a route table could send all its traffic (0.0.0.0/0) to: every
+ * Azure Firewall in the diagram except the one its default route already uses.
+ */
+export function routeAllOptions(d: Diagram, id: string): Resource[] {
+  const rt = d.resources.find((r) => r.id === id)
+  if (rt?.type !== "network.route_table") return []
+  const current = (rt.properties.routes ?? []).find((x) => x.address_prefix === "0.0.0.0/0")?.next_hop_firewall
+  return d.resources.filter((r) => r.type === "network.firewall" && r.id !== current)
+}
+
+/** Points a route table's 0.0.0.0/0 route at a firewall, adding the route if there isn't one. */
+export function routeAllTo(d: Diagram, id: string, firewall: string): Diagram {
+  return {
+    ...d,
+    resources: d.resources.map((r) => {
+      if (r.id !== id) return r
+      const routes = [...(r.properties.routes ?? [])]
+      const i = routes.findIndex((x) => x.address_prefix === "0.0.0.0/0")
+      const hop = { next_hop_type: "VirtualAppliance" as const, next_hop_firewall: firewall, next_hop_ip: undefined }
+      if (i >= 0) routes[i] = { ...routes[i], ...hop }
+      else routes.unshift({ name: "default", address_prefix: "0.0.0.0/0", ...hop })
+      return { ...r, properties: { ...r.properties, routes } }
+    }),
+  }
 }
 
 /** Containers id may move into: allowed parent types, not its current parent, not inside itself. */
@@ -318,6 +393,7 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
 
   const r: Resource = {
     id, type, name, provider: d.metadata.provider, properties,
+    ...(info?.override_defaults ? { provider_override: structuredClone(info.override_defaults) } : {}),
     canvas: { ...pos, ...NEW_BOX[type] },
     ...(parent ? { container_id: parent.id } : {}),
   }

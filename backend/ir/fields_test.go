@@ -217,3 +217,26 @@ func TestDefaultsValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestLustreCapacityStepsByTier(t *testing.T) {
+	var f *Field
+	for _, ti := range EditorSchema().Types {
+		for i := range ti.Fields {
+			if ti.Fields[i].Path == "properties.lustre_capacity_tib" {
+				f = &ti.Fields[i]
+			}
+		}
+	}
+	if f == nil || f.StepsBy == nil || f.StepsBy.On != "properties.lustre_throughput" {
+		t.Fatalf("%+v", f)
+	}
+	for k, tier := range LustreTiers {
+		got := f.StepsBy.Ranges[k]
+		if got.Min != float64(tier.MinTiB) || got.Step != float64(tier.StepTiB) || got.Max != float64(tier.MaxTiB) {
+			t.Errorf("tier %s: %+v", k, got)
+		}
+	}
+	if r := f.StepsBy.Ranges["500"]; r.Step != 4 {
+		t.Errorf("500 MB/s steps by 4 TiB: %+v", r)
+	}
+}

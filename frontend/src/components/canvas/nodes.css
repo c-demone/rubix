@@ -40,6 +40,7 @@
 .rx-node.connect-ok{box-shadow:0 0 0 2px var(--ok-text),0 0 24px color-mix(in srgb,var(--ok-text) 35%,transparent)}
 .rx-node.connect-no{opacity:.4}
 /* While a toolbox item is dragged: containers it may go in are outlined. */
+.rx-container.connect-ok{outline:2px solid var(--ok-text);outline-offset:-2px}
 .rx-container.drop-ok{outline:2px dashed var(--ok-text);outline-offset:-2px;background:color-mix(in srgb,var(--ok-text) 6%,transparent)}
 /* Handles: hidden until hovering a box, so the canvas stays clean. */
 .rx-node .react-flow__handle{opacity:0;transition:opacity .15s;width:10px;height:10px;background:var(--c);border:2px solid var(--glass-strong)}
@@ -49,3 +50,7 @@
 
 /* Someone else's resource (an existing hub network): dashed, never deployed by Rubix. */
 .rx-node.is-existing{border-style:dashed;background:transparent}
+
+/* arrowheads take the line's colour; derived route lines are dotted and quiet */
+.react-flow__arrowhead polyline{stroke:var(--text-dim);fill:var(--text-dim)}
+.rx-edge--route .react-flow__edge-path{stroke-dasharray:2 5;opacity:.75}

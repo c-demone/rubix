@@ -20,15 +20,25 @@ inspector is open to change anything.
 ## Connect resources
 
 Hover a box to show its connection dots, then drag from it to another box. While you drag,
-the boxes it may connect to glow and the rest fade. Release anywhere on a glowing box.
-Direction doesn't matter: dragging from an NSG to a VM still makes *VM protected by NSG*.
+the boxes and containers it may connect to glow and the other boxes fade. Release anywhere
+on a glowing box or inside a glowing container: the box under the pointer is the one that's
+connected, so a line dropped inside a subnet goes to the subnet even when a VM's dot is
+close by. Direction doesn't matter: dragging from an NSG to a VM still makes *VM protected
+by NSG*.
+
+Lines have arrowheads pointing the way the connection reads (*VM → NSG* for *protected
+by*); peering has one at each end. A route table also has a dotted line to each Azure
+Firewall its routes send traffic to, labelled with the destination ranges. That line
+follows the routes, so change it in the route table's inspector (or with **Connect to ›
+Send all traffic** below), not by deleting it.
 
 To remove a connection, click the line and press **Delete**, or use ✕ in the inspector.
 
 ## Select and inspect
 
-Click a box to select it; the **inspector** opens on the right. Double-click works too.
-Press **Esc** (or the ✕) to close it.
+Click a box to select it; the **inspector** opens on the right. Double-click works too,
+and also brings the inspector back when the Review panel is open in its place (as does
+**Edit…** in the right-click menu). Press **Esc** (or the ✕) to close it.
 
 The inspector shows the fields Rubix can deploy for that resource. Required fields are
 marked with `*`. Less common settings are under **Advanced**.
@@ -76,6 +86,10 @@ It takes the same size, image, SSH key and disk settings as a VM, plus:
 
 - **Instances:** how many VMs. `0` keeps the pool defined but empty, for a scheduler
   (Slurm, CycleCloud) that grows it.
+- **Size:** a new scale set starts on **Standard_D2s_v5** (in **Exact Azure size**),
+  because pools are usually Spot and the t-shirt sizes are burstable B-series, which Azure
+  doesn't sell as Spot. A Spot scale set on a B-series size is an error in Review, with a
+  fix that switches it to Standard_D2s_v5.
 - **Spot:** Azure's spare capacity at a large discount. Azure can take the VMs back at
   short notice, so use it for jobs that checkpoint or can rerun. Under advanced: whether
   evicted VMs are deleted (the default, nothing left to pay for) or stopped (disks kept
@@ -95,7 +109,9 @@ mounts it with *reads from*.
 - **Throughput per TiB** decides speed, and each tier has its own sizes: 40 MB/s from 48
   TiB in steps of 48, 125 MB/s from 16 in steps of 16, 250 MB/s from 8 in steps of 8, 500
   MB/s from 4 in steps of 4. Total throughput is capacity × throughput per TiB, so 16 TiB
-  at 125 MB/s gives 2 GB/s.
+  at 125 MB/s gives 2 GB/s. The capacity's arrows move in the tier's steps, and changing
+  the tier moves the capacity onto the nearest size the new tier allows (16 TiB becomes 48
+  TiB at 40 MB/s).
 - **Advanced:** the availability zone (put it where the compute is) and the weekly
   30-minute maintenance window (Saturday 22:00 UTC unless you change it).
 
@@ -200,8 +216,8 @@ Right-click a box (or select it and press **Shift+F10** or the menu key):
 |---|---|
 | **Edit…** | Selects the box and opens the inspector. |
 | **Duplicate** (⌘D / Ctrl+D) | Copies the box into free space in the same container, with its outgoing connections (NSG, disks, storage). Containers can't be duplicated yet. |
-| **Connect to** | Lists only the connections that are valid from this box, for example *Protected by nsg-mgmt* or *Mounts disk-shared*. |
-| **Move to** | Lists the containers this box may sit in: VMs and load balancers go in subnets, subnets in virtual networks, everything else in resource groups. The container grows to fit and its neighbours move aside. |
+| **Connect to** | Lists only the connections that are valid with this box, in either direction: from a VM, *Protected by nsg-mgmt* or *Mounts disk-shared*; from an NSG, *snet-web · protected by this*. A route table also offers *Send all traffic (0.0.0.0/0) to afw-hub* for each Azure Firewall, which adds or repoints its default route. |
+| **Move to** | Lists the containers this box may sit in: VMs and load balancers go in subnets, subnets in virtual networks, everything else in resource groups. The container grows to fit, and anything it would now cover moves right or down (whichever is the shorter move), which can push further boxes along, so nothing ends up overlapping. |
 | **Delete** (Delete / Backspace) | Deletes the box, everything inside it and every connection touching them. The menu says how many boxes are inside first. |
 
 Use the arrow keys to move through the menu, → to open a submenu, ← to go back and

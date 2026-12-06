@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import type { FieldSpec } from "../../lib/api"
 import { getAt, setAt } from "../../lib/paths"
+import { resolveSpec, snapDependents } from "../../lib/steps"
 import { useDiagram, useSelectedResource } from "../../state/diagram"
 import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
@@ -54,11 +55,13 @@ export function Inspector() {
   const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in")
   const relLabel = (rel: string) => schema?.relationships.find((x) => x.relationship === rel)?.label ?? rel.replace("_", " ")
 
+  // A change also moves fields whose range depends on it (Lustre size on its tier).
   const change = (f: FieldSpec) => (value: unknown, group?: boolean) =>
-    editResource(r.id, `Change ${f.label.toLowerCase()} of ${r.name || r.id}`, (x) => setAt(x, f.path, value), group ? `${r.id}:${f.path}` : undefined)
+    editResource(r.id, `Change ${f.label.toLowerCase()} of ${r.name || r.id}`,
+      (x) => snapDependents(setAt(x, f.path, value), info?.fields ?? [], f.path), group ? `${r.id}:${f.path}` : undefined)
 
   const field = (f: FieldSpec) => (
-    <FieldControl key={f.path} spec={f} value={getAt(r, f.path)} onChange={change(f)} errors={fieldErrors(errs, f.path)}
+    <FieldControl key={f.path} spec={resolveSpec(f, r)} value={getAt(r, f.path)} onChange={change(f)} errors={fieldErrors(errs, f.path)}
       sshFromConnection={schema?.ssh_key_from_connection ?? ""} region={r.region || diagram.metadata.region}
       firewalls={diagram.resources.filter((x) => x.type === "network.firewall").map((x) => ({ id: x.id, name: x.name }))} />
   )

@@ -137,4 +137,9 @@ func TestHandoffs(t *testing.T) {
 	if md := Handoffs(d)[0].Markdown; !strings.Contains(md, "/subscriptions/<spoke subscription ID>/resourceGroups/rg-hpc/") {
 		t.Errorf("placeholder:\n%s", md)
 	}
+	// A scope written as a resource path still gives a clean ID.
+	d.Metadata.Target = &ir.Target{Scope: "/subscriptions/" + spokeSu}
+	if md := Handoffs(d)[0].Markdown; !strings.Contains(md, "`/subscriptions/"+spokeSu+"/resourceGroups/rg-hpc/") {
+		t.Errorf("path scope:\n%s", md)
+	}
 }

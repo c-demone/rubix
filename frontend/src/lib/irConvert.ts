@@ -1,4 +1,4 @@
-import type { Edge, Node } from "@xyflow/react"
+import { MarkerType, type Edge, type EdgeMarker, type Node } from "@xyflow/react"
 import type { ResourceData } from "../components/canvas/nodes"
 import { KIND_BY_TYPE } from "../components/canvas/iconKinds"
 import type { Diagram, Resource } from "../types/ir"
@@ -6,6 +6,35 @@ import { isContainer, layout, LEAF_H, LEAF_W } from "./layout"
 
 /** Relationships that the canvas shows by nesting, not by drawing a line. */
 const STRUCTURAL = new Set(["belongs_to", "deployed_in"])
+/** Relationships that mean the same both ways: arrowheads on both ends. */
+const SYMMETRIC = new Set(["peered_with"])
+
+const arrow: EdgeMarker = { type: MarkerType.ArrowClosed, width: 14, height: 14 }
+
+/**
+ * Lines the canvas draws but the user doesn't: a route table to each Azure
+ * Firewall its routes send traffic to, labelled with the destination range.
+ * They follow the routes, so they can't be selected or deleted on their own.
+ */
+export function routeEdges(d: Diagram): Edge[] {
+  const ids = new Set(d.resources.map((r) => r.id))
+  const out: Edge[] = []
+  for (const r of d.resources) {
+    if (r.type !== "network.route_table") continue
+    const byHop = new Map<string, string[]>()
+    for (const rt of r.properties.routes ?? []) {
+      if (!rt.next_hop_firewall || !ids.has(rt.next_hop_firewall)) continue
+      byHop.set(rt.next_hop_firewall, [...(byHop.get(rt.next_hop_firewall) ?? []), rt.address_prefix || "?"])
+    }
+    for (const [fw, prefixes] of byHop) {
+      out.push({
+        id: `route:${r.id}:${fw}`, source: r.id, target: fw, label: `routes ${prefixes.join(", ")}`,
+        markerEnd: arrow, selectable: false, deletable: false, focusable: false, className: "rx-edge--route",
+      })
+    }
+  }
+  return out
+}
 
 function subtitle(r: Resource): string {
   const p = r.properties as Record<string, unknown>
@@ -68,8 +97,11 @@ export function toFlow(d: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[]
 
   const edges: Edge[] = d.edges
     .filter((e) => !STRUCTURAL.has(e.relationship))
-    .map((e) => ({ id: e.id, source: e.source, target: e.target, label: e.relationship.replace("_", " ") }))
-  return { nodes, edges }
+    .map((e) => ({
+      id: e.id, source: e.source, target: e.target, label: e.relationship.replace("_", " "),
+      markerEnd: arrow, ...(SYMMETRIC.has(e.relationship) ? { markerStart: arrow } : {}),
+    }))
+  return { nodes, edges: [...edges, ...routeEdges(d)] }
 }
 
 /** Copies what the user did on the canvas (moves, resizes) back into the diagram. */

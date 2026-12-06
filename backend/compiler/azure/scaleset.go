@@ -170,3 +170,25 @@ func attrs(indent string, kv [][2]string) string {
 	}
 	return b.String()
 }
+
+// SpotFallbackSize is what a Spot pool on a size that can't run as Spot is
+// offered instead: the smallest general-purpose size that can.
+const SpotFallbackSize = "Standard_D2s_v5"
+
+// spotSizes: Azure doesn't sell burstable (B-series) sizes as Spot, so a
+// Spot pool on one fails at deploy time. The t-shirt sizes map to B-series.
+func spotSizes(d *ir.Diagram) []ir.Issue {
+	var out []ir.Issue
+	for _, r := range d.Resources {
+		if r.Type != ir.TypeScaleSet || !r.Properties.Spot {
+			continue
+		}
+		size := VMSize(r)
+		if !strings.HasPrefix(strings.ToLower(size), "standard_b") {
+			continue
+		}
+		out = append(out, ir.Issue{Rule: "compute.spot-burstable", Resource: r.ID, Field: "provider_override.size",
+			Message: fmt.Sprintf("%s: %s is a burstable (B-series) size, which Azure doesn't offer as Spot", r.Name, size)})
+	}
+	return out
+}

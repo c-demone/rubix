@@ -2,6 +2,7 @@ import { Background, BackgroundVariant, ConnectionMode, Controls, ReactFlow, use
 import { useCallback, type DragEvent, type ReactNode } from "react"
 import { dropTarget, linkBetween } from "../../lib/ops"
 import { useDiagram } from "../../state/diagram"
+import { editBox } from "../../state/edit"
 import { useSchema } from "../../state/schema"
 import { useToolbox } from "../../state/toolbox"
 import type { ResourceType } from "../../types/ir"
@@ -35,15 +36,18 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   }, [connect])
 
   /**
-   * React Flow only connects when the line is released near a handle. People
-   * release anywhere on the box, so a release over a valid box connects too.
+   * Connections are made here rather than in React Flow's onConnect, which
+   * only fires near a handle and snaps to the nearest one: a line released
+   * inside a subnet, close to a VM's handle, went to the VM. The box under
+   * the pointer wins (the innermost one: a VM over its subnet); a release
+   * over empty canvas next to a handle still uses that handle's box.
    */
   const onConnectEnd: OnConnectEnd = useCallback((e, state) => {
-    if (state.isValid || !state.fromNode) return
+    if (!state.fromNode) return
     const p = "changedTouches" in e ? e.changedTouches[0] : e
     const el = document.elementFromPoint(p.clientX, p.clientY)?.closest<HTMLElement>(".react-flow__node")
-    const to = el?.dataset.id
-    if (to) onConnect({ source: state.fromNode.id, target: to, sourceHandle: null, targetHandle: null })
+    const to = el?.dataset.id ?? (state.isValid ? state.toNode?.id : undefined)
+    if (to && to !== state.fromNode.id) onConnect({ source: state.fromNode.id, target: to, sourceHandle: null, targetHandle: null })
   }, [onConnect])
 
   const onDragOver = (e: DragEvent) => {
@@ -72,9 +76,9 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   return (
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
-      nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnect={onConnect} onConnectEnd={onConnectEnd} connectionRadius={36}
+      nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24}
       onDragOver={onDragOver} onDrop={onDrop}
-      onNodeDoubleClick={(_, n) => select(n.id)} deleteKeyCode={null}
+      onNodeDoubleClick={(_, n) => editBox(n.id)} deleteKeyCode={null}
       onNodeContextMenu={(e, n) => { e.preventDefault(); select(n.id); onMenu({ id: n.id, x: e.clientX, y: e.clientY }) }}
       onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={onCloseMenu}>
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />

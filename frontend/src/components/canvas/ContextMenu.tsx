@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
-import { connectOptions, descendants, moveOptions } from "../../lib/ops"
+import { editBox } from "../../state/edit"
+import { connectOptions, descendants, moveOptions, routeAllOptions, routeAllTo } from "../../lib/ops"
 import { useDiagram } from "../../state/diagram"
 import { useSchema } from "../../state/schema"
 import "./menu.css"
@@ -83,7 +84,7 @@ function Panel({ items, x, y, onClose, back, label }: {
  * Connect and Move only list what the schema allows, so every choice is valid.
  */
 export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
-  const { diagram, select, duplicate, remove, connect, moveTo } = useDiagram()
+  const { diagram, duplicate, remove, connect, moveTo, edit } = useDiagram()
   const { schema, byType } = useSchema()
 
   useEffect(() => {
@@ -116,15 +117,28 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
   const noSchema = "Needs rubixd running"
 
   const conns = schema ? connectOptions(diagram, r.id, schema) : []
+  const routeAll = routeAllOptions(diagram, r.id)
   const moves = schema ? moveOptions(diagram, r.id, schema) : []
 
   const items: Item[] = [
-    { label: "Edit…", run: () => select(r.id) },
+    { label: "Edit…", run: () => editBox(r.id) },
     { label: "Duplicate", hint: `${MOD}D`, disabled: container, why: "Containers can't be duplicated yet", run: () => duplicate(r.id) },
     { label: "-" },
     {
-      label: "Connect to", disabled: !conns.length, why: schema ? "Nothing this can connect to" : noSchema,
-      sub: conns.map((c) => ({ label: `${c.label[0].toUpperCase()}${c.label.slice(1)} ${name(c.target)}`, run: () => connect(r.id, c.target, c.relationship) })),
+      label: "Connect to", disabled: !conns.length && !routeAll.length, why: schema ? "Nothing this can connect to" : noSchema,
+      // "Protected by nsg-web" when this box starts the connection;
+      // "snet-web · protected by this" when the other box does.
+      // A route table also offers "Send all traffic to afw-hub", which writes the route.
+      sub: [
+        ...conns.map((c) => ({
+          label: c.source === r.id ? `${c.label[0].toUpperCase()}${c.label.slice(1)} ${name(c.other)}` : `${name(c.other)} · ${c.label} this`,
+          run: () => connect(c.source, c.target, c.relationship),
+        })),
+        ...routeAll.map((fw) => ({
+          label: `Send all traffic (0.0.0.0/0) to ${fw.name}`,
+          run: () => edit(`Route ${r.name} through ${fw.name}`, (d) => routeAllTo(d, r.id, fw.id)),
+        })),
+      ],
     },
     {
       label: "Move to", disabled: !moves.length, why: schema ? "No other place this can go" : noSchema,

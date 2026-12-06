@@ -132,3 +132,22 @@ func TestPeeringOverlapFinding(t *testing.T) {
 		t.Errorf("finding: %+v", f)
 	}
 }
+
+func TestSpotOnBurstableSizeHasAFix(t *testing.T) {
+	d := diagram()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "snet", Type: ir.TypeSubnet, Name: "snet", Provider: ir.ProviderAzure, ContainerID: "vnet", Properties: ir.Properties{CIDRBlock: "10.0.1.0/24"}},
+		ir.Resource{ID: "pool", Type: ir.TypeScaleSet, Name: "vmss-1", Provider: ir.ProviderAzure, ContainerID: "snet",
+			Properties: ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: ir.SSHKeyFromConnection, Instances: 2, Spot: true}},
+	)
+	var f *Finding
+	for _, x := range Run(d).Findings {
+		if x.Rule == "compute.spot-burstable" {
+			f = &x
+		}
+	}
+	if f == nil || f.Severity != Error || f.Resource != "pool" || f.Fix == nil || f.Fix.Label != "Use Standard_D2s_v5" ||
+		f.Fix.Ops[0].Path != "provider_override.size" || f.Fix.Ops[0].Value != "Standard_D2s_v5" {
+		t.Fatalf("%+v", f)
+	}
+}

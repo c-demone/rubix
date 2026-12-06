@@ -1,3 +1,4 @@
+import { planCounts, progressNote } from "../../lib/runText"
 import { STEPS, useDeploy } from "../../state/deploy"
 
 const R = 8
@@ -30,7 +31,7 @@ export function DockBar() {
         <circle className="arc" cx="10" cy="10" r={R} strokeDasharray={`${arc} ${C}`} transform="rotate(-90 10 10)" />
       </svg>
       <span className="rx-dockbar__what">{title} · {label}</span>
-      {s.total > 0 && <span className="rx-dockbar__sub">{s.done}/{s.total} resources · {pct}%</span>}
+      {(s.total > 0 || s.action === "plan") && <span className="rx-dockbar__sub">{progressNote(s.action, s.done, s.total, planCounts(s.resources, s.summary))}</span>}
       <span className="rx-dockbar__sp" />
       <span className="rx-dockbar__open">▴ Show</span>
     </button>

@@ -1,5 +1,6 @@
 import { Handle, NodeResizer, Position, useConnection, type Node, type NodeProps } from "@xyflow/react"
 import { linkBetween } from "../../lib/ops"
+import { planWord } from "../../lib/runText"
 import { useDeploy } from "../../state/deploy"
 import { useDiagram } from "../../state/diagram"
 import { useSchema } from "../../state/schema"
@@ -26,6 +27,8 @@ function useNodeStatus(id: string) {
 
 function statusText(s: ReturnType<typeof useNodeStatus>, fallback?: string) {
   if (!s) return fallback
+  // A Plan changes nothing: its resources stay "pending" and say what would happen.
+  if (useDeploy.getState().action === "plan") return planWord(s.action)
   switch (s.status) {
     case "pending": return `queued · ${s.action ?? ""}`
     case "running": return `${s.action === "delete" ? "destroying" : "creating"}… ${formatSecs(s.elapsed)}`
@@ -75,15 +78,19 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
   const st = useNodeStatus(id)
   // While a toolbox item is dragged, light up the containers it may go in.
   const dropOk = useToolbox((s) => !!s.dragging && !!useSchema.getState().byType[s.dragging]?.parents?.includes(data.type))
+  // While a line is drawn, light up the containers it can end on (an NSG's
+  // line onto a subnet). Ones it can't stay as they are, not dimmed: they
+  // hold the boxes it might be aimed at.
+  const fit = useConnectFit(id)
   return (
     <div
-      className={`rx-container ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${dropOk ? "drop-ok" : ""}`}
+      className={`rx-container ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${dropOk ? "drop-ok" : ""} ${fit === "ok" ? "connect-ok" : ""}`}
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <NodeResizer isVisible={selected} minWidth={160} minHeight={100} />
       <ReviewMark id={id} />
-      {/* Invisible anchors so lines from a container (a subnet protected by an
-          NSG) can be drawn; connections are made with right-click › Connect to. */}
+      {/* Invisible anchors so lines to and from a container can be drawn.
+          A line is ended by releasing it anywhere over the container. */}
       <Handle type="target" position={Position.Left} className="rx-container__anchor" isConnectable={false} />
       <Handle type="source" position={Position.Right} className="rx-container__anchor" isConnectable={false} />
       <div className="rx-container__label">

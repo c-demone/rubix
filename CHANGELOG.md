@@ -6,6 +6,8 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
 ### Added
 - Licence: Rubix is now open source under the AGPL-3.0 (`LICENSE`).
 - Choices from Azure.
@@ -150,10 +152,45 @@ All notable changes to Rubix are recorded here. The format follows
 - `make price-check` tests a Standard SSD disk (it tested Premium twice).
 - `make price-check` now searches every region when the resource's region has nothing,
   and shows each price's region.
+- Plan said every box was *queued* and the dock showed *0/30*. Boxes now say what the plan
+  will do to them (*will create*, *will change*, *will be destroyed*, *will be replaced*)
+  and the dock counts them (*3 to create · 1 to change · 0 to destroy*).
+- **Connect to** was greyed out on boxes that only end connections (an NSG, a storage
+  account). It now lists connections in both directions, such as *snet-web · protected by
+  this* on an NSG.
+- A line dropped inside a subnet went to a VM whose connection dot was close by. The box
+  under the pointer wins now, and containers the line can end on light up while you drag.
+- When a container grew, it could end up on top of a neighbour (a VNet over an NSG beside
+  it in the resource group). Anything it would cover now moves right or down, whichever
+  is shorter, pushing further boxes along if needed, and the parent grows to fit.
+- `fw.allow-all` only caught rules with protocol *any*. It now also catches TCP or UDP
+  rules (TCP is the editor's default) on every port: `*`, blank, `1-65535` or
+  `0-65535`.
+- Double-clicking a box (or **Edit…**) while the Review panel was open didn't bring the
+  inspector back.
+- Toolbox icons sat off-centre in their tiles.
+- The hub hand-off said `<spoke subscription ID>` for a diagram not yet deployed. It now
+  uses the selected connection's subscription, and a scope written as
+  `/subscriptions/<id>` gives a clean ID.
+- A Spot scale set on a t-shirt size (burstable B-series, which Azure doesn't sell as
+  Spot) failed at deploy time and had no price. It's now an error in Review
+  (`compute.spot-burstable`) with a fix that switches it to Standard_D2s_v5.
 
 ### Changed
 - The HPC template is now called **HPC cluster (Slurm)** (was "Slurm-style"). Slurm is
   written as SchedMD writes it today, not as the old acronym SLURM.
+- Lines have arrowheads pointing the way the connection reads; peering has one at each
+  end.
+- A route table has a dotted line to each Azure Firewall its routes send traffic to,
+  labelled with the ranges, and **Connect to** on a route table offers *Send all traffic
+  (0.0.0.0/0) to afw-…*, which adds or repoints its default route.
+- New VM scale sets start on Standard_D2s_v5 (**Exact Azure size**), which can run as
+  Spot. The schema's new `override_defaults` carries it.
+- Lustre capacity's arrows move in the tier's steps (4 TiB at 500 MB/s, 48 TiB at 40), and
+  changing the tier moves the capacity onto the nearest size the new tier allows. Number
+  fields can now have a `step`, and `steps_by` ranges that depend on another field.
+- **Copy request for the platform team** shows *✓ Copied* for a moment.
+- `docs/demo.md` (Run from source) is rewritten for what the app does now.
 - Docs site: the Rubix logo heads the home page, and the header and browser tab use the
   logo mark (cut from the app icon).
 - Peerings now allow forwarded traffic (`allow_forwarded_traffic = true`), so a firewall

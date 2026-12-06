@@ -102,7 +102,7 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection,
     }
     case "number":
       control = (
-        <input id={id} type="number" inputMode="numeric" value={str(value)} min={spec.min} max={spec.max} placeholder={spec.placeholder}
+        <input id={id} type="number" inputMode="numeric" value={str(value)} min={spec.min} max={spec.max} step={spec.step} placeholder={spec.placeholder}
           aria-invalid={invalid} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value), true)} />
       )
       break
