@@ -7,19 +7,20 @@ import type { ResourceType } from "../../types/ir"
  */
 export type IconKind =
   | "rg" | "vnet" | "xvnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "storage" | "fileshare" | "lustre"
-  | "sql" | "keyvault" | "aks" | "appgw"
+  | "sql" | "keyvault" | "aks" | "appgw" | "id"
 
 const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
 
 export const KIND_COLOR: Record<IconKind, string> = {
   rg: CMP, vnet: NET, xvnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, afw: NET, appgw: NET,
-  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, lustre: STO, sql: DAT, keyvault: SEC,
+  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, lustre: STO, sql: DAT, keyvault: SEC, id: SEC,
 }
 
 export const KIND_LABEL: Record<IconKind, string> = {
   rg: "Resource group", vnet: "Virtual network", xvnet: "Existing virtual network", subnet: "Subnet", nsg: "Network security group",
   vm: "Virtual machine", vmss: "VM scale set", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", rt: "Route table", afw: "Azure Firewall", storage: "Storage account",
   fileshare: "File share", lustre: "Azure Managed Lustre", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
+  id: "Managed identity",
 }
 
 export const GLYPH: Record<IconKind, string> = {
@@ -42,6 +43,7 @@ export const GLYPH: Record<IconKind, string> = {
   keyvault: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v4M15 12v3"/>',
   aks: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
   appgw: '<path d="M12 3l9 9-9 9-9-9z"/><path d="M8 12h8"/>',
+  id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16.5c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 13h3"/>',
 }
 
 /** IR resource type to icon kind. */
@@ -61,4 +63,5 @@ export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
   "storage.object": "storage",
   "storage.fileshare": "fileshare",
   "storage.lustre": "lustre",
+  "identity.managed_identity": "id",
 }

@@ -15,5 +15,5 @@ every box. Without them it falls back to simple stand-in glyphs.
 }
 ```
 
-Kinds: rg, vnet, subnet, nsg, vm, vmss, disk, lb, nat, rt, afw, storage, fileshare, lustre, sql, keyvault, aks, appgw.
+Kinds: rg, vnet, subnet, nsg, vm, vmss, disk, lb, nat, rt, afw, storage, fileshare, lustre, sql, keyvault, aks, appgw, id.
 File names above are examples; use the names in the download you have.

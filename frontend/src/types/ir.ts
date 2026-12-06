@@ -83,6 +83,8 @@ export type ResourceType =
   | "storage.object"
   | "storage.fileshare"
   | "storage.lustre"
+  // Identity
+  | "identity.managed_identity"
 
 // Resource type constants - use these instead of raw strings
 export const ResourceTypes = {
@@ -101,6 +103,7 @@ export const ResourceTypes = {
   ObjectStorage:  "storage.object"             as ResourceType,
   FileShare:      "storage.fileshare"          as ResourceType,
   Lustre:         "storage.lustre"             as ResourceType,
+  ManagedIdentity: "identity.managed_identity" as ResourceType,
 } as const
 
 // Mirror of Go IsContainer() - drives React Flow node rendering.
@@ -262,6 +265,8 @@ export type VMSize =
   | "large"   // Azure: Standard_B4ms  AWS: t3.medium GCP: e2-standard-4
   | "xlarge"  // Azure: Standard_B8ms  AWS: t3.large  GCP: e2-standard-8
 
+/** System-assigned identity on or off. User-assigned identities are resources
+ *  connected with uses_identity; "user_assigned" is from older diagrams. */
 export type VMIdentityType =
   | "system_assigned"
   | "user_assigned"
@@ -399,6 +404,7 @@ export type Relationship =
   | "egress_via"    // subnet → nat_gateway
   | "routed_by"     // subnet → route_table
   | "peered_with"   // vpc ↔ vpc (either direction)
+  | "uses_identity" // vm | scale set | storage account → managed identity
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FRONTEND-ONLY TYPES

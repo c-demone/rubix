@@ -11,7 +11,7 @@ import (
 func init() {
 	// A scale set's network profile names its NSG and the backend pools of the
 	// load balancers that route to it, so those come first.
-	register(ir.TypeScaleSet, 62, graph.All(graph.Out(ir.RelProtectedBy), graph.In(ir.RelRoutesTo, "is a backend of")),
+	register(ir.TypeScaleSet, 62, graph.All(graph.Out(ir.RelProtectedBy), graph.In(ir.RelRoutesTo, "is a backend of"), usesIdentity),
 		(*compiler).genScaleSet)
 }
 
@@ -134,13 +134,7 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 	}
 	b.WriteString("    }\n  }\n")
 
-	if p.IdentityType == ir.VMIdentitySystemAssigned {
-		b.WriteString(`
-  identity {
-    type = "SystemAssigned"
-  }
-`)
-	}
+	b.WriteString(c.identityBlock(r, "  "))
 	b.WriteString("\n  tags = local.common_tags\n}\n")
 	return b.String(), nil
 }

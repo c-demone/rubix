@@ -126,15 +126,16 @@ func newEnv(s *state) (*cel.Env, error) {
 // cafPrefix: Azure Cloud Adoption Framework abbreviations for the types
 // Rubix supports.
 var cafPrefix = map[ir.ResourceType]string{
-	ir.TypeResourceGroup:  "rg-",
-	ir.TypeVPC:            "vnet-",
-	ir.TypeSubnet:         "snet-",
-	ir.TypeSecurityGroup:  "nsg-",
-	ir.TypeLoadBalancer:   "lb-",
-	ir.TypeVirtualMachine: "vm-",
-	ir.TypeBlockStorage:   "disk-",
-	ir.TypeObjectStorage:  "st",
-	ir.TypeFileShare:      "share-",
+	ir.TypeResourceGroup:   "rg-",
+	ir.TypeVPC:             "vnet-",
+	ir.TypeSubnet:          "snet-",
+	ir.TypeSecurityGroup:   "nsg-",
+	ir.TypeLoadBalancer:    "lb-",
+	ir.TypeVirtualMachine:  "vm-",
+	ir.TypeBlockStorage:    "disk-",
+	ir.TypeObjectStorage:   "st",
+	ir.TypeFileShare:       "share-",
+	ir.TypeManagedIdentity: "id-",
 }
 
 // endpoint turns a function argument into a resource id or "internet".

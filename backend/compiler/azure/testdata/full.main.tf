@@ -40,6 +40,14 @@ resource "azurerm_subnet" "azurefirewallsubnet" {
   address_prefixes     = ["10.0.2.0/26"]
 }
 
+resource "azurerm_user_assigned_identity" "id_hpc_compute" {
+  name                = "id-hpc-compute"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+
+  tags = local.common_tags
+}
+
 resource "azurerm_network_security_group" "nsg_compute" {
   name                = "nsg-compute"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -256,6 +264,11 @@ resource "azurerm_linux_virtual_machine" "vm_login" {
     public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
   }
 
+  identity {
+    type         = "SystemAssigned, UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.id_hpc_compute.id]
+  }
+
   tags = local.common_tags
 }
 
@@ -381,6 +394,11 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss_compute" {
 
       load_balancer_backend_address_pool_ids = [azurerm_lb_backend_address_pool.lb_front_pool.id]
     }
+  }
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.id_hpc_compute.id]
   }
 
   tags = local.common_tags

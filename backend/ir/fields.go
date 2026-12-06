@@ -154,7 +154,20 @@ var Relationships = []RelationshipRule{
 	// The subnet's traffic follows the route table's routes.
 	{Relationship: RelRoutedBy, Label: "uses routes from", Sources: []ResourceType{TypeSubnet}, Targets: []ResourceType{TypeRouteTable}},
 	{Relationship: RelEgressVia, Label: "sends outbound traffic through", Sources: []ResourceType{TypeSubnet}, Targets: []ResourceType{TypeNATGateway}},
+	// The resource runs as this user-assigned managed identity (as well as
+	// its own system-assigned one, if it has one).
+	{Relationship: RelUsesIdentity, Label: "uses identity", Sources: identityUsers, Targets: []ResourceType{TypeManagedIdentity}},
 }
+
+// identityUsers are the types that can use managed identities, system- or
+// user-assigned.
+var identityUsers = []ResourceType{TypeVirtualMachine, TypeScaleSet, TypeObjectStorage}
+
+// identityField is the system-assigned identity switch, on every type in
+// identityUsers.
+var identityField = Field{Path: "properties.identity_type", Label: "System-assigned identity", Kind: KindEnum, Advanced: true,
+	Options: opts("system_assigned", "On"), Placeholder: "Off",
+	Help: "An identity Azure creates with this resource and deletes with it. To share one identity between resources, add a Managed identity and connect each to it (uses identity)."}
 
 // RelationshipRuleFor looks up one relationship's rule.
 func RelationshipRuleFor(r Relationship) (RelationshipRule, bool) {
@@ -309,8 +322,7 @@ var types = []TypeInfo{
 			{Path: "properties.boot_diagnostics", Label: "Boot diagnostics", Kind: KindBool, Advanced: true},
 			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
 				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
-			{Path: "properties.identity_type", Label: "Managed identity", Kind: KindEnum, Advanced: true,
-				Options: opts("system_assigned", "System-assigned")},
+			identityField,
 			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 		}},
 	{Type: TypeScaleSet, Label: "VM scale set", Category: "Compute", Parents: inSubnet, NamePrefix: "vmss",
@@ -339,8 +351,7 @@ var types = []TypeInfo{
 				Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
 			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
 				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
-			{Path: "properties.identity_type", Label: "Managed identity", Kind: KindEnum, Advanced: true,
-				Options: opts("system_assigned", "System-assigned")},
+			identityField,
 			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 		}},
 	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Parents: inRG, NamePrefix: "disk",
@@ -367,6 +378,7 @@ var types = []TypeInfo{
 			{Path: "properties.allow_blob_public_access", Label: "Allow anonymous blob access", Kind: KindBool, Advanced: true,
 				Help: "Lets anyone read blobs in public containers. Leave off unless you host public files."},
 			{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
+			identityField,
 			{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
 				Options: opts("TLS1_2", "TLS 1.2")},
 		}},
@@ -396,6 +408,9 @@ var types = []TypeInfo{
 			{Path: "properties.file_share_access_tier", Label: "Access tier", Kind: KindEnum, Advanced: true, Options: opts(
 				"transaction_optimized", "Transaction optimized", "hot", "Hot", "cool", "Cool", "premium", "Premium")},
 		}},
+	// Nothing to set: what it may do comes from the roles granted to it, and
+	// what uses it from uses_identity connections.
+	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", Parents: inRG, NamePrefix: "id", Fields: []Field{}},
 }
 
 // EditorSchema returns the schema served at GET /schema.

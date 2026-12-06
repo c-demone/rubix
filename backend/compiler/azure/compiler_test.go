@@ -2,6 +2,7 @@ package azure
 
 import (
 	"flag"
+	"fmt"
 	"os"
 	"regexp"
 	"strings"
@@ -48,13 +49,14 @@ func fullDiagram() *ir.Diagram {
 					FQDNs: []string{"*.ubuntu.com", "packages.microsoft.com"}},
 			}}),
 			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey,
-				PrivateIP: "10.0.1.4", IPForwarding: true}),
+				PrivateIP: "10.0.1.4", IPForwarding: true, IdentityType: ir.VMIdentitySystemAssigned}),
 			res("vmss", ir.TypeScaleSet, "vmss-compute", "snet", ir.Properties{Size: ir.VMSizeLarge, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				Instances: 4, Spot: true, SpotMaxPrice: 0.25, AcceleratedNetworking: true}),
 			res("amlfs", ir.TypeLustre, "amlfs-scratch", "snet", ir.Properties{LustreThroughput: "250", LustreCapacityTiB: 16, AvailabilityZone: "2"}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
+			res("id", ir.TypeManagedIdentity, "id-hpc-compute", "rg", ir.Properties{}),
 		},
 		Edges: []ir.Edge{
 			edge("e1", "vnet", "rg", ir.RelBelongsTo), edge("e2", "snet", "vnet", ir.RelBelongsTo),
@@ -67,6 +69,8 @@ func fullDiagram() *ir.Diagram {
 			edge("e15", "rt", "rg", ir.RelBelongsTo), edge("e16", "snet", "rt", ir.RelRoutedBy),
 			edge("e17", "vmss", "nsg", ir.RelProtectedBy), edge("e18", "lb", "vmss", ir.RelRoutesTo),
 			edge("e19", "vmss", "amlfs", ir.RelReadsFrom),
+			edge("e20", "id", "rg", ir.RelBelongsTo),
+			edge("e21", "vm", "id", ir.RelUsesIdentity), edge("e22", "vmss", "id", ir.RelUsesIdentity),
 		},
 	}
 	// A Spot pool needs a size that can run as Spot (not B-series).
@@ -477,5 +481,53 @@ func TestSpotNeedsANonBurstableSize(t *testing.T) {
 	}
 	if is := (Compiler{}).Check(d); len(is) != 0 {
 		t.Fatalf("not Spot: %+v", is)
+	}
+}
+
+func TestManagedIdentities(t *testing.T) {
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "st" {
+			d.Resources[i].Properties.IdentityType = ir.VMIdentitySystemAssigned
+		}
+	}
+	hcl := compile(t, d).Files["main.tf"]
+	block := func(tfType, name string) string {
+		start := strings.Index(hcl, fmt.Sprintf("resource %q %q {", tfType, name))
+		if start < 0 {
+			t.Fatalf("no %s.%s", tfType, name)
+		}
+		end := strings.Index(hcl[start:], "\n}\n")
+		return hcl[start : start+end]
+	}
+	for _, c := range []struct{ tfType, name, want string }{
+		{"azurerm_linux_virtual_machine", "vm_login", `type         = "SystemAssigned, UserAssigned"`},
+		{"azurerm_linux_virtual_machine_scale_set", "vmss_compute", `type         = "UserAssigned"`},
+		{"azurerm_storage_account", "stdatalake", `type = "SystemAssigned"`},
+	} {
+		if b := block(c.tfType, c.name); !strings.Contains(b, c.want) {
+			t.Errorf("%s: want %s in\n%s", c.name, c.want, b)
+		}
+	}
+	if b := block("azurerm_storage_account", "stdatalake"); strings.Contains(b, "identity_ids") {
+		t.Error("storage account uses no user-assigned identity")
+	}
+	// The identity is written before what uses it.
+	if strings.Index(hcl, `resource "azurerm_user_assigned_identity"`) > strings.Index(hcl, `resource "azurerm_linux_virtual_machine"`) {
+		t.Error("identity after the VM that uses it")
+	}
+	// Nothing uses an identity: no identity block at all.
+	for i := range d.Resources {
+		d.Resources[i].Properties.IdentityType = ""
+	}
+	var edges []ir.Edge
+	for _, e := range d.Edges {
+		if e.Relationship != ir.RelUsesIdentity {
+			edges = append(edges, e)
+		}
+	}
+	d.Edges = edges
+	if strings.Contains(compile(t, d).Files["main.tf"], "identity {") {
+		t.Error("identity block without an identity")
 	}
 }

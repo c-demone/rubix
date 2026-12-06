@@ -1354,3 +1354,45 @@ func TestLustre(t *testing.T) {
 		assertInvalid(t, fs(p), want)
 	}
 }
+
+// ── Managed identities ──────────────────────────────────────────────────────
+
+func withIdentity() Diagram {
+	d := validDiagram()
+	d.Resources = append(d.Resources, Resource{ID: "id-1", Type: TypeManagedIdentity, Name: "id-web", Provider: ProviderAzure, ContainerID: "rg-1"})
+	d.Edges = append(d.Edges, Edge{ID: "uses-1", Source: "vm-1", Target: "id-1", Relationship: RelUsesIdentity})
+	return d
+}
+
+func TestIdentity_UsedByVM(t *testing.T) {
+	d := withIdentity()
+	d.Resources[3].Properties.IdentityType = VMIdentitySystemAssigned // both kinds at once
+	assertValid(t, d)
+}
+
+func TestIdentity_OnlyComputeAndStorageUseOne(t *testing.T) {
+	d := withIdentity()
+	d.Edges = append(d.Edges, Edge{ID: "uses-2", Source: "subnet-1", Target: "id-1", Relationship: RelUsesIdentity})
+	assertInvalid(t, d, "uses_identity")
+}
+
+func TestIdentity_UsedOnce(t *testing.T) {
+	d := withIdentity()
+	d.Edges = append(d.Edges, Edge{ID: "uses-2", Source: "vm-1", Target: "id-1", Relationship: RelUsesIdentity})
+	assertInvalid(t, d, "already uses this identity")
+}
+
+func TestIdentity_UserAssignedNeedsAConnection(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.IdentityType = VMIdentityUserAssigned
+	assertInvalid(t, d, "isn't connected to one")
+	d = withIdentity()
+	d.Resources[3].Properties.IdentityType = VMIdentityUserAssigned
+	assertValid(t, d)
+}
+
+func TestIdentity_TypeValues(t *testing.T) {
+	d := validDiagram()
+	d.Resources[3].Properties.IdentityType = "both"
+	assertInvalid(t, d, "identity_type must be system_assigned or blank")
+}
