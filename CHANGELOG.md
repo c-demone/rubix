@@ -6,12 +6,6 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-- In a browser, **Save As** only asked for a name and downloaded the file. Chrome and
-  Edge now show the system save dialog so you pick where it goes, **Open** uses the open
-  dialog, and **Save** writes back to the file you picked. The open picker also accepts
-  `.rbx` files, not only `.json`.
-
 ### Added
 - Key vaults (`security.key_vault`, toolbox › Security), written as `azurerm_key_vault`
   with RBAC authorization only and purge protection on by default.
@@ -76,6 +70,22 @@ All notable changes to Rubix are recorded here. The format follows
     the identity first.
   - `identity_type: user_assigned` from older diagrams needs a *uses identity*
     connection. Before, it wrote an empty `identity_ids` list.
+
+### Changed
+- Connection lines read like a reference architecture. Traffic lines are labelled with
+  the port they carry (a load balancer's rule such as `tcp/80`, `443` to storage, `445`
+  to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre) and other lines have no
+  label. Hover a line to see what it is. Lines are solid and coloured by kind: traffic
+  blue, security amber, identity violet, the rest grey (route and grant lines stay
+  dashed). **Settings › Line labels** offers connection names or no labels instead.
+- Settings no longer says costs use a fixed exchange rate: prices come from Azure's
+  price list in your currency, with the fixed rate only as the offline fallback.
+
+### Fixed
+- In a browser, **Save As** only asked for a name and downloaded the file. Chrome and
+  Edge now show the system save dialog so you pick where it goes, **Open** uses the open
+  dialog, and **Save** writes back to the file you picked. The open picker also accepts
+  `.rbx` files, not only `.json`.
 
 ## [0.4.0] - 2026-12-06
 
