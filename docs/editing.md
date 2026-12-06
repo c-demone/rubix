@@ -27,7 +27,20 @@ close by. Direction doesn't matter: dragging from an NSG to a VM still makes *VM
 by NSG*.
 
 Lines have arrowheads pointing the way the connection reads (*VM → NSG* for *protected
-by*); peering has one at each end. A route table also has a dotted line to each Azure
+by*); peering has one at each end. Like a reference architecture, lines are labelled only
+with the port they carry and coloured by kind:
+
+| Colour | Lines | Label |
+|---|---|---|
+| Blue | traffic: a load balancer to its backends, *reads from*, peering | the port: the load balancer's rule (`tcp/80`), `443` to storage or a key vault, `445` to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre |
+| Amber | security: *protected by*, route tables | none |
+| Violet | identity: *uses identity*, role grants | none (grants show their roles) |
+| Grey | everything else: *mounts*, *egress via* | none |
+
+Hover a line to see what it is ("vm-web-1 reads from stwebassets (443)"). **Settings ›
+Line labels** switches to connection names (handy while building) or no labels at all.
+
+A route table also has a dotted line to each Azure
 Firewall its routes send traffic to, labelled with the destination ranges. That line
 follows the routes, so change it in the route table's inspector (or with **Connect to ›
 Send all traffic** below), not by deleting it.

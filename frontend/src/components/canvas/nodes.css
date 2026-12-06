@@ -32,9 +32,15 @@
 @media (prefers-reduced-motion:reduce){.rx-node.is-running{animation:none}}
 
 /* edges: marching dashes so connections read as flow */
-.react-flow__edge-path{stroke-dasharray:6 8;animation:rx-dash 1.2s linear infinite}
-@keyframes rx-dash{to{stroke-dashoffset:-14}}
-@media (prefers-reduced-motion:reduce){.react-flow__edge-path{animation:none}}
+/* Solid lines coloured by kind, as in a reference architecture; derived
+   lines (routes, grants) are dashed. */
+.react-flow__edge-path{stroke-width:1.5}
+.rx-edge--traffic .react-flow__edge-path{stroke:var(--line-traffic)}
+.rx-edge--security .react-flow__edge-path{stroke:var(--line-security)}
+.rx-edge--identity .react-flow__edge-path{stroke:var(--line-identity)}
+.rx-edge--structure .react-flow__edge-path{stroke:var(--line-structure)}
+.rx-edge--traffic .react-flow__edge-text{fill:var(--line-traffic);font-weight:600}
+
 
 /* While a line is dragged: boxes it may connect to glow, the rest fade. */
 .rx-node.connect-ok{box-shadow:0 0 0 2px var(--ok-text),0 0 24px color-mix(in srgb,var(--ok-text) 35%,transparent)}
@@ -53,7 +59,7 @@
 
 /* arrowheads take the line's colour; derived route lines are dotted and quiet */
 .react-flow__arrowhead polyline{stroke:var(--text-dim);fill:var(--text-dim)}
-.rx-edge--route .react-flow__edge-path{stroke-dasharray:2 5;opacity:.75}
+.rx-edge--route .react-flow__edge-path{stroke:var(--line-security);stroke-dasharray:2 5;opacity:.75}
 
 /* role grants: dashed violet lines and a count badge (the Grants menu is in grants.css) */
 .rx-edge--grant .react-flow__edge-path{stroke:var(--grant);stroke-dasharray:3 4;animation:none;stroke-width:1.4}
