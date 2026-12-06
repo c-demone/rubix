@@ -79,6 +79,8 @@ All notable changes to Rubix are recorded here. The format follows
   a firewall. Route lines to a firewall show only for the selected subnet. The IR and
   generated Terraform don't change. Review notes unattached ones (`net.unattached`), and
   rules gain `linked_from()`.
+- A box's badges (identity, its own NSG) sit in one row under its icon, the first
+  centred on the icon and any others lining up to its left.
 - Connection lines read like a reference architecture. Traffic lines are labelled with
   the port they carry (a load balancer's rule such as `tcp/80`, `443` to storage, `445`
   to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre) and other lines have no

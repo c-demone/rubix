@@ -90,10 +90,16 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <ReviewMark id={id} />
-      <AttachBadges items={data.attached} named={false} />
-      {data.identity && (
-        <span className="rx-idbadge" title={data.identity} aria-label={data.identity}>
-          <svg viewBox="0 0 24 24" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2.2" /><path d="M5.5 16.5c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 13h3" /></svg>
+      {/* Badges for what's attached to the box sit in one row under its icon,
+          the first centred on it and the rest lining up to its left. */}
+      {(data.identity || data.attached) && (
+        <span className="rx-node__badges">
+          {data.identity && (
+            <span className="rx-idbadge" title={data.identity} aria-label={data.identity}>
+              <svg viewBox="0 0 24 24" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2.2" /><path d="M5.5 16.5c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 13h3" /></svg>
+            </span>
+          )}
+          <AttachBadges items={data.attached} named={false} />
         </span>
       )}
       <Handle type="target" position={Position.Left} />
