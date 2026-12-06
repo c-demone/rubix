@@ -54,6 +54,13 @@ describe("grants", () => {
     ])
   })
 
+  it("grants Key Vault Secrets User to readers of a vault", () => {
+    const d = diagram()
+    d.resources.push(res("kv", "security.key_vault"))
+    d.edges.push({ id: "r4", source: "vm", target: "kv", relationship: "reads_from" })
+    expect(grants(d).find((g) => g.scope === "kv")).toEqual({ principal: "id", scope: "kv", role: "Key Vault Secrets User", from: "r4" })
+  })
+
   it("prefers the reader's own identity, and grants nothing without one", () => {
     const d = diagram()
     d.resources[1].properties.identity_type = "system_assigned"

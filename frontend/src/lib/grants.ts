@@ -56,6 +56,7 @@ export const hasSystemIdentity = (r: Resource) => r.properties.identity_type ===
 export function readRole(target: Resource): string {
   if (target.type === "storage.object") return "Storage Blob Data Reader"
   if (target.type === "storage.fileshare" && target.properties.file_share_protocol !== "NFS") return "Storage File Data SMB Share Reader"
+  if (target.type === "security.key_vault") return "Key Vault Secrets User"
   return ""
 }
 

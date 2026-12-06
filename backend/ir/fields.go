@@ -154,7 +154,7 @@ var Relationships = []RelationshipRule{
 	{Relationship: RelMounts, Label: "mounts", Sources: []ResourceType{TypeVirtualMachine}, Targets: []ResourceType{TypeBlockStorage}},
 	// Documents data access today; becomes a role assignment with batch C.
 	// For a Lustre file system, "reads from" means the VMs mount it as Lustre clients.
-	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare, TypeLustre}},
+	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare, TypeLustre, TypeKeyVault}},
 	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine, TypeScaleSet}},
 	// One edge peers two VNets both ways; its direction doesn't matter.
 	// An existing VNet (the organisation's hub) can be peered with too.
@@ -421,6 +421,18 @@ var types = []TypeInfo{
 	// Nothing to set: what it may do comes from the roles granted to it, and
 	// what uses it from uses_identity connections.
 	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", Parents: inRG, NamePrefix: "id", Fields: []Field{}},
+	{Type: TypeKeyVault, Label: "Key vault", Category: "Security", Parents: inRG, NamePrefix: "kv", Fields: []Field{
+		{Path: "properties.kv_network", Label: "Network access", Kind: KindEnum, Placeholder: "All networks",
+			Options: opts("selected", "Selected networks", "private", "Private only"),
+			Help:    "Selected networks lets in the subnets of what reads from the vault, and the IP ranges below. Private only needs private endpoints (coming with private networking)."},
+		{Path: "properties.kv_allowed_ips", Label: "Allowed IP ranges", Kind: KindCIDRList, Placeholder: "203.0.113.0/24",
+			Help: "With selected networks: addresses that may reach the vault, such as your office."},
+		{Path: "properties.kv_sku", Label: "Tier", Kind: KindEnum, Advanced: true, Placeholder: "Standard",
+			Options: opts("premium", "Premium (HSM-backed keys)")},
+		{Path: "properties.kv_soft_delete_days", Label: "Recover deleted items for (days)", Kind: KindNumber, Advanced: true, Min: num(7), Max: num(90), Placeholder: "90"},
+		{Path: "properties.kv_purge_protection_off", Label: "Allow purging deleted items early", Kind: KindBool, Advanced: true,
+			Help: "Off by default: with purge protection nobody, including an attacker, can permanently delete secrets before the recovery period ends."},
+	}},
 	{Type: TypeRoleDefinition, Label: "Custom role", Category: "Identity", Parents: inRG, NamePrefix: "Custom role", OffCanvas: true,
 		Defaults: Properties{RoleDataActions: []string{"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"}},
 		Fields: []Field{

@@ -106,6 +106,7 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `subnet_bits(resource)` | int | Prefix length of the subnet a VM, scale set or Lustre file system sits in (24 for a /24), or 0. |
 | `roles(resource)` | list of strings | Names of the roles it holds, including the ones *reads from* grants (`["Storage Blob Data Reader"]`). |
 | `has_identity(resource)` | bool | It has a system-assigned identity or uses a managed identity. |
+| `parent(resource)` | map | The box it sits in, such as a VM's subnet, with the same fields as `resource`; `{"type": ""}` at the top level. |
 
 `src` and `dst` are a resource (`resource`, or one from `linked(...)` or
 `diagram.resources`), a resource id (`"vm-login"`), or `"internet"`.

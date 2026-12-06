@@ -57,6 +57,9 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `storage.lustre-ports` | warning | a VM or scale set mounts a Lustre file system but an NSG or route blocks TCP 988 or 1019-1023 in either direction | — |
 | `storage.lustre-subnet-size` | warning | a Lustre file system's subnet is smaller than a /24 | — |
 | `identity.privileged-role` | warning | a managed identity, VM, scale set or storage account holds Owner, Contributor or User Access Administrator | — |
+| `kv.purge-protection-off` | warning | a key vault lets deleted items be purged before the recovery period ends | — |
+| `kv.all-networks` | info | a key vault accepts connections from any network | — |
+| `kv.subnet-no-endpoint` | warning | a VM or scale set uses a key vault on selected networks, but its subnet has no Microsoft.KeyVault service endpoint | Adds the endpoint to the subnet |
 | `identity.broad-custom-role` | warning | a custom role allows `*`, `*/write`, or writing `Microsoft.Authorization` (changing who has access) | — |
 | `identity.reads-without-identity` | warning | a VM or scale set reads from a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |

@@ -48,6 +48,7 @@ type state struct {
 //	subnet_bits(resource)              int     prefix length of its subnet (24 for a /24), or 0
 //	roles(resource)                    list    names of the roles it holds (including ones "reads from" grants)
 //	has_identity(resource)             bool    it has a system-assigned identity or uses a managed identity
+//	parent(resource)                   map     the box it sits in (a VM's subnet), or {"type": ""} at the top
 //
 // src and dst are a resource (as in `resource`), a resource id, or "internet".
 func newEnv(s *state) (*cel.Env, error) {
@@ -140,6 +141,20 @@ func newEnv(s *state) (*cel.Env, error) {
 					}
 					return types.DefaultTypeAdapter.NativeToValue(out)
 				}))),
+		cel.Function("parent",
+			cel.Overload("parent_dyn", []*cel.Type{cel.DynType}, cel.MapType(cel.StringType, cel.DynType),
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					if res, ok := s.ix.Resource(id); ok {
+						if p, ok := s.ix.Resource(res.ContainerID); ok {
+							return types.DefaultTypeAdapter.NativeToValue(toMap(p))
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(map[string]any{"type": "", "properties": map[string]any{}})
+				}))),
 		cel.Function("caf_prefix",
 			cel.Overload("caf_prefix_string", []*cel.Type{cel.StringType}, cel.StringType,
 				cel.UnaryBinding(func(t ref.Val) ref.Val {
@@ -165,6 +180,7 @@ var cafPrefix = map[ir.ResourceType]string{
 	ir.TypeObjectStorage:   "st",
 	ir.TypeFileShare:       "share-",
 	ir.TypeManagedIdentity: "id-",
+	ir.TypeKeyVault:        "kv-",
 }
 
 // endpoint turns a function argument into a resource id or "internet".

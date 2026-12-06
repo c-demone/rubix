@@ -50,6 +50,8 @@ func (c *compiler) scopeRef(r ir.Resource) string {
 		return "azurerm_managed_lustre_file_system." + n + ".id"
 	case ir.TypeManagedIdentity:
 		return "azurerm_user_assigned_identity." + n + ".id"
+	case ir.TypeKeyVault:
+		return "azurerm_key_vault." + n + ".id"
 	case ir.TypeVirtualMachine, ir.TypeScaleSet:
 		return strings.TrimSuffix(c.principalRef(r), ".identity[0].principal_id") + ".id"
 	}
@@ -158,16 +160,6 @@ func (c *compiler) roleDefScope(r ir.Resource) string {
 	return c.resolveResourceGroupID(r)
 }
 
-// usesSubscriptionScope says whether main.tf needs the current subscription.
-func (c *compiler) usesSubscriptionScope() bool {
-	for _, r := range c.diagram.Resources {
-		if r.Type == ir.TypeRoleDefinition && r.Properties.RoleAssignableAt == ir.RoleAssignableSubscription {
-			return true
-		}
-	}
-	return false
-}
-
 func hclList(xs []string) string {
 	q := make([]string, len(xs))
 	for i, x := range xs {
@@ -180,9 +172,6 @@ func hclList(xs []string) string {
 func (c *compiler) genRoleDefinition(r ir.Resource) string {
 	var b strings.Builder
 	p := r.Properties
-	if c.usesSubscriptionScope() && c.firstSubscriptionRole() == r.ID {
-		b.WriteString("data \"azurerm_subscription\" \"current\" {}\n\n")
-	}
 	scope := c.roleDefScope(r)
 	fmt.Fprintf(&b, `resource "azurerm_role_definition" %q {
   name        = %q
@@ -201,17 +190,6 @@ func (c *compiler) genRoleDefinition(r ir.Resource) string {
 `, roleDefName(r), r.Name, scope, p.SecurityGroupDescription,
 		hclList(p.RoleActions), hclList(p.RoleNotActions), hclList(p.RoleDataActions), hclList(p.RoleNotDataActions), scope)
 	return b.String()
-}
-
-// firstSubscriptionRole is the first subscription-wide custom role, which
-// writes the subscription data block.
-func (c *compiler) firstSubscriptionRole() string {
-	for _, r := range c.diagram.Resources {
-		if r.Type == ir.TypeRoleDefinition && r.Properties.RoleAssignableAt == ir.RoleAssignableSubscription {
-			return r.ID
-		}
-	}
-	return ""
 }
 
 // resolveResourceGroupID is the ID (not the name) of r's resource group.

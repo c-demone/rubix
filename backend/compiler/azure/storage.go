@@ -76,10 +76,10 @@ func (c *compiler) genManagedDisk(r ir.Resource) string {
     enabled = true
     disk_encryption_key {
       secret_url      = %q
-      source_vault_id = "" # TODO: supply Key Vault resource ID
+      source_vault_id = %s
     }
   }
-`, p.EncryptionKeyID)
+`, p.EncryptionKeyID, c.vaultForSecret(p.EncryptionKeyID))
 		}
 	}
 

@@ -28,6 +28,15 @@ var fixers = map[string]Fixer{
 		return &review.Fix{Label: "Turn on " + vm.Name + "'s system-assigned identity",
 			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.identity_type", Value: string(ir.VMIdentitySystemAssigned)}}}
 	},
+	"kv.subnet-no-endpoint": func(d *ir.Diagram, ix *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+		subnet, ok := ix.Resource(vm.ContainerID)
+		if !ok {
+			return nil
+		}
+		eps := append(append([]string{}, subnet.Properties.ServiceEndpoints...), ir.KeyVaultEndpoint)
+		return &review.Fix{Label: "Add the Microsoft.KeyVault endpoint to " + subnet.Name,
+			Ops: []review.Op{{Op: "set", Resource: subnet.ID, Path: "properties.service_endpoints", Value: eps}}}
+	},
 	"net.appliance-no-forwarding": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on IP forwarding for " + vm.Name,
 			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.ip_forwarding", Value: true}}}
