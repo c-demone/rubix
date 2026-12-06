@@ -11,7 +11,7 @@ When Rubix opens, choose a template:
 |---|---|
 | **Network starter** | A resource group, a virtual network and a subnet. Free to deploy: the safest first real run. |
 | **Web tier** | A load balancer in front of two web servers, with a storage account for assets. |
-| **HPC cluster (Slurm-style)** | Login node, Slurm controller and four compute nodes on a private network, with shared storage. |
+| **HPC cluster (Slurm)** | Login node, Slurm controller and four compute nodes on a private network, with shared storage. |
 
 The template opens on the **Design** canvas. Click any box to see and change its settings
 in the inspector on the right.

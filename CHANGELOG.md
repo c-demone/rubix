@@ -152,6 +152,8 @@ All notable changes to Rubix are recorded here. The format follows
   and shows each price's region.
 
 ### Changed
+- The HPC template is now called **HPC cluster (Slurm)** (was "Slurm-style"). Slurm is
+  written as SchedMD writes it today, not as the old acronym SLURM.
 - Docs site: the Rubix logo heads the home page, and the header and browser tab use the
   logo mark (cut from the app icon).
 - Peerings now allow forwarded traffic (`allow_forwarded_traffic = true`), so a firewall
