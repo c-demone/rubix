@@ -7,6 +7,7 @@ import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
 import { ResourceIcon } from "../canvas/ResourceIcon"
 import { AccessEditor } from "./AccessEditor"
+import { CustomRoleBar, CustomRoleGrants, CustomRoles } from "./CustomRoles"
 import { FieldControl } from "./FieldControl"
 import { HubSide } from "./HubSide"
 import "./inspector.css"
@@ -69,6 +70,8 @@ export function Inspector() {
   const basic = info?.fields.filter((f) => !f.advanced) ?? []
   const advanced = info?.fields.filter((f) => f.advanced) ?? []
   const count = [...errs.values()].reduce((n, m) => n + m.length, 0)
+  // Custom roles have no box: their inspector leads back to their resource group.
+  const isRole = r.type === "identity.role_definition"
 
   return (
     <aside ref={root} className="rx-insp" aria-label={`Inspector: ${r.name}`} data-rx-undo key={r.id}>
@@ -88,6 +91,7 @@ export function Inspector() {
         {!info && (
           <p className="rx-warn">Editing needs rubixd running. Start it with <code>make demo</code>; until then the inspector is read-only.</p>
         )}
+        {isRole && <CustomRoleBar role={r} rg={parent} />}
         {loose.map((m) => <p key={m} className="rx-err">{m}</p>)}
 
         {basic.map(field)}
@@ -103,12 +107,13 @@ export function Inspector() {
           <HubSide diagram={diagram} resource={r} />
         </>)}
 
-        <AccessEditor diagram={diagram} resource={r} schema={schema} issues={issues} />
+        {isRole ? <CustomRoleGrants diagram={diagram} role={r} /> : <AccessEditor diagram={diagram} resource={r} schema={schema} issues={issues} />}
+        {r.type === "management.resource_group" && <CustomRoles diagram={diagram} rg={r} schema={schema} />}
 
         <h3>Placement</h3>
-        <p className="dim">{parent ? <>Inside <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
+        <p className="dim">{parent ? <>{isRole ? "Defined in" : "Inside"} <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
 
-        <h3>Connections</h3>
+        {!isRole && <><h3>Connections</h3>
         {links.length === 0 && <p className="dim">None. Drag from this box to another to connect them.</p>}
         <ul className="rx-insp__links">
           {links.map((e) => (
@@ -117,7 +122,7 @@ export function Inspector() {
               <button className="rx-x" aria-label={`Remove connection to ${name(e.source === r.id ? e.target : e.source)}`} onClick={() => removeEdge(e.id)}>✕</button>
             </li>
           ))}
-        </ul>
+        </ul></>}
         {!validated && info && <p className="dim">Checking needs rubixd; problems will show here once it answers.</p>}
       </div>
     </aside>

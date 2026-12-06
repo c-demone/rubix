@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { grant, grants, grantsOf, rolesFor, setRole } from "./grants"
+import { customRolesFor, grant, grants, grantsOf, roleValue, rolesFor, setRole } from "./grants"
 import { grantEdges, toFlow } from "./irConvert"
-import { connectOptions } from "./ops"
+import { addResource, connectOptions, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, properties: Resource["properties"] = {}): Resource => ({
@@ -97,5 +97,44 @@ describe("grants", () => {
     expect([flipped.source, flipped.target, !!flipped.markerStart, flipped.markerEnd]).toEqual(["rg", "id", true, undefined])
     // has_role edges are drawn only as grant lines.
     expect(toFlow(d).edges.filter((e) => !e.data?.grant).map((e) => e.id)).not.toContain("g1")
+  })
+})
+
+describe("custom roles", () => {
+  const withRole = (assignable?: "subscription") => {
+    const d = diagram()
+    d.resources.push({ ...res("role", "identity.role_definition", { role_actions: ["Microsoft.Compute/virtualMachines/read"], ...(assignable ? { role_assignable_at: assignable } : {}) }), name: "Job runner", container_id: "rg" })
+    d.resources.push(res("rg2", "management.resource_group"), { ...res("st2", "storage.object"), container_id: "rg2" })
+    for (const r of d.resources) if (!r.container_id && r.type !== "management.resource_group") r.container_id = "rg"
+    return d
+  }
+
+  it("are offered inside their resource group, or anywhere when subscription-wide", () => {
+    expect(customRolesFor(withRole(), "st").map((r) => r.id)).toEqual(["role"])
+    expect(customRolesFor(withRole(), "st2")).toEqual([])
+    expect(customRolesFor(withRole("subscription"), "st2").map((r) => r.id)).toEqual(["role"])
+  })
+
+  it("are granted by id and listed by name", () => {
+    let d = grant(withRole(), "id", "vm", "custom:role")
+    const e = d.edges.at(-1)!
+    expect(e.properties).toEqual({ role_definition: "role" })
+    expect(grantsOf(grants(d), "vm")).toEqual([{ principal: "id", scope: "vm", role: "Job runner", roleDef: "role", edge: e.id }])
+    expect(roleValue(grants(d).find((g) => g.roleDef)!)).toBe("custom:role")
+    d = setRole(d, e.id, "Reader")
+    expect(d.edges.at(-1)!.properties).toEqual({ role: "Reader" })
+  })
+
+  it("aren't boxes, and take their grants with them when deleted", () => {
+    const s: EditorSchema = { ...schema, types: [{ type: "identity.role_definition", label: "Custom role", category: "Identity", name_prefix: "Custom role",
+      off_canvas: true, parents: ["management.resource_group"], defaults: {}, fields: [] }] }
+    const before = withRole()
+    const { diagram: d, id } = addResource(before, s, "identity.role_definition", "rg")
+    const added = d.resources.find((r) => r.id === id)!
+    expect([added.name, added.id]).toEqual(["Custom role 1", "custom-role-1"])
+    expect(d.resources.find((r) => r.id === "rg")!.canvas).toEqual(before.resources.find((r) => r.id === "rg")!.canvas) // no growth
+    expect(toFlow(d).nodes.map((n) => n.id)).not.toContain(id)
+    const granted = grant(d, "id", "vm", "custom:role")
+    expect(remove(granted, "role").edges.some((x) => x.properties?.role_definition === "role")).toBe(false)
   })
 })

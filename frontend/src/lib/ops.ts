@@ -1,5 +1,6 @@
 import type { EditorSchema, RelationshipRule } from "./api"
 import { LEAF_H, LEAF_W } from "./layout"
+import { OFF_CANVAS } from "./offCanvas"
 import type { Diagram, Edge, Relationship, Resource } from "../types/ir"
 
 /**
@@ -25,6 +26,9 @@ export function descendants(d: Diagram, id: string): string[] {
 }
 
 /** "compute-4" → "compute-5"; "web" → "web-2"; storage accounts get no hyphen ("st" → "st2"). */
+/** "Custom role 1" → "custom-role-1", for ids. */
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "res"
+
 export function nextName(taken: Set<string>, base: string, hyphen = true): string {
   const m = base.match(/^(.*?)(-?)(\d+)$/)
   const stem = m ? m[1] : base
@@ -47,7 +51,7 @@ const crowds = (a: Box, b: Box) => a.x < b.x + b.w + PAD && b.x < a.x + a.w + PA
 function clearAround(res: Resource[], id: string): Resource[] {
   const at = new Map(res.map((r) => [r.id, r]))
   const parent = at.get(id)?.container_id
-  const siblings = res.filter((r) => r.container_id === parent).map((r) => r.id)
+  const siblings = res.filter((r) => r.container_id === parent && !OFF_CANVAS.has(r.type)).map((r) => r.id)
   const queue = [id]
   for (let guard = 0; queue.length && guard < 1000; guard++) {
     const aid = queue.shift()!
@@ -77,7 +81,7 @@ function fit(d: Diagram, id: string | undefined): Diagram {
   while (id) {
     const box = res.find((r) => r.id === id)
     if (!box) break
-    const kids = res.filter((r) => r.container_id === id)
+    const kids = res.filter((r) => r.container_id === id && !OFF_CANVAS.has(r.type))
     const oldW = box.canvas.width ?? 0
     const oldH = box.canvas.height ?? 0
     const w = Math.max(oldW, ...kids.map((k) => k.canvas.x + (k.canvas.width ?? LEAF_W) + PAD))
@@ -92,7 +96,7 @@ function fit(d: Diagram, id: string | undefined): Diagram {
 
 /** A free spot in a container: left edge, below everything already in it. */
 function freeSpot(d: Diagram, parentId: string, skip?: string): { x: number; y: number } {
-  const siblings = d.resources.filter((x) => x.container_id === parentId && x.id !== skip)
+  const siblings = d.resources.filter((x) => x.container_id === parentId && x.id !== skip && !OFF_CANVAS.has(x.type))
   return { x: PAD, y: Math.max(HEAD, ...siblings.map((s) => s.canvas.y + (s.canvas.height ?? LEAF_H) + PAD)) }
 }
 
@@ -132,7 +136,8 @@ export function remove(d: Diagram, id: string): Diagram {
   return {
     ...d,
     resources: d.resources.filter((r) => !gone.has(r.id)),
-    edges: d.edges.filter((e) => !gone.has(e.source) && !gone.has(e.target)),
+    // A deleted custom role takes its grants with it.
+    edges: d.edges.filter((e) => !gone.has(e.source) && !gone.has(e.target) && !gone.has(String(e.properties?.role_definition ?? ""))),
   }
 }
 
@@ -365,7 +370,9 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
   const ids = new Set(d.resources.map((r) => r.id))
   const names = new Set(d.resources.map((r) => r.name))
   const hyphen = type !== "storage.object"
-  const first = hyphen ? `${prefix}-1` : `${prefix}1`
+  const offCanvas = OFF_CANVAS.has(type)
+  // "Custom role 1": an off-canvas name is a display name, with a space.
+  const first = offCanvas ? `${prefix} 1` : hyphen ? `${prefix}-1` : `${prefix}1`
   const name = names.has(first) ? nextName(names, first, hyphen) : first
   const id = ids.has(name) ? nextName(ids, name) : name
 
@@ -374,6 +381,15 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
   if (cidr) properties.cidr_block = cidr
 
   const parent = parentId ? d.resources.find((r) => r.id === parentId) : undefined
+  if (offCanvas) {
+    // Not a box: no position, and the container doesn't grow for it.
+    const base = slug(name)
+    const r: Resource = { id: ids.has(base) ? nextName(ids, base) : base, type, name, provider: d.metadata.provider, properties, canvas: { x: 0, y: 0 },
+      ...(parent ? { container_id: parent.id } : {}) }
+    let next: Diagram = { ...d, resources: [...d.resources, r] }
+    if (parent) next = { ...next, edges: [...next.edges, structuralEdge(r, parent, new Set(next.edges.map((e) => e.id)))] }
+    return { diagram: next, id: r.id }
+  }
   let pos: { x: number; y: number }
   const size = NEW_BOX[type] ?? { width: LEAF_W, height: LEAF_H }
   if (parent && at) {

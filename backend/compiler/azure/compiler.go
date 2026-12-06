@@ -133,6 +133,8 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_firewall_policy_rule_collection_group", n+"_rules")
 		case ir.TypeManagedIdentity:
 			add("azurerm_user_assigned_identity", n)
+		case ir.TypeRoleDefinition:
+			idx["azurerm_role_definition."+roleDefName(r)] = r.ID
 		case ir.TypeRouteTable:
 			add("azurerm_route_table", n)
 			for _, e := range c.edgesTo(r.ID) {

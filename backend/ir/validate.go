@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"regexp"
 	"strings"
 )
 
@@ -534,6 +535,51 @@ func (v *validator) checkEdges() {
 	v.validateFirewalls()
 	v.validateIdentities()
 	v.validateGrants()
+	v.validateCustomRoles()
+}
+
+// permission is Azure's form for an operation: provider and resource types
+// separated by slashes, with * wildcards (Microsoft.Storage/*/read, *).
+var permission = regexp.MustCompile(`^(\*|[A-Za-z0-9.*]+(/[A-Za-z0-9.*_-]+)+)$`)
+
+// validateCustomRoles: a custom role allows something, its permissions are in
+// Azure's form, and no two roles share a name (Azure names are tenant-wide,
+// and the built-in names are taken).
+func (v *validator) validateCustomRoles() {
+	names := map[string]bool{}
+	for i, r := range v.diagram.Resources {
+		if r.Type != TypeRoleDefinition {
+			continue
+		}
+		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
+		p := r.Properties
+		if len(p.RoleActions) == 0 && len(p.RoleDataActions) == 0 {
+			v.resError(prefix, r.ID, "properties.role_actions", "%s allows nothing: add actions or data actions", r.Name)
+		}
+		for _, f := range []struct {
+			path string
+			list []string
+		}{{"properties.role_actions", p.RoleActions}, {"properties.role_data_actions", p.RoleDataActions},
+			{"properties.role_not_actions", p.RoleNotActions}, {"properties.role_not_data_actions", p.RoleNotDataActions}} {
+			for j, a := range f.list {
+				if !permission.MatchString(a) {
+					v.resError(prefix, r.ID, fmt.Sprintf("%s[%d]", f.path, j), "%q isn't a permission: use Azure's form, e.g. Microsoft.Storage/storageAccounts/read", a)
+				}
+			}
+		}
+		switch p.RoleAssignableAt {
+		case RoleAssignableResourceGroup, RoleAssignableSubscription:
+		default:
+			v.resError(prefix, r.ID, "properties.role_assignable_at", "role_assignable_at must be subscription or blank")
+		}
+		lower := strings.ToLower(r.Name)
+		if _, builtin := RoleByName(r.Name); builtin {
+			v.resError(prefix, r.ID, "name", "%s is a built-in role's name: pick another", r.Name)
+		} else if names[lower] {
+			v.resError(prefix, r.ID, "name", "two custom roles are called %s: role names must be unique", r.Name)
+		}
+		names[lower] = true
+	}
 }
 
 // validateGrants: each has_role edge names a role that can be granted on its
@@ -557,21 +603,39 @@ func (v *validator) validateGrants() {
 			continue // reported as a missing end
 		}
 		name := EdgeRole(e)
-		role, known := RoleByName(name)
-		switch {
-		case name == "":
-			v.edgeError(prefix, e.ID, "properties.role", "%s's access to %s needs a role", src.Name, dst.Name)
-		case !known:
-			v.edgeError(prefix, e.ID, "properties.role", "%q isn't a role Rubix knows", name)
-		case !containsType(role.Scopes, dst.Type):
-			v.edgeError(prefix, e.ID, "properties.role", "%s can't be granted on a %s", name, strings.ToLower(TypeLabel(dst.Type)))
+		if def := EdgeRoleDef(e); def != "" {
+			custom, ok := byID[def]
+			switch {
+			case name != "":
+				v.edgeError(prefix, e.ID, "properties.role", "%s's access to %s names both a built-in and a custom role", src.Name, dst.Name)
+			case !ok || custom.Type != TypeRoleDefinition:
+				v.edgeError(prefix, e.ID, "properties.role_definition", "%s's custom role on %s no longer exists", src.Name, dst.Name)
+			case !CanGrantOn(v.diagram, custom, dst.ID):
+				v.edgeError(prefix, e.ID, "properties.role_definition", "%s can only be granted inside %s, not on %s; make it grantable on the whole subscription, or define it there",
+					custom.Name, byID[custom.ContainerID].Name, dst.Name)
+			}
+			name = "custom:" + def
+		} else {
+			role, known := RoleByName(name)
+			switch {
+			case name == "":
+				v.edgeError(prefix, e.ID, "properties.role", "%s's access to %s needs a role", src.Name, dst.Name)
+			case !known:
+				v.edgeError(prefix, e.ID, "properties.role", "%q isn't a role Rubix knows", name)
+			case !containsType(role.Scopes, dst.Type):
+				v.edgeError(prefix, e.ID, "properties.role", "%s can't be granted on a %s", name, strings.ToLower(TypeLabel(dst.Type)))
+			}
 		}
 		if e.Source == e.Target {
 			v.edgeError(prefix, e.ID, "target", "%s can't be granted a role on itself", src.Name)
 		}
 		k := [3]string{e.Source, e.Target, name}
 		if seen[k] {
-			v.edgeError(prefix, e.ID, "properties.role", "%s already has %s on %s", src.Name, name, dst.Name)
+			shown := name
+			if def := EdgeRoleDef(e); def != "" {
+				shown = byID[def].Name
+			}
+			v.edgeError(prefix, e.ID, "properties.role", "%s already has %s on %s", src.Name, shown, dst.Name)
 		}
 		seen[k] = true
 		if src.Type != TypeManagedIdentity && !HasSystemIdentity(src) && !noIdentity[src.ID] {
@@ -1079,7 +1143,8 @@ func isValidResourceType(t ResourceType) bool {
 		TypeObjectStorage,
 		TypeFileShare,
 		TypeLustre,
-		TypeManagedIdentity:
+		TypeManagedIdentity,
+		TypeRoleDefinition:
 		return true
 	}
 	return false

@@ -99,3 +99,15 @@
 .rx-access__btns{display:flex;gap:6px}.rx-access__btns .rx-btn{height:26px;font-size:11px}
 .rx-access li.via{border-left-style:dashed}
 .rx-access__via{margin:6px 0 4px}
+
+/* custom roles: listed in their resource group, opened in the inspector */
+.rx-roles{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
+.rx-roles button{width:100%;text-align:left;display:flex;flex-direction:column;gap:2px;padding:6px 9px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--glass-border);border-left:2px solid var(--grant);background:none;color:var(--text);font:inherit}
+.rx-roles button:hover{border-color:var(--azure-light)}
+.rx-roles b{font-weight:500;color:var(--text-bright)}
+.rx-roles small{font-size:11px;color:var(--text-dim)}
+.rx-rolebar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.rx-rolebar .sp{flex:1}
+.rx-rolebar .rx-btn{height:26px;font-size:11px}
+.rx-rolebar .rx-btn.danger{color:var(--danger)}

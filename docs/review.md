@@ -57,6 +57,7 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `storage.lustre-ports` | warning | a VM or scale set mounts a Lustre file system but an NSG or route blocks TCP 988 or 1019-1023 in either direction | — |
 | `storage.lustre-subnet-size` | warning | a Lustre file system's subnet is smaller than a /24 | — |
 | `identity.privileged-role` | warning | a managed identity, VM, scale set or storage account holds Owner, Contributor or User Access Administrator | — |
+| `identity.broad-custom-role` | warning | a custom role allows `*`, `*/write`, or writing `Microsoft.Authorization` (changing who has access) | — |
 | `identity.reads-without-identity` | warning | a VM or scale set reads from a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |

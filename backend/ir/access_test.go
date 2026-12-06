@@ -124,3 +124,72 @@ func TestRoleCatalog(t *testing.T) {
 		}
 	}
 }
+
+// withCustomRole adds "Job runner" to rg-1 and grants it to id-1 on vm-1.
+func withCustomRole() Diagram {
+	d := grantsDiagram()
+	d.Resources = append(d.Resources, Resource{ID: "role", Type: TypeRoleDefinition, Name: "Job runner", Provider: ProviderAzure, ContainerID: "rg-1",
+		Properties: Properties{RoleActions: []string{"Microsoft.Compute/virtualMachines/read", "Microsoft.Compute/virtualMachines/*/action"}}})
+	d.Edges = append(d.Edges, Edge{ID: "g2", Source: "id-1", Target: "vm-1", Relationship: RelHasRole, Properties: EdgeProps{"role_definition": "role"}})
+	return d
+}
+
+func TestCustomRoleGrants(t *testing.T) {
+	d := withCustomRole()
+	assertValid(t, d)
+	got := Grants(&d)
+	if g := got[1]; g.Role != "Job runner" || g.RoleDef != "role" || g.Scope != "vm-1" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestCustomRoleValidation(t *testing.T) {
+	last := func(d *Diagram) *Resource { return &d.Resources[len(d.Resources)-1] }
+	cases := []struct {
+		name string
+		edit func(d *Diagram)
+		want string
+	}{
+		{"allows nothing", func(d *Diagram) { last(d).Properties.RoleActions = nil }, "allows nothing"},
+		{"not a permission", func(d *Diagram) { last(d).Properties.RoleDataActions = []string{"read blobs"} }, `"read blobs" isn't a permission`},
+		{"built-in name", func(d *Diagram) { last(d).Name = "Reader" }, "is a built-in role's name"},
+		{"same name twice", func(d *Diagram) {
+			c := *last(d)
+			c.ID, c.Name = "role-2", "job RUNNER"
+			d.Resources = append(d.Resources, c)
+		}, "role names must be unique"},
+		{"gone", func(d *Diagram) { d.Edges[len(d.Edges)-1].Properties["role_definition"] = "nope" }, "no longer exists"},
+		{"both kinds", func(d *Diagram) { d.Edges[len(d.Edges)-1].Properties["role"] = "Reader" }, "both a built-in and a custom role"},
+		{"outside its resource group", func(d *Diagram) {
+			d.Resources = append(d.Resources, Resource{ID: "rg-2", Type: TypeResourceGroup, Name: "rg-other", Provider: ProviderAzure})
+			d.Resources[len(d.Resources)-2].ContainerID = "rg-2" // the role moves to rg-other
+		}, "can only be granted inside rg-other"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d := withCustomRole()
+			c.edit(&d)
+			assertInvalid(t, d, c.want)
+		})
+	}
+	// Grantable on the whole subscription: fine anywhere.
+	d := withCustomRole()
+	d.Resources = append(d.Resources, Resource{ID: "rg-2", Type: TypeResourceGroup, Name: "rg-other", Provider: ProviderAzure})
+	d.Resources[len(d.Resources)-2].ContainerID = "rg-2"
+	d.Resources[len(d.Resources)-2].Properties.RoleAssignableAt = RoleAssignableSubscription
+	assertValid(t, d)
+}
+
+func TestPermissionForm(t *testing.T) {
+	for _, ok := range []string{"*", "Microsoft.Storage/storageAccounts/read", "Microsoft.Compute/*/read",
+		"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read", "Microsoft.Network/virtualNetworks/subnets/join/action"} {
+		if !permission.MatchString(ok) {
+			t.Errorf("%q should be accepted", ok)
+		}
+	}
+	for _, bad := range []string{"", "read", "Microsoft.Storage", "Microsoft.Storage//read", "Microsoft Storage/accounts/read"} {
+		if permission.MatchString(bad) {
+			t.Errorf("%q should be refused", bad)
+		}
+	}
+}

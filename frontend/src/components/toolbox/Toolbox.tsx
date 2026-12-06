@@ -24,7 +24,7 @@ export function Toolbox() {
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase()
     const match = (t: TypeInfo) => !needle || [t.label, t.category, t.type, BLURB[t.type] ?? ""].some((s) => s.toLowerCase().includes(needle))
-    const types = (schema?.types ?? []).filter(match)
+    const types = (schema?.types ?? []).filter((t) => !t.off_canvas && match(t))
     return CATEGORY_ORDER.map((c) => ({ c, items: types.filter((t) => t.category === c) })).filter((g) => g.items.length)
   }, [schema, q])
 

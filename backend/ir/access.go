@@ -3,8 +3,9 @@ package ir
 // Access: Azure role assignments in the diagram.
 //
 // A grant is who (a principal) gets which role on what (the scope). In the IR
-// it's a has_role edge from the principal to the scope, with the role's name in
-// its properties ({"role": "Storage Blob Data Reader"}). A principal is a
+// it's a has_role edge from the principal to the scope, with the role in its
+// properties: a built-in role by name ({"role": "Storage Blob Data Reader"}),
+// or a custom role by its resource id ({"role_definition": "role-1"}). A principal is a
 // managed identity, or a VM, scale set or storage account with its
 // system-assigned identity on.
 //
@@ -90,17 +91,55 @@ var grantScopes = scopeAll
 type Grant struct {
 	Principal string `json:"principal"` // resource id
 	Scope     string `json:"scope"`     // resource id
-	Role      string `json:"role"`
+	Role      string `json:"role"`      // the role's name, built-in or custom
+	// RoleDef is the custom role's resource id; empty for a built-in role.
+	RoleDef string `json:"role_definition,omitempty"`
 	// Edge is the has_role edge that holds it; empty for a derived grant.
 	Edge string `json:"edge,omitempty"`
 	// From is the reads_from edge a derived grant comes from.
 	From string `json:"from,omitempty"`
 }
 
-// EdgeRole is the role a has_role edge grants.
+// EdgeRole is the built-in role a has_role edge grants ("" for a custom role).
 func EdgeRole(e Edge) string {
 	s, _ := e.Properties["role"].(string)
 	return s
+}
+
+// EdgeRoleDef is the custom role (a role_definition resource id) a has_role
+// edge grants, or "".
+func EdgeRoleDef(e Edge) string {
+	s, _ := e.Properties["role_definition"].(string)
+	return s
+}
+
+// ResourceGroupOf is the resource group a resource sits in (itself for a
+// resource group), following containers up; "" when it has none.
+func ResourceGroupOf(d *Diagram, id string) string {
+	byID := map[string]Resource{}
+	for _, r := range d.Resources {
+		byID[r.ID] = r
+	}
+	for seen := 0; id != "" && seen < 64; seen++ {
+		r, ok := byID[id]
+		if !ok {
+			return ""
+		}
+		if r.Type == TypeResourceGroup {
+			return r.ID
+		}
+		id = r.ContainerID
+	}
+	return ""
+}
+
+// CanGrantOn says whether a custom role can be granted on a scope: anywhere
+// for a subscription-wide role, otherwise inside the role's resource group.
+func CanGrantOn(d *Diagram, role Resource, scope string) bool {
+	if role.Properties.RoleAssignableAt == RoleAssignableSubscription {
+		return true
+	}
+	return role.ContainerID != "" && ResourceGroupOf(d, scope) == role.ContainerID
 }
 
 // HasSystemIdentity says whether r has a system-assigned identity.
@@ -153,7 +192,12 @@ func Grants(d *Diagram) []Grant {
 		}
 	}
 	for _, e := range d.Edges {
-		if e.Relationship == RelHasRole {
+		if e.Relationship != RelHasRole {
+			continue
+		}
+		if def := EdgeRoleDef(e); def != "" {
+			add(Grant{Principal: e.Source, Scope: e.Target, Role: byID[def].Name, RoleDef: def, Edge: e.ID})
+		} else {
 			add(Grant{Principal: e.Source, Scope: e.Target, Role: EdgeRole(e), Edge: e.ID})
 		}
 	}
