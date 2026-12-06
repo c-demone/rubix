@@ -39,6 +39,7 @@ type Compiler struct{}
 // a network interface, clashing rule priorities).
 func (Compiler) Check(diagram *ir.Diagram) []ir.Issue {
 	issues := netmodel.Build(diagram).Problems()
+	issues = append(issues, spotSizes(diagram)...)
 	if _, err := graph.Build(diagram, specs()).Order(); err != nil {
 		if loop, ok := err.(*graph.CycleError); ok {
 			issues = append(issues, loop.Issues()...)

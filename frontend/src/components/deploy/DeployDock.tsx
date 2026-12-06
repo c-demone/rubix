@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { planCounts, progressNote } from "../../lib/runText"
 import { STEPS, useDeploy } from "../../state/deploy"
 import type { Target } from "../../types/ir"
 import "./dock.css"
@@ -107,7 +108,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
               : state === "done" ? <b className="ok">● Finished</b>
               : <><b className="run">●</b> {s.total ? `Working on ${running || 1} of ${s.total} resources` : "Preparing…"}</>}
           </span>
-          <span className="dim">{s.total ? `${s.done}/${s.total} · ${pct}%` : ""}</span>
+          <span className="dim">{progressNote(s.action, s.done, s.total, planCounts(s.resources, s.summary))}</span>
         </div>
         <div className="rx-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <i className={state} style={{ width: `${s.ended && !s.error ? 100 : pct}%` }} />

@@ -23,7 +23,7 @@ func edge(id, src, dst string, r ir.Relationship) ir.Edge {
 
 // fullDiagram exercises every resource type and every relationship.
 func fullDiagram() *ir.Diagram {
-	return &ir.Diagram{
+	d := &ir.Diagram{
 		Version:  ir.Version,
 		Metadata: ir.Metadata{ID: "d1", Name: "hpc-dev", Provider: ir.ProviderAzure, Region: "canadacentral"},
 		Resources: []ir.Resource{
@@ -69,6 +69,13 @@ func fullDiagram() *ir.Diagram {
 			edge("e19", "vmss", "amlfs", ir.RelReadsFrom),
 		},
 	}
+	// A Spot pool needs a size that can run as Spot (not B-series).
+	for i := range d.Resources {
+		if d.Resources[i].ID == "vmss" {
+			d.Resources[i].ProviderOverride = map[string]any{"size": "Standard_D4s_v5"}
+		}
+	}
+	return d
 }
 
 func compile(t *testing.T, d *ir.Diagram) *base.Result {
@@ -444,5 +451,31 @@ func TestWindowsScaleSet(t *testing.T) {
 	}
 	if strings.Contains(hcl, `priority            = "Spot"`) {
 		t.Error("not a Spot scale set")
+	}
+}
+
+func TestSpotNeedsANonBurstableSize(t *testing.T) {
+	d := fullDiagram()
+	if is := (Compiler{}).Check(d); len(is) != 0 {
+		t.Fatalf("D-series Spot pool: %+v", is)
+	}
+	for i := range d.Resources {
+		if d.Resources[i].ID == "vmss" {
+			d.Resources[i].ProviderOverride = nil // large → Standard_B4ms
+		}
+	}
+	is := (Compiler{}).Check(d)
+	if len(is) != 1 || is[0].Rule != "compute.spot-burstable" || is[0].Resource != "vmss" || is[0].Field != "provider_override.size" ||
+		!strings.Contains(is[0].Message, "Standard_B4ms") {
+		t.Fatalf("%+v", is)
+	}
+	// Spot off: B-series is fine.
+	for i := range d.Resources {
+		if d.Resources[i].ID == "vmss" {
+			d.Resources[i].Properties.Spot, d.Resources[i].Properties.SpotMaxPrice = false, 0
+		}
+	}
+	if is := (Compiler{}).Check(d); len(is) != 0 {
+		t.Fatalf("not Spot: %+v", is)
 	}
 }

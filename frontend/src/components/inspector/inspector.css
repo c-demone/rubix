@@ -74,6 +74,7 @@
 
 /* Hand-off for the owner of an existing network. */
 .rx-hubside .rx-btn{margin:4px 0}
+.rx-btn.is-copied{border-color:var(--ok-text);color:var(--ok-text)}
 .rx-hubside pre{max-height:240px;overflow:auto;white-space:pre-wrap;font:11px/1.45 "JetBrains Mono",ui-monospace,monospace;
   background:var(--field);border:1px solid var(--glass-border);border-radius:8px;padding:8px}
 

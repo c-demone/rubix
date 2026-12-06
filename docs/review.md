@@ -51,7 +51,7 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `net.asymmetric-routing` | warning | a VM or scale set takes connections on its public IP or a public load balancer, but its `0.0.0.0/0` route sends the replies through a firewall or appliance (which drops them) or nowhere | — |
 | `net.hub-side-pending` | warning | a spoke is peered with an existing network spoke side only, and its owner hasn't created the hub side yet, so no traffic flows | — (tick *Owner has created their side* once they have) |
 | `net.appliance-no-forwarding` | warning | a route sends traffic through a VM whose IP forwarding is off, so the traffic is dropped | Turns IP forwarding on |
-| `fw.allow-all` | warning | an Azure Firewall network rule allows any protocol from anywhere to anywhere | — |
+| `fw.allow-all` | warning | an Azure Firewall network rule allows every port (`*`, blank, `1-65535` or `0-65535`) from anywhere to anywhere, over TCP, UDP or any protocol | — |
 | `fw.threat-intel-off` | warning | an Azure Firewall ignores threat intelligence | Back to the default (alert and deny) |
 | `fw.basic-throughput` | info | a Basic firewall (250 Mbps) | — |
 | `storage.lustre-ports` | warning | a VM or scale set mounts a Lustre file system but an NSG or route blocks TCP 988 or 1019-1023 in either direction | — |
@@ -65,8 +65,9 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 
 Problems Azure would reject outright (overlapping subnets, two NSGs on a VM, two NAT gateways
 on a subnet, a Basic public IP or load balancer in a NAT gateway's subnet, two route tables on a subnet, load balancer backends in another network, peered networks
-with overlapping address spaces, clashing rule priorities, invalid fields, dependency
-loops) are errors too. See
+with overlapping address spaces, clashing rule priorities, a Spot scale set on a burstable
+B-series size (`compute.spot-burstable`, fixed by switching to Standard_D2s_v5), invalid
+fields, dependency loops) are errors too. See
 [Writing rules](rules.md) to add your own.
 
 Click a finding to select its box and zoom to it. **Edit** opens the box in the

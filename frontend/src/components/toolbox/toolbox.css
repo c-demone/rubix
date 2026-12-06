@@ -15,7 +15,7 @@
   background:transparent;color:inherit;font:inherit;text-align:left;cursor:grab;transition:background .15s,border-color .15s}
 .rx-toolbox__item:hover,.rx-toolbox__item:focus-visible{background:var(--field);border-color:var(--glass-border);outline:none}
 .rx-toolbox__item:active{cursor:grabbing}
-.rx-toolbox__item span{display:flex;flex-direction:column;min-width:0}
+.rx-toolbox__item > span:not(.rx-ico){display:flex;flex-direction:column;min-width:0}
 .rx-toolbox__item b{font-weight:500;color:var(--text-bright)}
 .rx-toolbox__item small{color:var(--text-dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rx-toolbox__empty{padding:4px 14px}

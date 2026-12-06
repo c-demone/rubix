@@ -339,7 +339,7 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss_compute" {
   name                = "vmss-compute"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
   location            = "canadacentral"
-  sku                 = "Standard_B4ms"
+  sku                 = "Standard_D4s_v5"
   instances           = 4
   admin_username      = "azureuser"
   overprovision       = false

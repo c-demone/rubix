@@ -53,6 +53,35 @@ type Field struct {
 	// Live names the list Azure can supply for this field (GET /options/{live}):
 	// "vm_size", "disk_sku" or "region". Options, when set, are the fallback.
 	Live string `json:"live,omitempty"`
+	// Step is how far a number field's arrows move it.
+	Step *float64 `json:"step,omitempty"`
+	// StepsBy makes a number field's range depend on another field: a
+	// Lustre file system's size goes up in steps set by its throughput tier.
+	StepsBy *StepsBy `json:"steps_by,omitempty"`
+}
+
+// StepsBy gives a number field a minimum, step and maximum for each value of
+// another field (On, a path like "properties.lustre_throughput"). When that
+// field changes, the editor moves the number onto the new range.
+type StepsBy struct {
+	On     string                 `json:"on"`
+	Ranges map[string]NumberRange `json:"ranges"`
+}
+
+// NumberRange is one value's range in StepsBy.
+type NumberRange struct {
+	Min  float64 `json:"min"`
+	Step float64 `json:"step"`
+	Max  float64 `json:"max"`
+}
+
+// lustreSteps: capacity ranges per throughput tier, from LustreTiers.
+func lustreSteps() *StepsBy {
+	s := &StepsBy{On: "properties.lustre_throughput", Ranges: map[string]NumberRange{}}
+	for k, t := range LustreTiers {
+		s.Ranges[k] = NumberRange{Min: float64(t.MinTiB), Step: float64(t.StepTiB), Max: float64(t.MaxTiB)}
+	}
+	return s
 }
 
 // TypeInfo describes one resource type for editors.
@@ -71,7 +100,10 @@ type TypeInfo struct {
 	// validation, except address ranges, which the editor picks so they don't
 	// overlap what is already in the diagram.
 	Defaults Properties `json:"defaults"`
-	Fields   []Field    `json:"fields"`
+	// OverrideDefaults are provider_override values a new resource starts
+	// with: an exact size where the t-shirt sizes don't fit (scale sets).
+	OverrideDefaults map[string]any `json:"override_defaults,omitempty"`
+	Fields           []Field        `json:"fields"`
 }
 
 // RelationshipRule says which resource types a relationship may connect.
@@ -282,7 +314,9 @@ var types = []TypeInfo{
 			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 		}},
 	{Type: TypeScaleSet, Label: "VM scale set", Category: "Compute", Parents: inSubnet, NamePrefix: "vmss",
-		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection, Instances: 2}, Fields: []Field{
+		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection, Instances: 2},
+		// Pools are usually Spot or HPC, and B-series sizes can't run as Spot.
+		OverrideDefaults: map[string]any{"size": "Standard_D2s_v5"}, Fields: []Field{
 			{Path: "properties.instances", Label: "Instances", Kind: KindNumber, Required: true, Min: num(0), Max: num(1000), Placeholder: "2",
 				Help: "How many identical VMs. 0 keeps the pool defined but empty (a scheduler such as Slurm or CycleCloud can grow it)."},
 			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: vmSizes},
@@ -342,7 +376,8 @@ var types = []TypeInfo{
 				"40", "40 MB/s · from 48 TiB, steps of 48", "125", "125 MB/s · from 16 TiB, steps of 16",
 				"250", "250 MB/s · from 8 TiB, steps of 8", "500", "500 MB/s · from 4 TiB, steps of 4")},
 			{Path: "properties.lustre_capacity_tib", Label: "Capacity (TiB)", Kind: KindNumber, Required: true, Min: num(4), Placeholder: "16",
-				Help: "Total throughput is capacity × throughput per TiB: 16 TiB at 125 MB/s gives 2 GB/s."},
+				StepsBy: lustreSteps(),
+				Help:    "Total throughput is capacity × throughput per TiB: 16 TiB at 125 MB/s gives 2 GB/s."},
 			{Path: "properties.availability_zone", Label: "Availability zone", Kind: KindEnum, Advanced: true,
 				Options: opts("1", "Zone 1", "2", "Zone 2", "3", "Zone 3"), Placeholder: "Zone 1",
 				Help: "Put it in the same zone as the compute that uses it."},

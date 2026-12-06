@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { addResource, connect, connectOptions, descendants, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
+import { addResource, connect, connectOptions, descendants, routeAllOptions, routeAllTo, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -44,7 +44,7 @@ const schema: EditorSchema = {
   ],
   relationships: [
     { relationship: "deployed_in", label: "deployed in", targets: ["network.subnet"], structural: true },
-    { relationship: "protected_by", label: "protected by", sources: [vm], targets: ["network.security_group"] },
+    { relationship: "protected_by", label: "protected by", sources: [vm, "network.subnet"], targets: ["network.security_group"] },
     { relationship: "mounts", label: "mounts", sources: [vm], targets: ["storage.block"] },
     { relationship: "reads_from", label: "reads from", sources: [vm], targets: ["storage.object", "storage.fileshare"] },
   ],
@@ -79,10 +79,17 @@ describe("ops", () => {
   it("offers only valid, new connections", () => {
     const opts = connectOptions(diagram(), "vm-1", schema).map((o) => `${o.relationship}:${o.target}`).sort()
     expect(opts).toEqual(["mounts:disk", "reads_from:st"]) // nsg already connected; structural excluded
-    expect(connectOptions(diagram(), "st", schema)).toEqual([]) // storage starts nothing
     const d = connect(diagram(), "vm-1", "disk", "mounts")
     expect(d.edges.at(-1)).toMatchObject({ source: "vm-1", target: "disk", relationship: "mounts" })
     expect(connectOptions(d, "vm-1", schema).map((o) => o.target)).toEqual(["st"])
+  })
+
+  it("offers connections from either end", () => {
+    // Storage starts nothing, but the VM can read from it.
+    expect(connectOptions(diagram(), "st", schema).map((o) => `${o.source} ${o.relationship} ${o.target}`)).toEqual(["vm-1 reads_from st"])
+    // An NSG starts nothing either: its menu offers the subnets (vm-1 is already protected).
+    const nsg = connectOptions(diagram(), "nsg", schema).filter((o) => o.relationship === "protected_by")
+    expect(nsg.map((o) => `${o.source}>${o.target}`).sort()).toEqual(["snet-a>nsg", "snet-b>nsg"])
   })
 
   it("moves a VM to another subnet and swaps its structural edge", () => {
@@ -178,5 +185,80 @@ describe("ops", () => {
     base.resources.find((r) => r.id === "vnet")!.properties.cidr_block = "10.0.0.0/16"
     const sn = addResource(base, schema, "network.subnet", "vnet")
     expect(sn.diagram.resources.find((x) => x.id === sn.id)).toMatchObject({ properties: { cidr_block: "10.0.0.0/24" }, canvas: { width: 300, height: 180 } })
+  })
+})
+
+describe("route all traffic", () => {
+  const base = (routes?: object[]): Diagram => ({
+    version: "1.0.0",
+    metadata: { id: "d", name: "d", provider: "azure", region: "canadacentral", created_at: "", updated_at: "" },
+    resources: [
+      res("rt", "network.route_table", undefined, { properties: routes ? { routes } as Resource["properties"] : {} }),
+      res("afw-a", "network.firewall"),
+      res("afw-b", "network.firewall"),
+    ],
+    edges: [],
+  })
+
+  it("adds a default route to the firewall", () => {
+    expect(routeAllOptions(base(), "rt").map((r) => r.id)).toEqual(["afw-a", "afw-b"])
+    const d = routeAllTo(base(), "rt", "afw-a")
+    expect(d.resources[0].properties.routes).toEqual([
+      { name: "default", address_prefix: "0.0.0.0/0", next_hop_type: "VirtualAppliance", next_hop_firewall: "afw-a", next_hop_ip: undefined },
+    ])
+    expect(routeAllOptions(d, "rt").map((r) => r.id)).toEqual(["afw-b"])
+    expect(routeAllOptions(d, "afw-a")).toEqual([])
+  })
+
+  it("repoints an existing default route and keeps the others", () => {
+    const d = routeAllTo(base([
+      { name: "spoke", address_prefix: "10.2.0.0/16", next_hop_type: "VnetLocal" },
+      { name: "out", address_prefix: "0.0.0.0/0", next_hop_type: "VirtualAppliance", next_hop_ip: "10.0.0.4" },
+    ]), "rt", "afw-b")
+    const routes = d.resources[0].properties.routes!
+    expect(routes).toHaveLength(2)
+    expect(routes[1]).toMatchObject({ name: "out", next_hop_firewall: "afw-b", next_hop_ip: undefined })
+  })
+})
+
+describe("container growth", () => {
+  it("pushes a neighbour it would cover, and whatever that lands on", () => {
+    const d = diagram()
+    // Beside the VNet, low enough that the grown VNet would cover it; the disk sits right under it.
+    const nsg = d.resources.find((r) => r.id === "nsg")!
+    nsg.canvas = { x: 740, y: 300 }
+    d.resources.find((r) => r.id === "disk")!.canvas = { x: 740, y: 400 }
+    d.resources.find((r) => r.id === "vnet")!.canvas.width = 700
+    // Grow snet-b to the right edge so the VNet must widen.
+    const snetB = d.resources.find((r) => r.id === "snet-b")!
+    d.resources.push(res("vm-2", "compute.virtual_machine", "snet-b", { canvas: { x: 380, y: 56 } }))
+    snetB.canvas.width = 300
+    const { diagram: out } = duplicate(d, "vm-2")
+    const box = (id: string) => {
+      const r = out.resources.find((x) => x.id === id)!
+      return { x: r.canvas.x, y: r.canvas.y, w: r.canvas.width ?? 180, h: r.canvas.height ?? 84 }
+    }
+    const inRg = out.resources.filter((r) => r.container_id === "rg").map((r) => box(r.id))
+    for (let i = 0; i < inRg.length; i++)
+      for (let j = i + 1; j < inRg.length; j++) {
+        const [a, b] = [inRg[i], inRg[j]]
+        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+        expect(overlap, `${JSON.stringify(a)} vs ${JSON.stringify(b)}`).toBe(false)
+      }
+    // The RG grew to hold everything.
+    const rg = box("rg")
+    for (const b of inRg) expect(b.x + b.w).toBeLessThanOrEqual(rg.w)
+  })
+})
+
+describe("new scale sets", () => {
+  it("start with the type's exact size", () => {
+    const s: EditorSchema = { ...schema, types: [...schema.types,
+      { type: "compute.scale_set", label: "VM scale set", category: "Compute", fields: [], parents: ["network.subnet"], name_prefix: "vmss",
+        defaults: { size: "small" }, override_defaults: { size: "Standard_D2s_v5" } }] }
+    const { diagram: d, id } = addResource(diagram(), s, "compute.scale_set", "snet-b")
+    expect(d.resources.find((r) => r.id === id)!.provider_override).toEqual({ size: "Standard_D2s_v5" })
+    const plain = addResource(diagram(), s, vm, "snet-b")
+    expect(plain.diagram.resources.find((r) => r.id === plain.id)!.provider_override).toBeUndefined()
   })
 })

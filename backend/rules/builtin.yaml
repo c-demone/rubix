@@ -110,10 +110,12 @@ rules:
     applies_to: [network.firewall]
     when: >-
       has(resource.properties.firewall_rules) &&
-      resource.properties.firewall_rules.exists(r, r.kind == "network" && r.protocol == "any" &&
-        r.source in ["*", "0.0.0.0/0"] && r.destination in ["*", "0.0.0.0/0"] &&
-        (!has(r.ports) || r.ports in ["", "*"]))
-    message: "{name} has a network rule that allows any traffic from anywhere to anywhere"
+      resource.properties.firewall_rules.exists(r, r.kind == "network" &&
+        r.protocol in ["any", "tcp", "udp", "Any", "TCP", "UDP"] &&
+        r.source in ["*", "0.0.0.0/0", "any", "Any"] &&
+        has(r.destination) && r.destination in ["*", "0.0.0.0/0", "any", "Any"] &&
+        (!has(r.ports) || r.ports in ["", "*", "any", "Any", "1-65535", "0-65535"]))
+    message: "{name} has a network rule that allows every port from anywhere to anywhere"
     hint: >-
       A rule like that turns the firewall off. Allow only the addresses, ports
       and (with application rules) domain names each subnet needs.

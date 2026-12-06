@@ -23,6 +23,10 @@ const (
 	Info    Severity = "info"
 )
 
+// spotFallback is the size the compute.spot-burstable fix switches to. It
+// matches azure.SpotFallbackSize (review can't import a provider package).
+const spotFallback = "Standard_D2s_v5"
+
 var rank = map[Severity]int{Error: 0, Warning: 1, Info: 2}
 
 // Pillar is the Azure Well-Architected pillar a finding belongs to. Problems
@@ -162,6 +166,10 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 		f.Pillar = Reliability
 		f.Hint = "A subnet's outbound traffic can leave through only one NAT gateway. To add addresses, give that NAT gateway more public IPs."
 		f.Fix = keepFirst(d, is.Resource, ir.RelEgressVia)
+	case rule == "compute.spot-burstable":
+		f.Pillar = Reliability
+		f.Hint = "Pick a size that can run as Spot (D, E, F, HB, HC series…), or turn Spot off."
+		f.Fix = &Fix{Label: "Use " + spotFallback, Ops: []Op{{Op: "set", Resource: is.Resource, Path: "provider_override.size", Value: spotFallback}}}
 	case rule == "net.nat-basic":
 		f.Pillar = Reliability
 		f.Hint = "Basic public IPs and load balancers can't share a subnet with a NAT gateway, and Azure is retiring them. Switch to Standard."

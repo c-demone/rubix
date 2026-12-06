@@ -156,7 +156,12 @@ export interface FieldSpec {
   advanced?: boolean
   /** Azure can supply this field's choices: GET /options/{live}. */
   live?: "vm_size" | "disk_sku" | "region"
+  /** How far a number field's arrows move it. */
+  step?: number
+  /** A number field whose range depends on another field (Lustre capacity on its tier). */
+  steps_by?: { on: string; ranges: Record<string, NumberRange> }
 }
+export interface NumberRange { min: number; step: number; max: number }
 export interface TypeInfo {
   type: ResourceType
   label: string
@@ -168,6 +173,8 @@ export interface TypeInfo {
   name_prefix: string
   /** Properties a new resource starts with. */
   defaults: Properties
+  /** provider_override values a new resource starts with (a scale set's exact size). */
+  override_defaults?: Record<string, unknown>
   fields: FieldSpec[]
 }
 export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean; symmetric?: boolean }

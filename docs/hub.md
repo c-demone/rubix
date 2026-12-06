@@ -32,10 +32,11 @@ exist**. *Peering* in the inspector says who creates which side:
 
 With **spoke side only**, Review warns that the hub side is pending
 (`net.hub-side-pending`) and treats the two networks as not connected. To ask for the hub
-side, select the hub and click **Copy request for the platform team**. This copies
-Markdown for their ticket with:
+side, select the hub and click **Copy request for the platform team**. The button shows
+**✓ Copied** for a moment. This copies Markdown for their ticket with:
 
-- the hub and spoke network IDs;
+- the hub and spoke network IDs (the spoke's subscription is the diagram's target, or
+  the selected connection's until it has been deployed);
 - the spoke's address space;
 - whether they need to allow forwarded traffic and gateway transit;
 - the Terraform and Azure CLI command for their side.

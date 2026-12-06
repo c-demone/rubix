@@ -176,9 +176,11 @@ type Handoff struct {
 // ticket: the values they need and the Terraform and CLI for their side.
 func Handoffs(d *ir.Diagram) []Handoff {
 	c := &compiler{diagram: *d, edges: buildEdgeIndex(d.Edges)}
+	// The app fills Target.Scope from the selected connection when the
+	// diagram hasn't been deployed yet, so this placeholder is a last resort.
 	sub := "<spoke subscription ID>"
 	if t := d.Metadata.Target; t != nil && t.Scope != "" {
-		sub = t.Scope
+		sub = strings.TrimPrefix(strings.Trim(t.Scope, "/"), "subscriptions/")
 	}
 	var out []Handoff
 	for _, p := range c.hubPeerings() {

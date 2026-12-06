@@ -1,31 +1,78 @@
-# Getting a demo running
+# Running from source
 
-## One-time setup (macOS)
+This page is for building Rubix from the repository and trying it out. To learn the app
+itself, start with the [Quickstart](quickstart.md).
+
+## One-time setup
+
+macOS (with [Homebrew](https://brew.sh)):
 
 ```sh
 brew install go node terraform azure-cli jq
-git checkout master && git pull --ff-only
+git clone https://github.com/c-demone/rubix && cd rubix
 make backend                      # builds bin/rubixd
-cd frontend && npm ci
+cd frontend && npm ci && cd ..
 ```
 
-You need an Azure subscription where you can create resource groups, and your
-tenant id and subscription id (`az account show`).
+On Linux, install the same tools with your package manager. Terraform and the Azure CLI
+are only needed for real plans and deploys; demo mode uses neither.
 
-## 1. See the app (UI with a scripted deploy)
+## Open the app
 
 ```sh
-cd frontend
-npm run app          # builds the UI, bundles Electron, opens the app
-# or, with hot reload:
-npm run app:dev
+make app             # builds rubixd and Rubix, then opens it (macOS: Rubix.app)
 ```
 
-The splash screen shows while Electron starts the Go backend and waits for
-`RUBIX_READY`. The canvas and deploy dock you see are driven by a sample diagram
-and a scripted run. They are not connected to the backend yet.
+For work on the UI, with hot reload:
 
-## 2. Do a real deploy through the real backend
+```sh
+cd frontend && npm run app:dev
+```
+
+The splash screen shows while Electron starts `rubixd` and waits for it to be ready.
+Everything in the app talks to it: templates, the toolbox, the inspector, Review, cost
+estimates, connections and sign-in, saving and opening diagrams, and Plan, Deploy and
+Destroy.
+
+## Try it without Azure: demo mode
+
+Pick **Demo (simulated)** in the connection picker and click **Plan**, then **Deploy**.
+Demo runs need no account, no sign-in and no Terraform: rubixd compiles the diagram as
+usual, then replays realistic Terraform events from the generated `main.tf`. Nothing is
+created anywhere.
+
+To run the backend on its own in demo mode, for the browser build of the UI
+(`cd frontend && npm run dev`):
+
+```sh
+make demo
+```
+
+## Plan against your own subscription
+
+1. **Connections** › add an Azure connection with your tenant and subscription IDs
+   (`az account show`) and sign in. See [Connections](connections.md).
+2. Open the **Network starter** template: a resource group, a virtual network and a
+   subnet, all free.
+3. Pick the connection and click **Plan**. Planning is read-only and costs nothing: the
+   canvas shows what each box *will create*, *will change* or *will be destroyed*, and the
+   dock counts them.
+4. **Deploy** creates it; **Destroy** removes it (you type the subscription to confirm).
+
+Templates with Linux VMs use the SSH public key set on the connection (**SSH key** on its
+card). Rubix fills it from `~/.ssh/id_ed25519.pub` (then `id_ecdsa.pub`, then
+`id_rsa.pub`) when the connection is added; only `.pub` files are read. With no key set,
+the run stops at the compile step and says where to add one. The Demo connection supplies
+a throwaway key.
+
+Costs come from Azure's public price list, in the currency chosen in **Settings** (see
+[Cost estimates](costs.md)).
+
+### From the command line
+
+`scripts/demo.sh` does the same as steps 1-4 without the UI: it starts rubixd, signs you
+in through the browser, compiles `docs/examples/rg-only.ir.json` (a resource group, VNet
+and subnet) and prints the event stream the dock shows.
 
 ```sh
 TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh plan
@@ -33,43 +80,26 @@ TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh apply
 TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh destroy
 ```
 
-This signs you in through the browser, compiles `docs/examples/rg-only.ir.json`
-(a resource group, VNet and subnet, all free), runs Terraform and prints the event stream
-the dock will show. Expect to find bugs on the first run; send me the output.
+## Checks you can run
 
-## Deploying a template from the app
+```sh
+make test            # every Go and frontend test
+make price-check     # prices one of every resource variant against Azure's live price list
+make docs-build      # builds this site strictly, as CI does
+```
 
-Plan, Deploy and Destroy in the top bar run against the connection chosen next to them.
-Templates with Linux VMs (HPC cluster, web tier) use the SSH public key set on the
-connection (**Connections** page, **SSH key** on the card). Rubix fills it from
-`~/.ssh/id_ed25519.pub` (then `id_ecdsa.pub`, then `id_rsa.pub`) when a connection is
-added; only `.pub` files are read. The key reaches Terraform as
-`TF_VAR_admin_ssh_public_key`. With no key set, the run stops at the compile step and
-says where to add one.
+`make price-check` reads the public price list only; nothing is deployed. It lists
+anything it couldn't price and what the price list has for that service, so a renamed
+meter can be fixed. Use `ARGS="-region eastus -currency USD"` for another region or
+currency.
 
-The **Demo** connection needs no key: it supplies a throwaway public key, because demo
-runs create nothing.
+### Offline Terraform checks
 
-Costs are shown in the currency chosen in **Settings › Currency** (CAD by default).
-Template estimates are USD list prices converted at a fixed rate until live pricing lands.
+CI runs `terraform validate` and `terraform test` (with `mock_provider "azurerm"`) on
+every shipped template, see `backend/templates/tftest`. To run it yourself:
 
-## Not wired yet
-
-Connections and sign-in screens, diagram save/load, drag-from-sidebar, property
-editing, and real cost numbers (the Costs page shows sample data).
-
-## Demo mode (no Azure account, no Terraform)
-
-Run the backend with `--demo` (or `RUBIX_DEMO=1`). It creates a "Demo (simulated)" connection pinned to
-tenant `demo-tenant` / scope `demo-subscription` and replaces Terraform with a fake that reads the generated
-`main.tf` and streams realistic plan/apply events. Nothing is created anywhere and no credentials are involved.
-Set a diagram's target to that connection to use it. Make target: `make demo`.
-
-## Offline Terraform checks
-
-CI runs `terraform validate` and `terraform test` (with `mock_provider "azurerm"`) on every shipped template,
-see `backend/templates/tftest`. To run it yourself:
-
-    export TF_VAR_admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"   # templates with Linux VMs need it
-    out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run TestEmit)
-    for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && terraform init -backend=false && terraform test); done
+```sh
+export TF_VAR_admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"   # templates with Linux VMs need it
+out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run TestEmit)
+for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && terraform init -backend=false && terraform test); done
+```
