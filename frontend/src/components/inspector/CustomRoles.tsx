@@ -40,19 +40,70 @@ export function CustomRoles({ diagram, rg, schema }: { diagram: Diagram; rg: Res
 }
 
 /**
- * Top of a custom role's inspector: the way back to its resource group, and
- * Delete (it has no box to right-click).
+ * Top of the inspector for something that has no box (a custom role, a
+ * managed identity): the way back to its resource group, and Delete, since
+ * there's no box to right-click.
  */
-export function CustomRoleBar({ role, rg }: { role: Resource; rg?: Resource }) {
+export function OffCanvasBar({ resource, rg }: { resource: Resource; rg?: Resource }) {
   const { select, remove } = useDiagram()
+  const role = resource.type === "identity.role_definition"
   return (
     <div className="rx-rolebar">
       {rg && <button className="rx-btn" onClick={() => select(rg.id)}>← {rg.name}</button>}
       <span className="sp" />
-      <button className="rx-btn danger" onClick={() => { remove(role.id); if (rg) select(rg.id) }}
-        title="Deletes the role and every grant of it">Delete role</button>
+      <button className="rx-btn danger" onClick={() => { remove(resource.id); if (rg) select(rg.id) }}
+        title={role ? "Deletes the role and every grant of it" : "Deletes the identity and its roles; what used it stops using it"}>
+        {role ? "Delete role" : "Delete identity"}
+      </button>
     </div>
   )
+}
+
+/**
+ * A resource group's managed identities. Like custom roles they aren't boxes:
+ * a badge on what uses one stands for it on the canvas.
+ */
+export function ManagedIdentities({ diagram, rg, schema }: { diagram: Diagram; rg: Resource; schema: EditorSchema | null }) {
+  const { select, add } = useDiagram()
+  const ids = diagram.resources.filter((x) => x.type === "identity.managed_identity" && x.container_id === rg.id)
+  if (!ids.length) return null // made from a VM's Identity section; listed here once there are some
+  const all = grants(diagram)
+  return (<>
+    <h3>Managed identities</h3>
+    <ul className="rx-roles">
+      {ids.map((x) => {
+        const users = diagram.edges.filter((e) => e.relationship === "uses_identity" && e.target === x.id).length
+        const roles = all.filter((g) => g.principal === x.id).length
+        return (
+          <li key={x.id}>
+            <button onClick={() => select(x.id)}>
+              <b>{x.name}</b>
+              <small>{users ? `used by ${count(users, "resource")}` : "not used yet"} · {count(roles, "role")}</small>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+    {schema && <button className="rx-btn rx-rules__add" onClick={() => add(schema, "identity.managed_identity", rg.id)}>+ New identity</button>}
+  </>)
+}
+
+/** What runs as a managed identity. */
+export function IdentityUsers({ diagram, identity }: { diagram: Diagram; identity: Resource }) {
+  const { select, removeEdge } = useDiagram()
+  const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
+  const uses = diagram.edges.filter((e) => e.relationship === "uses_identity" && e.target === identity.id)
+  return (<>
+    <h3>Used by</h3>
+    {uses.length === 0
+      ? <p className="dim">Nothing yet. Pick it in a VM's, scale set's or storage account's Identity section.</p>
+      : <ul className="rx-access">{uses.map((e) => (
+        <li key={e.id}><div className="rx-access__row">
+          <b><button className="rx-link" onClick={() => select(e.source)}>{name(e.source)}</button></b><span />
+          <button className="rx-x" aria-label={`Stop ${name(e.source)} using ${identity.name}`} onClick={() => removeEdge(e.id)}>✕</button>
+        </div></li>
+      ))}</ul>}
+  </>)
 }
 
 /** Who holds a custom role, and where. */

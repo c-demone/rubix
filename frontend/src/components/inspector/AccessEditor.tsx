@@ -73,7 +73,7 @@ export function AccessEditor({ diagram, resource: r, schema, issues }: {
       {hasSystemIdentity(r) || r.type === "identity.managed_identity" || held.length > 0
         ? <AddGrant diagram={diagram} schema={schema} fixed={r} side="principal"
             onAdd={(other, role) => edit(`Grant ${role} on ${name(other)} to ${r.name}`, (d) => grant(d, r.id, other, role))} />
-        : <p className="dim">To give {r.name} roles of its own, turn on its system-assigned identity (Advanced).</p>}
+        : <p className="dim">To give {r.name} roles of its own, tick <b>Its own identity</b> above.</p>}
       {through.length > 0 && (<>
         <p className="dim rx-access__via">Through the identities it uses:</p>
         <ul className="rx-access">

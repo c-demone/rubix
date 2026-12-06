@@ -173,11 +173,9 @@ var Relationships = []RelationshipRule{
 // user-assigned.
 var identityUsers = []ResourceType{TypeVirtualMachine, TypeScaleSet, TypeObjectStorage}
 
-// identityField is the system-assigned identity switch, on every type in
-// identityUsers.
-var identityField = Field{Path: "properties.identity_type", Label: "System-assigned identity", Kind: KindEnum, Advanced: true,
-	Options: opts("system_assigned", "On"), Placeholder: "Off",
-	Help: "An identity Azure creates with this resource and deletes with it. To share one identity between resources, add a Managed identity and connect each to it (uses identity)."}
+// The system-assigned identity switch (properties.identity_type) isn't a
+// form field: the inspector's Identity section shows it, with the managed
+// identities a resource uses, for every type in identityUsers.
 
 // RelationshipRuleFor looks up one relationship's rule.
 func RelationshipRuleFor(r Relationship) (RelationshipRule, bool) {
@@ -332,7 +330,6 @@ var types = []TypeInfo{
 			{Path: "properties.boot_diagnostics", Label: "Boot diagnostics", Kind: KindBool, Advanced: true},
 			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
 				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
-			identityField,
 			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 		}},
 	{Type: TypeScaleSet, Label: "VM scale set", Category: "Compute", Parents: inSubnet, NamePrefix: "vmss",
@@ -361,7 +358,6 @@ var types = []TypeInfo{
 				Help: "Needs a size that supports it (most D, E, F, HB and HC series)."},
 			{Path: "properties.encryption_at_host", Label: "Encryption at host", Kind: KindBool, Advanced: true,
 				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
-			identityField,
 			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 		}},
 	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Parents: inRG, NamePrefix: "disk",
@@ -388,7 +384,6 @@ var types = []TypeInfo{
 			{Path: "properties.allow_blob_public_access", Label: "Allow anonymous blob access", Kind: KindBool, Advanced: true,
 				Help: "Lets anyone read blobs in public containers. Leave off unless you host public files."},
 			{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
-			identityField,
 			{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
 				Options: opts("TLS1_2", "TLS 1.2")},
 		}},
@@ -419,8 +414,10 @@ var types = []TypeInfo{
 				"transaction_optimized", "Transaction optimized", "hot", "Hot", "cool", "Cool", "premium", "Premium")},
 		}},
 	// Nothing to set: what it may do comes from the roles granted to it, and
-	// what uses it from uses_identity connections.
-	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", Parents: inRG, NamePrefix: "id", Fields: []Field{}},
+	// what uses it from uses_identity connections. Not drawn: reference
+	// architectures don't show identities as boxes, so a badge on what uses
+	// one stands for it, and it's managed from that box's Identity section.
+	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", Parents: inRG, NamePrefix: "id", OffCanvas: true, Fields: []Field{}},
 	{Type: TypeRoleDefinition, Label: "Custom role", Category: "Identity", Parents: inRG, NamePrefix: "Custom role", OffCanvas: true,
 		Defaults: Properties{RoleDataActions: []string{"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"}},
 		Fields: []Field{

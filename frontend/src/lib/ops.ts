@@ -173,14 +173,14 @@ export function connectOptions(d: Diagram, id: string, schema: EditorSchema): Co
   for (const rule of schema.relationships) {
     if (rule.structural || rule.grant) continue
     const from = (r: Resource) => !rule.sources?.length || rule.sources.includes(r.type)
-    for (const o of d.resources) {
+    for (const o of d.resources.filter((x) => !OFF_CANVAS.has(x.type))) { // only boxes: a line needs two ends on the canvas
       if (o.id === id) continue
       if (from(me) && rule.targets.includes(o.type)) offer(me, o, rule, o.id)
     }
   }
   for (const rule of schema.relationships) {
     if (rule.structural || rule.grant || !rule.targets.includes(me.type)) continue
-    for (const o of d.resources) {
+    for (const o of d.resources.filter((x) => !OFF_CANVAS.has(x.type))) {
       if (o.id === id || (rule.sources?.length && !rule.sources.includes(o.type))) continue
       offer(o, me, rule, o.id)
     }
