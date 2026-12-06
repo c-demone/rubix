@@ -166,7 +166,7 @@ export function connectOptions(d: Diagram, id: string, schema: EditorSchema): Co
     out.push({ other, source: source.id, target: target.id, relationship: rule.relationship, label: rule.label })
   }
   for (const rule of schema.relationships) {
-    if (rule.structural) continue
+    if (rule.structural || rule.grant) continue
     const from = (r: Resource) => !rule.sources?.length || rule.sources.includes(r.type)
     for (const o of d.resources) {
       if (o.id === id) continue
@@ -174,7 +174,7 @@ export function connectOptions(d: Diagram, id: string, schema: EditorSchema): Co
     }
   }
   for (const rule of schema.relationships) {
-    if (rule.structural || !rule.targets.includes(me.type)) continue
+    if (rule.structural || rule.grant || !rule.targets.includes(me.type)) continue
     for (const o of d.resources) {
       if (o.id === id || (rule.sources?.length && !rule.sources.includes(o.type))) continue
       offer(o, me, rule, o.id)
@@ -258,7 +258,7 @@ export function linkBetween(d: Diagram, schema: EditorSchema, a: string, b: stri
   if (!ra || !rb) return null
   for (const [src, tgt] of [[ra, rb], [rb, ra]]) {
     for (const rule of schema.relationships) {
-      if (rule.structural || !rule.targets.includes(tgt.type)) continue
+      if (rule.structural || rule.grant || !rule.targets.includes(tgt.type)) continue
       if (rule.sources?.length && !rule.sources.includes(src.type)) continue
       if (linked(d, src.id, tgt.id, rule)) return null
       return { source: src.id, target: tgt.id, relationship: rule.relationship }

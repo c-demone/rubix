@@ -1,5 +1,6 @@
-import { Background, BackgroundVariant, ConnectionMode, Controls, ReactFlow, useReactFlow, type Connection, type IsValidConnection, type OnConnectEnd } from "@xyflow/react"
-import { useCallback, type DragEvent, type ReactNode } from "react"
+import { Background, BackgroundVariant, ConnectionMode, Controls, Panel, ReactFlow, useReactFlow, type Connection, type IsValidConnection, type OnConnectEnd } from "@xyflow/react"
+import { useCallback, useMemo, type DragEvent, type ReactNode } from "react"
+import { useSettings, type GrantLines } from "../../state/settings"
 import { dropTarget, linkBetween } from "../../lib/ops"
 import { useDiagram } from "../../state/diagram"
 import { editBox } from "../../state/edit"
@@ -21,6 +22,18 @@ import type { MenuAt } from "./ContextMenu"
 export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) => void; onCloseMenu: () => void; children?: ReactNode }) {
   const { nodes, edges, diagram, onNodesChange, onEdgesChange, select, connect, add } = useDiagram()
   const flow = useReactFlow()
+  const grantLines = useSettings((s) => s.grantLines)
+  const setGrantLines = useSettings((s) => s.setGrantLines)
+  const selectedId = useDiagram((s) => {
+    const sel = s.nodes.filter((n) => n.selected)
+    return sel.length === 1 ? sel[0].id : null
+  })
+  // Role grant lines: the selected box's, every one, or none.
+  const shown = useMemo(() => edges.map((e) => {
+    if (!e.data?.grant) return e
+    const hidden = grantLines === "off" || (grantLines === "selected" && e.source !== selectedId && e.target !== selectedId)
+    return e.hidden === hidden ? e : { ...e, hidden }
+  }), [edges, grantLines, selectedId])
 
   const valid: IsValidConnection = useCallback((c) => {
     const d = useDiagram.getState().diagram
@@ -74,7 +87,7 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   }
 
   return (
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+    <ReactFlow nodes={nodes} edges={shown} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
       nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24}
       onDragOver={onDragOver} onDrop={onDrop}
@@ -83,6 +96,15 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
       onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={onCloseMenu}>
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
       <Controls showInteractive={false} />
+      <Panel position="top-right" className="rx-grantswitch" role="radiogroup" aria-label="Role grant lines">
+        <span>Grants</span>
+        {(["selected", "all", "off"] as GrantLines[]).map((g) => (
+          <button key={g} role="radio" aria-checked={grantLines === g} className={grantLines === g ? "on" : ""} onClick={() => setGrantLines(g)}
+            title={{ selected: "Show the selected box's grants", all: "Show every grant", off: "Hide grant lines" }[g]}>
+            {{ selected: "Selected", all: "All", off: "Off" }[g]}
+          </button>
+        ))}
+      </Panel>
       {children}
     </ReactFlow>
   )

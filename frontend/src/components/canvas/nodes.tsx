@@ -1,5 +1,7 @@
 import { Handle, NodeResizer, Position, useConnection, type Node, type NodeProps } from "@xyflow/react"
+import { grants, grantsOf } from "../../lib/grants"
 import { linkBetween } from "../../lib/ops"
+import { useSettings } from "../../state/settings"
 import { planWord } from "../../lib/runText"
 import { useDeploy } from "../../state/deploy"
 import { useDiagram } from "../../state/diagram"
@@ -10,6 +12,23 @@ import { KIND_COLOR, type IconKind } from "./iconKinds"
 import { ResourceIcon } from "./ResourceIcon"
 import { ReviewMark } from "../review/ReviewMark"
 import "./nodes.css"
+
+/**
+ * How many role grants a box takes part in, as a small badge, while the
+ * canvas shows only the selected box's grant lines. Grants with the selected
+ * box are drawn, so they aren't counted; hidden when none are left.
+ */
+function GrantBadge({ id, selected }: { id: string; selected?: boolean }) {
+  const mode = useSettings((s) => s.grantLines)
+  const n = useDiagram((s) => {
+    if (!s.diagram) return 0
+    const sel = s.nodes.filter((x) => x.selected)
+    const shown = sel.length === 1 ? sel[0].id : null
+    return grantsOf(grants(s.diagram), id).filter((g) => g.principal !== shown && g.scope !== shown).length
+  })
+  if (mode !== "selected" || selected || !n) return null
+  return <span className="rx-grantbadge" title={`${n} role grant${n === 1 ? "" : "s"}: select it to see them`}>{n}</span>
+}
 
 export interface ResourceData extends Record<string, unknown> {
   kind: IconKind
@@ -62,6 +81,7 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <ReviewMark id={id} />
+      <GrantBadge id={id} selected={selected} />
       <Handle type="target" position={Position.Left} />
       <div className="rx-node__text">
         <b>{data.name}</b>
@@ -89,6 +109,7 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
     >
       <NodeResizer isVisible={selected} minWidth={160} minHeight={100} />
       <ReviewMark id={id} />
+      <GrantBadge id={id} selected={selected} />
       {/* Invisible anchors so lines to and from a container can be drawn.
           A line is ended by releasing it anywhere over the container. */}
       <Handle type="target" position={Position.Left} className="rx-container__anchor" isConnectable={false} />

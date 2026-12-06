@@ -225,6 +225,37 @@ rules:
       An NSG on the subnet filters traffic for everything in it, including
       resources added later. Azure's own guidance is an NSG on every subnet.
 
+  - id: identity.privileged-role
+    title: Workload with a role that can change anything
+    severity: warning
+    pillar: security
+    applies_to: [identity.managed_identity, compute.virtual_machine, compute.scale_set, storage.object]
+    when: >-
+      roles(resource).exists(r, r in ["Owner", "Contributor", "User Access Administrator"])
+    message: "{name} holds Owner, Contributor or User Access Administrator"
+    hint: >-
+      Anyone who controls this workload can use its identity, so a broad role
+      turns one compromised VM into control of everything in the scope. Grant
+      the narrowest role that does the job: a data role such as Storage Blob
+      Data Reader, or a resource-specific one such as Virtual Machine
+      Contributor.
+
+  - id: identity.reads-without-identity
+    title: Reads from storage without an identity
+    severity: warning
+    pillar: security
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: >-
+      !has_identity(resource) &&
+      linked(resource, "reads_from").exists(t, t.type == "storage.object" ||
+        (t.type == "storage.fileshare" && (!has(t.properties.file_share_protocol) || t.properties.file_share_protocol != "NFS")))
+    message: "{name} reads from storage but has no managed identity, so Rubix can't grant it access"
+    hint: >-
+      With an identity, "reads from" becomes a role assignment (Storage Blob
+      Data Reader, or Storage File Data SMB Share Reader), so the VM needs no
+      account key. Turn on its system-assigned identity, or connect it to a
+      managed identity (uses identity).
+
   - id: naming.caf-prefix
     title: Name without the usual Azure prefix
     severity: info
@@ -236,5 +267,5 @@ rules:
     message: "{name} doesn't start with the usual Azure prefix for its type"
     hint: >-
       Azure's naming convention starts each name with a short code for its type
-      (rg-, vnet-, snet-, nsg-, lb-, vm-, disk-, st, share-), so resources are
+      (rg-, vnet-, snet-, nsg-, lb-, vm-, disk-, st, share-, id-), so resources are
       easy to tell apart in the portal and in bills.

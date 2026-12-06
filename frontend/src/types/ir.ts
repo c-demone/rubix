@@ -405,6 +405,7 @@ export type Relationship =
   | "routed_by"     // subnet → route_table
   | "peered_with"   // vpc ↔ vpc (either direction)
   | "uses_identity" // vm | scale set | storage account → managed identity
+  | "has_role"      // principal → scope; properties.role names the role
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FRONTEND-ONLY TYPES

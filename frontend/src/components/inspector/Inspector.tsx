@@ -6,6 +6,7 @@ import { useDiagram, useSelectedResource } from "../../state/diagram"
 import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
 import { ResourceIcon } from "../canvas/ResourceIcon"
+import { AccessEditor } from "./AccessEditor"
 import { FieldControl } from "./FieldControl"
 import { HubSide } from "./HubSide"
 import "./inspector.css"
@@ -52,7 +53,7 @@ export function Inspector() {
   const loose = [...errs.entries()].filter(([k]) => !fieldPaths.has(k) && ![...fieldPaths].some((p) => k.startsWith(p + "["))).flatMap(([, m]) => m)
   const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
   const parent = r.container_id ? diagram.resources.find((x) => x.id === r.container_id) : undefined
-  const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in")
+  const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in" && e.relationship !== "has_role")
   const relLabel = (rel: string) => schema?.relationships.find((x) => x.relationship === rel)?.label ?? rel.replace("_", " ")
 
   // A change also moves fields whose range depends on it (Lustre size on its tier).
@@ -101,6 +102,8 @@ export function Inspector() {
           <h3>Hub side of the peering</h3>
           <HubSide diagram={diagram} resource={r} />
         </>)}
+
+        <AccessEditor diagram={diagram} resource={r} schema={schema} issues={issues} />
 
         <h3>Placement</h3>
         <p className="dim">{parent ? <>Inside <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>

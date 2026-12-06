@@ -177,8 +177,11 @@ export interface TypeInfo {
   override_defaults?: Record<string, unknown>
   fields: FieldSpec[]
 }
-export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean; symmetric?: boolean }
-export interface EditorSchema { version: string; types: TypeInfo[]; relationships: RelationshipRule[]; ssh_key_from_connection: string }
+/** grant: a role assignment, made in the inspector's Access and Roles lists rather than by drawing a line. */
+export interface RelationshipRule { relationship: Relationship; label: string; sources?: ResourceType[]; targets: ResourceType[]; structural?: boolean; symmetric?: boolean; grant?: boolean }
+/** A built-in Azure role Rubix offers, and the types it can be granted on. */
+export interface Role { name: string; kind: "data" | "control" | "privileged"; description: string; scopes: ResourceType[] }
+export interface EditorSchema { version: string; types: TypeInfo[]; relationships: RelationshipRule[]; roles?: Role[]; ssh_key_from_connection: string }
 /** One validation problem, located on a resource or edge field. */
 export interface Issue { rule?: string; resource?: string; edge?: string; field?: string; message: string }
 

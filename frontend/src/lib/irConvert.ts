@@ -2,14 +2,49 @@ import { MarkerType, type Edge, type EdgeMarker, type Node } from "@xyflow/react
 import type { ResourceData } from "../components/canvas/nodes"
 import { KIND_BY_TYPE } from "../components/canvas/iconKinds"
 import type { Diagram, Resource } from "../types/ir"
+import { grants } from "./grants"
 import { isContainer, layout, LEAF_H, LEAF_W } from "./layout"
 
 /** Relationships that the canvas shows by nesting, not by drawing a line. */
 const STRUCTURAL = new Set(["belongs_to", "deployed_in"])
+/** Role assignments: drawn by grantEdges, shown or hidden by the Grants switch. */
+const GRANT = "has_role"
 /** Relationships that mean the same both ways: arrowheads on both ends. */
 const SYMMETRIC = new Set(["peered_with"])
 
 const arrow: EdgeMarker = { type: MarkerType.ArrowClosed, width: 14, height: 14 }
+
+/**
+ * Lines the canvas draws but the user doesn't: role grants, one line per
+ * principal and scope, labelled with the roles. Hidden until the Grants
+ * switch (or the selection) shows them.
+ */
+export function grantEdges(d: Diagram, xOf?: (id: string) => number): Edge[] {
+  const ids = new Set(d.resources.map((r) => r.id))
+  const lines = new Map<string, { source: string; target: string; roles: string[] }>()
+  for (const g of grants(d)) {
+    if (!ids.has(g.principal) || !ids.has(g.scope)) continue
+    const k = `${g.principal}>${g.scope}`
+    const line = lines.get(k) ?? { source: g.principal, target: g.scope, roles: [] }
+    line.roles.push(shortRole(g.role))
+    lines.set(k, line)
+  }
+  // Boxes connect out on the right and in on the left, so a line whose
+  // scope is left of its principal is drawn from the scope, with the arrow
+  // at its start: it still points at the scope, without looping round.
+  return [...lines.entries()].map(([k, l]) => {
+    const flip = !!xOf && xOf(l.target) < xOf(l.source)
+    const head = { ...arrow, color: "var(--grant)" }
+    return {
+      id: `grant:${k}`, source: flip ? l.target : l.source, target: flip ? l.source : l.target, label: l.roles.join(", "),
+      ...(flip ? { markerStart: head } : { markerEnd: head }), selectable: false, deletable: false, focusable: false,
+      className: "rx-edge--grant", hidden: true, data: { grant: true, principal: l.source, scope: l.target },
+    }
+  })
+}
+
+/** "Storage Blob Data Reader" → "Blob Data Reader": the label sits on a short line. */
+const shortRole = (r: string) => r.replace(/^Storage (File Data )?/, (_, f) => (f ? "File Data " : ""))
 
 /**
  * Lines the canvas draws but the user doesn't: a route table to each Azure
@@ -97,12 +132,18 @@ export function toFlow(d: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[]
   })
 
   const edges: Edge[] = d.edges
-    .filter((e) => !STRUCTURAL.has(e.relationship))
+    .filter((e) => !STRUCTURAL.has(e.relationship) && e.relationship !== GRANT)
     .map((e) => ({
       id: e.id, source: e.source, target: e.target, label: e.relationship.replace("_", " "),
       markerEnd: arrow, ...(SYMMETRIC.has(e.relationship) ? { markerStart: arrow } : {}),
     }))
-  return { nodes, edges: [...edges, ...routeEdges(d)] }
+  // Absolute x of each box: positions are relative to the parent container.
+  const at = new Map(nodes.map((n) => [n.id, n]))
+  const xOf = (id: string): number => {
+    const n = at.get(id)
+    return n ? n.position.x + (n.parentId ? xOf(n.parentId) : 0) : 0
+  }
+  return { nodes, edges: [...edges, ...routeEdges(d), ...grantEdges(d, xOf)] }
 }
 
 /** Copies what the user did on the canvas (moves, resizes) back into the diagram. */

@@ -27,7 +27,7 @@ func TestBuiltinPack(t *testing.T) {
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
-		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput"} {
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -506,5 +506,32 @@ func TestLustreRules(t *testing.T) {
 		if _, ok := got[k]; !ok {
 			t.Errorf("want %s", k)
 		}
+	}
+}
+
+func TestIdentityRules(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	d.Edges = append(d.Edges, ir.Edge{ID: "r", Source: "vm", Target: "st", Relationship: ir.RelReadsFrom})
+	f, ok := byRule(e.Check(d))["identity.reads-without-identity@vm"]
+	if !ok || f.Fix == nil || f.Fix.Ops[0].Path != "properties.identity_type" || f.Fix.Ops[0].Value != "system_assigned" {
+		t.Fatalf("reads without identity: %+v", f)
+	}
+
+	// With an identity, the read becomes a grant and the warning goes.
+	d.Resources[4].Properties.IdentityType = ir.VMIdentitySystemAssigned
+	got := byRule(e.Check(d))
+	if _, ok := got["identity.reads-without-identity@vm"]; ok {
+		t.Error("vm-web has an identity now")
+	}
+	if _, ok := got["identity.privileged-role@vm"]; ok {
+		t.Error("Storage Blob Data Reader isn't privileged")
+	}
+
+	// A managed identity with Contributor on the resource group.
+	d.Resources = append(d.Resources, ir.Resource{ID: "id", Type: ir.TypeManagedIdentity, Name: "id-web", Provider: ir.ProviderAzure, ContainerID: "rg"})
+	d.Edges = append(d.Edges, ir.Edge{ID: "g", Source: "id", Target: "rg", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Contributor"}})
+	if _, ok := byRule(e.Check(d))["identity.privileged-role@id"]; !ok {
+		t.Error("want identity.privileged-role on id-web")
 	}
 }

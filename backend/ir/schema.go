@@ -602,6 +602,10 @@ const (
 	// RelUsesIdentity: a VM, scale set or storage account → the user-assigned
 	// managed identity it runs as (one resource can use several).
 	RelUsesIdentity Relationship = "uses_identity"
+	// RelHasRole: a principal (managed identity, or a resource with its
+	// system-assigned identity) → the resource it holds a role on. The role's
+	// name is in the edge's properties: {"role": "Storage Blob Data Reader"}.
+	RelHasRole Relationship = "has_role"
 )
 
 // EdgeProps holds optional metadata on an edge.

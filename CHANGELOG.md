@@ -7,6 +7,28 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Role assignments.
+  - Grant a built-in role to a managed identity, or to a VM, scale set or storage
+    account's system-assigned identity, on a resource group, storage account, file
+    share, Lustre file system, VM, scale set, managed identity or virtual network.
+    Stored as `has_role` edges with the role in their properties; written as
+    `azurerm_role_assignment`.
+  - The inspector shows grants from both ends: **Access** on what's granted (who has
+    which role here, **Grant access**) and **Roles** on the principal (what it can
+    reach, **Add role**). Roles come from a catalog in the schema (`roles`), grouped as
+    data access, manage and broad.
+  - *Reads from* is now a real grant: Storage Blob Data Reader on a storage account,
+    Storage File Data SMB Share Reader on an SMB share, to the reader's system-assigned
+    identity or else the managed identities it uses. Shown locked in the lists.
+  - The canvas draws grants as dashed violet lines labelled with the roles. A
+    **Grants** switch shows the selected box's (default, with a count badge on other
+    boxes), all or none.
+  - Review: `identity.privileged-role` (Owner, Contributor or User Access
+    Administrator on a workload), `identity.reads-without-identity` (with a fix),
+    and an error with a fix when a resource holds a role without a system-assigned
+    identity (`identity.no-identity`). Rule functions `roles()` and `has_identity()`.
+  - The web tier template has a managed identity, `id-web`, used by both web servers,
+    which read the assets account through it.
 - Managed identities.
   - **Managed identity** (new toolbox category *Identity*): a user-assigned identity in a
     resource group, written as `azurerm_user_assigned_identity`. Free.

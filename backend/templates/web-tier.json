@@ -177,6 +177,19 @@
           "storage_class": "standard",
           "account_replication": "LRS"
         }
+      },
+      {
+        "id": "id-web",
+        "type": "identity.managed_identity",
+        "name": "id-web",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {}
       }
     ],
     "edges": [
@@ -257,6 +270,30 @@
         "source": "snet-app",
         "target": "nat-web",
         "relationship": "egress_via"
+      },
+      {
+        "id": "e108",
+        "source": "id-web",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e109",
+        "source": "vm-web1",
+        "target": "id-web",
+        "relationship": "uses_identity"
+      },
+      {
+        "id": "e110",
+        "source": "vm-web2",
+        "target": "id-web",
+        "relationship": "uses_identity"
+      },
+      {
+        "id": "e111",
+        "source": "vm-web2",
+        "target": "st",
+        "relationship": "reads_from"
       }
     ]
   }
