@@ -3,10 +3,31 @@ import type { DiagramStore, DocRef, Opened, Recovery, TemplateMeta, UserTemplate
 
 /**
  * The store when Rubix runs in a plain browser (dev server, tests, demo
- * pages): Open uses a file picker, Save As downloads a file, and recent
- * files, recovery and templates live in localStorage. Browsers can't write
- * back to a file, so Save on a file opened from disk downloads it again.
+ * pages). Where the browser has the File System Access API (Chrome, Edge),
+ * Save As opens the system's save dialog and Open its open dialog, and Save
+ * writes back to that file. Elsewhere Save As asks for a name and downloads
+ * the file. Recent files, recovery and templates live in localStorage.
  */
+
+/** The parts of the File System Access API used here (not in every TS DOM lib yet). */
+interface FileHandle { name: string; getFile(): Promise<File>; createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> }
+type PickerTypes = { description: string; accept: Record<string, string[]> }[]
+interface FSAccess {
+  showSaveFilePicker?: (o: { suggestedName?: string; types?: PickerTypes }) => Promise<FileHandle>
+  showOpenFilePicker?: (o: { types?: PickerTypes; multiple?: boolean }) => Promise<FileHandle[]>
+}
+const fs = () => (typeof window === "undefined" ? {} : (window as unknown as FSAccess))
+const pickerTypes: PickerTypes = [{ description: "Rubix diagram", accept: { "application/json": [EXT, ".json"] } }]
+const cancelled = (e: unknown) => (e as Error)?.name === "AbortError"
+
+/** Files picked this session, by ref, so Save writes back to them. */
+const handles = new Map<string, FileHandle>()
+
+async function write(h: FileHandle, text: string) {
+  const w = await h.createWritable()
+  await w.write(text)
+  await w.close()
+}
 
 const K = { files: "rubix.files", recent: "rubix.recent", recovery: "rubix.recovery", templates: "rubix.templates" }
 
@@ -38,7 +59,7 @@ function download(name: string, text: string) {
 
 function pickFile(): Promise<{ name: string; text: string } | null> {
   return new Promise((resolve) => {
-    const input = Object.assign(document.createElement("input"), { type: "file", accept: ".json,application/json" })
+    const input = Object.assign(document.createElement("input"), { type: "file", accept: `${EXT},.json,application/json` })
     input.onchange = async () => {
       const f = input.files?.[0]
       resolve(f ? { name: f.name, text: await f.text() } : null)
@@ -53,8 +74,8 @@ function touch(r: DocRef) {
   put(K.recent, [{ ...r, openedAt: new Date().toISOString() }, ...list].slice(0, 10))
 }
 
-function keep(name: string, text: string): DocRef {
-  const r: DocRef = { ref: `browser:${name}`, name, where: "this browser" }
+function keep(name: string, text: string, where = "this browser"): DocRef {
+  const r: DocRef = { ref: `browser:${name}`, name, where }
   put(K.files, { ...files(), [r.ref]: text })
   touch(r)
   return r
@@ -76,6 +97,19 @@ export function browserStore(): DiagramStore {
     kind: "browser",
 
     async open(): Promise<Opened | null> {
+      const pick = fs().showOpenFilePicker
+      if (pick) {
+        try {
+          const [h] = await pick({ types: pickerTypes, multiple: false })
+          const text = await (await h.getFile()).text()
+          const r = keep(baseName(h.name), text, "your computer")
+          handles.set(r.ref, h)
+          return { ...r, text }
+        } catch (e) {
+          if (cancelled(e)) return null
+          throw e
+        }
+      }
       const f = await pickFile()
       if (!f) return null
       const r = keep(baseName(f.name), f.text)
@@ -90,9 +124,24 @@ export function browserStore(): DiagramStore {
     },
     async save(ref, text) {
       const name = ref.replace(/^browser:/, "")
-      return keep(name, text)
+      const h = handles.get(ref)
+      if (h) await write(h, text)
+      return keep(name, text, h ? "your computer" : undefined)
     },
     async saveAs(text, suggested) {
+      const pick = fs().showSaveFilePicker
+      if (pick) {
+        try {
+          const h = await pick({ suggestedName: `${suggested || "diagram"}${EXT}`, types: pickerTypes })
+          await write(h, text)
+          const r = keep(baseName(h.name), text, "your computer")
+          handles.set(r.ref, h)
+          return r
+        } catch (e) {
+          if (cancelled(e)) return null
+          throw e
+        }
+      }
       const name = (window.prompt("Save as", suggested) ?? "").trim()
       if (!name) return null
       download(name + EXT, text)

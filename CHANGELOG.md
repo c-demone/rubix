@@ -6,6 +6,12 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- In a browser, **Save As** only asked for a name and downloaded the file. Chrome and
+  Edge now show the system save dialog so you pick where it goes, **Open** uses the open
+  dialog, and **Save** writes back to the file you picked. The open picker also accepts
+  `.rbx` files, not only `.json`.
+
 ### Added
 - Custom roles (`identity.role_definition`, written as `azurerm_role_definition`).
   - Defined in a resource group's inspector (**Custom roles › New custom role**), not
