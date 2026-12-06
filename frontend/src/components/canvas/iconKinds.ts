@@ -66,4 +66,5 @@ export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
   "storage.lustre": "lustre",
   "identity.managed_identity": "id",
   "identity.role_definition": "role",
+  "security.key_vault": "keyvault",
 }

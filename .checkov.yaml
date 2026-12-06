@@ -10,10 +10,12 @@ skip-check:
   - CKV2_AZURE_1   # storage accounts encrypted with a customer-managed key
   - CKV_AZURE_93   # managed disks use a disk encryption set
 
-  # Private endpoints arrive with batch B (v1.1). Until then VMs reach storage
-  # over its public endpoint, so public network access has to stay on.
+  # Private endpoints arrive with batch B (v0.6). Until then VMs reach storage
+  # and key vaults over their public endpoints, so public network access has
+  # to stay on (key vaults can still be limited to selected networks).
   - CKV2_AZURE_33  # storage account has a private endpoint
   - CKV_AZURE_59   # storage account disallows public network access
+  - CKV2_AZURE_32  # key vault has a private endpoint
 
   # Shared key and SAS stay until managed identities and role assignments
   # (batch C, v1.2): SMB file share mounts use the account key today.

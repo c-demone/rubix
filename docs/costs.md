@@ -20,7 +20,8 @@ which needs no account or sign-in, in the currency chosen in **Settings** (CAD o
 | File share | Premium: provisioned size × price per GB. Standard: billed by use |
 | Azure Managed Lustre | Capacity × the tier's price per GiB. Usually the biggest storage line: 16 TiB is 16,384 GiB |
 | Storage account | Billed by use (data stored and operations), so it's listed but not added up |
-| Resource group, VNet, subnet, NSG, route table, managed identity | Free |
+| Key vault | Billed by operations (and per HSM key on Premium), with no monthly fee: listed but not added up |
+| Resource group, VNet, subnet, NSG, route table, managed identity, custom role | Free |
 
 The estimate is **list price**: no discounts, reservations, savings plans or tax.
 Charges that depend on use (data stored, data processed by a load balancer, NAT gateway or firewall, traffic over VNet peering, disk

@@ -417,6 +417,29 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			fail("account_replication", "properties.account_replication %q is invalid", p.AccountReplication)
 		}
 
+	case TypeKeyVault:
+		if !keyVaultName.MatchString(r.Name) || strings.Contains(r.Name, "--") {
+			fail("name", "a key vault's name is 3 to 24 letters, digits and single hyphens, starting with a letter and not ending with a hyphen")
+		}
+		switch p.KeyVaultSKU {
+		case "", "standard", "premium":
+		default:
+			fail("kv_sku", "kv_sku must be standard or premium")
+		}
+		if p.KeyVaultSoftDeleteDays != 0 && (p.KeyVaultSoftDeleteDays < 7 || p.KeyVaultSoftDeleteDays > 90) {
+			fail("kv_soft_delete_days", "deleted items can be recovered for 7 to 90 days")
+		}
+		switch p.KeyVaultNetwork {
+		case "", "selected", "private":
+		default:
+			fail("kv_network", "kv_network must be selected, private or blank")
+		}
+		for j, ip := range p.KeyVaultAllowedIPs {
+			if _, _, err := net.ParseCIDR(ip); err != nil && net.ParseIP(ip) == nil {
+				fail(fmt.Sprintf("kv_allowed_ips[%d]", j), "%q isn't an IP address or range", ip)
+			}
+		}
+
 	case TypeLustre:
 		tier, ok := LustreTiers[p.LustreThroughput]
 		if !ok {
@@ -537,6 +560,9 @@ func (v *validator) checkEdges() {
 	v.validateGrants()
 	v.validateCustomRoles()
 }
+
+// keyVaultName: Azure's rule for vault names, which are global (they're DNS names).
+var keyVaultName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{1,22}[A-Za-z0-9]$`)
 
 // permission is Azure's form for an operation: provider and resource types
 // separated by slashes, with * wildcards (Microsoft.Storage/*/read, *).
@@ -1144,7 +1170,8 @@ func isValidResourceType(t ResourceType) bool {
 		TypeFileShare,
 		TypeLustre,
 		TypeManagedIdentity,
-		TypeRoleDefinition:
+		TypeRoleDefinition,
+		TypeKeyVault:
 		return true
 	}
 	return false

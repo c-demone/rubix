@@ -7,6 +7,21 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Key vaults (`security.key_vault`, toolbox › Security), written as `azurerm_key_vault`
+  with RBAC authorization only and purge protection on by default.
+  - Network access: all networks, selected networks (the subnets of the VMs and scale
+    sets that use the vault, plus allowed IP ranges) or private only.
+  - *Reads from* a vault grants Key Vault Secrets User; the key vault roles (Secrets
+    User/Officer, Crypto User/Officer, Certificate User, Certificates Officer, Reader,
+    Administrator) are in the role picker.
+  - Validation of vault names (3–24, global), tier, recovery days and IP ranges.
+  - Review: `kv.purge-protection-off`, `kv.all-networks` (info),
+    `kv.subnet-no-endpoint` (with a fix that adds the service endpoint). New rule
+    function `parent()`.
+  - Listed in cost estimates as billed by use.
+  - main.tf gains `data "azurerm_client_config" "current"` when a diagram has a vault.
+- A disk encrypted with a secret from a key vault in the diagram now points at that
+  vault (`source_vault_id`) instead of leaving a TODO.
 - Custom roles (`identity.role_definition`, written as `azurerm_role_definition`).
   - Defined in a resource group's inspector (**Custom roles › New custom role**), not
     drawn on the canvas; schema types can now be `off_canvas`. A custom role has
