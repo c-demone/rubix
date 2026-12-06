@@ -7,7 +7,8 @@ import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
 import { ResourceIcon } from "../canvas/ResourceIcon"
 import { AccessEditor } from "./AccessEditor"
-import { CustomRoleGrants, CustomRoles, IdentityUsers, ManagedIdentities, OffCanvasBar } from "./CustomRoles"
+import { CustomRoleGrants, CustomRoles, IdentityUsers, ManagedIdentities, NetworkAttachments, OffCanvasBar } from "./CustomRoles"
+import { AttachEditor, AttachedTo } from "./AttachEditor"
 import { IdentityEditor } from "./IdentityEditor"
 import { OFF_CANVAS } from "../../lib/offCanvas"
 import { FieldControl } from "./FieldControl"
@@ -57,7 +58,8 @@ export function Inspector() {
   const loose = [...errs.entries()].filter(([k]) => !fieldPaths.has(k) && ![...fieldPaths].some((p) => k.startsWith(p + "["))).flatMap(([, m]) => m)
   const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
   const parent = r.container_id ? diagram.resources.find((x) => x.id === r.container_id) : undefined
-  const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in" && e.relationship !== "has_role" && e.relationship !== "uses_identity")
+  const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in" && e.relationship !== "has_role" && e.relationship !== "uses_identity" &&
+      e.relationship !== "protected_by" && e.relationship !== "routed_by")
   const relLabel = (rel: string) => schema?.relationships.find((x) => x.relationship === rel)?.label ?? rel.replace("_", " ")
 
   // A change also moves fields whose range depends on it (Lustre size on its tier).
@@ -111,10 +113,13 @@ export function Inspector() {
           <HubSide diagram={diagram} resource={r} />
         </>)}
 
+        <AttachEditor diagram={diagram} resource={r} schema={schema} />
+        <AttachedTo diagram={diagram} resource={r} />
         <IdentityEditor diagram={diagram} resource={r} schema={schema} errors={errs.get("properties.identity_type") ?? []} />
         {r.type === "identity.managed_identity" && <IdentityUsers diagram={diagram} identity={r} />}
         {isRole ? <CustomRoleGrants diagram={diagram} role={r} /> : <AccessEditor diagram={diagram} resource={r} schema={schema} issues={issues} />}
         {r.type === "management.resource_group" && <>
+          <NetworkAttachments diagram={diagram} rg={r} />
           <ManagedIdentities diagram={diagram} rg={r} schema={schema} />
           <CustomRoles diagram={diagram} rg={r} schema={schema} />
         </>}

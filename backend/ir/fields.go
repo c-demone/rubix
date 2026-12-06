@@ -263,7 +263,7 @@ var types = []TypeInfo{
 		{Path: "properties.private_endpoint_network_policies", Label: "Private endpoint network policies", Kind: KindEnum, Advanced: true,
 			Options: opts("Enabled", "Enabled", "Disabled", "Disabled")},
 	}},
-	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Parents: inRG, NamePrefix: "nsg",
+	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Parents: inRG, NamePrefix: "nsg", OffCanvas: true,
 		Defaults: Properties{SecurityGroupDescription: "Network security group"}, Fields: []Field{
 			{Path: "properties.description", Label: "Description", Kind: KindText, Required: true},
 			{Path: "properties.ingress", Label: "Inbound rules", Kind: KindRules,
@@ -275,7 +275,9 @@ var types = []TypeInfo{
 			{Path: "properties.idle_timeout_minutes", Label: "Idle timeout (minutes)", Kind: KindNumber, Min: num(4), Max: num(120),
 				Placeholder: "4", Help: "How long an idle outbound connection stays open. Connect subnets to it to give them a fixed outbound address."},
 		}},
-	{Type: TypeRouteTable, Label: "Route table", Category: "Networking", Parents: inRG, NamePrefix: "rt", Fields: []Field{
+	// NSGs and route tables aren't drawn: reference architectures show them as
+	// a badge on the subnet (or VM) they're attached to.
+	{Type: TypeRouteTable, Label: "Route table", Category: "Networking", Parents: inRG, NamePrefix: "rt", OffCanvas: true, Fields: []Field{
 		{Path: "properties.routes", Label: "Routes", Kind: KindRoutes,
 			Help: "Azure picks the most specific matching route; a route here beats Azure's own route for the same range. Connect subnets to use it."},
 	}},

@@ -71,6 +71,16 @@ All notable changes to Rubix are recorded here. The format follows
     connection. Before, it wrote an empty `identity_ids` list.
 
 ### Changed
+- NSGs and route tables aren't boxes on the canvas any more, as in reference
+  architectures. A subnet shows them as badges in its header (shield and name, route sign
+  and name), a VM with its own NSG shows a shield; click one to open it. Subnets, VMs and
+  scale sets attach, share or make them from their inspector; an NSG's or route table's
+  inspector shows what it's attached to, and a route table offers *Send all traffic to*
+  a firewall. Route lines to a firewall show only for the selected subnet. The IR and
+  generated Terraform don't change. Review notes unattached ones (`net.unattached`), and
+  rules gain `linked_from()`.
+- A box's badges (identity, its own NSG) sit in one row under its icon, the first
+  centred on the icon and any others lining up to its left.
 - Connection lines read like a reference architecture. Traffic lines are labelled with
   the port they carry (a load balancer's rule such as `tcp/80`, `443` to storage, `445`
   to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre) and other lines have no

@@ -34,15 +34,15 @@ describe("line labels", () => {
     const d: Diagram = {
       version: "1.0.0",
       metadata: { id: "d", name: "d", provider: "azure", region: "canadacentral", created_at: "", updated_at: "" },
-      resources: [vm, res("st", "storage.object"), res("nsg", "network.security_group")],
+      resources: [vm, res("st", "storage.object"), res("disk", "storage.block")],
       edges: [
         { id: "r", source: "vm", target: "st", relationship: "reads_from" },
-        { id: "p", source: "vm", target: "nsg", relationship: "protected_by" },
+        { id: "p", source: "vm", target: "disk", relationship: "mounts" },
       ],
     }
     const [read, prot] = toFlow(d).edges
     expect(read).toMatchObject({ type: "rx", label: "443", className: "rx-edge--traffic", data: { port: "443", title: "vm reads from st (443)" } })
-    expect(prot).toMatchObject({ label: "", className: "rx-edge--security", data: { title: "vm protected by nsg" } })
+    expect(prot).toMatchObject({ label: "", className: "rx-edge--structure", data: { title: "vm mounts disk" } })
     expect(Object.values(LINE_KIND)).not.toContain(undefined)
   })
 })

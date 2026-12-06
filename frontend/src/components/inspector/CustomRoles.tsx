@@ -46,14 +46,18 @@ export function CustomRoles({ diagram, rg, schema }: { diagram: Diagram; rg: Res
  */
 export function OffCanvasBar({ resource, rg }: { resource: Resource; rg?: Resource }) {
   const { select, remove } = useDiagram()
-  const role = resource.type === "identity.role_definition"
+  const what = {
+    "identity.role_definition": ["role", "Deletes the role and every grant of it"],
+    "identity.managed_identity": ["identity", "Deletes the identity and its roles; what used it stops using it"],
+    "network.security_group": ["NSG", "Deletes the NSG and detaches it everywhere"],
+    "network.route_table": ["route table", "Deletes the route table and detaches it everywhere"],
+  }[resource.type as string] ?? ["", "Deletes it"]
   return (
     <div className="rx-rolebar">
       {rg && <button className="rx-btn" onClick={() => select(rg.id)}>← {rg.name}</button>}
       <span className="sp" />
-      <button className="rx-btn danger" onClick={() => { remove(resource.id); if (rg) select(rg.id) }}
-        title={role ? "Deletes the role and every grant of it" : "Deletes the identity and its roles; what used it stops using it"}>
-        {role ? "Delete role" : "Delete identity"}
+      <button className="rx-btn danger" onClick={() => { remove(resource.id); if (rg) select(rg.id) }} title={what[1]}>
+        Delete {what[0]}
       </button>
     </div>
   )
@@ -86,6 +90,33 @@ export function ManagedIdentities({ diagram, rg, schema }: { diagram: Diagram; r
     </ul>
     {schema && <button className="rx-btn rx-rules__add" onClick={() => add(schema, "identity.managed_identity", rg.id)}>+ New identity</button>}
   </>)
+}
+
+/**
+ * A resource group's NSGs and route tables, which aren't boxes: each opens
+ * in the inspector. Shown once there are some (they're made from a subnet).
+ */
+export function NetworkAttachments({ diagram, rg }: { diagram: Diagram; rg: Resource }) {
+  const { select } = useDiagram()
+  const groups: [string, string, string][] = [["network.security_group", "Network security groups", "protected_by"], ["network.route_table", "Route tables", "routed_by"]]
+  return (<>{groups.map(([type, title, rel]) => {
+    const list = diagram.resources.filter((x) => x.type === type && x.container_id === rg.id)
+    if (!list.length) return null
+    return (
+      <div key={type}>
+        <h3>{title}</h3>
+        <ul className="rx-roles">{list.map((x) => {
+          const on = diagram.edges.filter((e) => e.target === x.id && e.relationship === rel)
+            .map((e) => diagram.resources.find((y) => y.id === e.source)?.name ?? e.source)
+          return (
+            <li key={x.id}><button onClick={() => select(x.id)}>
+              <b>{x.name}</b><small>{on.length ? `on ${on.join(", ")}` : "not attached"}</small>
+            </button></li>
+          )
+        })}</ul>
+      </div>
+    )
+  })}</>)
 }
 
 /** What runs as a managed identity. */

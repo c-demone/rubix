@@ -15,6 +15,9 @@ function diagram(): Diagram {
       res("vnet-a", "network.vpc"),
       res("vnet-b", "network.vpc"),
       res("afw", "network.firewall"),
+      { ...res("snet", "network.subnet"), container_id: "vnet-a" },
+      res("vm", "compute.virtual_machine"),
+      res("disk", "storage.block"),
       res("rt", "network.route_table", {
         routes: [
           { name: "default", address_prefix: "0.0.0.0/0", next_hop_type: "VirtualAppliance", next_hop_firewall: "afw" },
@@ -26,7 +29,8 @@ function diagram(): Diagram {
     ],
     edges: [
       { id: "p", source: "vnet-a", target: "vnet-b", relationship: "peered_with" },
-      { id: "s", source: "rt", target: "vnet-a", relationship: "routes_to" },
+      { id: "s", source: "snet", target: "rt", relationship: "routed_by" },
+      { id: "m", source: "vm", target: "disk", relationship: "mounts" },
     ],
   }
 }
@@ -37,15 +41,29 @@ describe("toFlow edges", () => {
     const peer = edges.find((e) => e.id === "p")!
     expect(peer.markerEnd).toMatchObject({ type: MarkerType.ArrowClosed })
     expect(peer.markerStart).toMatchObject({ type: MarkerType.ArrowClosed })
-    const one = edges.find((e) => e.id === "s")!
+    const one = edges.find((e) => e.id === "m")!
     expect(one.markerEnd).toBeTruthy()
     expect(one.markerStart).toBeUndefined()
   })
 
-  it("draws one line from a route table to each firewall its routes use", () => {
+  it("draws a line from each subnet using a route table to each firewall its routes use", () => {
     const lines = routeEdges(diagram())
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatchObject({ source: "rt", target: "afw", label: "routes 0.0.0.0/0, 10.2.0.0/16", deletable: false, selectable: false })
-    expect(toFlow(diagram()).edges.map((e) => e.id)).toContain("route:rt:afw")
+    expect(lines[0]).toMatchObject({ source: "snet", target: "afw", label: "0.0.0.0/0, 10.2.0.0/16", hidden: true, deletable: false, selectable: false,
+      data: { selectedOnly: true, title: "snet sends 0.0.0.0/0, 10.2.0.0/16 to afw (rt)" } })
+    expect(toFlow(diagram()).edges.map((e) => e.id)).toContain("route:snet:afw")
+  })
+
+  it("shows NSGs and route tables as badges on what they're attached to", () => {
+    const d = diagram()
+    d.resources.push(res("nsg", "network.security_group"))
+    d.edges.push({ id: "n", source: "snet", target: "nsg", relationship: "protected_by" }, { id: "n2", source: "vm", target: "nsg", relationship: "protected_by" })
+    const { nodes, edges } = toFlow(d)
+    expect(nodes.map((n) => n.id)).not.toContain("rt")
+    expect(nodes.map((n) => n.id)).not.toContain("nsg")
+    expect(nodes.find((n) => n.id === "snet")!.data.attached).toEqual([{ id: "rt", kind: "rt", name: "rt" }, { id: "nsg", kind: "nsg", name: "nsg" }])
+    expect(nodes.find((n) => n.id === "vm")!.data.attached).toEqual([{ id: "nsg", kind: "nsg", name: "nsg" }])
+    expect(nodes.find((n) => n.id === "disk")!.data.attached).toBeUndefined()
+    expect(edges.some((e) => e.id === "n" || e.id === "s")).toBe(false)
   })
 })

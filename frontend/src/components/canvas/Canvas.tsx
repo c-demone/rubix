@@ -31,6 +31,11 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   })
   // Role grant lines: the selected box's, every one, or none.
   const shown = useMemo(() => edges.map((e) => {
+    if (e.data?.selectedOnly) {
+      // Route lines: only for the selected subnet or firewall (the route table is a badge).
+      const hidden = e.source !== selectedId && e.target !== selectedId
+      return e.hidden === hidden ? e : { ...e, hidden }
+    }
     if (!e.data?.grant && !e.data?.fixedLabel) {
       // Ports, the relationship's name, or nothing (Settings › Line labels).
       const label = lineLabel(lineLabels, String(e.data?.port ?? ""), String(e.data?.relationship ?? ""))

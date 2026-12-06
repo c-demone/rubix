@@ -116,3 +116,10 @@
 .rx-link:hover{text-decoration:underline}
 .rx-identity__use{width:100%;margin:6px 0 4px;padding:5px 7px;font-size:12px}
 .rx-identity__hint{display:block;font-size:11px;margin-bottom:6px}
+/* NSG and route table pickers (subnet, VM) */
+.rx-attachf{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.rx-attachf label{font-size:12px;color:var(--text)}
+.rx-attachf__row{display:flex;gap:6px}
+.rx-attachf__row select{flex:1}
+.rx-attachf__row .rx-btn{height:30px;font-size:11px}
+.rx-attachf small{font-size:11px}
