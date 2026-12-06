@@ -27,7 +27,7 @@ func TestBuiltinPack(t *testing.T) {
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
-		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint"} {
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -591,5 +591,22 @@ func TestKeyVaultRules(t *testing.T) {
 	}
 	if _, ok := byRule(e.Check(d))["kv.subnet-no-endpoint@vm"]; ok {
 		t.Error("the subnet has the endpoint now")
+	}
+}
+
+func TestUnattached(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	if _, ok := byRule(e.Check(d))["net.unattached@nsg"]; ok {
+		t.Fatal("the web tier's NSG is attached")
+	}
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "nsg2", Type: ir.TypeSecurityGroup, Name: "nsg-spare", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{SecurityGroupDescription: "spare"}},
+		ir.Resource{ID: "rt", Type: ir.TypeRouteTable, Name: "rt-spare", Provider: ir.ProviderAzure, ContainerID: "rg"})
+	got := byRule(e.Check(d))
+	for _, k := range []string{"net.unattached@nsg2", "net.unattached@rt"} {
+		if _, ok := got[k]; !ok {
+			t.Errorf("want %s", k)
+		}
 	}
 }

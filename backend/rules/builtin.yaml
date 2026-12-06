@@ -240,6 +240,19 @@ rules:
       Data Reader, or a resource-specific one such as Virtual Machine
       Contributor.
 
+  - id: net.unattached
+    title: Network security group or route table not attached
+    severity: info
+    pillar: operations
+    applies_to: [network.security_group, network.route_table]
+    when: >-
+      size(linked_from(resource, "protected_by")) == 0 && size(linked_from(resource, "routed_by")) == 0
+    message: "{name} isn't attached to anything, so it has no effect"
+    hint: >-
+      Attach it from a subnet's inspector (Network security group or Route
+      table), or from a VM's for a network card's NSG, or delete it from its
+      resource group's inspector.
+
   - id: identity.broad-custom-role
     title: Custom role that can change anything, or who has access
     severity: warning

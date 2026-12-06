@@ -1,5 +1,6 @@
 import { Handle, NodeResizer, Position, useConnection, type Node, type NodeProps } from "@xyflow/react"
 import { linkBetween } from "../../lib/ops"
+import type { Attachment } from "../../lib/irConvert"
 import { planWord } from "../../lib/runText"
 import { useDeploy } from "../../state/deploy"
 import { useDiagram } from "../../state/diagram"
@@ -19,6 +20,31 @@ export interface ResourceData extends Record<string, unknown> {
   subtitle?: string
   /** Tooltip for the identity badge; unset when the resource has no identity. */
   identity?: string
+  /** NSG and route table attached to it, drawn as badges. */
+  attached?: Attachment[]
+}
+
+/**
+ * Badges for what's attached but not drawn: a shield for an NSG, a route
+ * sign for a route table. Named on a subnet's header; icon only on a VM.
+ * Clicking one opens it in the inspector.
+ */
+function AttachBadges({ items, named }: { items?: Attachment[]; named: boolean }) {
+  const select = useDiagram((s) => s.select)
+  if (!items?.length) return null
+  return (
+    <span className={"rx-attach" + (named ? " is-named" : "")}>
+      {items.map((a) => (
+        <button key={a.id} className={`rx-attach__b is-${a.kind}`} title={`${a.kind === "nsg" ? "Network security group" : "Route table"}: ${a.name}`}
+          onClick={(e) => { e.stopPropagation(); select(a.id) }} onPointerDown={(e) => e.stopPropagation()}>
+          <svg viewBox="0 0 24 24" aria-hidden>{a.kind === "nsg"
+            ? <path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" />
+            : <><path d="M12 3v18" /><path d="M12 6h6l2 2-2 2h-6M12 13H6l-2 2 2 2h6" /></>}</svg>
+          {named && <span>{a.name}</span>}
+        </button>
+      ))}
+    </span>
+  )
 }
 export type ResourceNodeType = Node<ResourceData, "resource">
 export type ContainerNodeType = Node<ResourceData, "container">
@@ -64,6 +90,7 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <ReviewMark id={id} />
+      <AttachBadges items={data.attached} named={false} />
       {data.identity && (
         <span className="rx-idbadge" title={data.identity} aria-label={data.identity}>
           <svg viewBox="0 0 24 24" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2.2" /><path d="M5.5 16.5c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 13h3" /></svg>
@@ -104,6 +131,7 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
         <ResourceIcon kind={data.kind} size={22} />
         <span>{data.name}</span>
         {data.subtitle && <em>{data.subtitle}</em>}
+        <AttachBadges items={data.attached} named />
       </div>
     </div>
   )

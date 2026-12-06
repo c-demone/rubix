@@ -225,8 +225,8 @@ describe("container growth", () => {
   it("pushes a neighbour it would cover, and whatever that lands on", () => {
     const d = diagram()
     // Beside the VNet, low enough that the grown VNet would cover it; the disk sits right under it.
-    const nsg = d.resources.find((r) => r.id === "nsg")!
-    nsg.canvas = { x: 740, y: 300 }
+    // (the storage account: NSGs are badges, not boxes, so they don't take part)
+    d.resources.find((r) => r.id === "st")!.canvas = { x: 740, y: 300 }
     d.resources.find((r) => r.id === "disk")!.canvas = { x: 740, y: 400 }
     d.resources.find((r) => r.id === "vnet")!.canvas.width = 700
     // Grow snet-b to the right edge so the VNet must widen.

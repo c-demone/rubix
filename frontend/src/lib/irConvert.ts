@@ -80,6 +80,7 @@ const shortRole = (r: string) => r.replace(/^Storage (File Data )?/, (_, f) => (
  */
 export function routeEdges(d: Diagram): Edge[] {
   const ids = new Set(d.resources.map((r) => r.id))
+  const name = (id: string) => d.resources.find((x) => x.id === id)?.name ?? id
   const out: Edge[] = []
   for (const r of d.resources) {
     if (r.type !== "network.route_table") continue
@@ -88,15 +89,34 @@ export function routeEdges(d: Diagram): Edge[] {
       if (!rt.next_hop_firewall || !ids.has(rt.next_hop_firewall)) continue
       byHop.set(rt.next_hop_firewall, [...(byHop.get(rt.next_hop_firewall) ?? []), rt.address_prefix || "?"])
     }
+    // The route table is a badge on its subnets, so the line starts from each of them.
+    const subnets = d.edges.filter((e) => e.relationship === "routed_by" && e.target === r.id).map((e) => e.source)
     for (const [fw, prefixes] of byHop) {
-      out.push({
-        id: `route:${r.id}:${fw}`, source: r.id, target: fw, label: `routes ${prefixes.join(", ")}`, type: "rx",
-        data: { fixedLabel: true, title: `${r.name} sends ${prefixes.join(", ")} to ${d.resources.find((x) => x.id === fw)?.name ?? fw}` },
-        markerEnd: arrow, selectable: false, deletable: false, focusable: false, className: "rx-edge--route",
-      })
+      for (const s of subnets) {
+        out.push({
+          id: `route:${s}:${fw}`, source: s, target: fw, label: prefixes.join(", "), type: "rx", hidden: true,
+          data: { fixedLabel: true, selectedOnly: true, title: `${name(s)} sends ${prefixes.join(", ")} to ${name(fw)} (${r.name})` },
+          markerEnd: { ...arrow, color: "var(--line-security)" }, selectable: false, deletable: false, focusable: false, className: "rx-edge--route",
+        })
+      }
     }
   }
   return out
+}
+
+/** A badge on a box for something attached to it that isn't drawn (an NSG, a route table). */
+export interface Attachment { id: string; kind: "nsg" | "rt"; name: string }
+
+/** The NSG and route table attached to a subnet, or the NSG on a VM's or scale set's network card. */
+export function attachments(d: Diagram, r: Resource): Attachment[] | undefined {
+  if (r.type !== "network.subnet" && r.type !== "compute.virtual_machine" && r.type !== "compute.scale_set") return undefined
+  const out: Attachment[] = []
+  for (const e of d.edges) {
+    if (e.source !== r.id || (e.relationship !== "protected_by" && e.relationship !== "routed_by")) continue
+    const t = d.resources.find((x) => x.id === e.target)
+    if (t) out.push({ id: t.id, kind: e.relationship === "protected_by" ? "nsg" : "rt", name: t.name })
+  }
+  return out.length ? out : undefined
 }
 
 function subtitle(r: Resource): string {
@@ -157,7 +177,7 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
       position: box ? { x: box.x, y: box.y } : { x: r.canvas.x, y: r.canvas.y },
       ...(container ? { style: { width: box?.w ?? r.canvas.width, height: box?.h ?? r.canvas.height } } : { width: LEAF_W, height: LEAF_H }),
       ...(parent ? { parentId: parent, extent: "parent" as const } : {}),
-      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), identity: identityNote(all, r) },
+      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), identity: identityNote(all, r), attached: attachments(all, r) },
     }
   })
 
@@ -185,7 +205,7 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
     const n = at.get(id)
     return n ? n.position.x + (n.parentId ? xOf(n.parentId) : 0) : 0
   }
-  return { nodes, edges: [...edges, ...routeEdges(d), ...grantEdges(all, xOf)] }
+  return { nodes, edges: [...edges, ...routeEdges(all), ...grantEdges(all, xOf)] }
 }
 
 /** Copies what the user did on the canvas (moves, resizes) back into the diagram. */

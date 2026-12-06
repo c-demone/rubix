@@ -68,3 +68,13 @@
 /* identity badge: a small ID card in the box's bottom-right corner; the tooltip names the identity */
 .rx-idbadge{position:absolute;right:8px;bottom:6px;width:16px;height:16px;display:flex;color:var(--grant);opacity:.85;pointer-events:auto}
 .rx-idbadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* NSG and route table badges: named chips on a subnet's header, icons on a VM */
+.rx-attach{display:inline-flex;gap:4px;align-items:center;pointer-events:auto}
+.rx-node .rx-attach{position:absolute;right:30px;bottom:5px}
+.rx-attach__b{display:inline-flex;align-items:center;gap:4px;border:1px solid transparent;background:none;padding:1px 3px;border-radius:6px;
+  cursor:pointer;color:var(--line-security);font:500 11px Inter,sans-serif}
+.rx-attach.is-named .rx-attach__b{border-color:color-mix(in srgb,var(--line-security) 45%,transparent);background:color-mix(in srgb,var(--line-security) 10%,transparent);padding:1px 6px}
+.rx-attach__b:hover{border-color:var(--line-security)}
+.rx-attach__b svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rx-attach__b span{color:var(--text)}

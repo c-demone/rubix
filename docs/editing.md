@@ -40,10 +40,9 @@ with the port they carry and coloured by kind:
 Hover a line to see what it is ("vm-web-1 reads from stwebassets (443)"). **Settings ›
 Line labels** switches to connection names (handy while building) or no labels at all.
 
-A route table also has a dotted line to each Azure
-Firewall its routes send traffic to, labelled with the destination ranges. That line
-follows the routes, so change it in the route table's inspector (or with **Connect to ›
-Send all traffic** below), not by deleting it.
+When a subnet is selected, a dotted amber line shows where its route table sends traffic:
+one to each Azure Firewall its routes use, labelled with the destination ranges. The line
+follows the routes, so change it in the route table's inspector, not by deleting it.
 
 To remove a connection, click the line and press **Delete**, or use ✕ in the inspector.
 
@@ -81,6 +80,22 @@ diagram.
 A Linux VM uses **the connection's key** by default, set per connection on the
 [Connections](connections.md) page. Choose **A key for this VM only** to paste a different
 public key for one VM.
+
+### Network security groups and route tables
+
+As in reference architectures, NSGs and route tables aren't boxes on the canvas. A subnet
+shows them as small badges in its header (a shield with the NSG's name, a route sign with
+the route table's), and a VM with its own NSG shows a shield icon. Click a badge to open it.
+
+- **Attach one** in the subnet's inspector: **Network security group** and **Route table**
+  each offer *None*, an existing one (sharing it), or *New…*, which makes one in the same
+  resource group. A VM's or scale set's inspector has **Network security group** for its
+  network card. **Edit** opens the one attached.
+- **An NSG's or route table's inspector** has its rules or routes, *Attached to* (with ✕
+  to detach), **← resource group** and **Delete**. A route table also offers **Send all
+  traffic (0.0.0.0/0) to…** each Azure Firewall, which adds or repoints its default route.
+- **A resource group's inspector** lists its NSGs and route tables, including any that
+  aren't attached; Review notes those (`net.unattached`), since they have no effect.
 
 ### Network security group rules
 
@@ -338,7 +353,7 @@ Right-click a box (or select it and press **Shift+F10** or the menu key):
 |---|---|
 | **Edit…** | Selects the box and opens the inspector. |
 | **Duplicate** (⌘D / Ctrl+D) | Copies the box into free space in the same container, with its outgoing connections (NSG, disks, storage). Containers can't be duplicated yet. |
-| **Connect to** | Lists only the connections that are valid with this box, in either direction: from a VM, *Protected by nsg-mgmt* or *Mounts disk-shared*; from an NSG, *snet-web · protected by this*. A route table also offers *Send all traffic (0.0.0.0/0) to afw-hub* for each Azure Firewall, which adds or repoints its default route. |
+| **Connect to** | Lists only the connections that are valid with this box, in either direction, such as *Mounts disk-shared* or *Reads from stdata*. NSGs, route tables and managed identities are attached in the inspector instead. |
 | **Move to** | Lists the containers this box may sit in: VMs and load balancers go in subnets, subnets in virtual networks, everything else in resource groups. The container grows to fit, and anything it would now cover moves right or down (whichever is the shorter move), which can push further boxes along, so nothing ends up overlapping. |
 | **Delete** (Delete / Backspace) | Deletes the box, everything inside it and every connection touching them. The menu says how many boxes are inside first. |
 
@@ -349,12 +364,12 @@ Esc to close it.
 
 | Connection | From | To |
 |---|---|---|
-| protected by | virtual machine or subnet | network security group |
+| protected by (in the inspector) | virtual machine, scale set or subnet | network security group |
 | mounts | virtual machine | managed disk |
 | reads from | virtual machine, scale set | storage account, file share, Lustre, key vault |
 | routes to | load balancer | virtual machine |
 | sends outbound traffic through | subnet | NAT gateway |
-| uses routes from | subnet | route table |
+| uses routes from (in the inspector) | subnet | route table |
 | peered with | virtual network | virtual network (one connection peers both ways) |
 | uses identity | virtual machine, scale set, storage account | managed identity |
 

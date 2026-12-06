@@ -39,6 +39,7 @@ type state struct {
 //	protected(resource)                bool  an NSG filters its traffic (its own or its subnet's)
 //	has_edge(resource, relationship)   bool  it has a drawn connection of that kind
 //	linked(resource, relationship)     list  the resources it connects to that way
+//	linked_from(resource, relationship) list the resources that connect to it that way
 //	caf_prefix(type)                   string  the Azure naming prefix for a type, or ""
 //	egress(resource)                   string  how a VM reaches the internet: "virtual_appliance",
 //	                                           "none", "nat_gateway", "public_ip" or "default_outbound"
@@ -118,6 +119,25 @@ func newEnv(s *state) (*cel.Env, error) {
 					}
 					res, ok := s.ix.Resource(id)
 					return types.Bool(ok && (ir.HasSystemIdentity(res) || len(s.ix.Out(id, ir.RelUsesIdentity)) > 0))
+				}))),
+		cel.Function("linked_from",
+			cel.Overload("linked_from_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.ListType(cel.DynType),
+				cel.BinaryBinding(func(r, rel ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					name, ok := rel.(types.String)
+					if !ok {
+						return types.MaybeNoSuchOverloadErr(rel)
+					}
+					out := []map[string]any{}
+					for _, e := range s.ix.In(id, ir.Relationship(name)) {
+						if src, ok := s.ix.Resource(e.Source); ok {
+							out = append(out, toMap(src))
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
 				}))),
 		cel.Function("has_edge",
 			cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,
