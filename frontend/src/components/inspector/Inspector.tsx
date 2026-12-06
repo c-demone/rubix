@@ -7,7 +7,9 @@ import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
 import { ResourceIcon } from "../canvas/ResourceIcon"
 import { AccessEditor } from "./AccessEditor"
-import { CustomRoleBar, CustomRoleGrants, CustomRoles } from "./CustomRoles"
+import { CustomRoleGrants, CustomRoles, IdentityUsers, ManagedIdentities, OffCanvasBar } from "./CustomRoles"
+import { IdentityEditor } from "./IdentityEditor"
+import { OFF_CANVAS } from "../../lib/offCanvas"
 import { FieldControl } from "./FieldControl"
 import { HubSide } from "./HubSide"
 import "./inspector.css"
@@ -49,12 +51,13 @@ export function Inspector() {
   if (!r || !diagram) return null
   const info = byType[r.type]
   const errs = issuesFor(issues, r.id)
-  const fieldPaths = new Set(info?.fields.map((f) => f.path) ?? [])
+  // identity_type is shown by the Identity section, not a form field.
+  const fieldPaths = new Set([...(info?.fields.map((f) => f.path) ?? []), "properties.identity_type"])
   // Problems that belong to no field in the form (e.g. container_id).
   const loose = [...errs.entries()].filter(([k]) => !fieldPaths.has(k) && ![...fieldPaths].some((p) => k.startsWith(p + "["))).flatMap(([, m]) => m)
   const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
   const parent = r.container_id ? diagram.resources.find((x) => x.id === r.container_id) : undefined
-  const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in" && e.relationship !== "has_role")
+  const links = diagram.edges.filter((e) => (e.source === r.id || e.target === r.id) && e.relationship !== "belongs_to" && e.relationship !== "deployed_in" && e.relationship !== "has_role" && e.relationship !== "uses_identity")
   const relLabel = (rel: string) => schema?.relationships.find((x) => x.relationship === rel)?.label ?? rel.replace("_", " ")
 
   // A change also moves fields whose range depends on it (Lustre size on its tier).
@@ -70,8 +73,9 @@ export function Inspector() {
   const basic = info?.fields.filter((f) => !f.advanced) ?? []
   const advanced = info?.fields.filter((f) => f.advanced) ?? []
   const count = [...errs.values()].reduce((n, m) => n + m.length, 0)
-  // Custom roles have no box: their inspector leads back to their resource group.
+  // Custom roles and managed identities have no box: their inspector leads back to their resource group.
   const isRole = r.type === "identity.role_definition"
+  const offCanvas = OFF_CANVAS.has(r.type)
 
   return (
     <aside ref={root} className="rx-insp" aria-label={`Inspector: ${r.name}`} data-rx-undo key={r.id}>
@@ -91,7 +95,7 @@ export function Inspector() {
         {!info && (
           <p className="rx-warn">Editing needs rubixd running. Start it with <code>make demo</code>; until then the inspector is read-only.</p>
         )}
-        {isRole && <CustomRoleBar role={r} rg={parent} />}
+        {offCanvas && <OffCanvasBar resource={r} rg={parent} />}
         {loose.map((m) => <p key={m} className="rx-err">{m}</p>)}
 
         {basic.map(field)}
@@ -107,13 +111,18 @@ export function Inspector() {
           <HubSide diagram={diagram} resource={r} />
         </>)}
 
+        <IdentityEditor diagram={diagram} resource={r} schema={schema} errors={errs.get("properties.identity_type") ?? []} />
+        {r.type === "identity.managed_identity" && <IdentityUsers diagram={diagram} identity={r} />}
         {isRole ? <CustomRoleGrants diagram={diagram} role={r} /> : <AccessEditor diagram={diagram} resource={r} schema={schema} issues={issues} />}
-        {r.type === "management.resource_group" && <CustomRoles diagram={diagram} rg={r} schema={schema} />}
+        {r.type === "management.resource_group" && <>
+          <ManagedIdentities diagram={diagram} rg={r} schema={schema} />
+          <CustomRoles diagram={diagram} rg={r} schema={schema} />
+        </>}
 
         <h3>Placement</h3>
-        <p className="dim">{parent ? <>{isRole ? "Defined in" : "Inside"} <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
+        <p className="dim">{parent ? <>{offCanvas ? "Defined in" : "Inside"} <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
 
-        {!isRole && <><h3>Connections</h3>
+        {!offCanvas && <><h3>Connections</h3>
         {links.length === 0 && <p className="dim">None. Drag from this box to another to connect them.</p>}
         <ul className="rx-insp__links">
           {links.map((e) => (

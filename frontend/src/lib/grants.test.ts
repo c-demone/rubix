@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
 import { customRolesFor, grant, grants, grantsOf, roleValue, rolesFor, setRole } from "./grants"
-import { grantEdges, toFlow } from "./irConvert"
+import { grantEdges, identityNote, toFlow } from "./irConvert"
 import { addResource, connectOptions, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
@@ -94,14 +94,15 @@ describe("grants", () => {
   it("draws one hidden line per principal and scope, labelled with its roles", () => {
     const d = grant(diagram(), "id", "st", "Reader")
     const lines = grantEdges(d)
-    expect(lines.map((l) => [l.source, l.target, l.label, l.hidden])).toEqual([
-      ["id", "rg", "Reader", true],
-      ["id", "st", "Reader, Blob Data Reader", true],
-      ["id", "smb", "File Data SMB Share Reader", true],
+    // id isn't drawn: its grants start from vm, which runs as it.
+    expect(lines.map((l) => [l.source, l.target, l.label, l.hidden, l.data?.via])).toEqual([
+      ["vm", "rg", "Reader", true, ["id"]],
+      ["vm", "st", "Reader, Blob Data Reader", true, ["id"]],
+      ["vm", "smb", "File Data SMB Share Reader", true, ["id"]],
     ])
     // A scope left of its principal: drawn from the scope, the arrow at its start.
-    const flipped = grantEdges(d, (id) => (id === "rg" ? 0 : 500)).find((l) => l.id === "grant:id>rg")!
-    expect([flipped.source, flipped.target, !!flipped.markerStart, flipped.markerEnd]).toEqual(["rg", "id", true, undefined])
+    const flipped = grantEdges(d, (id) => (id === "rg" ? 0 : 500)).find((l) => l.id === "grant:vm>rg")!
+    expect([flipped.source, flipped.target, !!flipped.markerStart, flipped.markerEnd]).toEqual(["rg", "vm", true, undefined])
     // has_role edges are drawn only as grant lines.
     expect(toFlow(d).edges.filter((e) => !e.data?.grant).map((e) => e.id)).not.toContain("g1")
   })
@@ -143,5 +144,25 @@ describe("custom roles", () => {
     expect(toFlow(d).nodes.map((n) => n.id)).not.toContain(id)
     const granted = grant(d, "id", "vm", "custom:role")
     expect(remove(granted, "role").edges.some((x) => x.properties?.role_definition === "role")).toBe(false)
+  })
+})
+
+describe("managed identities on the canvas", () => {
+  it("aren't boxes; what uses one gets a badge note instead", () => {
+    const d = diagram()
+    const { nodes } = toFlow(d)
+    expect(nodes.map((n) => n.id)).not.toContain("id")
+    expect(nodes.find((n) => n.id === "vm")!.data.identity).toBe("Runs as id")
+    d.resources[1].properties.identity_type = "system_assigned"
+    expect(identityNote(d, d.resources[1])).toBe("Runs as id and its own identity")
+    expect(identityNote(d, d.resources[3])).toBeUndefined() // the storage account has none
+    // uses_identity lines aren't drawn: one end is off the canvas.
+    expect(toFlow(d).edges.some((e) => e.id === "u")).toBe(false)
+  })
+
+  it("aren't offered by Connect to", () => {
+    const d = diagram()
+    d.edges = d.edges.filter((e) => e.relationship !== "uses_identity")
+    expect(connectOptions(d, "vm", schema).filter((o) => o.relationship === "uses_identity")).toEqual([])
   })
 })
