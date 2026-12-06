@@ -55,11 +55,7 @@
 .react-flow__arrowhead polyline{stroke:var(--text-dim);fill:var(--text-dim)}
 .rx-edge--route .react-flow__edge-path{stroke-dasharray:2 5;opacity:.75}
 
-/* role grants: dashed violet lines, a count badge, and the Grants switch */
+/* role grants: dashed violet lines and a count badge (the Grants menu is in grants.css) */
 .rx-edge--grant .react-flow__edge-path{stroke:var(--grant);stroke-dasharray:3 4;animation:none;stroke-width:1.4}
 .rx-edge--grant .react-flow__edge-text{fill:var(--grant)}
 .rx-grantbadge{position:absolute;top:-8px;right:-8px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--grant);color:#fff;font-size:10.5px;font-weight:600;display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:2}
-.rx-grantswitch{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--glass-border);border-radius:10px;background:var(--glass-strong);font-size:11px}
-.rx-grantswitch>span{padding:0 6px 0 4px;color:var(--text-dim)}
-.rx-grantswitch button{border:0;background:none;color:var(--text);font:inherit;padding:3px 8px;border-radius:7px;cursor:pointer}
-.rx-grantswitch button.on{background:color-mix(in srgb,var(--grant) 22%,transparent);color:var(--text-bright)}

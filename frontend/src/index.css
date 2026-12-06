@@ -10,7 +10,7 @@ body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-s
 .rx-app>*{position:relative;z-index:1}
 .rx-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;min-height:0}
 .rx-view{flex:1;min-height:0}
-.rx-top{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 10px 8px 18px;border-radius:16px;-webkit-app-region:drag}
+.rx-top{position:relative;z-index:30;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 10px 8px 18px;border-radius:16px;-webkit-app-region:drag}
 .rx-top>*{-webkit-app-region:no-drag}
 .rx-brand{display:flex;align-items:center;gap:10px;font:800 17px var(--font-display);letter-spacing:.14em;color:var(--text-bright)}
 .rx-top .sp{flex:1}

@@ -16,6 +16,7 @@ import { FileMenu } from "./components/files/FileMenu"
 import { useDocument } from "./state/document"
 import { menuAction } from "./lib/menuActions"
 import { Inspector } from "./components/inspector/Inspector"
+import { GrantsMenu } from "./components/canvas/GrantsMenu"
 import { ReviewBadge } from "./components/review/ReviewBadge"
 import { CostBadge } from "./components/cost/CostBadge"
 import { useCost } from "./state/cost"
@@ -201,6 +202,7 @@ export default function App() {
                   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg>
                 </button>
               </span>
+              <GrantsMenu />
               <ReviewBadge />
               <CostBadge fallbackUsd={costUsd} />
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>

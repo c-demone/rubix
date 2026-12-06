@@ -20,9 +20,9 @@ All notable changes to Rubix are recorded here. The format follows
   - *Reads from* is now a real grant: Storage Blob Data Reader on a storage account,
     Storage File Data SMB Share Reader on an SMB share, to the reader's system-assigned
     identity or else the managed identities it uses. Shown locked in the lists.
-  - The canvas draws grants as dashed violet lines labelled with the roles. A
-    **Grants** switch shows the selected box's (default, with a count badge on other
-    boxes), all or none.
+  - The canvas can draw grants as dashed violet lines labelled with the roles. They're
+    hidden by default; **Grants** in the top bar shows the selected box's (with a count
+    badge on other boxes) or all of them.
   - Review: `identity.privileged-role` (Owner, Contributor or User Access
     Administrator on a workload), `identity.reads-without-identity` (with a fix),
     and an error with a fix when a resource holds a role without a system-assigned
