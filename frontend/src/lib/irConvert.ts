@@ -177,7 +177,8 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
       position: box ? { x: box.x, y: box.y } : { x: r.canvas.x, y: r.canvas.y },
       ...(container ? { style: { width: box?.w ?? r.canvas.width, height: box?.h ?? r.canvas.height } } : { width: LEAF_W, height: LEAF_H }),
       ...(parent ? { parentId: parent, extent: "parent" as const } : {}),
-      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), identity: identityNote(all, r), attached: attachments(all, r) },
+      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), identity: identityNote(all, r),
+        identityId: all.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target, attached: attachments(all, r) },
     }
   })
 
