@@ -11,7 +11,7 @@ import (
 func init() {
 	// A scale set's network profile names its NSG and the backend pools of the
 	// load balancers that route to it, so those come first.
-	register(ir.TypeScaleSet, 62, graph.All(graph.Out(ir.RelProtectedBy), graph.In(ir.RelRoutesTo, "is a backend of"), usesIdentity),
+	register(ir.TypeScaleSet, 62, graph.All(graph.Out(ir.RelProtectedBy), graph.In(ir.RelRoutesTo, "is a backend of"), usesIdentity, needsCredentialVault),
 		(*compiler).genScaleSet)
 }
 
@@ -35,6 +35,7 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 	user := strOrDefault(p.AdminUsername, "azureuser")
 
 	var b strings.Builder
+	var passwordBlocks string
 	fmt.Fprintf(&b, `resource %q %q {
   name                = %q
   resource_group_name = %s
@@ -51,7 +52,9 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 		if len(prefix) > 9 {
 			prefix = prefix[:9]
 		}
-		fmt.Fprintf(&b, "  admin_password       = %q\n  computer_name_prefix = %q\n", p.AdminPassword, prefix)
+		expr, blocks := c.adminPassword(r)
+		passwordBlocks = blocks
+		fmt.Fprintf(&b, "  admin_password       = %s\n  computer_name_prefix = %q\n", expr, prefix)
 	}
 	if p.Spot {
 		eviction := strOrDefault(p.SpotEviction, "Delete")
@@ -136,6 +139,7 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 
 	b.WriteString(c.identityBlock(r, "  "))
 	b.WriteString("\n  tags = local.common_tags\n}\n")
+	b.WriteString(passwordBlocks)
 	return b.String(), nil
 }
 

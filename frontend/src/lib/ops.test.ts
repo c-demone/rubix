@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { addResource, connect, connectOptions, descendants, routeAllOptions, routeAllTo, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
+import { addReferenced, addResource, connect, connectOptions, descendants, routeAllOptions, routeAllTo, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -260,5 +260,23 @@ describe("new scale sets", () => {
     expect(d.resources.find((r) => r.id === id)!.provider_override).toEqual({ size: "Standard_D2s_v5" })
     const plain = addResource(diagram(), s, vm, "snet-b")
     expect(plain.diagram.resources.find((r) => r.id === plain.id)!.provider_override).toBeUndefined()
+  })
+})
+
+describe("admin password vaults", () => {
+  const s: EditorSchema = { ...schema, types: [...schema.types,
+    { type: "security.key_vault", label: "Key vault", category: "Security", fields: [], parents: ["management.resource_group"], name_prefix: "kv", defaults: {} }] }
+
+  it("New key vault makes one in the VM's resource group and points the VM at it", () => {
+    const { diagram: d, id } = addReferenced(diagram(), s, "vm-1", "properties.credential_vault", "security.key_vault")
+    const kv = d.resources.find((r) => r.id === id)!
+    expect(kv.type).toBe("security.key_vault")
+    expect(kv.container_id).toBe("rg")
+    expect(d.resources.find((r) => r.id === "vm-1")!.properties.credential_vault).toBe(id)
+  })
+
+  it("deleting the vault clears the VM's choice", () => {
+    const { diagram: d, id } = addReferenced(diagram(), s, "vm-1", "properties.credential_vault", "security.key_vault")
+    expect(remove(d, id).resources.find((r) => r.id === "vm-1")!.properties.credential_vault).toBeUndefined()
   })
 })

@@ -37,6 +37,7 @@ var fixers = map[string]Fixer{
 		return &review.Fix{Label: "Add the Microsoft.KeyVault endpoint to " + subnet.Name,
 			Ops: []review.Op{{Op: "set", Resource: subnet.ID, Path: "properties.service_endpoints", Value: eps}}}
 	},
+	"secrets.password-in-diagram": passwordToVault,
 	"net.appliance-no-forwarding": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on IP forwarding for " + vm.Name,
 			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.ip_forwarding", Value: true}}}
@@ -147,4 +148,27 @@ func blockPublicBlobs(_ *ir.Diagram, _ *graph.Index, st ir.Resource, _ *netmodel
 			{Op: "set", Resource: st.ID, Path: "properties.public_access"},
 		},
 	}
+}
+
+// passwordToVault moves a Windows VM's typed-in admin password to a generated
+// one kept in the diagram's key vault. Only when there is exactly one vault:
+// with several, the user picks.
+func passwordToVault(d *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+	var vault *ir.Resource
+	for i, r := range d.Resources {
+		if r.Type == ir.TypeKeyVault {
+			if vault != nil {
+				return nil
+			}
+			vault = &d.Resources[i]
+		}
+	}
+	if vault == nil {
+		return nil
+	}
+	return &review.Fix{Label: "Generate " + vm.Name + "'s password and keep it in " + vault.Name,
+		Ops: []review.Op{
+			{Op: "set", Resource: vm.ID, Path: "properties.credential_vault", Value: vault.ID},
+			{Op: "set", Resource: vm.ID, Path: "properties.admin_password"},
+		}}
 }

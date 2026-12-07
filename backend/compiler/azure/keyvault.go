@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
 )
 
@@ -69,6 +70,9 @@ func (c *compiler) genKeyVault(r ir.Resource) string {
 `, hclList(ips), strings.Join(subnets, ", "))
 	}
 	b.WriteString("\n  tags = local.common_tags\n}\n")
+	if c.holdsPasswords(r.ID) {
+		b.WriteString(deployerAccess(tfName(r.Name)))
+	}
 	return b.String()
 }
 
@@ -103,4 +107,116 @@ func (c *compiler) vaultForSecret(url string) string {
 		}
 	}
 	return `"" # the vault isn't in this diagram: supply its resource ID`
+}
+
+// Admin passwords. A Windows VM or scale set with a password vault gets a
+// password Terraform generates (random_password) and keeps in that vault as a
+// secret, so it is never written in the diagram or in main.tf. It is in the
+// Terraform state, as every generated secret is; the state is stored
+// encrypted with the connection's other secrets.
+
+// passwordVault is the key vault keeping r's generated admin password, or nil
+// when r doesn't have one (Linux, or no vault chosen).
+func (c *compiler) passwordVault(r ir.Resource) *ir.Resource {
+	if !IsWindows(r) || r.Properties.CredentialVault == "" {
+		return nil
+	}
+	if v := c.resourceByID(r.Properties.CredentialVault); v != nil && v.Type == ir.TypeKeyVault {
+		return v
+	}
+	return nil
+}
+
+// generatesPasswords reports whether any VM or scale set keeps a generated
+// password, and so whether main.tf needs the random and time providers.
+func (c *compiler) generatesPasswords() bool {
+	for _, r := range c.diagram.Resources {
+		if (r.Type == ir.TypeVirtualMachine || r.Type == ir.TypeScaleSet) && c.passwordVault(r) != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsPasswords reports whether a key vault keeps any generated password.
+func (c *compiler) holdsPasswords(vaultID string) bool {
+	for _, r := range c.diagram.Resources {
+		if v := c.passwordVault(r); v != nil && v.ID == vaultID && (r.Type == ir.TypeVirtualMachine || r.Type == ir.TypeScaleSet) {
+			return true
+		}
+	}
+	return false
+}
+
+// secretName is the vault secret holding r's admin password. Secret names
+// allow letters, digits and dashes.
+func secretName(r ir.Resource) string {
+	var b strings.Builder
+	for _, ch := range r.Name {
+		if ch == '-' || ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' {
+			b.WriteRune(ch)
+		} else {
+			b.WriteRune('-')
+		}
+	}
+	return b.String() + "-admin-password"
+}
+
+// adminPassword is the admin_password value for a Windows VM or scale set,
+// and the blocks that make it. Without a vault it falls back to a password
+// typed into the diagram file (Review flags it).
+func (c *compiler) adminPassword(r ir.Resource) (expr, blocks string) {
+	v := c.passwordVault(r)
+	if v == nil {
+		return fmt.Sprintf("%q", r.Properties.AdminPassword), ""
+	}
+	n, vn := tfName(r.Name), tfName(v.Name)
+	return fmt.Sprintf("random_password.%s_admin.result", n), fmt.Sprintf(`
+resource "random_password" %q {
+  length           = 24
+  min_lower        = 1
+  min_upper        = 1
+  min_numeric      = 1
+  min_special      = 1
+  override_special = "!#%%*()-_=+[]{}:?"
+}
+
+resource "azurerm_key_vault_secret" %q {
+  name         = %q
+  value        = random_password.%s_admin.result
+  key_vault_id = azurerm_key_vault.%s.id
+  content_type = "password"
+
+  depends_on = [time_sleep.%s_deployer_role]
+}
+`, n+"_admin", n+"_admin_password", secretName(r), n, vn, vn)
+}
+
+// deployerAccess lets the deploying account write the passwords a vault
+// keeps. The vault is RBAC-only, so even its creator can't write secrets
+// without a role; Azure takes a little while to apply a new assignment.
+func deployerAccess(vault string) string {
+	return fmt.Sprintf(`
+# Lets the deploying account write the admin passwords Rubix generates.
+resource "azurerm_role_assignment" %q {
+  scope                = azurerm_key_vault.%s.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# A new role assignment takes a minute to apply.
+resource "time_sleep" %q {
+  create_duration = "60s"
+  depends_on      = [azurerm_role_assignment.%s]
+}
+`, vault+"_deployer_secrets", vault, vault+"_deployer_role", vault+"_deployer_secrets")
+}
+
+// needsCredentialVault: a Windows VM or scale set comes after the vault that
+// keeps its password.
+func needsCredentialVault(r ir.Resource, _ *graph.Index) []graph.Dep {
+	if ir.IsWindowsOS(r.Properties.OS) && r.Properties.CredentialVault != "" {
+		return []graph.Dep{{On: r.Properties.CredentialVault, Why: "keeps its admin password in"}}
+	}
+	return nil
 }

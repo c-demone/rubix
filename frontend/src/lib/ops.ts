@@ -1,6 +1,8 @@
 import type { EditorSchema, RelationshipRule } from "./api"
 import { LEAF_H, LEAF_W } from "./layout"
+import { resourceGroupOf } from "./grants"
 import { OFF_CANVAS } from "./offCanvas"
+import { setAt } from "./paths"
 import type { Diagram, Edge, Relationship, Resource } from "../types/ir"
 
 /**
@@ -135,7 +137,9 @@ export function remove(d: Diagram, id: string): Diagram {
   const gone = new Set([id, ...descendants(d, id)])
   return {
     ...d,
-    resources: d.resources.filter((r) => !gone.has(r.id)),
+    // A VM whose password vault is deleted goes back to having none.
+    resources: d.resources.filter((r) => !gone.has(r.id)).map((r) =>
+      r.properties?.credential_vault && gone.has(r.properties.credential_vault) ? setAt(r, "properties.credential_vault", "") : r),
     // A deleted custom role takes its grants with it.
     edges: d.edges.filter((e) => !gone.has(e.source) && !gone.has(e.target) && !gone.has(String(e.properties?.role_definition ?? ""))),
   }
@@ -416,4 +420,16 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
   let next: Diagram = { ...d, resources: [...d.resources, r] }
   if (parent) next = { ...next, edges: [...next.edges, structuralEdge(r, parent, new Set(next.edges.map((e) => e.id)))] }
   return { diagram: fit(next, parent?.id), id }
+}
+
+/**
+ * Makes a new resource of `type` in id's resource group and points id's
+ * `path` at it: "New key vault" in a VM's admin password vault field.
+ */
+export function addReferenced(d: Diagram, schema: EditorSchema, id: string, path: string, type: Resource["type"]): { diagram: Diagram; id: string } {
+  const made = addResource(d, schema, type, resourceGroupOf(d, id) || undefined)
+  return {
+    diagram: { ...made.diagram, resources: made.diagram.resources.map((r) => (r.id === id ? setAt(r, path, made.id) : r)) },
+    id: made.id,
+  }
 }

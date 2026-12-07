@@ -7,6 +7,12 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Windows admin passwords from Key Vault. A Windows VM or scale set has an **Admin password
+  vault** (a key vault in the diagram, or **New key vault**). Terraform generates the
+  password and keeps it there as `<name>-admin-password`, and the deploying account gets
+  Key Vault Secrets Officer on the vault to write it. The password is never in the
+  diagram or `main.tf`.
+  - Review: `secrets.password-in-diagram` (with a fix) and `kv.password-vault-closed`.
 - Key vaults (`security.key_vault`, toolbox › Security), written as `azurerm_key_vault`
   with RBAC authorization only and purge protection on by default.
   - Network access: all networks, selected networks (the subnets of the VMs and scale
@@ -71,6 +77,8 @@ All notable changes to Rubix are recorded here. The format follows
     connection. Before, it wrote an empty `identity_ids` list.
 
 ### Changed
+- Inspector fields that apply to one OS show only for it: the SSH key for Linux, the admin
+  password vault for Windows.
 - A box's badges sit in a small tray under its icon: same-size cells with matched
   glyphs, security first, then identity, and +N past three (hover it for the rest).
 - NSGs and route tables aren't boxes on the canvas any more, as in reference
@@ -101,6 +109,8 @@ All notable changes to Rubix are recorded here. The format follows
 - The grant count badges on boxes are gone (they were meant to go in #40).
 
 ### Fixed
+- A Windows VM or scale set made in the editor no longer deploys with an empty admin
+  password; it needs a password vault instead (it was asked for an SSH key it couldn't use).
 - Hovering a badge no longer fills its cell, which looked like a second tray; the
   glyph glows instead, and keyboard focus shows a thin ring.
 - In a browser, **Save As** only asked for a name and downloaded the file. Chrome and

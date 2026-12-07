@@ -11,7 +11,7 @@ import (
 
 func init() {
 	// The NIC's NSG association uses the NSG the VM is protected by.
-	register(ir.TypeVirtualMachine, 60, graph.All(graph.Out(ir.RelProtectedBy), usesIdentity), (*compiler).genVirtualMachine)
+	register(ir.TypeVirtualMachine, 60, graph.All(graph.Out(ir.RelProtectedBy), usesIdentity, needsCredentialVault), (*compiler).genVirtualMachine)
 }
 
 // vmSizeMap maps abstract t-shirt sizes to Azure VM SKUs.
@@ -86,7 +86,7 @@ func VMSize(r ir.Resource) string {
 }
 
 // IsWindows says whether a VM runs Windows (a windows-* image).
-func IsWindows(r ir.Resource) bool { return strings.HasPrefix(r.Properties.OS, "windows") }
+func IsWindows(r ir.Resource) bool { return ir.IsWindowsOS(r.Properties.OS) }
 
 // OSDisk is the OS disk's storage SKU and size in GB (Premium_LRS, 30 GB by default).
 func OSDisk(r ir.Resource) (sku string, sizeGB int) {
@@ -141,8 +141,11 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 	// Admin credentials
 	fmt.Fprintf(&b, "  admin_username = %q\n", strOrDefault(p.AdminUsername, "azureuser"))
 
+	var passwordBlocks string
 	if isWindows {
-		fmt.Fprintf(&b, "  admin_password = %q\n", p.AdminPassword)
+		var expr string
+		expr, passwordBlocks = c.adminPassword(r)
+		fmt.Fprintf(&b, "  admin_password = %s\n", expr)
 	}
 
 	// Network interface
@@ -225,6 +228,8 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 	fmt.Fprintf(&b, "\n  tags = local.common_tags\n")
 
 	b.WriteString("}\n")
+
+	b.WriteString(passwordBlocks)
 
 	// Network interface — every VM gets one
 	b.WriteString(c.genNetworkInterface(r, name, subnetRef, p))

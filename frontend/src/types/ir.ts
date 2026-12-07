@@ -147,6 +147,8 @@ export interface Properties {
   os_arch?:                  string
   admin_username?:           string
   admin_password?:           string
+  /** Key vault keeping a Windows VM's generated admin password (its id). */
+  credential_vault?:         string
   ssh_key?:                  string
   public_ip?:                boolean
   public_ip_sku?:            PublicIPSKU

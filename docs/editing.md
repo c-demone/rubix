@@ -81,6 +81,28 @@ A Linux VM uses **the connection's key** by default, set per connection on the
 [Connections](connections.md) page. Choose **A key for this VM only** to paste a different
 public key for one VM.
 
+### Windows admin passwords
+
+A Windows VM or scale set has no SSH key. It has an **Admin password vault** instead,
+shown only when the operating system is Windows. Pick a key vault in the diagram, or
+**New key vault** to add one to the VM's resource group. On deploy, Terraform generates a
+24-character password and keeps it in that vault as the secret `<name>-admin-password`.
+Nobody types the password, and it's never written in the diagram file or in `main.tf`.
+To sign in, read the secret from the vault (it needs a role such as Key Vault Secrets
+User on the vault).
+
+- The deploying account gets **Key Vault Secrets Officer** on the vault so it can write
+  the secret. Rubix waits a minute after granting it, because Azure takes that long to
+  apply a new role.
+- Terraform writes the secret from the machine running the deploy. If the vault is on
+  *selected networks*, that machine's public address must be in its **Allowed IP
+  ranges**. Review warns when it can't be (`kv.password-vault-closed`).
+- The password is kept in the Terraform state, as every generated secret is. Rubix
+  stores the state encrypted.
+- An older diagram with a password typed into its file still deploys. Review flags it
+  (`secrets.password-in-diagram`), and **Fix** moves it to the diagram's key vault when
+  there is exactly one.
+
 ### Network security groups and route tables
 
 As in reference architectures, NSGs and route tables aren't boxes on the canvas. A subnet

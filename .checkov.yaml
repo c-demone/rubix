@@ -28,3 +28,10 @@ skip-check:
   - CKV2_AZURE_38  # soft delete: a data-protection setting, offered with v1.2
   - CKV_AZURE_33   # queue service logging: Rubix doesn't create queues
   - CKV_AZURE_50   # no VM extensions: Rubix installs extensions the user adds
+  - CKV_AZURE_151  # Windows VM encryption at host: needs the subscription feature
+                   # registered first; offered per VM in the inspector
+
+  # Generated admin passwords (v0.5). The secret holds the VM's current
+  # password: an expiry date wouldn't change the password, it would only mark
+  # the secret expired while the VM still uses it. Rotation is a later feature.
+  - CKV_AZURE_41   # key vault secrets have an expiration date

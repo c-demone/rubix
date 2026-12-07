@@ -42,3 +42,10 @@ export function snapDependents(r: Resource, fields: FieldSpec[], changed: string
   }
   return out
 }
+
+/** Whether a field applies to r: an OS-specific field only for that OS. */
+export function showsFor(spec: FieldSpec, r: Resource): boolean {
+  if (!spec.os) return true
+  const windows = (r.properties?.os ?? "").startsWith("windows")
+  return spec.os === "windows" ? windows : !windows
+}

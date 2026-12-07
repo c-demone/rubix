@@ -20,7 +20,15 @@ export interface FieldProps {
   firewalls?: { id: string; name: string }[]
   /** The resource's region (or the diagram's), for fields Azure supplies choices for. */
   region?: string
+  /** For a "ref" field: the resources it can point at, and how to make a new one. */
+  refs?: { id: string; name: string }[]
+  onNewRef?: () => void
+  /** What a new one is called in the list ("key vault"). */
+  refLabel?: string
 }
+
+/** The "make a new one" choice in a ref field's list. */
+const NEW = "\u0000new"
 
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v))
 
@@ -65,7 +73,7 @@ function LinesInput({ id, value, onChange, placeholder, invalid }: {
 }
 
 /** One field of the inspector form, drawn according to its kind. */
-export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [], region = "" }: FieldProps) {
+export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [], region = "", refs = [], onNewRef, refLabel = "resource" }: FieldProps) {
   const own = errors.get("") ?? []
   const invalid = own.length > 0
   const id = `rx-f-${spec.path}`
@@ -116,6 +124,19 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection,
           {(!spec.required || !v) && <option value="">{spec.required ? "Choose…" : spec.placeholder ?? "Default"}</option>}
           {unknown && <option value={v}>{v}</option>}
           {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      )
+      break
+    }
+    case "ref": {
+      const v = str(value)
+      control = (
+        <select id={id} value={v} aria-invalid={invalid}
+          onChange={(e) => (e.target.value === NEW ? onNewRef?.() : onChange(e.target.value))}>
+          <option value="">{spec.required && !v ? "Choose…" : spec.placeholder ?? "None"}</option>
+          {v && !refs.some((x) => x.id === v) && <option value={v}>(missing)</option>}
+          {refs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          {onNewRef && <option value={NEW}>New {refLabel}</option>}
         </select>
       )
       break

@@ -27,7 +27,7 @@ func TestBuiltinPack(t *testing.T) {
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
-		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached"} {
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached", "secrets.password-in-diagram", "kv.password-vault-closed"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -607,6 +607,45 @@ func TestUnattached(t *testing.T) {
 	for _, k := range []string{"net.unattached@nsg2", "net.unattached@rt"} {
 		if _, ok := got[k]; !ok {
 			t.Errorf("want %s", k)
+		}
+	}
+}
+
+func TestPasswordRules(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	d.Resources = append(d.Resources, ir.Resource{ID: "kv", Type: ir.TypeKeyVault, Name: "kv-web", Provider: ir.ProviderAzure, ContainerID: "rg"})
+	vm := &d.Resources[4]
+	vm.Properties.OS = "windows-2022"
+	vm.Properties.AdminPassword = "Hunter2!Hunter2!"
+	got := byRule(e.Check(d))
+	f, ok := got["secrets.password-in-diagram@vm"]
+	if !ok || f.Fix == nil || len(f.Fix.Ops) != 2 || f.Fix.Ops[0].Value != "kv" || f.Fix.Ops[1].Path != "properties.admin_password" {
+		t.Fatalf("want secrets.password-in-diagram with a fix to kv-web: %+v", f)
+	}
+
+	// Two vaults: the user picks, so no one-click fix.
+	d.Resources = append(d.Resources, ir.Resource{ID: "kv2", Type: ir.TypeKeyVault, Name: "kv-web-2", Provider: ir.ProviderAzure, ContainerID: "rg"})
+	vm = &d.Resources[4]
+	if f := byRule(e.Check(d))["secrets.password-in-diagram@vm"]; f.Fix != nil {
+		t.Error("two vaults: no fix")
+	}
+
+	vm.Properties.AdminPassword = ""
+	vm.Properties.CredentialVault = "kv"
+	kv := &d.Resources[len(d.Resources)-2]
+	for _, c := range []struct {
+		network string
+		ips     []string
+		want    bool
+	}{{"", nil, false}, {"selected", []string{"203.0.113.7/32"}, false}, {"selected", nil, true}, {"private", nil, true}} {
+		kv.Properties.KeyVaultNetwork, kv.Properties.KeyVaultAllowedIPs = c.network, c.ips
+		got := byRule(e.Check(d))
+		if _, flagged := got["kv.password-vault-closed@vm"]; flagged != c.want {
+			t.Errorf("network %q ips %v: flagged=%v", c.network, c.ips, flagged)
+		}
+		if _, ok := got["secrets.password-in-diagram@vm"]; ok {
+			t.Error("no password in the diagram now")
 		}
 	}
 }

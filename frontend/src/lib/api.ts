@@ -140,7 +140,7 @@ export interface CheckResult { status: CheckStatus; identity?: Identity; error?:
 
 // ---- editor schema and validation --------------------------------------------
 
-export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey" | "lines"
+export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey" | "lines" | "ref"
 export interface FieldOption { value: string; label: string }
 /** One editable value of a resource. `path` is "name", "properties.cidr_block", "provider_override.size"… */
 export interface FieldSpec {
@@ -160,6 +160,10 @@ export interface FieldSpec {
   step?: number
   /** A number field whose range depends on another field (Lustre capacity on its tier). */
   steps_by?: { on: string; ranges: Record<string, NumberRange> }
+  /** A "ref" field holds the id of a resource of this type. */
+  ref_type?: ResourceType
+  /** Shown only for Windows or only for Linux images (properties.os). */
+  os?: "windows" | "linux"
 }
 export interface NumberRange { min: number; step: number; max: number }
 export interface TypeInfo {
