@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { customRolesFor, grant, grants, grantsOf, roleValue, rolesFor, setRole } from "./grants"
+import { customRolesFor, entraIn, grant, grants, grantsOf, grantToNewEntra, isObjectId, roleValue, rolesFor, setRole } from "./grants"
 import { grantEdges, identityNote, toFlow } from "./irConvert"
 import { addResource, connectOptions, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
@@ -164,5 +164,41 @@ describe("managed identities on the canvas", () => {
     const d = diagram()
     d.edges = d.edges.filter((e) => e.relationship !== "uses_identity")
     expect(connectOptions(d, "vm", schema).filter((o) => o.relationship === "uses_identity")).toEqual([])
+  })
+})
+
+describe("Entra users, groups and apps", () => {
+  const ops = { name: "HPC ops", kind: "group" as const, objectId: " 0F9C3C4E-7D1A-4C55-9B0E-2A7D6C1E8F30 " }
+
+  it("are added with their first grant, outside any resource group", () => {
+    const d = grantToNewEntra(diagram(), ops, "rg", "Reader")
+    const p = d.resources.find((r) => r.type === "identity.entra_principal")!
+    expect(p).toMatchObject({ id: "entra-hpc-ops", name: "HPC ops", properties: { entra_kind: "group", entra_object_id: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30" } })
+    expect(p.container_id).toBeUndefined()
+    expect(grantsOf(grants(d), p.id)).toEqual([expect.objectContaining({ principal: p.id, scope: "rg", role: "Reader" })])
+    // A second one with the same name gets its own id.
+    expect(grantToNewEntra(d, ops, "st", "Reader").resources.filter((r) => r.type === "identity.entra_principal").map((r) => r.id))
+      .toEqual(["entra-hpc-ops", "entra-hpc-ops-2"])
+  })
+
+  it("are listed in the resource group they have roles in", () => {
+    const d = grantToNewEntra(diagram(), ops, "rg", "Reader")
+    expect(entraIn(d, "rg").map((r) => r.id)).toEqual(["entra-hpc-ops"])
+    expect(entraIn(d, "elsewhere")).toEqual([])
+  })
+
+  it("draw no grant lines: they aren't on the canvas", () => {
+    const d = grantToNewEntra(diagram(), ops, "rg", "Reader")
+    expect(grantEdges(d).some((e) => e.source === "entra-hpc-ops" || e.target === "entra-hpc-ops")).toBe(false)
+  })
+
+  it("take their roles with them when removed", () => {
+    const d = remove(grantToNewEntra(diagram(), ops, "rg", "Reader"), "entra-hpc-ops")
+    expect(grants(d).some((g) => g.principal === "entra-hpc-ops")).toBe(false)
+  })
+
+  it("need a GUID object ID", () => {
+    expect(isObjectId(ops.objectId)).toBe(true)
+    expect(isObjectId("hpc-ops")).toBe(false)
   })
 })

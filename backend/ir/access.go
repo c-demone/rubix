@@ -91,7 +91,7 @@ func RoleByName(name string) (Role, bool) {
 
 // principalTypes can hold a role: managed identities, and the types with a
 // system-assigned identity.
-var principalTypes = append([]ResourceType{TypeManagedIdentity}, identityUsers...)
+var principalTypes = append([]ResourceType{TypeManagedIdentity, TypeEntraPrincipal}, identityUsers...)
 
 // grantScopes are the types a role can be granted on.
 var grantScopes = scopeAll

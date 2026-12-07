@@ -184,7 +184,8 @@ func TestRelationshipSources(t *testing.T) {
 // Every non-container type says where it may live, and every parent is a container.
 func TestParentsAreContainers(t *testing.T) {
 	for _, ti := range EditorSchema().Types {
-		if ti.Type != TypeResourceGroup && ti.Type != TypeExistingVNet && len(ti.Parents) == 0 {
+		// Entra principals belong to the directory, not a resource group.
+		if ti.Type != TypeResourceGroup && ti.Type != TypeExistingVNet && ti.Type != TypeEntraPrincipal && len(ti.Parents) == 0 {
 			t.Errorf("%s has no parents", ti.Type)
 		}
 		for _, p := range ti.Parents {
@@ -207,6 +208,9 @@ func TestDefaultsValidate(t *testing.T) {
 		if ti.Type == TypeExistingVNet {
 			r.Properties.CIDRBlock = "10.0.0.0/16"
 			r.Properties.ExistingID = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-connectivity/providers/Microsoft.Network/virtualNetworks/vnet-hub"
+		}
+		if ti.Type == TypeEntraPrincipal {
+			r.Properties.EntraObjectID = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
 		}
 		if ti.NamePrefix == "" {
 			t.Errorf("%s has no name prefix", ti.Type)

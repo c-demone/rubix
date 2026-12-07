@@ -606,6 +606,22 @@ resource "azurerm_role_assignment" "id_hpc_compute_share_home_sfdssr" {
   principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
 }
 
+# Entra group HPC admins (ops) → vmss-compute
+resource "azurerm_role_assignment" "hpc_admins_ops_vmss_compute_vmc" {
+  scope                = azurerm_linux_virtual_machine_scale_set.vmss_compute.id
+  role_definition_name = "Virtual Machine Contributor"
+  principal_id         = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
+  principal_type       = "Group"
+}
+
+# Entra group HPC admins (ops) → vmss-compute (custom role HPC job runner)
+resource "azurerm_role_assignment" "hpc_admins_ops_vmss_compute_hjr" {
+  scope              = azurerm_linux_virtual_machine_scale_set.vmss_compute.id
+  role_definition_id = azurerm_role_definition.role_hpc_job_runner.role_definition_resource_id
+  principal_id       = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
+  principal_type     = "Group"
+}
+
 # vm-login → vmss-compute (custom role HPC job runner)
 resource "azurerm_role_assignment" "vm_login_vmss_compute_hjr" {
   scope              = azurerm_linux_virtual_machine_scale_set.vmss_compute.id

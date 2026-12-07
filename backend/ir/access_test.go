@@ -265,3 +265,18 @@ func TestCredentialVaultValidation(t *testing.T) {
 		t.Error("want an issue on properties.credential_vault")
 	}
 }
+
+func TestEntraPrincipalValidation(t *testing.T) {
+	d := withVault("kv-web")
+	d.Resources = append(d.Resources, Resource{ID: "ops", Type: TypeEntraPrincipal, Name: "HPC ops", Provider: ProviderAzure,
+		Properties: Properties{EntraKind: EntraGroup, EntraObjectID: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"}})
+	d.Edges = append(d.Edges, Edge{ID: "g", Source: "ops", Target: "kv", Relationship: RelHasRole, Properties: EdgeProps{"role": "Key Vault Secrets Officer"}})
+	assertValid(t, d) // no system identity needed: it's a person or group
+	ops := &d.Resources[len(d.Resources)-1]
+	ops.Properties.EntraObjectID = "ops-team"
+	assertInvalid(t, d, "the object ID is a GUID")
+	ops.Properties.EntraObjectID, ops.Properties.EntraKind = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30", "robot"
+	assertInvalid(t, d, "user, a group or an app")
+	ops.Properties.EntraKind, ops.ContainerID = EntraUser, d.Resources[0].ID
+	assertInvalid(t, d, "belongs to the directory, not a resource group")
+}

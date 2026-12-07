@@ -64,6 +64,7 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `secrets.password-in-diagram` | warning | a Windows VM or scale set's admin password is typed into the diagram file (and so written into `main.tf`) | Generates the password and keeps it in the diagram's key vault, when there is exactly one |
 | `net.unattached` | info | a network security group or route table isn't attached to anything, so it has no effect | — |
 | `identity.broad-custom-role` | warning | a custom role allows `*`, `*/write`, or writing `Microsoft.Authorization` (changing who has access) | — |
+| `identity.grant-to-user` | info | an Entra user (a person) is granted roles directly instead of through a group | — |
 | `identity.reads-without-identity` | warning | a VM or scale set reads from a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |

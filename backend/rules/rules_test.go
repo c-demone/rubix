@@ -27,7 +27,7 @@ func TestBuiltinPack(t *testing.T) {
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
-		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached", "secrets.password-in-diagram", "kv.password-vault-closed"} {
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached", "secrets.password-in-diagram", "kv.password-vault-closed", "identity.grant-to-user"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -646,6 +646,31 @@ func TestPasswordRules(t *testing.T) {
 		}
 		if _, ok := got["secrets.password-in-diagram@vm"]; ok {
 			t.Error("no password in the diagram now")
+		}
+	}
+}
+
+func TestGrantToUser(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	d.Resources = append(d.Resources, ir.Resource{ID: "jane", Type: ir.TypeEntraPrincipal, Name: "jane@contoso.com", Provider: ir.ProviderAzure,
+		Properties: ir.Properties{EntraKind: ir.EntraUser, EntraObjectID: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"}})
+	if _, ok := byRule(e.Check(d))["identity.grant-to-user@jane"]; ok {
+		t.Error("no roles yet: nothing to say")
+	}
+	d.Edges = append(d.Edges, ir.Edge{ID: "g", Source: "jane", Target: "rg", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Reader"}})
+	if _, ok := byRule(e.Check(d))["identity.grant-to-user@jane"]; !ok {
+		t.Error("want identity.grant-to-user for a user with a role")
+	}
+	d.Resources[len(d.Resources)-1].Properties.EntraKind = ir.EntraGroup
+	if _, ok := byRule(e.Check(d))["identity.grant-to-user@jane"]; ok {
+		t.Error("a group is the right way to grant")
+	}
+	// A person is not a workload: no privileged-role or no-identity findings.
+	d.Edges[len(d.Edges)-1].Properties = ir.EdgeProps{"role": "Owner"}
+	for k := range byRule(e.Check(d)) {
+		if strings.HasPrefix(k, "identity.") && strings.HasSuffix(k, "@jane") {
+			t.Errorf("unexpected %s", k)
 		}
 	}
 }

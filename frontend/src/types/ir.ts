@@ -86,6 +86,7 @@ export type ResourceType =
   // Identity
   | "identity.managed_identity"
   | "identity.role_definition"   // custom role; not drawn, edited from its resource group
+  | "identity.entra_principal"   // an existing Entra user, group or app, by object ID; not drawn
   // Security
   | "security.key_vault"
 
@@ -108,6 +109,7 @@ export const ResourceTypes = {
   Lustre:         "storage.lustre"             as ResourceType,
   ManagedIdentity: "identity.managed_identity" as ResourceType,
   RoleDefinition: "identity.role_definition" as ResourceType,
+  EntraPrincipal: "identity.entra_principal" as ResourceType,
   KeyVault:       "security.key_vault"        as ResourceType,
 } as const
 
@@ -204,6 +206,9 @@ export interface Properties {
   role_not_data_actions?: string[]
   /** Where it can be granted: its resource group (unset) or the whole subscription. */
   role_assignable_at?:    "subscription"
+  /** An Entra principal's object ID (a GUID) and what it is. */
+  entra_object_id?:       string
+  entra_kind?:            EntraKind
 
   // ── Security: Key Vault ─────────────────────────────────────────────────
   kv_sku?:                  "standard" | "premium"
@@ -492,3 +497,5 @@ export interface CostComponent {
   unit:        string
   monthlyCost: number
 }
+/** What an Entra principal is: a group (preferred), a user or an app. */
+export type EntraKind = "group" | "user" | "service_principal"
