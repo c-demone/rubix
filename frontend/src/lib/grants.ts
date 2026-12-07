@@ -1,5 +1,5 @@
 import type { EditorSchema, Role } from "./api"
-import type { Diagram, Edge, Resource, ResourceType } from "../types/ir"
+import type { Diagram, Edge, EntraKind, Resource, ResourceType } from "../types/ir"
 
 /**
  * Role assignments, as in backend/ir/access.go (keep the two in step).
@@ -27,7 +27,11 @@ export interface Grant {
 }
 
 export const IDENTITY_USERS: ResourceType[] = ["compute.virtual_machine", "compute.scale_set", "storage.object"]
-export const PRINCIPAL_TYPES: ResourceType[] = ["identity.managed_identity", ...IDENTITY_USERS]
+export const ENTRA: ResourceType = "identity.entra_principal"
+export const PRINCIPAL_TYPES: ResourceType[] = ["identity.managed_identity", ENTRA, ...IDENTITY_USERS]
+/** Principals that hold roles as themselves, with no identity to switch on. */
+const ALWAYS_PRINCIPAL: ResourceType[] = ["identity.managed_identity", ENTRA]
+export const alwaysPrincipal = (r: Resource) => ALWAYS_PRINCIPAL.includes(r.type)
 
 export const edgeRole = (e: Edge): string => (typeof e.properties?.role === "string" ? e.properties.role : "")
 export const edgeRoleDef = (e: Edge): string => (typeof e.properties?.role_definition === "string" ? e.properties.role_definition : "")
@@ -112,3 +116,23 @@ export function grant(d: Diagram, principal: string, scope: string, role: string
 export function setRole(d: Diagram, edge: string, role: string): Diagram {
   return { ...d, edges: d.edges.map((e) => (e.id === edge ? { ...e, properties: roleProps(role) } : e)) }
 }
+
+/** The Entra principals with a role on anything in a resource group. */
+export function entraIn(d: Diagram, rg: string): Resource[] {
+  const ids = new Set(grants(d).filter((g) => resourceGroupOf(d, g.scope) === rg).map((g) => g.principal))
+  return d.resources.filter((r) => r.type === ENTRA && ids.has(r.id))
+}
+
+/** A new Entra principal (not in any resource group) and its first grant, in one edit. */
+export function grantToNewEntra(d: Diagram, p: { name: string; kind: EntraKind; objectId: string }, scope: string, role: string): Diagram {
+  const taken = new Set(d.resources.map((r) => r.id))
+  const base = "entra-" + (p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "principal")
+  let id = base
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
+  const r: Resource = { id, type: ENTRA, name: p.name.trim(), provider: d.metadata.provider, canvas: { x: 0, y: 0 },
+    properties: { entra_kind: p.kind, entra_object_id: p.objectId.trim().toLowerCase() } }
+  return grant({ ...d, resources: [...d.resources, r] }, id, scope, role)
+}
+
+/** Whether s looks like an Entra object ID (a GUID). */
+export const isObjectId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.trim())

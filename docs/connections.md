@@ -54,6 +54,25 @@ browser sign-in and with a service principal secret. Other methods fall back to 
 public price list. The answers are cached for a day in the Rubix cache folder; they say
 what the subscription can use, never anything secret.
 
+## What the account needs
+
+The account a connection signs in with (you, a service principal or a managed identity)
+is the one Terraform deploys as. On the subscription, or on the resource groups Rubix
+creates, it needs:
+
+- **Contributor**, to create the resources; and
+- **User Access Administrator** (or **Owner**, which includes both), because Rubix
+  creates role assignments: managed identities' roles, *reads from* grants, roles for
+  Entra users and groups, and **Key Vault Secrets Officer** for itself on a vault that
+  keeps generated admin passwords.
+- **A custom role defined for the whole subscription** also needs permission to create
+  roles there (Owner or User Access Administrator on the subscription).
+
+**Plan** works with less: Reader is enough to see what would change.
+
+Signing in to VMs with Entra ID is separate: it's for the people who log in to the
+machines, and is granted per VM (Virtual Machine User Login or Administrator Login).
+
 ## Where things are kept
 
 - `connection.json` (no secrets), mode `0600`, in a per-connection folder (`0700`) under

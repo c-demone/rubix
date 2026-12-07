@@ -315,6 +315,9 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("resource %s (%s): %w", resource.ID, resource.Name, err)
 		}
+		if hcl == "" {
+			continue // nothing of its own to write (an Entra principal)
+		}
 		b.WriteString(hcl)
 		b.WriteString("\n")
 	}

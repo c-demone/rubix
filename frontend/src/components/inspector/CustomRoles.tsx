@@ -1,5 +1,5 @@
 import type { EditorSchema } from "../../lib/api"
-import { grants } from "../../lib/grants"
+import { entraIn, grants } from "../../lib/grants"
 import { useDiagram } from "../../state/diagram"
 import type { Diagram, Resource } from "../../types/ir"
 
@@ -49,6 +49,7 @@ export function OffCanvasBar({ resource, rg }: { resource: Resource; rg?: Resour
   const what = {
     "identity.role_definition": ["role", "Deletes the role and every grant of it"],
     "identity.managed_identity": ["identity", "Deletes the identity and its roles; what used it stops using it"],
+    "identity.entra_principal": ["from diagram", "Removes it and its roles from this diagram. Nothing changes in Microsoft Entra ID"],
     "network.security_group": ["NSG", "Deletes the NSG and detaches it everywhere"],
     "network.route_table": ["route table", "Deletes the route table and detaches it everywhere"],
   }[resource.type as string] ?? ["", "Deletes it"]
@@ -148,5 +149,32 @@ export function CustomRoleGrants({ diagram, role }: { diagram: Diagram; role: Re
       : <ul className="rx-access">{held.map((g) => (
         <li key={`${g.principal}|${g.scope}`}><div className="rx-access__row"><b>{name(g.principal)}</b><span className="rx-access__derived">on {name(g.scope)}</span><span /></div></li>
       ))}</ul>}
+  </>)
+}
+
+const KIND_LABEL = { group: "group", user: "user", service_principal: "app" } as const
+
+/**
+ * Entra users, groups and apps with a role on something in a resource group.
+ * They aren't Azure resources Rubix makes (they're in the directory), so
+ * they're added from an Access list and listed here to find them again.
+ */
+export function EntraPrincipals({ diagram, rg }: { diagram: Diagram; rg: Resource }) {
+  const { select } = useDiagram()
+  const list = entraIn(diagram, rg.id)
+  if (!list.length) return null
+  const all = grants(diagram)
+  return (<>
+    <h3>Entra users, groups and apps</h3>
+    <ul className="rx-roles">
+      {list.map((x) => (
+        <li key={x.id}>
+          <button onClick={() => select(x.id)}>
+            <b>{x.name}</b>
+            <small>{KIND_LABEL[x.properties.entra_kind ?? "group"]} · {count(all.filter((g) => g.principal === x.id).length, "role")}</small>
+          </button>
+        </li>
+      ))}
+    </ul>
   </>)
 }

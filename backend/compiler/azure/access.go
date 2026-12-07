@@ -16,6 +16,8 @@ import (
 func (c *compiler) principalRef(r ir.Resource) string {
 	n := tfName(r.Name)
 	switch r.Type {
+	case ir.TypeEntraPrincipal:
+		return fmt.Sprintf("%q", strings.ToLower(r.Properties.EntraObjectID))
 	case ir.TypeManagedIdentity:
 		return "azurerm_user_assigned_identity." + n + ".principal_id"
 	case ir.TypeVirtualMachine:
@@ -67,7 +69,39 @@ func grantName(principal, scope ir.Resource, role string) string {
 			initials.WriteByte(c)
 		}
 	}
-	return tfName(principal.Name) + "_" + tfName(scope.Name) + "_" + initials.String()
+	return principalName(principal) + "_" + tfName(scope.Name) + "_" + initials.String()
+}
+
+// principalName is a principal's part of a grant's Terraform name. An Entra
+// principal's name is a free-form label ("HPC admins", an email address), so
+// anything but letters and digits becomes _.
+func principalName(p ir.Resource) string {
+	if p.Type != ir.TypeEntraPrincipal {
+		return tfName(p.Name)
+	}
+	var b strings.Builder
+	for _, ch := range strings.ToLower(p.Name) {
+		switch {
+		case ch >= 'a' && ch <= 'z', ch >= '0' && ch <= '9':
+			b.WriteRune(ch)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "_"):
+			b.WriteByte('_')
+		}
+	}
+	s := strings.TrimSuffix(b.String(), "_")
+	if s == "" || s[0] >= '0' && s[0] <= '9' {
+		s = "entra_" + s
+	}
+	return s
+}
+
+// principalType is the principal_type line for an Entra principal, so Azure
+// doesn't have to look it up (and doesn't fail on a just-created group).
+func principalType(p ir.Resource) string {
+	if p.Type != ir.TypeEntraPrincipal {
+		return ""
+	}
+	return fmt.Sprintf("  principal_type       = %q\n", p.Properties.EntraKind.PrincipalType())
 }
 
 // grants returns the diagram's grants that can be written, with their names.
@@ -108,6 +142,9 @@ func (c *compiler) genGrants() string {
 	var b strings.Builder
 	for _, g := range c.grants() {
 		why := g.principal.Name + " → " + g.scope.Name
+		if g.principal.Type == ir.TypeEntraPrincipal {
+			why = "Entra " + strings.ToLower(g.principal.Properties.EntraKind.PrincipalType()) + " " + why
+		}
 		if g.From != "" {
 			why += " (reads from)"
 		}
@@ -117,9 +154,9 @@ resource "azurerm_role_assignment" %q {
   scope              = %s
   role_definition_id = azurerm_role_definition.%s.role_definition_resource_id
   principal_id       = %s
-}
+%s}
 
-`, why, g.Role, g.name, c.scopeRef(g.scope), roleDefName(*c.resourceByID(g.RoleDef)), c.principalRef(g.principal))
+`, why, g.Role, g.name, c.scopeRef(g.scope), roleDefName(*c.resourceByID(g.RoleDef)), c.principalRef(g.principal), alignType(principalType(g.principal)))
 			continue
 		}
 		fmt.Fprintf(&b, `# %s
@@ -127,15 +164,18 @@ resource "azurerm_role_assignment" %q {
   scope                = %s
   role_definition_name = %q
   principal_id         = %s
-}
+%s}
 
-`, why, g.name, c.scopeRef(g.scope), g.Role, c.principalRef(g.principal))
+`, why, g.name, c.scopeRef(g.scope), g.Role, c.principalRef(g.principal), principalType(g.principal))
 	}
 	return b.String()
 }
 
 func init() {
 	register(ir.TypeRoleDefinition, 36, nil, plain((*compiler).genRoleDefinition))
+	// An Entra principal already exists in the directory: nothing to write
+	// but the role assignments that name its object ID.
+	register(ir.TypeEntraPrincipal, 37, nil, plain(func(*compiler, ir.Resource) string { return "" }))
 }
 
 // roleDefName is a custom role's Terraform name: its display name can hold
@@ -195,4 +235,9 @@ func (c *compiler) genRoleDefinition(r ir.Resource) string {
 // resolveResourceGroupID is the ID (not the name) of r's resource group.
 func (c *compiler) resolveResourceGroupID(r ir.Resource) string {
 	return strings.TrimSuffix(c.resolveResourceGroup(r), ".name") + ".id"
+}
+
+// alignType lines principal_type up with a custom-role assignment's shorter keys.
+func alignType(line string) string {
+	return strings.Replace(line, "principal_type       =", "principal_type     =", 1)
 }

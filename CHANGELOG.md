@@ -7,6 +7,16 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Entra users, groups and apps in role assignments. **Grant access › New Entra user,
+  group or app…** takes the kind, a name and the object ID. Rubix grants roles to it by
+  object ID (with its principal type) and never creates or changes it in the directory.
+  - Not a box on the canvas: open it from an Access list or its resource group's
+    inspector; **Delete from diagram** removes it and its roles.
+  - Review: `identity.grant-to-user` notes roles granted to a person directly instead of
+    through a group.
+  - Access list names open what they name.
+- Docs: what a connection's account needs (Contributor plus User Access Administrator, or
+  Owner) on the Connections page.
 - Windows admin passwords from Key Vault. A Windows VM or scale set has an **Admin password
   vault** (a key vault in the diagram, or **New key vault**). Terraform generates the
   password and keeps it there as `<name>-admin-password`, and the deploying account gets

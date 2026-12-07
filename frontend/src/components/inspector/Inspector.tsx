@@ -8,7 +8,7 @@ import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
 import { ResourceIcon } from "../canvas/ResourceIcon"
 import { AccessEditor } from "./AccessEditor"
-import { CustomRoleGrants, CustomRoles, IdentityUsers, ManagedIdentities, NetworkAttachments, OffCanvasBar } from "./CustomRoles"
+import { CustomRoleGrants, CustomRoles, EntraPrincipals, IdentityUsers, ManagedIdentities, NetworkAttachments, OffCanvasBar } from "./CustomRoles"
 import { AttachEditor, AttachedTo } from "./AttachEditor"
 import { IdentityEditor } from "./IdentityEditor"
 import { OFF_CANVAS } from "../../lib/offCanvas"
@@ -135,11 +135,12 @@ export function Inspector() {
         {r.type === "management.resource_group" && <>
           <NetworkAttachments diagram={diagram} rg={r} />
           <ManagedIdentities diagram={diagram} rg={r} schema={schema} />
+          <EntraPrincipals diagram={diagram} rg={r} />
           <CustomRoles diagram={diagram} rg={r} schema={schema} />
         </>}
 
         <h3>Placement</h3>
-        <p className="dim">{parent ? <>{offCanvas ? "Defined in" : "Inside"} <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
+        <p className="dim">{r.type === "identity.entra_principal" ? "In your Microsoft Entra ID directory. Rubix grants it roles; it never creates or changes it." : parent ? <>{offCanvas ? "Defined in" : "Inside"} <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
 
         {!offCanvas && <><h3>Connections</h3>
         {links.length === 0 && <p className="dim">None. Drag from this box to another to connect them.</p>}

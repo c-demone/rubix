@@ -133,6 +133,10 @@ const (
 	// A custom Azure role: permissions of your own choosing, granted like a
 	// built-in role. Not drawn on the canvas; edited from its resource group.
 	TypeRoleDefinition ResourceType = "identity.role_definition"
+	// An existing Microsoft Entra ID user, group or app (service principal),
+	// known by its object ID, so roles can be granted to people and apps.
+	// Rubix never creates or changes it; its name is a label for the diagram.
+	TypeEntraPrincipal ResourceType = "identity.entra_principal"
 
 	// Security
 	// Azure Key Vault: secrets, keys and certificates. Access is by Azure
@@ -258,6 +262,10 @@ type Properties struct {
 	// (default) or the whole subscription.
 	RoleAssignableAt RoleAssignableAt `json:"role_assignable_at,omitempty"`
 
+	// Entra principals (TypeEntraPrincipal)
+	EntraObjectID string    `json:"entra_object_id,omitempty"`
+	EntraKind     EntraKind `json:"entra_kind,omitempty"`
+
 	// ── Networking: Security Group (description also used by custom roles) ─
 	SecurityGroupDescription string         `json:"description,omitempty"`
 	IngressRules             []SecurityRule `json:"ingress,omitempty"`
@@ -382,6 +390,26 @@ const (
 	VMSizeLarge  VMSize = "large"  // Azure: Standard_B4ms  AWS: t3.medium GCP: e2-standard-4
 	VMSizeXLarge VMSize = "xlarge" // Azure: Standard_B8ms  AWS: t3.large  GCP: e2-standard-8
 )
+
+// EntraKind is what an Entra principal is.
+type EntraKind string
+
+const (
+	EntraGroup EntraKind = "group"
+	EntraUser  EntraKind = "user"
+	EntraApp   EntraKind = "service_principal"
+)
+
+// PrincipalType is the Azure principal type for a role assignment.
+func (k EntraKind) PrincipalType() string {
+	switch k {
+	case EntraUser:
+		return "User"
+	case EntraApp:
+		return "ServicePrincipal"
+	}
+	return "Group"
+}
 
 // RoleAssignableAt is where a custom role can be granted.
 type RoleAssignableAt string

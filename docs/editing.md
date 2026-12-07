@@ -275,8 +275,9 @@ them decide what they may access.
 ### Access and roles
 
 A role assignment gives **who** (a principal) a **role** on **what** (the scope), as
-Azure's *Access control (IAM)* does. Who is a managed identity, or a VM, scale set or
-storage account with its system-assigned identity on. What can be a resource group,
+Azure's *Access control (IAM)* does. Who is a managed identity, a VM, scale set or
+storage account with its system-assigned identity on, or an existing Entra user, group
+or app (below). What can be a resource group,
 storage account, file share, Lustre file system, VM, scale set, managed identity or
 virtual network.
 
@@ -292,6 +293,29 @@ kind of resource (Reader, Virtual Machine Contributor, Network Contributor, …)
 **broad** ones (Contributor, Owner, User Access Administrator). Review warns when a
 workload holds a broad role (`identity.privileged-role`): anyone who controls it can use
 its identity. Pick the narrowest role that does the job.
+
+#### Entra users, groups and apps
+
+People and apps get roles too: an admin group that manages the VMs, a team that reads a
+storage account, a CI pipeline's service principal. They already exist in your Microsoft
+Entra ID directory, and Rubix never creates or changes them. It only grants them roles.
+
+In an **Access** list, **Grant access › Who › New Entra user, group or app…** asks for:
+
+- **Kind**: group, user or app (service principal). Prefer groups: when someone changes
+  jobs or leaves, the group's owner takes them out and the access goes with them, with no
+  new deployment. Review notes roles granted to a person directly
+  (`identity.grant-to-user`).
+- **Name**: a label for the diagram, such as the group's display name. Azure goes by the
+  object ID.
+- **Object ID**: on its Overview page in Microsoft Entra ID (for an app, under
+  *Enterprise applications*, not *App registrations*).
+
+Like custom roles, they aren't boxes on the canvas, and no grant lines are drawn for them.
+Click one's name in an Access list to open it: its inspector lists its roles, **Add role**
+grants another, and **Delete from diagram** removes it and its roles from the diagram
+(nothing changes in Entra ID). A resource group's inspector lists the ones with roles
+inside it.
 
 #### Custom roles
 

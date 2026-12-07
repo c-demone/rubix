@@ -52,6 +52,8 @@ func fullDiagram() *ir.Diagram {
 				PrivateIP: "10.0.1.4", IPForwarding: true, IdentityType: ir.VMIdentitySystemAssigned}),
 			res("vmss", ir.TypeScaleSet, "vmss-compute", "snet", ir.Properties{Size: ir.VMSizeLarge, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				Instances: 4, Spot: true, SpotMaxPrice: 0.25, AcceleratedNetworking: true}),
+			// An existing Entra group, granted roles by its object ID.
+			res("admins", ir.TypeEntraPrincipal, "HPC admins (ops)", "", ir.Properties{EntraKind: ir.EntraGroup, EntraObjectID: "0F9C3C4E-7D1A-4C55-9B0E-2A7D6C1E8F30"}),
 			// Windows: Terraform generates the admin password and keeps it in kv-hpc-dev.
 			res("win", ir.TypeVirtualMachine, "vm-win-tools", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "windows-2022", CredentialVault: "kv"}),
 			res("amlfs", ir.TypeLustre, "amlfs-scratch", "snet", ir.Properties{LustreThroughput: "250", LustreCapacityTiB: 16, AvailabilityZone: "2"}),
@@ -84,6 +86,8 @@ func fullDiagram() *ir.Diagram {
 			edge("e28", "kv", "rg", ir.RelBelongsTo),
 			edge("e29", "vmss", "kv", ir.RelReadsFrom), // id-hpc-compute gets Key Vault Secrets User
 			edge("e30", "win", "snet", ir.RelDeployedIn),
+			{ID: "e31", Source: "admins", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Virtual Machine Contributor"}},
+			{ID: "e32", Source: "admins", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role_definition": "role"}},
 			{ID: "e27", Source: "vm", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role_definition": "role"}},
 		},
 	}
@@ -752,5 +756,36 @@ func TestGeneratedAdminPassword(t *testing.T) {
 	if hcl := compile(t, d).Files["main.tf"]; !strings.Contains(hcl, `admin_password       = random_password.vmss_compute_admin.result`) ||
 		!strings.Contains(hcl, `name         = "vmss-compute-admin-password"`) {
 		t.Error("the Windows scale set should use a generated password")
+	}
+}
+
+// An Entra principal is granted roles by its object ID (lower-cased), with its
+// principal type, and adds no resource of its own.
+func TestEntraPrincipalGrants(t *testing.T) {
+	r := compile(t, fullDiagram())
+	hcl := r.Files["main.tf"]
+	for _, want := range []string{
+		"# Entra group HPC admins (ops) → vmss-compute\n" +
+			`resource "azurerm_role_assignment" "hpc_admins_ops_vmss_compute_vmc" {`,
+		`  principal_id         = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
+  principal_type       = "Group"`,
+		`  principal_id       = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
+  principal_type     = "Group"`,
+	} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("main.tf missing:\n%s", want)
+		}
+	}
+	for addr, id := range r.Index {
+		if id == "admins" && !strings.HasPrefix(addr, "azurerm_role_assignment.") {
+			t.Errorf("an Entra principal writes no resource, got %s", addr)
+		}
+	}
+	for _, p := range []struct{ name, want string }{
+		{"jane.doe@contoso.com", "jane_doe_contoso_com"}, {"2024 interns", "entra_2024_interns"}, {"!!", "entra_"},
+	} {
+		if got := principalName(ir.Resource{Type: ir.TypeEntraPrincipal, Name: p.name}); got != p.want {
+			t.Errorf("principalName(%q) = %q, want %q", p.name, got, p.want)
+		}
 	}
 }

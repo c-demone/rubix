@@ -208,6 +208,20 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		v.resError(prefix, r.ID, "properties."+field, format, args...)
 	}
 
+	if r.Type == TypeEntraPrincipal {
+		switch p.EntraKind {
+		case EntraGroup, EntraUser, EntraApp:
+		default:
+			fail("entra_kind", "say whether %s is a user, a group or an app", r.Name)
+		}
+		if !objectIDRe.MatchString(p.EntraObjectID) {
+			fail("entra_object_id", "the object ID is a GUID, like 00000000-0000-0000-0000-000000000000")
+		}
+		if r.ContainerID != "" {
+			v.resError(prefix, r.ID, "container_id", "%s belongs to the directory, not a resource group", r.Name)
+		}
+	}
+
 	if containsType(identityUsers, r.Type) {
 		switch p.IdentityType {
 		case VMIdentityNone, VMIdentitySystemAssigned, VMIdentityUserAssigned:
@@ -665,7 +679,7 @@ func (v *validator) validateGrants() {
 			v.edgeError(prefix, e.ID, "properties.role", "%s already has %s on %s", src.Name, shown, dst.Name)
 		}
 		seen[k] = true
-		if src.Type != TypeManagedIdentity && !HasSystemIdentity(src) && !noIdentity[src.ID] {
+		if src.Type != TypeManagedIdentity && src.Type != TypeEntraPrincipal && !HasSystemIdentity(src) && !noIdentity[src.ID] {
 			noIdentity[src.ID] = true
 			msg := fmt.Sprintf("%s holds roles but has no system-assigned identity to hold them with", src.Name)
 			v.errors.Errors = append(v.errors.Errors, prefix+": "+msg)
@@ -1172,6 +1186,7 @@ func isValidResourceType(t ResourceType) bool {
 		TypeLustre,
 		TypeManagedIdentity,
 		TypeRoleDefinition,
+		TypeEntraPrincipal,
 		TypeKeyVault:
 		return true
 	}
@@ -1284,3 +1299,6 @@ func (v *validator) validatePasswords() {
 
 // IsWindowsOS reports whether an image key (properties.os) is a Windows image.
 func IsWindowsOS(os string) bool { return strings.HasPrefix(os, "windows") }
+
+// objectIDRe matches an Entra object ID (a GUID).
+var objectIDRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

@@ -96,6 +96,11 @@
 .rx-access__lock{width:14px;height:14px;fill:none;stroke:var(--text-dim);stroke-width:1.8;justify-self:center}
 .rx-access__add{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px dashed var(--glass-border);border-radius:8px}
 .rx-access__add select{padding:4px 6px;font-size:11.5px}
+.rx-access__entra{display:flex;flex-direction:column;gap:5px}
+.rx-access__entra input{padding:4px 7px;font-size:11.5px}
+.rx-access__entra input.mono{font-family:var(--mono, ui-monospace, monospace)}
+.rx-access__entra small{font-size:10.5px;line-height:1.35}
+.rx-access__row b .rx-link{color:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .rx-access__btns{display:flex;gap:6px}.rx-access__btns .rx-btn{height:26px;font-size:11px}
 .rx-access li.via{border-left-style:dashed}
 .rx-access__via{margin:6px 0 4px}

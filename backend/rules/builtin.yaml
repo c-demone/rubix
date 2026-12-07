@@ -327,6 +327,19 @@ rules:
       account key. Turn on its system-assigned identity, or connect it to a
       managed identity (uses identity).
 
+  - id: identity.grant-to-user
+    title: Roles granted to a person directly
+    severity: info
+    pillar: security
+    applies_to: [identity.entra_principal]
+    when: >-
+      resource.properties.entra_kind == "user" && size(roles(resource)) > 0
+    message: "{name} is granted roles directly, not through a group"
+    hint: >-
+      Grant roles to an Entra group and add the person to it. When they change
+      jobs or leave, taking them out of the group takes the access with it, and
+      the group's owner can manage who's in it without a new deployment.
+
   - id: secrets.password-in-diagram
     title: Admin password typed into the diagram
     severity: warning

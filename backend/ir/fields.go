@@ -441,6 +441,15 @@ var types = []TypeInfo{
 		{Path: "properties.kv_purge_protection_off", Label: "Allow purging deleted items early", Kind: KindBool, Advanced: true,
 			Help: "Off by default: with purge protection nobody, including an attacker, can permanently delete secrets before the recovery period ends."},
 	}},
+	{Type: TypeEntraPrincipal, Label: "Entra user, group or app", Category: "Identity", NamePrefix: "Entra principal", OffCanvas: true,
+		Defaults: Properties{EntraKind: EntraGroup},
+		Fields: []Field{
+			{Path: "properties.entra_kind", Label: "Kind", Kind: KindEnum, Required: true,
+				Options: opts(string(EntraGroup), "Group", string(EntraUser), "User", string(EntraApp), "App (service principal)"),
+				Help:    "Prefer groups: people come and go, and the group's owner manages who's in it."},
+			{Path: "properties.entra_object_id", Label: "Object ID", Kind: KindText, Required: true, Placeholder: "00000000-0000-0000-0000-000000000000",
+				Help: "On its Overview page in Microsoft Entra ID (for an app, under Enterprise applications)."},
+		}},
 	{Type: TypeRoleDefinition, Label: "Custom role", Category: "Identity", Parents: inRG, NamePrefix: "Custom role", OffCanvas: true,
 		Defaults: Properties{RoleDataActions: []string{"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"}},
 		Fields: []Field{
@@ -467,6 +476,11 @@ func EditorSchema() Schema {
 			// Its Azure name comes from its ID, and it stays where its owner put it.
 			common = []Field{{Path: "name", Label: "Name", Kind: KindText, Required: true,
 				Help: "A label for the diagram only: the network keeps its own name in Azure."}}
+		}
+		if t.Type == TypeEntraPrincipal {
+			// It lives in the directory, not a region, and Azure knows it by its object ID.
+			common = []Field{{Path: "name", Label: "Name", Kind: KindText, Required: true,
+				Help: "A label for the diagram, such as the group's display name. Azure goes by the object ID."}}
 		}
 		if t.Type == TypeRoleDefinition {
 			// A role has no region, and its name is unique across the directory.
