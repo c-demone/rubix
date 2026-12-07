@@ -60,6 +60,8 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `kv.purge-protection-off` | warning | a key vault lets deleted items be purged before the recovery period ends | — |
 | `kv.all-networks` | info | a key vault accepts connections from any network | — |
 | `kv.subnet-no-endpoint` | warning | a VM or scale set uses a key vault on selected networks, but its subnet has no Microsoft.KeyVault service endpoint | Adds the endpoint to the subnet |
+| `kv.password-vault-closed` | warning | a Windows VM or scale set keeps its admin password in a private vault, or one on selected networks with no allowed IP ranges, so the deploying machine can't write it | — |
+| `secrets.password-in-diagram` | warning | a Windows VM or scale set's admin password is typed into the diagram file (and so written into `main.tf`) | Generates the password and keeps it in the diagram's key vault, when there is exactly one |
 | `net.unattached` | info | a network security group or route table isn't attached to anything, so it has no effect | — |
 | `identity.broad-custom-role` | warning | a custom role allows `*`, `*/write`, or writing `Microsoft.Authorization` (changing who has access) | — |
 | `identity.reads-without-identity` | warning | a VM or scale set reads from a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react"
 import type { FieldSpec } from "../../lib/api"
 import { getAt, setAt } from "../../lib/paths"
-import { resolveSpec, snapDependents } from "../../lib/steps"
+import { addReferenced } from "../../lib/ops"
+import { resolveSpec, showsFor, snapDependents } from "../../lib/steps"
 import { useDiagram, useSelectedResource } from "../../state/diagram"
 import { issuesFor, useSchema } from "../../state/schema"
 import { KIND_BY_TYPE } from "../canvas/iconKinds"
@@ -33,7 +34,7 @@ function fieldErrors(all: Map<string, string[]>, path: string): Map<string, stri
 export function Inspector() {
   const r = useSelectedResource()
   const diagram = useDiagram((s) => s.diagram)
-  const { editResource, removeEdge, select } = useDiagram()
+  const { edit, editResource, removeEdge, select } = useDiagram()
   const { byType, schema, issues, validated } = useSchema()
   const root = useRef<HTMLElement>(null)
 
@@ -53,7 +54,9 @@ export function Inspector() {
   const info = byType[r.type]
   const errs = issuesFor(issues, r.id)
   // identity_type is shown by the Identity section, not a form field.
-  const fieldPaths = new Set([...(info?.fields.map((f) => f.path) ?? []), "properties.identity_type"])
+  // Fields for the other OS are hidden; problems with them still show below the form.
+  const shown = info?.fields.filter((f) => showsFor(f, r)) ?? []
+  const fieldPaths = new Set([...shown.map((f) => f.path), "properties.identity_type"])
   // Problems that belong to no field in the form (e.g. container_id).
   const loose = [...errs.entries()].filter(([k]) => !fieldPaths.has(k) && ![...fieldPaths].some((p) => k.startsWith(p + "["))).flatMap(([, m]) => m)
   const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
@@ -67,13 +70,24 @@ export function Inspector() {
     editResource(r.id, `Change ${f.label.toLowerCase()} of ${r.name || r.id}`,
       (x) => snapDependents(setAt(x, f.path, value), info?.fields ?? [], f.path), group ? `${r.id}:${f.path}` : undefined)
 
+  // A ref field lists the diagram's resources of its type and can make a new one.
+  const refProps = (f: FieldSpec) => {
+    if (f.kind !== "ref" || !f.ref_type) return {}
+    const type = f.ref_type
+    const label = schema?.types.find((t) => t.type === type)?.label.toLowerCase() ?? "resource"
+    return {
+      refs: diagram.resources.filter((x) => x.type === type).map((x) => ({ id: x.id, name: x.name })),
+      refLabel: label,
+      onNewRef: schema ? () => edit(`Add a ${label} for ${r.name}`, (d) => addReferenced(d, schema, r.id, f.path, type).diagram) : undefined,
+    }
+  }
   const field = (f: FieldSpec) => (
     <FieldControl key={f.path} spec={resolveSpec(f, r)} value={getAt(r, f.path)} onChange={change(f)} errors={fieldErrors(errs, f.path)}
       sshFromConnection={schema?.ssh_key_from_connection ?? ""} region={r.region || diagram.metadata.region}
-      firewalls={diagram.resources.filter((x) => x.type === "network.firewall").map((x) => ({ id: x.id, name: x.name }))} />
+      firewalls={diagram.resources.filter((x) => x.type === "network.firewall").map((x) => ({ id: x.id, name: x.name }))} {...refProps(f)} />
   )
-  const basic = info?.fields.filter((f) => !f.advanced) ?? []
-  const advanced = info?.fields.filter((f) => f.advanced) ?? []
+  const basic = shown.filter((f) => !f.advanced)
+  const advanced = shown.filter((f) => f.advanced)
   const count = [...errs.values()].reduce((n, m) => n + m.length, 0)
   // Custom roles and managed identities have no box: their inspector leads back to their resource group.
   const isRole = r.type === "identity.role_definition"

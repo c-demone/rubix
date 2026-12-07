@@ -28,6 +28,7 @@ const (
 	KindFWRules  FieldKind = "fwrules"  // Azure Firewall rules
 	KindSSHKey   FieldKind = "sshkey"   // public key, or the connection's key
 	KindLines    FieldKind = "lines"    // several strings, one per line (role permissions)
+	KindRef      FieldKind = "ref"      // the id of another resource in the diagram, of type RefType
 )
 
 // Option is one choice of an enum (or a suggestion for a list).
@@ -59,6 +60,10 @@ type Field struct {
 	// StepsBy makes a number field's range depend on another field: a
 	// Lustre file system's size goes up in steps set by its throughput tier.
 	StepsBy *StepsBy `json:"steps_by,omitempty"`
+	// RefType is the resource type a KindRef field picks from.
+	RefType ResourceType `json:"ref_type,omitempty"`
+	// OS shows the field only for "windows" or "linux" images (properties.os).
+	OS string `json:"os,omitempty"`
 }
 
 // StepsBy gives a number field a minimum, step and maximum for each value of
@@ -311,9 +316,11 @@ var types = []TypeInfo{
 			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3", Live: "vm_size",
 				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
 			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
-			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
-				Help: "Linux only. The connection's key is set on the Connections page."},
+			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true, OS: "linux",
+				Help: "The connection's key is set on the Connections page."},
 			{Path: "properties.admin_username", Label: "Admin username", Kind: KindText, Placeholder: "azureuser"},
+			{Path: "properties.credential_vault", Label: "Admin password vault", Kind: KindRef, RefType: TypeKeyVault, Required: true, OS: "windows",
+				Help: "Rubix generates the admin password and keeps it in this key vault as <name>-admin-password, so it's never written down."},
 			{Path: "properties.public_ip", Label: "Public IP address", Kind: KindBool,
 				Help: "Reachable from the internet. Prefer a bastion or VPN for admin access."},
 			{Path: "properties.public_ip_sku", Label: "Public IP SKU", Kind: KindEnum, Advanced: true,
@@ -344,9 +351,11 @@ var types = []TypeInfo{
 			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3", Live: "vm_size",
 				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
 			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
-			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true,
-				Help: "Linux only. The connection's key is set on the Connections page."},
+			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true, OS: "linux",
+				Help: "The connection's key is set on the Connections page."},
 			{Path: "properties.admin_username", Label: "Admin username", Kind: KindText, Placeholder: "azureuser"},
+			{Path: "properties.credential_vault", Label: "Admin password vault", Kind: KindRef, RefType: TypeKeyVault, Required: true, OS: "windows",
+				Help: "Rubix generates the admin password and keeps it in this key vault as <name>-admin-password, so it's never written down."},
 			{Path: "properties.spot", Label: "Spot", Kind: KindBool,
 				Help: "Azure's spare capacity at a large discount. Azure can take the VMs back at short notice: fine for jobs that checkpoint or can rerun."},
 			{Path: "properties.spot_eviction", Label: "When Azure takes Spot VMs back", Kind: KindEnum, Advanced: true,

@@ -52,6 +52,8 @@ func fullDiagram() *ir.Diagram {
 				PrivateIP: "10.0.1.4", IPForwarding: true, IdentityType: ir.VMIdentitySystemAssigned}),
 			res("vmss", ir.TypeScaleSet, "vmss-compute", "snet", ir.Properties{Size: ir.VMSizeLarge, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				Instances: 4, Spot: true, SpotMaxPrice: 0.25, AcceleratedNetworking: true}),
+			// Windows: Terraform generates the admin password and keeps it in kv-hpc-dev.
+			res("win", ir.TypeVirtualMachine, "vm-win-tools", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "windows-2022", CredentialVault: "kv"}),
 			res("amlfs", ir.TypeLustre, "amlfs-scratch", "snet", ir.Properties{LustreThroughput: "250", LustreCapacityTiB: 16, AvailabilityZone: "2"}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
@@ -81,6 +83,7 @@ func fullDiagram() *ir.Diagram {
 			edge("e26", "role", "rg", ir.RelBelongsTo),
 			edge("e28", "kv", "rg", ir.RelBelongsTo),
 			edge("e29", "vmss", "kv", ir.RelReadsFrom), // id-hpc-compute gets Key Vault Secrets User
+			edge("e30", "win", "snet", ir.RelDeployedIn),
 			{ID: "e27", Source: "vm", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role_definition": "role"}},
 		},
 	}
@@ -113,8 +116,14 @@ func TestRegisteredWithFactory(t *testing.T) {
 }
 
 func TestGoldenMainTF(t *testing.T) {
-	got := compile(t, fullDiagram()).Files["main.tf"]
-	const path = "testdata/full.main.tf"
+	files := compile(t, fullDiagram()).Files
+	for file, path := range map[string]string{"main.tf": "testdata/full.main.tf", "providers.tf": "testdata/full.providers.tf"} {
+		golden(t, files[file], path)
+	}
+}
+
+func golden(t *testing.T, got, path string) {
+	t.Helper()
 	if *update {
 		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
@@ -683,5 +692,65 @@ func TestDiskEncryptionVault(t *testing.T) {
 	}
 	if got := c.vaultForSecret("https://elsewhere.vault.azure.net/secrets/disk"); !strings.HasPrefix(got, `""`) {
 		t.Errorf("not in the diagram: %s", got)
+	}
+}
+
+// A Windows VM with a password vault gets a generated password kept in the
+// vault; nothing secret is written into main.tf.
+func TestGeneratedAdminPassword(t *testing.T) {
+	r := compile(t, fullDiagram())
+	hcl, prov := r.Files["main.tf"], r.Files["providers.tf"]
+	for _, want := range []string{
+		`admin_password = random_password.vm_win_tools_admin.result`,
+		`resource "random_password" "vm_win_tools_admin"`,
+		`name         = "vm-win-tools-admin-password"`,
+		`key_vault_id = azurerm_key_vault.kv_hpc_dev.id`,
+		`role_definition_name = "Key Vault Secrets Officer"`,
+		`principal_id         = data.azurerm_client_config.current.object_id`,
+		`depends_on = [time_sleep.kv_hpc_dev_deployer_role]`,
+	} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("main.tf missing %q", want)
+		}
+	}
+	for _, want := range []string{`source  = "hashicorp/random"`, `source  = "hashicorp/time"`} {
+		if !strings.Contains(prov, want) {
+			t.Errorf("providers.tf missing %q", want)
+		}
+	}
+	for addr, id := range map[string]string{
+		"random_password.vm_win_tools_admin":                   "win",
+		"azurerm_key_vault_secret.vm_win_tools_admin_password": "win",
+		"azurerm_role_assignment.kv_hpc_dev_deployer_secrets":  "kv",
+		"time_sleep.kv_hpc_dev_deployer_role":                  "kv",
+	} {
+		if r.Index[addr] != id {
+			t.Errorf("index[%s] = %q, want %q", addr, r.Index[addr], id)
+		}
+	}
+
+	// A vault set on a Linux VM is unused: no password, no extra providers.
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "win" {
+			d.Resources[i].Properties.OS, d.Resources[i].Properties.SSHKey = "ubuntu-22.04", testSSHKey
+		}
+	}
+	r = compile(t, d)
+	if strings.Contains(r.Files["main.tf"], "random_password") || strings.Contains(r.Files["main.tf"], "deployer_secrets") ||
+		strings.Contains(r.Files["providers.tf"], "hashicorp/random") {
+		t.Error("a Linux VM doesn't get a generated password")
+	}
+
+	// A Windows scale set keeps its password the same way.
+	d = fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "vmss" {
+			d.Resources[i].Properties = ir.Properties{Size: ir.VMSizeMedium, OS: "windows-2022", CredentialVault: "kv", Instances: 2}
+		}
+	}
+	if hcl := compile(t, d).Files["main.tf"]; !strings.Contains(hcl, `admin_password       = random_password.vmss_compute_admin.result`) ||
+		!strings.Contains(hcl, `name         = "vmss-compute-admin-password"`) {
+		t.Error("the Windows scale set should use a generated password")
 	}
 }

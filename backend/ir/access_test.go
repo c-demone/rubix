@@ -236,3 +236,32 @@ func TestReadingAVaultGrantsSecretsUser(t *testing.T) {
 		t.Errorf("client subnets: %+v", s)
 	}
 }
+
+func TestCredentialVaultValidation(t *testing.T) {
+	vm := func(d *Diagram) *Properties {
+		for i := range d.Resources {
+			if d.Resources[i].Type == TypeVirtualMachine {
+				return &d.Resources[i].Properties
+			}
+		}
+		t.Fatal("no VM")
+		return nil
+	}
+	d := withVault("kv-web")
+	vm(&d).OS = "windows-2022"
+	assertInvalid(t, d, "a Windows virtual machine needs a key vault for its admin password")
+	vm(&d).CredentialVault = "kv"
+	assertValid(t, d)
+	vm(&d).CredentialVault = "kv-gone"
+	assertInvalid(t, d, `the admin password vault "kv-gone" isn't a key vault`)
+
+	// Check puts the issue on the field, so the inspector shows it there.
+	vm(&d).CredentialVault = ""
+	var found bool
+	for _, is := range Check(&d) {
+		found = found || is.Field == "properties.credential_vault"
+	}
+	if !found {
+		t.Error("want an issue on properties.credential_vault")
+	}
+}

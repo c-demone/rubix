@@ -39,20 +39,7 @@ jobs:
         run: |
           d=$(mktemp -d)
           cp backend/compiler/azure/testdata/full.main.tf "$d/main.tf"
-          cat > "$d/providers.tf" <<'TF'
-          terraform {
-            required_providers {
-              azurerm = {
-                source  = "hashicorp/azurerm"
-                version = "~> 3.100"
-              }
-            }
-          }
-
-          provider "azurerm" {
-            features {}
-          }
-          TF
+          cp backend/compiler/azure/testdata/full.providers.tf "$d/providers.tf"
           (cd "$d" && terraform init -backend=false && terraform validate)
           # A spoke peered with existing networks: data blocks and a provider per subscription.
           s=$(mktemp -d)
@@ -99,7 +86,7 @@ jobs:
           mkdir -p tfout/golden
           (cd backend && RUBIX_EMIT_DIR="$GITHUB_WORKSPACE/tfout" go test ./templates -run TestEmitForTerraformCI -count=1)
           cp backend/compiler/azure/testdata/full.main.tf tfout/golden/main.tf
-          cp tfout/network-starter/providers.tf tfout/golden/
+          cp backend/compiler/azure/testdata/full.providers.tf tfout/golden/providers.tf
           mkdir -p tfout/spoke
           cp backend/compiler/azure/testdata/spoke.main.tf tfout/spoke/main.tf
           cp backend/compiler/azure/testdata/spoke.providers.tf tfout/spoke/providers.tf

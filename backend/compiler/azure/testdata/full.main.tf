@@ -496,6 +496,80 @@ resource "azurerm_key_vault" "kv_hpc_dev" {
   tags = local.common_tags
 }
 
+# Lets the deploying account write the admin passwords Rubix generates.
+resource "azurerm_role_assignment" "kv_hpc_dev_deployer_secrets" {
+  scope                = azurerm_key_vault.kv_hpc_dev.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# A new role assignment takes a minute to apply.
+resource "time_sleep" "kv_hpc_dev_deployer_role" {
+  create_duration = "60s"
+  depends_on      = [azurerm_role_assignment.kv_hpc_dev_deployer_secrets]
+}
+
+resource "azurerm_windows_virtual_machine" "vm_win_tools" {
+  name                = "vm-win-tools"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  size                = "Standard_B1s"
+  admin_username = "azureuser"
+  admin_password = random_password.vm_win_tools_admin.result
+
+  network_interface_ids = [
+    azurerm_network_interface.vm_win_tools_nic.id,
+  ]
+
+  os_disk {
+    caching              = "ReadWrite"
+    storage_account_type = "Premium_LRS"
+    disk_size_gb         = 30
+  }
+
+  source_image_reference {
+    publisher = "MicrosoftWindowsServer"
+    offer     = "WindowsServer"
+    sku       = "2022-datacenter-azure-edition"
+    version   = "latest"
+  }
+
+  tags = local.common_tags
+}
+
+resource "random_password" "vm_win_tools_admin" {
+  length           = 24
+  min_lower        = 1
+  min_upper        = 1
+  min_numeric      = 1
+  min_special      = 1
+  override_special = "!#%*()-_=+[]{}:?"
+}
+
+resource "azurerm_key_vault_secret" "vm_win_tools_admin_password" {
+  name         = "vm-win-tools-admin-password"
+  value        = random_password.vm_win_tools_admin.result
+  key_vault_id = azurerm_key_vault.kv_hpc_dev.id
+  content_type = "password"
+
+  depends_on = [time_sleep.kv_hpc_dev_deployer_role]
+}
+
+resource "azurerm_network_interface" "vm_win_tools_nic" {
+  name                = "vm-win-tools-nic"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+
+  ip_configuration {
+    name                          = "internal"
+    subnet_id                     = azurerm_subnet.snet_compute.id
+    private_ip_address_allocation = "Dynamic"
+    public_ip_address_id          = null
+  }
+
+  tags = local.common_tags
+}
+
 resource "azurerm_storage_account" "share_home_sa" {
   name                     = "sharehomesa"
   resource_group_name      = azurerm_resource_group.rg_hpc_dev.name

@@ -187,11 +187,15 @@ type Properties struct {
 	Tags map[string]string `json:"tags,omitempty"`
 
 	// ── Compute: Virtual Machine ───────────────────────────────────────────
-	Size                    VMSize         `json:"size,omitempty"`
-	OS                      string         `json:"os,omitempty"`
-	OSArch                  string         `json:"os_arch,omitempty"`
-	AdminUsername           string         `json:"admin_username,omitempty"`
-	AdminPassword           string         `json:"admin_password,omitempty"`
+	Size          VMSize `json:"size,omitempty"`
+	OS            string `json:"os,omitempty"`
+	OSArch        string `json:"os_arch,omitempty"`
+	AdminUsername string `json:"admin_username,omitempty"`
+	AdminPassword string `json:"admin_password,omitempty"`
+	// CredentialVault is the id of a key vault in the diagram. For Windows,
+	// Terraform generates the admin password and keeps it there as the secret
+	// "<name>-admin-password", so the password is never written down.
+	CredentialVault         string         `json:"credential_vault,omitempty"`
 	SSHKey                  string         `json:"ssh_key,omitempty"` // public key text ("ssh-ed25519 AAAA… user@host"), not a file path
 	PublicIP                bool           `json:"public_ip,omitempty"`
 	PublicIPSKU             PublicIPSKU    `json:"public_ip_sku,omitempty"`

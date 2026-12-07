@@ -227,7 +227,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		if p.OS == "" {
 			fail("os", "%s requires properties.os", r.Type)
 		}
-		if p.SSHKey == "" && p.AdminPassword == "" {
+		if !IsWindowsOS(p.OS) && p.SSHKey == "" && p.AdminPassword == "" {
 			fail("ssh_key", "%s requires either properties.ssh_key or properties.admin_password", r.Type)
 		}
 		if r.Type == TypeScaleSet {
@@ -559,6 +559,7 @@ func (v *validator) checkEdges() {
 	v.validateIdentities()
 	v.validateGrants()
 	v.validateCustomRoles()
+	v.validatePasswords()
 }
 
 // keyVaultName: Azure's rule for vault names, which are global (they're DNS names).
@@ -1255,3 +1256,31 @@ func containsType(slice []ResourceType, t ResourceType) bool {
 	}
 	return false
 }
+
+// validatePasswords: a Windows VM or scale set keeps its admin password in a
+// key vault in the diagram (Rubix generates it); a vault set on a Linux one is
+// left unused, so it must still name a vault.
+func (v *validator) validatePasswords() {
+	vaults := map[string]bool{}
+	for _, r := range v.diagram.Resources {
+		if r.Type == TypeKeyVault {
+			vaults[r.ID] = true
+		}
+	}
+	for i, r := range v.diagram.Resources {
+		if r.Type != TypeVirtualMachine && r.Type != TypeScaleSet {
+			continue
+		}
+		p := r.Properties
+		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
+		switch {
+		case p.CredentialVault != "" && !vaults[p.CredentialVault]:
+			v.resError(prefix, r.ID, "properties.credential_vault", "the admin password vault %q isn't a key vault in this diagram", p.CredentialVault)
+		case IsWindowsOS(p.OS) && p.CredentialVault == "" && p.AdminPassword == "":
+			v.resError(prefix, r.ID, "properties.credential_vault", "a Windows %s needs a key vault for its admin password", strings.ToLower(TypeLabel(r.Type)))
+		}
+	}
+}
+
+// IsWindowsOS reports whether an image key (properties.os) is a Windows image.
+func IsWindowsOS(os string) bool { return strings.HasPrefix(os, "windows") }

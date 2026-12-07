@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { FieldSpec } from "./api"
-import { resolveSpec, snap, snapDependents } from "./steps"
+import { resolveSpec, showsFor, snap, snapDependents } from "./steps"
 import type { Resource } from "../types/ir"
 
 const tiers = {
@@ -38,5 +38,18 @@ describe("stepped number fields", () => {
     const same = lustre("500", 16)
     expect(snapDependents(same, [tier, capacity], "properties.lustre_throughput")).toBe(same) // 16 is fine at 500 MB/s
     expect(snapDependents(lustre("40", 16), [tier, capacity], "name").properties.lustre_capacity_tib).toBe(16) // other fields don't snap
+  })
+})
+
+describe("OS-specific fields", () => {
+  const vm = (os: string): Resource => ({ id: "vm", type: "compute.virtual_machine", name: "vm-1", provider: "azure", canvas: { x: 0, y: 0 }, properties: { os } })
+  const ssh: FieldSpec = { path: "properties.ssh_key", label: "SSH key", kind: "sshkey", os: "linux" }
+  const vault: FieldSpec = { path: "properties.credential_vault", label: "Admin password vault", kind: "ref", os: "windows" }
+  it("show only for their OS", () => {
+    expect(showsFor(ssh, vm("ubuntu-22.04"))).toBe(true)
+    expect(showsFor(vault, vm("ubuntu-22.04"))).toBe(false)
+    expect(showsFor(ssh, vm("windows-2022"))).toBe(false)
+    expect(showsFor(vault, vm("windows-2022"))).toBe(true)
+    expect(showsFor(tier, lustre("125", 16))).toBe(true)
   })
 })

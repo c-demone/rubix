@@ -327,6 +327,37 @@ rules:
       account key. Turn on its system-assigned identity, or connect it to a
       managed identity (uses identity).
 
+  - id: secrets.password-in-diagram
+    title: Admin password typed into the diagram
+    severity: warning
+    pillar: security
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: >-
+      resource.properties.os.startsWith("windows") &&
+      has(resource.properties.admin_password) && resource.properties.admin_password != ""
+    message: "{name}'s admin password is saved in the diagram file and written into main.tf"
+    hint: >-
+      Anyone with the file or the generated Terraform can read it. Choose an
+      admin password vault instead: Rubix generates the password and keeps it
+      in that key vault, so it's never written down.
+
+  - id: kv.password-vault-closed
+    title: Can't write the admin password to its key vault
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: >-
+      has(resource.properties.credential_vault) && resource.properties.os.startsWith("windows") &&
+      diagram.resources.exists(v, v.id == resource.properties.credential_vault && has(v.properties.kv_network) &&
+        (v.properties.kv_network == "private" ||
+         (v.properties.kv_network == "selected" && (!has(v.properties.kv_allowed_ips) || size(v.properties.kv_allowed_ips) == 0))))
+    message: "{name}'s admin password goes into a key vault that doesn't let in the machine deploying it"
+    hint: >-
+      Terraform writes the generated password from the machine running the
+      deploy. On selected networks, add that machine's public address to the
+      vault's allowed IP ranges; a private-only vault needs a deploy machine
+      inside the network (private endpoints come in v0.6).
+
   - id: naming.caf-prefix
     title: Name without the usual Azure prefix
     severity: info
