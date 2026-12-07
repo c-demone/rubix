@@ -87,6 +87,10 @@ As in reference architectures, NSGs and route tables aren't boxes on the canvas.
 shows them as small badges in its header (a shield with the NSG's name, a route sign with
 the route table's), and a VM with its own NSG shows a shield icon. Click a badge to open it.
 
+A box's badges sit in a small tray under its icon: same-size cells, security first (NSG,
+then route table), then identity. Past three, the last cell shows **+N**; hover it to
+see the rest. A box only grows to fit the tray when it has badges.
+
 - **Attach one** in the subnet's inspector: **Network security group** and **Route table**
   each offer *None*, an existing one (sharing it), or *New…*, which makes one in the same
   resource group. A VM's or scale set's inspector has **Network security group** for its

@@ -71,6 +71,8 @@ All notable changes to Rubix are recorded here. The format follows
     connection. Before, it wrote an empty `identity_ids` list.
 
 ### Changed
+- A box's badges sit in a small tray under its icon: same-size cells with matched
+  glyphs, security first, then identity, and +N past three (hover it for the rest).
 - NSGs and route tables aren't boxes on the canvas any more, as in reference
   architectures. A subnet shows them as badges in its header (shield and name, route sign
   and name), a VM with its own NSG shows a shield; click one to open it. Subnets, VMs and

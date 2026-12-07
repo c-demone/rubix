@@ -65,22 +65,28 @@
 .rx-edge--grant .react-flow__edge-path{stroke:var(--grant);stroke-dasharray:3 4;animation:none;stroke-width:1.4}
 .rx-edge--grant .react-flow__edge-text{fill:var(--grant)}
 
-/* identity badge: a small ID card in the box's bottom-right corner; the tooltip names the identity */
-/* the badge row: under the 26px icon (right:7px), so a 16px badge is centred at right:12px; more line up to the left */
-.rx-node__badges{position:absolute;right:12px;bottom:7px;display:flex;flex-direction:row-reverse;align-items:center;gap:4px;pointer-events:auto}
-.rx-node__badges .rx-attach{flex-direction:row-reverse;gap:4px}
-.rx-idbadge{width:16px;height:16px;display:flex;color:var(--grant);opacity:.85}
-.rx-idbadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
-/* NSG and route table badges: named chips on a subnet's header, icons on a VM */
+/* named NSG and route table chips on a subnet's header */
 .rx-attach{display:inline-flex;gap:4px;align-items:center;pointer-events:auto}
 .rx-attach__b{display:inline-flex;align-items:center;gap:4px;border:1px solid transparent;background:none;padding:0;border-radius:6px;
   cursor:pointer;color:var(--line-security);font:500 11px Inter,sans-serif}
-.rx-attach.is-named .rx-attach__b{border-color:color-mix(in srgb,var(--line-security) 45%,transparent);background:color-mix(in srgb,var(--line-security) 10%,transparent);padding:1px 6px}
+.rx-attach .rx-attach__b{border-color:color-mix(in srgb,var(--line-security) 45%,transparent);background:color-mix(in srgb,var(--line-security) 10%,transparent);padding:1px 6px}
 .rx-attach__b:hover{border-color:var(--line-security)}
-.rx-attach__b svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rx-attach__b .rx-badge__glyph{width:14px;height:14px}
 .rx-attach__b span{color:var(--text)}
-/* icon-only badges in a box's row: same size, no outline; brighter on hover */
-.rx-node__badges .rx-attach__b{width:16px;height:16px;justify-content:center;border:0;opacity:.85}
-.rx-node__badges .rx-attach__b:hover,.rx-idbadge:hover{opacity:1}
-.rx-node__badges svg{width:15px;height:15px}
+
+/* badge glyphs: one stroke weight, one brightness; colour says the kind */
+.rx-badge__glyph{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.is-nsg,.is-rt{color:var(--line-security)}
+.is-identity{color:var(--grant)}
+
+/* the badge tray: right-aligned under the 26px icon (right:7px), 22px cells, grows left */
+/* The tray sits a fixed gap under the icon (7px + 28px icon + 4px), right-aligned with it. */
+.rx-node.has-tray{min-height:74px}
+.rx-tray{position:absolute;right:6px;top:39px;display:flex;flex-direction:row-reverse;gap:2px;padding:2px;border-radius:7px;
+  background:color-mix(in srgb,var(--bg) 55%,transparent);border:1px solid var(--glass-border);pointer-events:auto}
+.rx-tray__cell{width:22px;height:22px;display:grid;place-items:center;border:0;background:none;padding:0;border-radius:5px;opacity:.9}
+button.rx-tray__cell{cursor:pointer}
+button.rx-tray__cell:hover{opacity:1;background:var(--field)}
+.rx-tray__cell .rx-badge__glyph{width:16px;height:16px}
+.rx-tray__more{font:600 10px Inter,sans-serif;color:var(--text-dim)}

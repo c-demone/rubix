@@ -1,6 +1,8 @@
 import { Handle, NodeResizer, Position, useConnection, type Node, type NodeProps } from "@xyflow/react"
 import { linkBetween } from "../../lib/ops"
 import type { Attachment } from "../../lib/irConvert"
+import { BadgeGlyph, BadgeTray } from "./BadgeTray"
+import { boxBadges } from "../../lib/badges"
 import { planWord } from "../../lib/runText"
 import { useDeploy } from "../../state/deploy"
 import { useDiagram } from "../../state/diagram"
@@ -20,6 +22,8 @@ export interface ResourceData extends Record<string, unknown> {
   subtitle?: string
   /** Tooltip for the identity badge; unset when the resource has no identity. */
   identity?: string
+  /** The managed identity the identity badge opens, if it uses one. */
+  identityId?: string
   /** NSG and route table attached to it, drawn as badges. */
   attached?: Attachment[]
 }
@@ -29,18 +33,16 @@ export interface ResourceData extends Record<string, unknown> {
  * sign for a route table. Named on a subnet's header; icon only on a VM.
  * Clicking one opens it in the inspector.
  */
-function AttachBadges({ items, named }: { items?: Attachment[]; named: boolean }) {
+function AttachBadges({ items }: { items?: Attachment[] }) {
   const select = useDiagram((s) => s.select)
   if (!items?.length) return null
   return (
-    <span className={"rx-attach" + (named ? " is-named" : "")}>
+    <span className="rx-attach">
       {items.map((a) => (
         <button key={a.id} className={`rx-attach__b is-${a.kind}`} title={`${a.kind === "nsg" ? "Network security group" : "Route table"}: ${a.name}`}
           onClick={(e) => { e.stopPropagation(); select(a.id) }} onPointerDown={(e) => e.stopPropagation()}>
-          <svg viewBox="0 0 24 24" aria-hidden>{a.kind === "nsg"
-            ? <path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" />
-            : <><path d="M12 3v18" /><path d="M12 6h6l2 2-2 2h-6M12 13H6l-2 2 2 2h6" /></>}</svg>
-          {named && <span>{a.name}</span>}
+          <BadgeGlyph kind={a.kind} />
+          <span>{a.name}</span>
         </button>
       ))}
     </span>
@@ -84,24 +86,15 @@ function useConnectFit(id: string): "ok" | "no" | undefined {
 export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>) {
   const st = useNodeStatus(id)
   const fit = useConnectFit(id)
+  const badges = boxBadges(data.attached, data.identity ? { note: data.identity, open: data.identityId } : undefined)
   return (
     <div
-      className={`rx-node ${data.kind === "xvnet" ? "is-existing" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
+      className={`rx-node ${badges.length ? "has-tray" : ""} ${data.kind === "xvnet" ? "is-existing" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
       <ReviewMark id={id} />
-      {/* Badges for what's attached to the box sit in one row under its icon,
-          the first centred on it and the rest lining up to its left. */}
-      {(data.identity || data.attached) && (
-        <span className="rx-node__badges">
-          {data.identity && (
-            <span className="rx-idbadge" title={data.identity} aria-label={data.identity}>
-              <svg viewBox="0 0 24 24" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2.2" /><path d="M5.5 16.5c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 13h3" /></svg>
-            </span>
-          )}
-          <AttachBadges items={data.attached} named={false} />
-        </span>
-      )}
+      {/* The badge tray: what's attached to the box (its own NSG, its identity), under its icon. */}
+      <BadgeTray badges={badges} />
       <Handle type="target" position={Position.Left} />
       <div className="rx-node__text">
         <b>{data.name}</b>
@@ -137,7 +130,7 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
         <ResourceIcon kind={data.kind} size={22} />
         <span>{data.name}</span>
         {data.subtitle && <em>{data.subtitle}</em>}
-        <AttachBadges items={data.attached} named />
+        <AttachBadges items={data.attached} />
       </div>
     </div>
   )
