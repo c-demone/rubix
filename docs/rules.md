@@ -105,6 +105,9 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `asymmetric(resource)` | bool | The internet reaches this VM or scale set directly (its public IP or a public load balancer), but its `0.0.0.0/0` route sends the replies through an appliance or firewall, or nowhere. A firewall DNAT rule doesn't count. |
 | `subnet_bits(resource)` | int | Prefix length of the subnet a VM, scale set or Lustre file system sits in (24 for a /24), or 0. |
 | `roles(resource)` | list of strings | Names of the roles it holds, including the ones *reads from* grants (`["Storage Blob Data Reader"]`). |
+| `granted(resource)` | list of strings | Names of the roles granted on it (it's the scope), such as `["Virtual Machine User Login"]`. |
+| `firewall_blocks(resource, names)` | list of strings | Of a list of domain names, the ones a VM can't reach on HTTPS because the Azure Firewall its traffic goes through doesn't allow them. An HTTPS application rule whose source covers the VM and whose names match (exactly, `*.suffix` or `*`) allows a name; so does a network rule allowing TCP 443 to every address. `[]` when its traffic doesn't go through a firewall in the diagram. |
+| `entra_sign_in_names(resource)` | list of strings | The domain names a VM needs for Entra sign-in (they differ for Linux and Windows). |
 | `has_identity(resource)` | bool | It has a system-assigned identity or uses a managed identity. |
 | `linked_from(resource, relationship)` | list | The resources connected *to* it that way, e.g. the subnets an NSG protects. |
 | `parent(resource)` | map | The box it sits in, such as a VM's subnet, with the same fields as `resource`; `{"type": ""}` at the top level. |

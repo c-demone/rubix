@@ -313,6 +313,17 @@ resource "azurerm_network_interface_security_group_association" "vm_login_nsg_co
   network_security_group_id = azurerm_network_security_group.nsg_compute.id
 }
 
+resource "azurerm_virtual_machine_extension" "vm_login_entra_login" {
+  name                       = "AADSSHLoginForLinux"
+  virtual_machine_id         = azurerm_linux_virtual_machine.vm_login.id
+  publisher                  = "Microsoft.Azure.ActiveDirectory"
+  type                       = "AADSSHLoginForLinux"
+  type_handler_version       = "1.0"
+  auto_upgrade_minor_version = true
+
+  tags = local.common_tags
+}
+
 resource "azurerm_public_ip" "lb_front_pip" {
   name                = "lb-front-pip"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -534,6 +545,10 @@ resource "azurerm_windows_virtual_machine" "vm_win_tools" {
     version   = "latest"
   }
 
+  identity {
+    type = "SystemAssigned"
+  }
+
   tags = local.common_tags
 }
 
@@ -566,6 +581,17 @@ resource "azurerm_network_interface" "vm_win_tools_nic" {
     private_ip_address_allocation = "Dynamic"
     public_ip_address_id          = null
   }
+
+  tags = local.common_tags
+}
+
+resource "azurerm_virtual_machine_extension" "vm_win_tools_entra_login" {
+  name                       = "AADLoginForWindows"
+  virtual_machine_id         = azurerm_windows_virtual_machine.vm_win_tools.id
+  publisher                  = "Microsoft.Azure.ActiveDirectory"
+  type                       = "AADLoginForWindows"
+  type_handler_version       = "2.0"
+  auto_upgrade_minor_version = true
 
   tags = local.common_tags
 }
@@ -620,6 +646,14 @@ resource "azurerm_role_assignment" "hpc_admins_ops_vmss_compute_hjr" {
   role_definition_id = azurerm_role_definition.role_hpc_job_runner.role_definition_resource_id
   principal_id       = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
   principal_type     = "Group"
+}
+
+# Entra group HPC admins (ops) → vm-win-tools
+resource "azurerm_role_assignment" "hpc_admins_ops_vm_win_tools_vmal" {
+  scope                = azurerm_windows_virtual_machine.vm_win_tools.id
+  role_definition_name = "Virtual Machine Administrator Login"
+  principal_id         = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
+  principal_type       = "Group"
 }
 
 # vm-login → vmss-compute (custom role HPC job runner)

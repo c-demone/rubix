@@ -64,6 +64,9 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `secrets.password-in-diagram` | warning | a Windows VM or scale set's admin password is typed into the diagram file (and so written into `main.tf`) | Generates the password and keeps it in the diagram's key vault, when there is exactly one |
 | `net.unattached` | info | a network security group or route table isn't attached to anything, so it has no effect | — |
 | `identity.broad-custom-role` | warning | a custom role allows `*`, `*/write`, or writing `Microsoft.Authorization` (changing who has access) | — |
+| `vm.entra-login-no-identity` | warning | a VM has Entra sign-in on but its own (system-assigned) identity off, so the sign-in extension won't install | Turns its own identity on |
+| `vm.login-role-without-entra` | warning | someone has Virtual Machine User or Administrator Login on a VM with Entra sign-in off | Turns Entra sign-in on (and its own identity) |
+| `vm.entra-login-firewall` | warning | a VM with Entra sign-in sends its traffic through an Azure Firewall that doesn't allow the sign-in addresses on HTTPS | Adds an `entra-sign-in` application rule for the VM's subnet |
 | `identity.grant-to-user` | info | an Entra user (a person) is granted roles directly instead of through a group | — |
 | `identity.reads-without-identity` | warning | a VM or scale set reads from a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |

@@ -27,7 +27,8 @@ func TestBuiltinPack(t *testing.T) {
 	}
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
-		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached", "secrets.password-in-diagram", "kv.password-vault-closed", "identity.grant-to-user"} {
+		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached", "secrets.password-in-diagram", "kv.password-vault-closed", "identity.grant-to-user",
+		"vm.entra-login-no-identity", "vm.login-role-without-entra", "vm.entra-login-firewall"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -671,6 +672,111 @@ func TestGrantToUser(t *testing.T) {
 	for k := range byRule(e.Check(d)) {
 		if strings.HasPrefix(k, "identity.") && strings.HasSuffix(k, "@jane") {
 			t.Errorf("unexpected %s", k)
+		}
+	}
+}
+
+// Entra sign-in: the VM's own identity, sign-in roles on a VM without it,
+// and a firewall in the way, each with a fix.
+func TestEntraSignInRules(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	vm := &d.Resources[4]
+	admins := ir.Resource{ID: "admins", Type: ir.TypeEntraPrincipal, Name: "HPC admins", Provider: ir.ProviderAzure,
+		Properties: ir.Properties{EntraKind: ir.EntraGroup, EntraObjectID: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"}}
+	d.Resources = append(d.Resources, admins)
+	vm = &d.Resources[4]
+	d.Edges = append(d.Edges, ir.Edge{ID: "g", Source: "admins", Target: "vm", Relationship: ir.RelHasRole,
+		Properties: ir.EdgeProps{"role": ir.RoleVMAdminLogin}})
+
+	// A sign-in role on a VM without Entra sign-in: the fix turns it on, with the identity.
+	f, ok := byRule(e.Check(d))["vm.login-role-without-entra@vm"]
+	if !ok || f.Fix == nil || len(f.Fix.Ops) != 2 || f.Fix.Ops[0].Path != "properties.entra_login" || f.Fix.Ops[1].Value != "system_assigned" {
+		t.Fatalf("login role without entra: %+v", f)
+	}
+
+	// Sign-in on, identity off.
+	vm.Properties.EntraLogin = true
+	got := byRule(e.Check(d))
+	if _, ok := got["vm.login-role-without-entra@vm"]; ok {
+		t.Error("entra sign-in is on now")
+	}
+	if f, ok := got["vm.entra-login-no-identity@vm"]; !ok || f.Fix == nil || f.Fix.Ops[0].Value != "system_assigned" {
+		t.Errorf("no identity: %+v", f)
+	}
+	vm.Properties.IdentityType = ir.VMIdentitySystemAssigned
+	got = byRule(e.Check(d))
+	for _, k := range []string{"vm.entra-login-no-identity@vm", "vm.entra-login-firewall@vm"} {
+		if _, ok := got[k]; ok {
+			t.Errorf("unexpected %s (no firewall in this diagram)", k)
+		}
+	}
+}
+
+// A VM whose subnet sends everything through an Azure Firewall needs the
+// Entra names allowed there; the fix adds an application rule for its subnet.
+func TestEntraSignInThroughFirewall(t *testing.T) {
+	e := builtinEngine(t)
+	d := webWithFirewall(ir.FirewallRule{Name: "updates", Kind: ir.FirewallRuleApplication, Protocol: "https",
+		Source: "10.30.0.0/16", FQDNs: []string{"*.ubuntu.com", "packages.microsoft.com"}})
+	d.Resources[4].Properties.EntraLogin = true
+	d.Resources[4].Properties.IdentityType = ir.VMIdentitySystemAssigned
+	d.Resources = append(d.Resources, ir.Resource{ID: "rt", Type: ir.TypeRouteTable, Name: "rt-app", Provider: ir.ProviderAzure, ContainerID: "rg",
+		Properties: ir.Properties{Routes: []ir.RouteEntry{{Name: "all", AddressPrefix: "0.0.0.0/0",
+			NextHopType: ir.NextHopVirtualAppliance, NextHopFirewall: "afw"}}}})
+	d.Edges = append(d.Edges, ir.Edge{ID: "rte", Source: "snet", Target: "rt", Relationship: ir.RelRoutedBy})
+
+	f, ok := byRule(e.Check(d))["vm.entra-login-firewall@vm"]
+	if !ok || f.Fix == nil || f.Fix.Label != "Allow Entra sign-in from snet-app through afw-web" {
+		t.Fatalf("firewall: %+v", f)
+	}
+	rules := f.Fix.Ops[0].Value.([]ir.FirewallRule)
+	if len(rules) != 2 || rules[1].Name != "entra-sign-in" || rules[1].Source != "10.30.1.0/24" || rules[1].Protocol != "https" ||
+		strings.Join(rules[1].FQDNs, ",") != "login.microsoftonline.com,pas.windows.net" {
+		t.Fatalf("rules: %+v", rules)
+	}
+
+	// With the fix applied the warning goes.
+	fw := &d.Resources[7]
+	fw.Properties.FirewallRules = rules
+	if _, ok := byRule(e.Check(d))["vm.entra-login-firewall@vm"]; ok {
+		t.Error("the names are allowed now")
+	}
+
+	// A Windows VM needs more names; the fix extends the same rule.
+	vm := &d.Resources[4]
+	vm.Properties.OS, vm.Properties.SSHKey, vm.Properties.CredentialVault = "windows-2022", "", "kv"
+	f, ok = byRule(e.Check(d))["vm.entra-login-firewall@vm"]
+	if !ok || f.Fix == nil {
+		t.Fatalf("windows: %+v", f)
+	}
+	rules = f.Fix.Ops[0].Value.([]ir.FirewallRule)
+	if len(rules) != 2 || strings.Join(rules[1].FQDNs, ",") !=
+		"login.microsoftonline.com,pas.windows.net,enterpriseregistration.windows.net,device.login.microsoftonline.com" {
+		t.Errorf("windows rules: %+v", rules)
+	}
+
+	// A wildcard rule, or HTTPS open to everywhere, allows them too.
+	for _, r := range []ir.FirewallRule{
+		{Name: "web", Kind: ir.FirewallRuleApplication, Protocol: "https", Source: "*", FQDNs: []string{"*"}},
+		{Name: "ms", Kind: ir.FirewallRuleApplication, Protocol: "https", Source: "10.30.1.0/24",
+			FQDNs: []string{"*.microsoftonline.com", "*.windows.net"}},
+		{Name: "out", Kind: ir.FirewallRuleNetwork, Protocol: "tcp", Source: "10.30.1.0/24", Destination: "*", Ports: "443"},
+	} {
+		fw.Properties.FirewallRules = []ir.FirewallRule{r}
+		if _, ok := byRule(e.Check(d))["vm.entra-login-firewall@vm"]; ok {
+			t.Errorf("%s allows sign-in", r.Name)
+		}
+	}
+	// HTTP-only or another subnet's source doesn't.
+	for _, r := range []ir.FirewallRule{
+		{Name: "http", Kind: ir.FirewallRuleApplication, Protocol: "http", Source: "*", FQDNs: []string{"*"}},
+		{Name: "other", Kind: ir.FirewallRuleApplication, Protocol: "https", Source: "10.99.0.0/16", FQDNs: []string{"*"}},
+		{Name: "dns", Kind: ir.FirewallRuleNetwork, Protocol: "udp", Source: "*", Destination: "*", Ports: "53"},
+	} {
+		fw.Properties.FirewallRules = []ir.FirewallRule{r}
+		if _, ok := byRule(e.Check(d))["vm.entra-login-firewall@vm"]; !ok {
+			t.Errorf("%s shouldn't allow sign-in", r.Name)
 		}
 	}
 }

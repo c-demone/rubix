@@ -124,3 +124,73 @@ func portText(port int) string {
 	}
 	return fmt.Sprint(port)
 }
+
+// FirewallBlocks says which of the given domain names a VM can't reach on
+// HTTPS because its internet traffic goes through an Azure Firewall in the
+// diagram whose rules don't allow them. fw is that firewall's id, or "" when
+// the VM's traffic doesn't go through one (nothing is reported then: Rubix
+// can't see into appliances or firewalls outside the diagram).
+//
+// A name counts as allowed by an HTTPS application rule whose source covers
+// the VM and whose names match it (exactly, by a *.suffix wildcard, or *), or
+// by a network rule allowing TCP 443 from the VM to every address.
+func (m *Model) FirewallBlocks(vmID string, fqdns []string) (fw string, missing []string) {
+	h := m.hosts[vmID]
+	if h == nil {
+		return "", nil
+	}
+	eg := m.EgressIP(vmID)
+	f := m.fws[eg.Via]
+	if eg.Kind != "virtual_appliance" || f == nil {
+		return "", nil
+	}
+	src, space := h.private(), f.space()
+	open := false // a network rule lets HTTPS out to anywhere
+	var allowed []string
+	for _, r := range f.res.Properties.FirewallRules {
+		if !covers(r.Source, src, space) {
+			continue
+		}
+		switch r.Kind {
+		case ir.FirewallRuleNetwork:
+			from, to, err := ir.ParsePorts(r.Ports)
+			if err == nil && fwProtoMatches(r.Protocol, "Tcp") && covers(r.Destination, publicAny, space) &&
+				(from == 0 || (443 >= from && 443 <= to)) {
+				open = true
+			}
+		case ir.FirewallRuleApplication:
+			if strings.EqualFold(r.Protocol, "https") {
+				allowed = append(allowed, r.FQDNs...)
+			}
+		}
+	}
+	if open {
+		return f.res.ID, nil
+	}
+	for _, want := range fqdns {
+		ok := false
+		for _, a := range allowed {
+			if fqdnMatches(a, want) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			missing = append(missing, want)
+		}
+	}
+	return f.res.ID, missing
+}
+
+// fqdnMatches says whether a firewall rule's name (exact, *.suffix or *)
+// matches a domain name, as Azure Firewall matches them.
+func fqdnMatches(rule, name string) bool {
+	rule, name = strings.ToLower(strings.TrimSpace(rule)), strings.ToLower(name)
+	switch {
+	case rule == "*":
+		return true
+	case strings.HasPrefix(rule, "*."):
+		return strings.HasSuffix(name, rule[1:])
+	}
+	return rule == name
+}

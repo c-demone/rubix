@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"reflect"
 	"strings"
 
 	"github.com/google/cel-go/cel"
@@ -48,6 +49,11 @@ type state struct {
 //	                                           route sends the replies through an appliance or nowhere
 //	subnet_bits(resource)              int     prefix length of its subnet (24 for a /24), or 0
 //	roles(resource)                    list    names of the roles it holds (including ones "reads from" grants)
+//	granted(resource)                  list    names of the roles granted on it (it's the scope)
+//	firewall_blocks(resource, names)   list    the names (of a list of domain names) a VM can't reach
+//	                                           on HTTPS because the Azure Firewall its traffic goes
+//	                                           through doesn't allow them; [] when there's no firewall
+//	entra_sign_in_names(resource)      list    the domain names Entra sign-in needs from a VM
 //	has_identity(resource)             bool    it has a system-assigned identity or uses a managed identity
 //	parent(resource)                   map     the box it sits in (a VM's subnet), or {"type": ""} at the top
 //
@@ -109,6 +115,48 @@ func newEnv(s *state) (*cel.Env, error) {
 						}
 					}
 					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+		cel.Function("granted",
+			cel.Overload("granted_dyn", []*cel.Type{cel.DynType}, cel.ListType(cel.StringType),
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					out := []string{}
+					for _, g := range s.grants {
+						if g.Scope == id {
+							out = append(out, g.Role)
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+		cel.Function("firewall_blocks",
+			cel.Overload("firewall_blocks_dyn_list", []*cel.Type{cel.DynType, cel.ListType(cel.StringType)}, cel.ListType(cel.StringType),
+				cel.BinaryBinding(func(r, names ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					l, cerr := names.ConvertToNative(reflectStrings)
+					if cerr != nil {
+						return types.NewErr("firewall_blocks: %v", cerr)
+					}
+					_, missing := s.net.FirewallBlocks(id, l.([]string))
+					if missing == nil {
+						missing = []string{}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(missing)
+				}))),
+		cel.Function("entra_sign_in_names",
+			cel.Overload("entra_sign_in_names_dyn", []*cel.Type{cel.DynType}, cel.ListType(cel.StringType),
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					res, _ := s.ix.Resource(id)
+					return types.DefaultTypeAdapter.NativeToValue(ir.EntraSignInNames(res))
 				}))),
 		cel.Function("has_identity",
 			cel.Overload("has_identity_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
@@ -202,6 +250,8 @@ var cafPrefix = map[ir.ResourceType]string{
 	ir.TypeManagedIdentity: "id-",
 	ir.TypeKeyVault:        "kv-",
 }
+
+var reflectStrings = reflect.TypeOf([]string{})
 
 // endpoint turns a function argument into a resource id or "internet".
 func endpoint(v ref.Val) (string, ref.Val) {

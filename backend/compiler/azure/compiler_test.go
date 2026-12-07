@@ -49,13 +49,14 @@ func fullDiagram() *ir.Diagram {
 					FQDNs: []string{"*.ubuntu.com", "packages.microsoft.com"}},
 			}}),
 			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey,
-				PrivateIP: "10.0.1.4", IPForwarding: true, IdentityType: ir.VMIdentitySystemAssigned}),
+				PrivateIP: "10.0.1.4", IPForwarding: true, IdentityType: ir.VMIdentitySystemAssigned, EntraLogin: true}),
 			res("vmss", ir.TypeScaleSet, "vmss-compute", "snet", ir.Properties{Size: ir.VMSizeLarge, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				Instances: 4, Spot: true, SpotMaxPrice: 0.25, AcceleratedNetworking: true}),
 			// An existing Entra group, granted roles by its object ID.
 			res("admins", ir.TypeEntraPrincipal, "HPC admins (ops)", "", ir.Properties{EntraKind: ir.EntraGroup, EntraObjectID: "0F9C3C4E-7D1A-4C55-9B0E-2A7D6C1E8F30"}),
 			// Windows: Terraform generates the admin password and keeps it in kv-hpc-dev.
-			res("win", ir.TypeVirtualMachine, "vm-win-tools", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "windows-2022", CredentialVault: "kv"}),
+			res("win", ir.TypeVirtualMachine, "vm-win-tools", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "windows-2022", CredentialVault: "kv",
+				IdentityType: ir.VMIdentitySystemAssigned, EntraLogin: true}),
 			res("amlfs", ir.TypeLustre, "amlfs-scratch", "snet", ir.Properties{LustreThroughput: "250", LustreCapacityTiB: 16, AvailabilityZone: "2"}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
 			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
@@ -88,6 +89,8 @@ func fullDiagram() *ir.Diagram {
 			edge("e30", "win", "snet", ir.RelDeployedIn),
 			{ID: "e31", Source: "admins", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Virtual Machine Contributor"}},
 			{ID: "e32", Source: "admins", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role_definition": "role"}},
+			// Entra sign-in: the admin group signs in to the Windows VM as an administrator.
+			{ID: "e33", Source: "admins", Target: "win", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Virtual Machine Administrator Login"}},
 			{ID: "e27", Source: "vm", Target: "vmss", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role_definition": "role"}},
 		},
 	}
