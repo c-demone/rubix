@@ -300,7 +300,18 @@ People and apps get roles too: an admin group that manages the VMs, a team that 
 storage account, a CI pipeline's service principal. They already exist in your Microsoft
 Entra ID directory, and Rubix never creates or changes them. It only grants them roles.
 
-In an **Access** list, **Grant access › Who › New Entra user, group or app…** asks for:
+In an **Access** list, choose **Grant access › Who › New Entra user, group or app…**.
+
+**Search your directory** first: type part of a name, a sign-in name or a mail address
+(two letters or more), or paste an object ID. Matches come from the Microsoft Entra ID of
+the connection chosen in the top bar, groups first, then apps (including managed
+identities), then people. Picking one fills in the fields below. Picking someone who's
+already in the diagram grants the role to that one instead of adding them twice.
+
+Searching needs a connection that signs in with the browser or a service principal
+secret, and an account that can read the directory (see
+[What the account needs](connections.md#what-the-account-needs)). When it can't search,
+it says why, and you type the details in yourself:
 
 - **Kind**: group, user or app (service principal). Prefer groups: when someone changes
   jobs or leaves, the group's owner takes them out and the access goes with them, with no
@@ -310,6 +321,9 @@ In an **Access** list, **Grant access › Who › New Entra user, group or app�
   object ID.
 - **Object ID**: on its Overview page in Microsoft Entra ID (for an app, under
   *Enterprise applications*, not *App registrations*).
+
+In demo mode, the search looks through a small made-up directory (*HPC admins*,
+*ci-deploy*, *Jane Doe*, …), so you can try it without an Azure account.
 
 Like custom roles, they aren't boxes on the canvas, and no grant lines are drawn for them.
 Click one's name in an Access list to open it: its inspector lists its roles, **Add role**

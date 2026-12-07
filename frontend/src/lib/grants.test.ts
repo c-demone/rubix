@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { customRolesFor, entraIn, grant, grants, grantsOf, grantToNewEntra, isObjectId, roleValue, rolesFor, setRole } from "./grants"
+import { customRolesFor, entraByObjectId, entraIn, grant, grants, grantsOf, grantToEntra, grantToNewEntra, isObjectId, roleValue, rolesFor, setRole } from "./grants"
 import { grantEdges, identityNote, toFlow } from "./irConvert"
 import { addResource, connectOptions, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
@@ -195,6 +195,16 @@ describe("Entra users, groups and apps", () => {
   it("take their roles with them when removed", () => {
     const d = remove(grantToNewEntra(diagram(), ops, "rg", "Reader"), "entra-hpc-ops")
     expect(grants(d).some((g) => g.principal === "entra-hpc-ops")).toBe(false)
+  })
+
+  it("are reused when the same object ID is granted again (picked twice from the directory)", () => {
+    let d = grantToEntra(diagram(), ops, "rg", "Reader")
+    d = grantToEntra(d, { ...ops, name: "HPC operations", objectId: ops.objectId.trim().toUpperCase() }, "st", "Storage Blob Data Reader")
+    const ps = d.resources.filter((r) => r.type === "identity.entra_principal")
+    expect(ps.map((r) => r.id)).toEqual(["entra-hpc-ops"])
+    expect(grantsOf(grants(d), "entra-hpc-ops").map((g) => g.scope).sort()).toEqual(["rg", "st"])
+    expect(entraByObjectId(d, " 0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30")?.id).toBe("entra-hpc-ops")
+    expect(entraByObjectId(d, "11111111-1111-1111-1111-111111111111")).toBeUndefined()
   })
 
   it("need a GUID object ID", () => {

@@ -391,15 +391,23 @@ func TestInteractiveToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, tok, err := m.Token(context.Background(), c.ID)
+	got, tok, err := m.Token(context.Background(), c.ID, auth.ResourceARM)
 	if err != nil || tok != "tok-123" || got.ID != c.ID {
 		t.Fatalf("%q %v", tok, err)
 	}
 	if last := run.calls[len(run.calls)-1]; !strings.Contains(last, "--subscription "+subA) {
 		t.Errorf("call: %s", last)
 	}
+	// Graph tokens are for the tenant, not a subscription.
+	run.answers = map[string]string{"az account get-access-token --resource https://graph.microsoft.com/": "tok-graph\n"}
+	if _, tok, err := m.Token(context.Background(), c.ID, auth.ResourceGraph); err != nil || tok != "tok-graph" {
+		t.Fatalf("graph: %q %v", tok, err)
+	}
+	if last := run.calls[len(run.calls)-1]; !strings.Contains(last, "--tenant "+tenantA) || strings.Contains(last, "--subscription") {
+		t.Errorf("graph call: %s", last)
+	}
 	run.answers = map[string]string{"az account get-access-token": "ERR"}
-	if _, _, err := m.Token(context.Background(), c.ID); !errors.Is(err, auth.ErrSignInRequired) {
+	if _, _, err := m.Token(context.Background(), c.ID, auth.ResourceARM); !errors.Is(err, auth.ErrSignInRequired) {
 		t.Errorf("expired: %v", err)
 	}
 }
@@ -429,14 +437,18 @@ func TestServicePrincipalToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, tok, err := m.Token(context.Background(), c.ID); err != nil || tok != "tok-sp" {
+	if _, tok, err := m.Token(context.Background(), c.ID, auth.ResourceARM); err != nil || tok != "tok-sp" {
 		t.Fatalf("%q %v", tok, err)
 	}
 	if !strings.HasPrefix(form, "/"+tenantA+"/token?") || !strings.Contains(form, "scope=https%3A%2F%2Fmanagement.azure.com%2F.default") {
 		t.Errorf("request: %s", form)
 	}
+	if _, _, err := m.Token(context.Background(), c.ID, auth.ResourceGraph); err != nil ||
+		!strings.Contains(form, "scope=https%3A%2F%2Fgraph.microsoft.com%2F.default") {
+		t.Errorf("graph request: %s %v", form, err)
+	}
 	_ = ks.Set(c.ID, "client_secret", "wrong")
-	if _, _, err := m.Token(context.Background(), c.ID); err == nil || !strings.Contains(err.Error(), "AADSTS7000215: Invalid client secret provided.") ||
+	if _, _, err := m.Token(context.Background(), c.ID, auth.ResourceARM); err == nil || !strings.Contains(err.Error(), "AADSTS7000215: Invalid client secret provided.") ||
 		strings.Contains(err.Error(), "Trace ID") {
 		t.Errorf("refused: %v", err)
 	}
@@ -449,7 +461,7 @@ func TestNoToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := m.Token(context.Background(), c.ID); !errors.Is(err, auth.ErrNoToken) {
+	if _, _, err := m.Token(context.Background(), c.ID, auth.ResourceARM); !errors.Is(err, auth.ErrNoToken) {
 		t.Errorf("%v", err)
 	}
 }

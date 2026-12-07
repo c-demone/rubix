@@ -96,7 +96,9 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `compiler/azure` | Turns the IR into Terraform for `azurerm`: one emitter per resource type, written in graph order |
 | `pricing` | Monthly estimate from Azure's public retail price list, cached on disk for a week |
 | `templates` | The starter diagrams (HPC cluster, web tier, network starter) |
-| `auth` | Connections: sign-in methods per cloud, secrets in the OS keychain, an isolated config folder per connection |
+| `auth` | Connections: sign-in methods per cloud, secrets in the OS keychain, an isolated config folder per connection; short-lived lookup tokens for Resource Manager or Microsoft Graph |
+| `options` | Inspector pick lists (VM sizes, disk types, regions) and preflight, from Resource Manager with the chosen connection |
+| `directory` | Searches Microsoft Entra ID (Microsoft Graph, read-only) for the users, groups and apps a diagram grants roles to; a made-up directory in demo mode |
 | `deploy` | Runs Terraform for Plan, Deploy and Destroy and streams events |
 | `api` | The HTTP endpoints below |
 
@@ -109,6 +111,8 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `POST /review` | Review panel: errors, network problems, rule findings |
 | `POST /cost?currency=CAD` (or `USD`) | Cost estimate |
 | `POST /compile` | Terraform for a diagram (preview and tests) |
+| `GET /options/{field}`, `POST /preflight` | Choices from Azure in the inspector; size and quota checks before Plan |
+| `GET /principals?connection=&q=` | Entra principal picker: users, groups and apps matching a name or object ID |
 | `GET /templates`, `GET /templates/{id}` | Template picker |
 | `GET /auth/methods`, `/connections…` | Connections page: list, create, delete, sign in, test |
 | `POST /runs`, `GET /runs/{id}/events`, `POST /runs/{id}/cancel` | Plan, Deploy, Destroy and their live events (server-sent events) |

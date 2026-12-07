@@ -254,6 +254,25 @@ export interface OptionsList {
 export const getOptions = (b: Backend, field: string, q: { region?: string; connection?: string; currency?: string }) =>
   call<OptionsList>(b, "GET", `/options/${field}?` + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString())
 
+/** One Entra user, group or app from GET /principals. */
+export interface FoundPrincipal {
+  /** Object ID, lower-case. */
+  id: string
+  kind: import("../types/ir").EntraKind
+  name: string
+  /** Sign-in name, mail, or what kind of app. */
+  detail?: string
+}
+/** From GET /principals. "none": no search was made, and the note says why (when there is a reason). */
+export interface PrincipalSearch {
+  source: "entra" | "demo" | "none"
+  note?: string
+  principals: FoundPrincipal[]
+}
+/** Searches the connection's Microsoft Entra ID (read-only). Never rejects for a directory problem: the note explains it. */
+export const searchPrincipals = (b: Backend, connection: string, q: string) =>
+  call<PrincipalSearch>(b, "GET", "/principals?" + new URLSearchParams({ connection, q }).toString())
+
 /** One resource's share of a cost estimate. */
 export interface CostLine {
   resource: string

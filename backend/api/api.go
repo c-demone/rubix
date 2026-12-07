@@ -21,6 +21,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/deploy"
+	"github.com/c-demone/rubix/backend/directory"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
@@ -43,6 +44,9 @@ type Config struct {
 	Prices *pricing.Client
 	// Options answers GET /options/{field}. Nil serves the built-in lists.
 	Options *options.Service
+	// Directory answers GET /principals. Nil turns the search off (people
+	// type object IDs instead).
+	Directory *directory.Service
 }
 
 // New builds the HTTP handler.
@@ -64,6 +68,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /options/{field}", s.options)
 	mux.HandleFunc("POST /preflight", s.preflight)
+	mux.HandleFunc("GET /principals", s.principals)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)
@@ -219,6 +224,20 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, l)
+}
+
+// principals searches the connection's Microsoft Entra ID for users, groups
+// and apps to grant roles to (?connection=&q=). It always answers 200: when it
+// can't search, the note says why and the picker falls back to typed IDs.
+func (s *server) principals(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	svc := s.cfg.Directory
+	if svc == nil {
+		svc = &directory.Service{}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	writeJSON(w, 200, svc.Search(ctx, q.Get("connection"), q.Get("q")))
 }
 
 // preflight checks a diagram's VM sizes and vCPU quota against the

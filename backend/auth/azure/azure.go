@@ -137,14 +137,21 @@ func (interactive) Open(ctx context.Context, e auth.Env) (*auth.Session, error) 
 	return s, nil
 }
 
-// Token gets a Resource Manager token from the connection's CLI sign-in, for
-// read-only lookups. It's printed to rubixd's pipe only, never to a log.
-func (interactive) Token(ctx context.Context, e auth.Env) (string, error) {
+// Token gets a Resource Manager or Microsoft Graph token from the
+// connection's CLI sign-in, for read-only lookups. It's printed to rubixd's
+// pipe only, never to a log. Graph tokens are asked for by tenant: they don't
+// belong to a subscription.
+func (interactive) Token(ctx context.Context, e auth.Env, res auth.Resource) (string, error) {
 	if err := target(e); err != nil {
 		return "", err
 	}
-	out, err := az(ctx, e, "account", "get-access-token", "--resource", "https://management.azure.com/",
-		"--subscription", e.Conn.Scope, "--query", "accessToken", "-o", "tsv")
+	args := []string{"account", "get-access-token", "--resource", string(res)}
+	if res == auth.ResourceGraph {
+		args = append(args, "--tenant", e.Conn.Tenant)
+	} else {
+		args = append(args, "--subscription", e.Conn.Scope)
+	}
+	out, err := az(ctx, e, append(args, "--query", "accessToken", "-o", "tsv")...)
 	if err != nil {
 		return "", fmt.Errorf("%w: the Azure session has expired: %v", auth.ErrSignInRequired, err)
 	}
@@ -252,8 +259,10 @@ func (spSecret) Info() auth.MethodInfo {
 }
 func (spSecret) Login(context.Context, auth.Env) error { return nil }
 
-// Token gets a Resource Manager token with the client-credentials flow.
-func (spSecret) Token(ctx context.Context, e auth.Env) (string, error) {
+// Token gets a Resource Manager or Microsoft Graph token with the
+// client-credentials flow. Graph only answers if the app has been granted
+// directory read permissions (application permissions, with admin consent).
+func (spSecret) Token(ctx context.Context, e auth.Env, res auth.Resource) (string, error) {
 	if err := target(e); err != nil {
 		return "", err
 	}
@@ -262,7 +271,7 @@ func (spSecret) Token(ctx context.Context, e auth.Env) (string, error) {
 		return "", fmt.Errorf("client secret missing from keychain: %w", err)
 	}
 	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {e.Conn.Params["client_id"]},
-		"client_secret": {sec}, "scope": {"https://management.azure.com/.default"}}
+		"client_secret": {sec}, "scope": {string(res) + ".default"}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf(TokenURL, url.PathEscape(e.Conn.Tenant)), strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", err

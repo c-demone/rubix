@@ -134,5 +134,21 @@ export function grantToNewEntra(d: Diagram, p: { name: string; kind: EntraKind; 
   return grant({ ...d, resources: [...d.resources, r] }, id, scope, role)
 }
 
+/** The Entra principal in the diagram with this object ID, if there is one. */
+export function entraByObjectId(d: Diagram, objectId: string): Resource | undefined {
+  const oid = objectId.trim().toLowerCase()
+  return d.resources.find((r) => r.type === ENTRA && String(r.properties.entra_object_id ?? "").toLowerCase() === oid)
+}
+
+/**
+ * Grants a role to an Entra user, group or app: the one already in the
+ * diagram with that object ID (picked twice from the directory, or typed
+ * again), or a new one.
+ */
+export function grantToEntra(d: Diagram, p: { name: string; kind: EntraKind; objectId: string }, scope: string, role: string): Diagram {
+  const have = entraByObjectId(d, p.objectId)
+  return have ? grant(d, have.id, scope, role) : grantToNewEntra(d, p, scope, role)
+}
+
 /** Whether s looks like an Entra object ID (a GUID). */
 export const isObjectId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.trim())

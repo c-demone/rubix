@@ -436,19 +436,30 @@ func (m *Manager) Open(ctx context.Context, id string, target ir.Target) (*Sessi
 	return s, nil
 }
 
+// Resource is the API a lookup token is for.
+type Resource string
+
+const (
+	// ResourceARM is Azure Resource Manager (live options, preflight).
+	ResourceARM Resource = "https://management.azure.com/"
+	// ResourceGraph is Microsoft Graph (searching Entra users, groups and apps).
+	ResourceGraph Resource = "https://graph.microsoft.com/"
+)
+
 // TokenSource is a Method that can get a short-lived access token for read-only
-// lookups against the cloud's management API (live options, preflight). The
-// token is only ever held in memory and never logged.
+// lookups: Resource Manager (live options, preflight) or Microsoft Graph (the
+// Entra principal picker). The token is only ever held in memory and never
+// logged.
 type TokenSource interface {
-	Token(ctx context.Context, e Env) (string, error)
+	Token(ctx context.Context, e Env, res Resource) (string, error)
 }
 
 // ErrNoToken means a connection's method can't be used for read-only lookups.
 var ErrNoToken = errors.New("this sign-in method can't be used for lookups yet")
 
-// Token returns the connection and a management API token for it. Methods
-// that aren't TokenSources answer ErrNoToken.
-func (m *Manager) Token(ctx context.Context, id string) (Connection, string, error) {
+// Token returns the connection and a token for res. Methods that aren't
+// TokenSources answer ErrNoToken, along with the connection.
+func (m *Manager) Token(ctx context.Context, id string, res Resource) (Connection, string, error) {
 	c, mt, err := m.load(id)
 	if err != nil {
 		return c, "", err
@@ -457,7 +468,7 @@ func (m *Manager) Token(ctx context.Context, id string) (Connection, string, err
 	if !ok {
 		return c, "", ErrNoToken
 	}
-	tok, err := ts.Token(ctx, m.env(c))
+	tok, err := ts.Token(ctx, m.env(c), res)
 	return c, tok, err
 }
 
