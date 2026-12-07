@@ -70,6 +70,19 @@ creates, it needs:
 
 **Plan** works with less: Reader is enough to see what would change.
 
+To **search the directory** when granting roles to Entra users, groups and apps, the
+account also needs to read Microsoft Entra ID:
+
+- **Browser sign-in**: most members of a directory can already read its users, groups
+  and apps. Guest accounts, or directories that restrict this, can't; type object IDs
+  instead.
+- **Service principal**: Microsoft Graph application permissions **User.Read.All**,
+  **Group.Read.All** and **Application.Read.All** (or **Directory.Read.All** for all
+  three), with admin consent. Without them, deploying works as before; only the search
+  is unavailable.
+
+Search results are fetched when you type and never stored on disk.
+
 Signing in to VMs with Entra ID is separate: it's for the people who log in to the
 machines, and is granted per VM (Virtual Machine User Login or Administrator Login).
 

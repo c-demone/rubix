@@ -32,6 +32,7 @@ import (
 	_ "github.com/c-demone/rubix/backend/compiler/azure" // registers the Azure compiler
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/deploy/faketf"
+	"github.com/c-demone/rubix/backend/directory"
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
 )
@@ -121,8 +122,20 @@ func main() {
 	}
 	svc.Preflight = opts
 
+	// The Entra principal picker searches Microsoft Graph with the chosen
+	// connection (read-only, nothing kept on disk). RUBIX_GRAPH_URL points at
+	// another cloud's Graph or a fake one; demo mode searches a made-up
+	// directory for the demo connection.
+	dir := &directory.Service{Auth: mgr, Graph: directory.DefaultGraph()}
+	if u := os.Getenv("RUBIX_GRAPH_URL"); u != "" {
+		dir.Graph.BaseURL = strings.TrimRight(u, "/")
+	}
+	if *demoMode {
+		dir.Demo = directory.DemoDirectory()
+	}
+
 	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger,
-		Prices: prices, Options: opts})
+		Prices: prices, Options: opts, Directory: dir})
 	if err != nil {
 		logger.Fatal(err)
 	}

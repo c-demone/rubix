@@ -61,7 +61,7 @@ type List struct {
 
 // Tokens gets a connection's management API token (auth.Manager).
 type Tokens interface {
-	Token(ctx context.Context, id string) (auth.Connection, string, error)
+	Token(ctx context.Context, id string, res auth.Resource) (auth.Connection, string, error)
 }
 
 // Service answers option and preflight questions.
@@ -105,7 +105,7 @@ func (s *Service) token(ctx context.Context, conn string) (auth.Connection, stri
 	if ok && s.clock().Sub(t.got) < tokenTTL {
 		return t.conn, t.value, nil
 	}
-	c, v, err := s.Auth.Token(ctx, conn)
+	c, v, err := s.Auth.Token(ctx, conn, auth.ResourceARM)
 	if err != nil {
 		return c, "", err
 	}

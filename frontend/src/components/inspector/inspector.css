@@ -100,6 +100,20 @@
 .rx-access__entra input{padding:4px 7px;font-size:11.5px}
 .rx-access__entra input.mono{font-family:var(--mono, ui-monospace, monospace)}
 .rx-access__entra small{font-size:10.5px;line-height:1.35}
+/* Entra principal picker: search the directory, pick to fill the fields below */
+.rx-entra-search{display:flex;flex-direction:column;gap:4px}
+.rx-entra-search input{padding:4px 7px;font-size:11.5px}
+.rx-entra-search__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:220px;overflow-y:auto}
+.rx-entra-search__list button{width:100%;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer;text-align:left;
+  border:1px solid var(--glass-border);background:none;color:var(--text);font:inherit}
+.rx-entra-search__list button:hover,.rx-entra-search__list button:focus-visible{border-color:var(--azure-light);outline:none}
+.rx-entra-search__kind{flex:none;font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;
+  border:1px solid var(--glass-border-hi);color:var(--text-dim)}
+.rx-entra-search__kind.is-group{color:var(--grant);border-color:color-mix(in srgb,var(--grant) 45%,transparent)}
+.rx-entra-search__name{display:flex;flex-direction:column;min-width:0}
+.rx-entra-search__name b{font-weight:500;color:var(--text-bright);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-entra-search__name small{font-size:10.5px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-access__or{margin-top:2px}
 .rx-access__row b .rx-link{color:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .rx-access__btns{display:flex;gap:6px}.rx-access__btns .rx-btn{height:26px;font-size:11px}
 .rx-access li.via{border-left-style:dashed}

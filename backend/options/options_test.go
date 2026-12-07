@@ -20,7 +20,7 @@ const sub = "aaaaaaaa-0000-0000-0000-000000000001"
 
 type fakeTokens struct{ err error }
 
-func (f fakeTokens) Token(_ context.Context, id string) (auth.Connection, string, error) {
+func (f fakeTokens) Token(_ context.Context, id string, _ auth.Resource) (auth.Connection, string, error) {
 	return auth.Connection{ID: id, Scope: sub}, "tok", f.err
 }
 

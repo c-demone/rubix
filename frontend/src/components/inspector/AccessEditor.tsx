@@ -1,7 +1,8 @@
 import { useState } from "react"
 import type { EditorSchema, Issue } from "../../lib/api"
-import { alwaysPrincipal, customRolesFor, ENTRA, grant, grants, grantsOf, grantToNewEntra, hasSystemIdentity, isObjectId, PRINCIPAL_TYPES, roleValue, rolesFor, setRole, type Grant } from "../../lib/grants"
+import { alwaysPrincipal, customRolesFor, ENTRA, grant, grants, grantsOf, grantToEntra, hasSystemIdentity, isObjectId, PRINCIPAL_TYPES, roleValue, rolesFor, setRole, type Grant } from "../../lib/grants"
 import { useDiagram } from "../../state/diagram"
+import { EntraSearch } from "./EntraSearch"
 import type { Diagram, EntraKind, Resource } from "../../types/ir"
 
 /**
@@ -64,7 +65,7 @@ export function AccessEditor({ diagram, resource: r, schema, issues }: {
       <ul className="rx-access">{access.map((g) => row(g, g.principal))}</ul>
       <AddGrant diagram={diagram} schema={schema} fixed={r} side="scope"
         onAdd={(other, role) => edit(`Grant ${role} on ${r.name} to ${name(other)}`, (d) => grant(d, other, r.id, role))}
-        onAddEntra={(p, role) => edit(`Grant ${role} on ${r.name} to ${p.name}`, (d) => grantToNewEntra(d, p, r.id, role))} />
+        onAddEntra={(p, role) => edit(`Grant ${role} on ${r.name} to ${p.name}`, (d) => grantToEntra(d, p, r.id, role))} />
     </>)}
     {isPrincipal && (<>
       <h3>Roles <small>{held.length || ""}</small></h3>
@@ -118,7 +119,7 @@ function RoleOptions({ schema, type, custom }: { schema: EditorSchema | null; ty
 function AddGrant({ diagram, schema, fixed, side, onAdd, onAddEntra }: {
   diagram: Diagram; schema: EditorSchema | null; fixed: Resource; side: "scope" | "principal"
   onAdd: (other: string, role: string) => void
-  /** On a scope: grant to an Entra user, group or app that isn't in the diagram yet. */
+  /** On a scope: grant to an Entra user, group or app found in the directory or typed in (reused if already in the diagram). */
   onAddEntra?: (p: { name: string; kind: EntraKind; objectId: string }, role: string) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -159,6 +160,8 @@ function AddGrant({ diagram, schema, fixed, side, onAdd, onAddEntra }: {
       </select>
       {isNew && (
         <div className="rx-access__entra">
+          <EntraSearch diagram={diagram} onPick={(p) => setEntra({ name: p.name, kind: p.kind, objectId: p.id })} />
+          <small className="dim rx-access__or">Or type it in:</small>
           <select aria-label="Kind" value={entra.kind} onChange={(e) => setEntra({ ...entra, kind: e.target.value as EntraKind })}>
             <option value="group">Group</option>
             <option value="user">User</option>

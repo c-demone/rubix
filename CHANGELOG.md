@@ -7,6 +7,16 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Search your directory when granting roles to Entra users, groups and apps. **Grant
+  access › New Entra user, group or app…** now has a search box: type a name, sign-in
+  name or mail, or paste an object ID, and pick from the users, groups and apps (managed
+  identities included) in the selected connection's Microsoft Entra ID. Picking fills in
+  the kind, name and object ID; picking one that's already in the diagram reuses it.
+  - Works with browser sign-in and service principal secrets, read-only through Microsoft
+    Graph; results are never stored. When it can't search, it says why and the fields can
+    still be typed in.
+  - Demo mode searches a small made-up directory.
+  - Docs: the directory read access the account needs, on the Connections page.
 - Entra users, groups and apps in role assignments. **Grant access › New Entra user,
   group or app…** takes the kind, a name and the object ID. Rubix grants roles to it by
   object ID (with its principal type) and never creates or changes it in the directory.
