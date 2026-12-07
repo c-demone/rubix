@@ -2,6 +2,7 @@ package rules
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
@@ -38,6 +39,18 @@ var fixers = map[string]Fixer{
 			Ops: []review.Op{{Op: "set", Resource: subnet.ID, Path: "properties.service_endpoints", Value: eps}}}
 	},
 	"secrets.password-in-diagram": passwordToVault,
+	"vm.entra-login-no-identity": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+		return &review.Fix{Label: "Turn on " + vm.Name + "'s own identity",
+			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.identity_type", Value: string(ir.VMIdentitySystemAssigned)}}}
+	},
+	"vm.login-role-without-entra": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+		ops := []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.entra_login", Value: true}}
+		if !ir.HasSystemIdentity(vm) {
+			ops = append(ops, review.Op{Op: "set", Resource: vm.ID, Path: "properties.identity_type", Value: string(ir.VMIdentitySystemAssigned)})
+		}
+		return &review.Fix{Label: "Turn on Entra sign-in for " + vm.Name, Ops: ops}
+	},
+	"vm.entra-login-firewall": allowEntraSignIn,
 	"net.appliance-no-forwarding": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on IP forwarding for " + vm.Name,
 			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.ip_forwarding", Value: true}}}
@@ -171,4 +184,51 @@ func passwordToVault(d *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.
 			{Op: "set", Resource: vm.ID, Path: "properties.credential_vault", Value: vault.ID},
 			{Op: "set", Resource: vm.ID, Path: "properties.admin_password"},
 		}}
+}
+
+// entraRuleName is the firewall application rule the Entra sign-in fix adds.
+const entraRuleName = "entra-sign-in"
+
+// allowEntraSignIn adds (or extends) an application rule on the VM's firewall
+// that lets the VM's subnet reach the names Entra sign-in needs.
+func allowEntraSignIn(d *ir.Diagram, ix *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
+	fwID, missing := netmodel.Build(d).FirewallBlocks(vm.ID, ir.EntraSignInNames(vm))
+	fw, ok := ix.Resource(fwID)
+	if !ok || len(missing) == 0 {
+		return nil
+	}
+	subnet, ok := ix.Resource(vm.ContainerID)
+	if !ok || subnet.Properties.CIDRBlock == "" {
+		return nil
+	}
+	rules := append([]ir.FirewallRule{}, fw.Properties.FirewallRules...)
+	i := -1
+	for j, r := range rules {
+		if strings.HasPrefix(r.Name, entraRuleName) && r.Kind == ir.FirewallRuleApplication && r.Source == subnet.Properties.CIDRBlock {
+			i = j
+		}
+	}
+	if i < 0 {
+		name := entraRuleName
+		for n := 2; ruleNamed(rules, name); n++ {
+			name = fmt.Sprintf("%s-%d", entraRuleName, n)
+		}
+		rules = append(rules, ir.FirewallRule{Name: name, Kind: ir.FirewallRuleApplication, Protocol: "https",
+			Source: subnet.Properties.CIDRBlock})
+		i = len(rules) - 1
+	}
+	r := rules[i]
+	r.FQDNs = append(append([]string{}, r.FQDNs...), missing...)
+	rules[i] = r
+	return &review.Fix{Label: fmt.Sprintf("Allow Entra sign-in from %s through %s", subnet.Name, fw.Name),
+		Ops: []review.Op{{Op: "set", Resource: fw.ID, Path: "properties.firewall_rules", Value: rules}}}
+}
+
+func ruleNamed(rules []ir.FirewallRule, name string) bool {
+	for _, r := range rules {
+		if r.Name == name {
+			return true
+		}
+	}
+	return false
 }

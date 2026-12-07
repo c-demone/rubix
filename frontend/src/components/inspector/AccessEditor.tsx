@@ -116,9 +116,15 @@ function RoleOptions({ schema, type, custom }: { schema: EditorSchema | null; ty
  * "Grant access" (on a scope: pick who and a role) or "Add role" (on a
  * principal: pick where and a role). Collapsed to a button until used.
  */
-function AddGrant({ diagram, schema, fixed, side, onAdd, onAddEntra }: {
+export function AddGrant({ diagram, schema, fixed, side, onAdd, onAddEntra, roleChoices, label, entraOnly }: {
   diagram: Diagram; schema: EditorSchema | null; fixed: Resource; side: "scope" | "principal"
   onAdd: (other: string, role: string) => void
+  /** Only these roles, labelled (value → label), instead of every role for the type. */
+  roleChoices?: Record<string, string>
+  /** The button's text, instead of "Grant access" / "Add role". */
+  label?: string
+  /** Only Entra users, groups and apps can be picked (signing in to a VM is for people). */
+  entraOnly?: boolean
   /** On a scope: grant to an Entra user, group or app found in the directory or typed in (reused if already in the diagram). */
   onAddEntra?: (p: { name: string; kind: EntraKind; objectId: string }, role: string) => void
 }) {
@@ -126,7 +132,7 @@ function AddGrant({ diagram, schema, fixed, side, onAdd, onAddEntra }: {
   const [other, setOther] = useState("")
   const [role, setRoleName] = useState("")
   const [entra, setEntra] = useState<{ name: string; kind: EntraKind; objectId: string }>({ name: "", kind: "group", objectId: "" })
-  const candidates = diagram.resources.filter((x) => x.id !== fixed.id &&
+  const candidates = diagram.resources.filter((x) => x.id !== fixed.id && (!entraOnly || x.type === ENTRA) &&
     (side === "scope" ? PRINCIPAL_TYPES.includes(x.type) : rolesFor(schema, x.type).length > 0 && x.type !== "identity.role_definition"))
   if (!schema?.roles?.length) return null
   // On a scope there's always someone to grant to: a new Entra user, group or app.
@@ -135,7 +141,7 @@ function AddGrant({ diagram, schema, fixed, side, onAdd, onAddEntra }: {
     return (
       <button className="rx-btn rx-rules__add" onClick={() => setOpen(true)} disabled={!canAdd}
         title={canAdd ? undefined : "Nothing in the diagram to grant a role on"}>
-        + {side === "scope" ? "Grant access" : "Add role"}
+        + {label ?? (side === "scope" ? "Grant access" : "Add role")}
       </button>
     )
   }
@@ -176,7 +182,9 @@ function AddGrant({ diagram, schema, fixed, side, onAdd, onAddEntra }: {
       )}
       <select aria-label="Role" value={role} onChange={(e) => setRoleName(e.target.value)} disabled={!scopeType}>
         <option value="">Role…</option>
-        {scopeType && <RoleOptions schema={schema} type={scopeType} custom={customRolesFor(diagram, scopeId)} />}
+        {roleChoices
+          ? Object.entries(roleChoices).map(([v, l]) => <option key={v} value={v}>{l}</option>)
+          : scopeType && <RoleOptions schema={schema} type={scopeType} custom={customRolesFor(diagram, scopeId)} />}
       </select>
       <div className="rx-access__btns">
         <button className="rx-btn" disabled={!other || !role || (isNew && !entraOk)}

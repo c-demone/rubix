@@ -269,3 +269,22 @@ func HasEndpoint(subnet Resource, endpoint string) bool {
 	}
 	return false
 }
+
+// Roles that let people sign in to a VM with Microsoft Entra ID.
+const (
+	RoleVMUserLogin  = "Virtual Machine User Login"
+	RoleVMAdminLogin = "Virtual Machine Administrator Login"
+)
+
+// EntraSignInNames are the domain names a VM must reach over HTTPS for
+// Microsoft Entra ID sign-in: the extension's package source (Linux) or
+// device registration (Windows), Entra's sign-in endpoints, and the service
+// that issues the short-lived credentials. The instance metadata service
+// (169.254.169.254) is reached inside Azure, never through a firewall.
+func EntraSignInNames(r Resource) []string {
+	if IsWindowsOS(r.Properties.OS) {
+		return []string{"enterpriseregistration.windows.net", "login.microsoftonline.com",
+			"device.login.microsoftonline.com", "pas.windows.net"}
+	}
+	return []string{"packages.microsoft.com", "login.microsoftonline.com", "pas.windows.net"}
+}

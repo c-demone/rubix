@@ -243,6 +243,9 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 	for _, ext := range p.VMExtensions {
 		b.WriteString(genVMExtension(name, rgName, ext))
 	}
+	if p.EntraLogin {
+		b.WriteString(genEntraLogin(name, resourceType, isWindows))
+	}
 
 	return b.String(), nil
 }
@@ -344,6 +347,28 @@ resource "azurerm_virtual_machine_extension" %q {
   type_handler_version = %q
 }
 `, vmName+"_"+extName, ext.Name, vmName, ext.Publisher, ext.Type, ext.TypeHandlerVersion)
+}
+
+// genEntraLogin writes the extension that lets people sign in to a VM with
+// Microsoft Entra ID: over SSH (az ssh vm) on Linux, Remote Desktop on
+// Windows. The roles that say who may sign in are ordinary role assignments.
+func genEntraLogin(vmName, vmType string, windows bool) string {
+	ext, version := "AADSSHLoginForLinux", "1.0"
+	if windows {
+		ext, version = "AADLoginForWindows", "2.0"
+	}
+	return fmt.Sprintf(`
+resource "azurerm_virtual_machine_extension" "%s_entra_login" {
+  name                       = %q
+  virtual_machine_id         = %s.%s.id
+  publisher                  = "Microsoft.Azure.ActiveDirectory"
+  type                       = %q
+  type_handler_version       = %q
+  auto_upgrade_minor_version = true
+
+  tags = local.common_tags
+}
+`, vmName, ext, vmType, vmName, ext, version)
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

@@ -150,5 +150,29 @@ export function grantToEntra(d: Diagram, p: { name: string; kind: EntraKind; obj
   return have ? grant(d, have.id, scope, role) : grantToNewEntra(d, p, scope, role)
 }
 
+/** The roles that let people sign in to a VM with Entra ID: as a user, or as an administrator. */
+export const LOGIN_ROLES = { user: "Virtual Machine User Login", admin: "Virtual Machine Administrator Login" } as const
+const loginRoles: string[] = Object.values(LOGIN_ROLES)
+
+/** Who can sign in to a VM with Entra ID: the grants of a sign-in role on it. */
+export const signInGrants = (d: Diagram, vm: string): Grant[] =>
+  grants(d).filter((g) => g.scope === vm && loginRoles.includes(g.role))
+
+/**
+ * Turns Entra sign-in on or off. On also turns on the VM's own identity,
+ * which Azure needs; off leaves the identity alone (other things may use it).
+ */
+export function setEntraLogin(d: Diagram, vm: string, on: boolean): Diagram {
+  return { ...d, resources: d.resources.map((r) => {
+    if (r.id !== vm) return r
+    const properties = { ...r.properties }
+    if (on) {
+      properties.entra_login = true
+      properties.identity_type = "system_assigned"
+    } else delete properties.entra_login
+    return { ...r, properties }
+  }) }
+}
+
 /** Whether s looks like an Entra object ID (a GUID). */
 export const isObjectId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.trim())

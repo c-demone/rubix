@@ -217,6 +217,11 @@ type Properties struct {
 	EncryptionAtHost        bool           `json:"encryption_at_host,omitempty"`
 	ProximityPlacementGroup string         `json:"proximity_placement_group,omitempty"`
 	IdentityType            VMIdentityType `json:"identity_type,omitempty"`
+	// EntraLogin lets people sign in to a VM with their Microsoft Entra ID
+	// account (AADSSHLoginForLinux or AADLoginForWindows). Azure needs the VM's
+	// system-assigned identity for it. Who may sign in is granted with the
+	// Virtual Machine User Login and Administrator Login roles.
+	EntraLogin bool `json:"entra_login,omitempty"`
 
 	// ── Compute: Scale Set ─────────────────────────────────────────────────
 	// A scale set uses the VM fields above (size, OS, key, disk...) for every

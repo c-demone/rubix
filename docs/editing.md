@@ -103,6 +103,36 @@ User on the vault).
   (`secrets.password-in-diagram`), and **Fix** moves it to the diagram's key vault when
   there is exactly one.
 
+### Signing in with Entra ID
+
+A VM can let people sign in with their own Microsoft Entra ID account instead of a
+shared SSH key or admin password. Tick **Sign in with Entra ID** in the VM's **Sign-in**
+section. Rubix adds Azure's sign-in extension (`AADSSHLoginForLinux` or
+`AADLoginForWindows`) and turns on the VM's own (system-assigned) identity, which the
+extension needs. You can turn the identity off again for an odd case, but then the
+extension won't install, and Review says so (`vm.entra-login-no-identity`).
+
+**Who can sign in** lists the Entra users, groups and apps allowed to sign in, as a
+**user** (Virtual Machine User Login) or an **administrator** (Virtual Machine
+Administrator Login). Add one there, searching your directory as in
+[Entra users, groups and apps](#entra-users-groups-and-apps). Prefer groups. These are
+ordinary role assignments on the VM, so they show in its Access list too. Nothing about
+sign-in is drawn on the canvas: the identity badge already shows the VM has an identity.
+
+- **Linux:** connect with `az ssh vm -n <vm> -g <resource group>`. Azure issues a
+  short-lived OpenSSH certificate for your account, so no key is copied anywhere. The
+  VM keeps its SSH key for the admin account.
+- **Windows:** connect with Remote Desktop and your Entra account. The generated admin
+  password in the key vault still works, as a break-glass account.
+- The VM reaches Microsoft over HTTPS to sign people in: `login.microsoftonline.com` and
+  `pas.windows.net`, plus `packages.microsoft.com` on Linux, or
+  `enterpriseregistration.windows.net` and `device.login.microsoftonline.com` on Windows.
+  When the VM's subnet sends its traffic through an Azure Firewall in the diagram that
+  doesn't allow them, Review warns (`vm.entra-login-firewall`), and **Fix** adds an
+  application rule named `entra-sign-in` for the VM's subnet.
+- A sign-in role on a VM with Entra sign-in off does nothing. Review warns
+  (`vm.login-role-without-entra`), and **Fix** turns sign-in on.
+
 ### Network security groups and route tables
 
 As in reference architectures, NSGs and route tables aren't boxes on the canvas. A subnet

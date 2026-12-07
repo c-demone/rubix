@@ -10,6 +10,7 @@ import { ResourceIcon } from "../canvas/ResourceIcon"
 import { AccessEditor } from "./AccessEditor"
 import { CustomRoleGrants, CustomRoles, EntraPrincipals, IdentityUsers, ManagedIdentities, NetworkAttachments, OffCanvasBar } from "./CustomRoles"
 import { AttachEditor, AttachedTo } from "./AttachEditor"
+import { EntraLoginEditor } from "./EntraLoginEditor"
 import { IdentityEditor } from "./IdentityEditor"
 import { OFF_CANVAS } from "../../lib/offCanvas"
 import { FieldControl } from "./FieldControl"
@@ -130,6 +131,7 @@ export function Inspector() {
         <AttachEditor diagram={diagram} resource={r} schema={schema} />
         <AttachedTo diagram={diagram} resource={r} />
         <IdentityEditor diagram={diagram} resource={r} schema={schema} errors={errs.get("properties.identity_type") ?? []} />
+        <EntraLoginEditor diagram={diagram} resource={r} schema={schema} />
         {r.type === "identity.managed_identity" && <IdentityUsers diagram={diagram} identity={r} />}
         {isRole ? <CustomRoleGrants diagram={diagram} role={r} /> : <AccessEditor diagram={diagram} resource={r} schema={schema} issues={issues} />}
         {r.type === "management.resource_group" && <>

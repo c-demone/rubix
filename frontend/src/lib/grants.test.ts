@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { customRolesFor, entraByObjectId, entraIn, grant, grants, grantsOf, grantToEntra, grantToNewEntra, isObjectId, roleValue, rolesFor, setRole } from "./grants"
+import { customRolesFor, entraByObjectId, LOGIN_ROLES, setEntraLogin, signInGrants, entraIn, grant, grants, grantsOf, grantToEntra, grantToNewEntra, isObjectId, roleValue, rolesFor, setRole } from "./grants"
 import { grantEdges, identityNote, toFlow } from "./irConvert"
 import { addResource, connectOptions, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
@@ -210,5 +210,23 @@ describe("Entra users, groups and apps", () => {
   it("need a GUID object ID", () => {
     expect(isObjectId(ops.objectId)).toBe(true)
     expect(isObjectId("hpc-ops")).toBe(false)
+  })
+})
+
+describe("Entra sign-in to VMs", () => {
+  it("turns on the VM's own identity with it, and leaves it on when turned off", () => {
+    let d = setEntraLogin(diagram(), "vm", true)
+    expect(d.resources.find((r) => r.id === "vm")!.properties).toMatchObject({ entra_login: true, identity_type: "system_assigned" })
+    d = setEntraLogin(d, "vm", false)
+    const p = d.resources.find((r) => r.id === "vm")!.properties
+    expect(p.entra_login).toBeUndefined()
+    expect(p.identity_type).toBe("system_assigned")
+  })
+
+  it("lists who can sign in: the sign-in roles granted on the VM only", () => {
+    let d = grantToNewEntra(diagram(), { name: "HPC admins", kind: "group", objectId: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30" }, "vm", LOGIN_ROLES.admin)
+    d = grant(d, "entra-hpc-admins", "vm", "Reader")
+    d = grant(d, "entra-hpc-admins", "rg", LOGIN_ROLES.user)
+    expect(signInGrants(d, "vm").map((g) => g.role)).toEqual([LOGIN_ROLES.admin])
   })
 })

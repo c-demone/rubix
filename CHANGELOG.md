@@ -7,6 +7,17 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Sign in to VMs with Entra ID. A VM's new **Sign-in** section has **Sign in with Entra
+  ID**, which adds Azure's sign-in extension (`AADSSHLoginForLinux` or
+  `AADLoginForWindows`) and turns on the VM's own identity, which the extension needs.
+  **Who can sign in** grants Virtual Machine User or Administrator Login to Entra users,
+  groups and apps, with the directory search.
+  - Linux users connect with `az ssh vm`; Windows keeps its generated Key Vault password
+    as a break-glass account.
+  - Review: `vm.entra-login-no-identity` and `vm.login-role-without-entra` (each with a
+    fix), and `vm.entra-login-firewall` when the VM's Azure Firewall doesn't allow the
+    sign-in addresses (the fix adds an `entra-sign-in` application rule).
+  - New rule functions `granted()`, `firewall_blocks()` and `entra_sign_in_names()`.
 - Search your directory when granting roles to Entra users, groups and apps. **Grant
   access › New Entra user, group or app…** now has a search box: type a name, sign-in
   name or mail, or paste an object ID, and pick from the users, groups and apps (managed

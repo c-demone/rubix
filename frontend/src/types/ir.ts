@@ -173,6 +173,8 @@ export interface Properties {
   encryption_at_host?:       boolean
   proximity_placement_group?: string
   identity_type?:            VMIdentityType
+  /** People sign in with Microsoft Entra ID (VMs). Azure needs the VM's own identity for it. */
+  entra_login?:              boolean
   vm_extensions?:            VMExtension[]
   data_disks?:               DataDiskRef[]
 

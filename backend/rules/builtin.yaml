@@ -340,6 +340,51 @@ rules:
       jobs or leave, taking them out of the group takes the access with it, and
       the group's owner can manage who's in it without a new deployment.
 
+  - id: vm.entra-login-no-identity
+    title: Entra sign-in without the VM's own identity
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine]
+    when: >-
+      has(resource.properties.entra_login) && resource.properties.entra_login &&
+      !(has(resource.properties.identity_type) && resource.properties.identity_type == "system_assigned")
+    message: "{name} has Entra sign-in on, but its own (system-assigned) identity is off, so the sign-in extension won't install"
+    hint: >-
+      Azure's Entra sign-in extension uses the VM's system-assigned identity to
+      register the VM with Microsoft Entra ID. Managed identities it uses don't
+      count. Turn its own identity back on, or turn Entra sign-in off and sign
+      in with the SSH key or admin password instead.
+
+  - id: vm.login-role-without-entra
+    title: Sign-in role on a VM without Entra sign-in
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine]
+    when: >-
+      !(has(resource.properties.entra_login) && resource.properties.entra_login) &&
+      granted(resource).exists(r, r == "Virtual Machine User Login" || r == "Virtual Machine Administrator Login")
+    message: "Some people have a sign-in role on {name}, but Entra sign-in is off, so they can't use it"
+    hint: >-
+      Virtual Machine User Login and Administrator Login only work on a VM with
+      Microsoft Entra ID sign-in turned on. Turn it on (it also turns on the
+      VM's own identity), or remove the roles.
+
+  - id: vm.entra-login-firewall
+    title: Firewall blocks Entra sign-in
+    severity: warning
+    pillar: reliability
+    applies_to: [compute.virtual_machine]
+    when: >-
+      has(resource.properties.entra_login) && resource.properties.entra_login &&
+      size(firewall_blocks(resource, entra_sign_in_names(resource))) > 0
+    message: "{name}'s traffic goes through a firewall that doesn't allow the addresses Entra sign-in needs"
+    hint: >-
+      The sign-in extension and each sign-in reach Microsoft over HTTPS:
+      login.microsoftonline.com and pas.windows.net, plus packages.microsoft.com
+      on Linux, or enterpriseregistration.windows.net and
+      device.login.microsoftonline.com on Windows. Allow them with an
+      application rule on the firewall (the fix adds one for the VM's subnet).
+
   - id: secrets.password-in-diagram
     title: Admin password typed into the diagram
     severity: warning
