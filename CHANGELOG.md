@@ -101,6 +101,8 @@ All notable changes to Rubix are recorded here. The format follows
 - The grant count badges on boxes are gone (they were meant to go in #40).
 
 ### Fixed
+- Hovering a badge no longer fills its cell, which looked like a second tray; the
+  glyph glows instead, and keyboard focus shows a thin ring.
 - In a browser, **Save As** only asked for a name and downloaded the file. Chrome and
   Edge now show the system save dialog so you pick where it goes, **Open** uses the open
   dialog, and **Save** writes back to the file you picked. The open picker also accepts
