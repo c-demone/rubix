@@ -35,7 +35,8 @@ function fieldErrors(all: Map<string, string[]>, path: string): Map<string, stri
 export function Inspector() {
   const r = useSelectedResource()
   const diagram = useDiagram((s) => s.diagram)
-  const { edit, editResource, removeEdge, select } = useDiagram()
+  const { edit, editResource, removeEdge, closeInspector } = useDiagram()
+  const open = useDiagram((s) => s.inspectorOpen)
   const { byType, schema, issues, validated } = useSchema()
   const root = useRef<HTMLElement>(null)
 
@@ -45,13 +46,13 @@ export function Inspector() {
       if (e.key !== "Escape") return
       const t = e.target as HTMLElement
       if (root.current?.contains(t) && t.matches("input,textarea,select")) return t.blur()
-      select(null)
+      closeInspector()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [select])
+  }, [closeInspector])
 
-  if (!r || !diagram) return null
+  if (!r || !diagram || !open) return null
   const info = byType[r.type]
   const errs = issuesFor(issues, r.id)
   // identity_type is shown by the Identity section, not a form field.
@@ -105,7 +106,7 @@ export function Inspector() {
         <span className="sp" />
         {validated && (count ? <span className="rx-pill err" title="Problems in this resource"><i />{count}</span>
           : <span className="rx-pill ok" title="No problems found"><i />OK</span>)}
-        <button className="rx-x" onClick={() => select(null)} aria-label="Close inspector">✕</button>
+        <button className="rx-x" onClick={closeInspector} aria-label="Close inspector">✕</button>
       </header>
 
       <div className="rx-insp__body">

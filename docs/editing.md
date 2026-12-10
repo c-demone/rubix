@@ -48,9 +48,33 @@ To remove a connection, click the line and press **Delete**, or use ✕ in the i
 
 ## Select and inspect
 
-Click a box to select it; the **inspector** opens on the right. Double-click works too,
-and also brings the inspector back when the Review panel is open in its place (as does
-**Edit…** in the right-click menu). Press **Esc** (or the ✕) to close it.
+Click a box to select it. **Double-click** it (or press **Enter**, or choose **Edit…** in
+the right-click menu) to open the **inspector** on the right; that also brings the
+inspector back when the Review panel is open in its place. Once open, the inspector
+follows whatever you click. **Esc** or the ✕ closes it and keeps the selection; clicking
+empty canvas closes it and clears the selection.
+
+**Selecting several:**
+
+- Drag on empty canvas to draw a selection box. Boxes entirely inside it are selected,
+  so dragging inside a VNet picks its VMs, not the VNet.
+- **Shift**, **⌘** or **Ctrl**-click adds a box to the selection or removes it.
+- **⌘A** (Ctrl+A) selects everything, or everything inside the one selected container.
+- With several selected, a bar at the bottom of the canvas shows how many, with **Move
+  to…** (places every selected box can go), **Duplicate** (containers aren't copied) and
+  **Delete** (one confirmation). **⌘D** and **Delete** do the same from the keyboard. Drag
+  any of them to move them together.
+
+**Moving around:** scroll (or two fingers on a trackpad) pans; pinch, or ⌘/Ctrl and
+scroll, zooms. **Space** + drag or the middle mouse button also pan.
+
+**Containers** (resource groups, VNets, subnets) are moved and selected by their header,
+the label at the top; dragging on their empty body draws a selection box. Lines can
+still be dropped anywhere on a container.
+
+**Dragging a box into another container** moves it there, where you drop it: a VM from
+one subnet into another, for example. A drop where its type can't go (a VM onto a VNet,
+outside any subnet) puts it back and says why. The container grows to fit.
 
 The inspector shows the fields Rubix can deploy for that resource. Required fields are
 marked with `*`. Less common settings are under **Advanced**.

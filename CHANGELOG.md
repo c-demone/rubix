@@ -17,6 +17,47 @@ All notable changes to Rubix are recorded here. The format follows
   The API's destroy now needs `confirm` (the diagram's name) and `expect` (the reviewed
   addresses), and there's a new `destroy_preview` action. `scripts/demo.sh destroy`
   follows the same steps.
+- **Selecting on the canvas.** A click selects; a double-click, Enter or Edit opens the
+  inspector, which then follows the selection until Esc or ✕. Clicking empty canvas
+  closes it and clears the selection. Dragging on empty canvas draws a selection box
+  (boxes fully inside it) instead of panning: pan with scroll or two fingers, Space +
+  drag or the middle button; zoom with a pinch or ⌘/Ctrl + scroll. Shift/⌘/Ctrl-click
+  adds to the selection, ⌘A selects all (or everything in the selected container).
+  Several selected boxes get a bar with Move to, Duplicate and Delete (one confirmation),
+  and ⌘D / Delete work on all of them. Containers move by their header; their body
+  draws a selection box.
+- **Drag a box into another container** to move it there (same check as Move to); an
+  invalid drop snaps back and says why.
+- Inspector fields that apply to one OS show only for it: the SSH key for Linux, the admin
+  password vault for Windows.
+- A box's badges sit in a small tray under its icon: same-size cells with matched
+  glyphs, security first, then identity, and +N past three (hover it for the rest).
+- NSGs and route tables aren't boxes on the canvas any more, as in reference
+  architectures. A subnet shows them as badges in its header (shield and name, route sign
+  and name), a VM with its own NSG shows a shield; click one to open it. Subnets, VMs and
+  scale sets attach, share or make them from their inspector; an NSG's or route table's
+  inspector shows what it's attached to, and a route table offers *Send all traffic to*
+  a firewall. Route lines to a firewall show only for the selected subnet. The IR and
+  generated Terraform don't change. Review notes unattached ones (`net.unattached`), and
+  rules gain `linked_from()`.
+- A box's badges (identity, its own NSG) sit in one row under its icon, the first
+  centred on the icon and any others lining up to its left.
+- Connection lines read like a reference architecture. Traffic lines are labelled with
+  the port they carry (a load balancer's rule such as `tcp/80`, `443` to storage, `445`
+  to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre) and other lines have no
+  label. Hover a line to see what it is. Lines are solid and coloured by kind: traffic
+  blue, security amber, identity violet, the rest grey (route and grant lines stay
+  dashed). **Settings › Line labels** offers connection names or no labels instead.
+- Settings no longer says costs use a fixed exchange rate: prices come from Azure's
+  price list in your currency, with the fixed rate only as the offline fallback.
+- Managed identities aren't boxes on the canvas any more, as in reference architectures.
+  A VM, scale set or storage account with an identity shows a small badge (its tooltip
+  names the identity), and the inspector's new **Identity** section turns its own
+  identity on or off and picks, makes or drops the managed identities it uses. A
+  resource group's inspector lists its managed identities; each opens to show what uses
+  it and its roles. With the Grants view on, an identity's grants are drawn from the
+  boxes that run as it. The IR and generated Terraform don't change.
+- The grant count badges on boxes are gone (they were meant to go in #40).
 
 ### Added
 - **Access view** in the Grants menu: every grant drawn, other lines hidden, boxes that
@@ -145,38 +186,6 @@ All notable changes to Rubix are recorded here. The format follows
     the identity first.
   - `identity_type: user_assigned` from older diagrams needs a *uses identity*
     connection. Before, it wrote an empty `identity_ids` list.
-
-### Changed
-- Inspector fields that apply to one OS show only for it: the SSH key for Linux, the admin
-  password vault for Windows.
-- A box's badges sit in a small tray under its icon: same-size cells with matched
-  glyphs, security first, then identity, and +N past three (hover it for the rest).
-- NSGs and route tables aren't boxes on the canvas any more, as in reference
-  architectures. A subnet shows them as badges in its header (shield and name, route sign
-  and name), a VM with its own NSG shows a shield; click one to open it. Subnets, VMs and
-  scale sets attach, share or make them from their inspector; an NSG's or route table's
-  inspector shows what it's attached to, and a route table offers *Send all traffic to*
-  a firewall. Route lines to a firewall show only for the selected subnet. The IR and
-  generated Terraform don't change. Review notes unattached ones (`net.unattached`), and
-  rules gain `linked_from()`.
-- A box's badges (identity, its own NSG) sit in one row under its icon, the first
-  centred on the icon and any others lining up to its left.
-- Connection lines read like a reference architecture. Traffic lines are labelled with
-  the port they carry (a load balancer's rule such as `tcp/80`, `443` to storage, `445`
-  to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre) and other lines have no
-  label. Hover a line to see what it is. Lines are solid and coloured by kind: traffic
-  blue, security amber, identity violet, the rest grey (route and grant lines stay
-  dashed). **Settings › Line labels** offers connection names or no labels instead.
-- Settings no longer says costs use a fixed exchange rate: prices come from Azure's
-  price list in your currency, with the fixed rate only as the offline fallback.
-- Managed identities aren't boxes on the canvas any more, as in reference architectures.
-  A VM, scale set or storage account with an identity shows a small badge (its tooltip
-  names the identity), and the inspector's new **Identity** section turns its own
-  identity on or off and picks, makes or drops the managed identities it uses. A
-  resource group's inspector lists its managed identities; each opens to show what uses
-  it and its roles. With the Grants view on, an identity's grants are drawn from the
-  boxes that run as it. The IR and generated Terraform don't change.
-- The grant count badges on boxes are gone (they were meant to go in #40).
 
 ### Fixed
 - A Windows VM or scale set made in the editor no longer deploys with an empty admin

@@ -6,6 +6,8 @@ import * as hist from "../lib/history"
 import * as ops from "../lib/ops"
 import { applyLayout, toFlow } from "../lib/irConvert"
 import type { Diagram, Relationship, Resource } from "../types/ir"
+import { useSchema } from "./schema"
+import { useToolbox } from "./toolbox"
 
 interface DiagramState {
   /** The diagram as loaded or last edited. Layout lives in `nodes` until snapshot(). */
@@ -34,8 +36,27 @@ interface DiagramState {
   editResource: (id: string, label: string, fn: (r: Resource) => Resource, group?: string) => void
   /** Removes a drawn connection (edge) by id. */
   removeEdge: (id: string) => void
-  /** Selects one box (or none). A resource that isn't a box (a custom role) opens in the inspector instead. */
+  /**
+   * Selects one box (or none). A resource that isn't a box (a custom role)
+   * opens in the inspector instead. The inspector stays as it is: open, it
+   * follows the selection; closed, it stays closed (a click only selects).
+   */
   select: (id: string | null) => void
+  /** Selects these boxes (⌘A, or after a selection box). */
+  selectMany: (ids: string[]) => void
+  /** Whether the inspector is open: a double-click, Enter or Edit opens it. */
+  inspectorOpen: boolean
+  openInspector: () => void
+  /** Esc or ✕: closes the inspector, keeping the selection. */
+  closeInspector: () => void
+  /** A click on empty canvas: nothing selected, inspector closed. */
+  clearSelection: () => void
+  /** Deletes several boxes (and what's inside them) as one step. */
+  removeMany: (ids: string[]) => void
+  /** Copies several boxes (containers excluded) as one step and selects the copies. */
+  duplicateMany: (ids: string[]) => void
+  /** Moves several boxes into a container as one step. */
+  moveManyTo: (ids: string[], parentId: string) => void
   /** The off-canvas resource open in the inspector (a custom role), if any. */
   editing: string | null
   /** Copies a box next to itself and selects the copy. */
@@ -71,8 +92,9 @@ export const useDiagram = create<DiagramState>((set, get) => ({
   history: hist.empty(),
   dragStart: null,
   editing: null,
+  inspectorOpen: false,
 
-  load: (d) => set({ ...show(d), dirty: false, history: hist.empty(), dragStart: null, editing: null }),
+  load: (d) => set({ ...show(d), dirty: false, history: hist.empty(), dragStart: null, editing: null, inspectorOpen: false }),
 
   onNodesChange: (changes) => {
     const moves = changes.toArray().filter((c) => c.type === "position")
@@ -89,8 +111,25 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     // Drop: the drag becomes one undo step, unless nothing actually moved.
     const start = get().dragStart
     if (start && moves.some((c) => c.type === "position" && c.dragging === false)) {
-      const end = get().snapshot()!
+      let end = get().snapshot()!
       const moved = moves.map((c) => c.id)
+      // Dropped on another container: move into it where it was dropped, or
+      // put everything back if its type can't go there, and say why.
+      const schema = useSchema.getState().schema
+      if (schema) {
+        const r = ops.dropMove(end, schema, moved)
+        if ("error" in r) {
+          set((s) => ({ ...show(start, s.nodes), dragStart: null }))
+          useToolbox.getState().say(r.error)
+          return
+        }
+        if (r.moves) {
+          const label = moved.length > 1 ? `Move ${moved.length} items` : `Move ${nameOf(end, moved[0])} to ${nameOf(r.diagram, r.diagram.resources.find((x) => x.id === moved[0])?.container_id ?? "")}`
+          set((s) => ({ ...show(r.diagram, s.nodes), dragStart: null, history: hist.record(s.history, label, start, r.diagram) }))
+          return
+        }
+        end = r.diagram
+      }
       const changed = moved.some((id) => {
         const a = start.resources.find((r) => r.id === id)?.canvas
         const b = end.resources.find((r) => r.id === id)?.canvas
@@ -168,14 +207,51 @@ export const useDiagram = create<DiagramState>((set, get) => ({
       id = r.id
       return r.diagram
     })
-    if (id) get().select(id)
+    if (id) { get().select(id); set({ inspectorOpen: true }) }
   },
 
   select: (id) => set((s) => ({
     editing: id && !s.nodes.some((n) => n.id === id) ? id : null,
+    // An off-canvas resource (a custom role) only shows in the inspector.
+    inspectorOpen: id && !s.nodes.some((n) => n.id === id) ? true : s.inspectorOpen,
     nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })),
     edges: s.edges.some((e) => e.selected) ? s.edges.map((e) => ({ ...e, selected: false })) : s.edges,
   })),
+
+  selectMany: (ids) => set((s) => {
+    const want = new Set(ids)
+    return {
+      editing: null,
+      nodes: s.nodes.map((n) => (n.selected === want.has(n.id) ? n : { ...n, selected: want.has(n.id) })),
+      edges: s.edges.some((e) => e.selected) ? s.edges.map((e) => ({ ...e, selected: false })) : s.edges,
+    }
+  }),
+
+  openInspector: () => set({ inspectorOpen: true }),
+  closeInspector: () => set({ inspectorOpen: false, editing: null }),
+  clearSelection: () => { get().select(null); set({ inspectorOpen: false }) },
+
+  removeMany: (ids) => {
+    const d = get().diagram
+    if (!d || !ids.length) return
+    if (ids.length === 1) return get().remove(ids[0])
+    get().edit(`Delete ${ids.length} items`, (x) => ids.reduce((acc, id) => (acc.resources.some((r) => r.id === id) ? ops.remove(acc, id) : acc), x))
+  },
+
+  duplicateMany: (ids) => {
+    const byType = useSchema.getState().byType
+    const boxes = ids.filter((id) => { const t = get().diagram?.resources.find((r) => r.id === id)?.type; return t && !byType[t]?.container })
+    if (!boxes.length) return
+    const copies: string[] = []
+    get().edit(boxes.length > 1 ? `Duplicate ${boxes.length} items` : `Duplicate ${nameOf(get().diagram, boxes[0])}`, (d) =>
+      boxes.reduce((acc, id) => { const r = ops.duplicate(acc, id); copies.push(r.id); return r.diagram }, d))
+    get().selectMany(copies)
+  },
+
+  moveManyTo: (ids, parentId) => {
+    const d = get().diagram
+    get().edit(`Move ${ids.length} items to ${nameOf(d, parentId)}`, (x) => ids.reduce((acc, id) => ops.moveTo(acc, id, parentId), x))
+  },
 
   undo: () => {
     const r = hist.undo(get().history)

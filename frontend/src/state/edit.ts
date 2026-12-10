@@ -7,5 +7,6 @@ import { useReview } from "./review"
  */
 export function editBox(id: string) {
   useDiagram.getState().select(id)
+  useDiagram.getState().openInspector()
   useReview.getState().setOpen(false)
 }
