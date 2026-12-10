@@ -17,6 +17,7 @@ import (
 	"github.com/c-demone/rubix/backend/auth"
 	awsauth "github.com/c-demone/rubix/backend/auth/aws"
 	azauth "github.com/c-demone/rubix/backend/auth/azure"
+	demoauth "github.com/c-demone/rubix/backend/auth/demo"
 	gcpauth "github.com/c-demone/rubix/backend/auth/gcp"
 	"github.com/c-demone/rubix/backend/auth/keystore"
 	"github.com/c-demone/rubix/backend/ir"
@@ -456,8 +457,11 @@ func TestServicePrincipalToken(t *testing.T) {
 
 // Methods without a token source say so.
 func TestNoToken(t *testing.T) {
-	m, _ := newMgr(t, &fakeRunner{})
-	c, err := m.Create(auth.NewConnection{Name: "mi", Provider: ir.ProviderAzure, Method: "managed-identity", Tenant: tenantA, Scope: subA})
+	m, err := auth.NewManager(t.TempDir(), &keystore.Memory{}, &fakeRunner{}, demoauth.Method{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := demoauth.EnsureConnection(m)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -338,8 +338,7 @@ the connection chosen in the top bar, groups first, then apps (including managed
 identities), then people. Picking one fills in the fields below. Picking someone who's
 already in the diagram grants the role to that one instead of adding them twice.
 
-Searching needs a connection that signs in with the browser or a service principal
-secret, and an account that can read the directory (see
+Searching needs a connection whose account can read the directory (see
 [What the account needs](connections.md#what-the-account-needs)). When it can't search,
 it says why, and you type the details in yourself:
 
@@ -415,8 +414,8 @@ the field says which source is in use and when the list was last updated.
 
 | Connection | List |
 |---|---|
-| Signs in with a browser, or a service principal with a secret | What your subscription can use in the resource's region (Azure's resource SKU list). Sizes your subscription can't use are listed with the reason, and zones it can't use are left off. |
-| None, or another sign-in method | Sizes sold in the region, from Azure's public price list. |
+| Any Azure connection | What your subscription can use in the resource's region (Azure's resource SKU list). Sizes your subscription can't use are listed with the reason, and zones it can't use are left off. |
+| None, or one that can't sign in right now (a managed identity off Azure, an expired browser sign-in) | Sizes sold in the region, from Azure's public price list. |
 | Demo mode, or no network | Rubix's built-in list of common sizes and regions. |
 
 If a value isn't available, the field says so: for example *Standard_ND96asr_v4: not
