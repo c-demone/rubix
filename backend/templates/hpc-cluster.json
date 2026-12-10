@@ -148,7 +148,7 @@
         "region": "canadacentral",
         "container_id": "snet-mgmt",
         "properties": {
-          "size": "medium",
+          "size": "Standard_B2s",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
         }
@@ -165,7 +165,7 @@
         "region": "canadacentral",
         "container_id": "snet-mgmt",
         "properties": {
-          "size": "large",
+          "size": "Standard_B4ms",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
         }
@@ -198,12 +198,9 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "xlarge",
+          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
-        },
-        "provider_override": {
-          "size": "Standard_D8s_v5"
         }
       },
       {
@@ -218,12 +215,9 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "xlarge",
+          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
-        },
-        "provider_override": {
-          "size": "Standard_D8s_v5"
         }
       },
       {
@@ -238,12 +232,9 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "xlarge",
+          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
-        },
-        "provider_override": {
-          "size": "Standard_D8s_v5"
         }
       },
       {
@@ -258,12 +249,9 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "xlarge",
+          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
-        },
-        "provider_override": {
-          "size": "Standard_D8s_v5"
         }
       },
       {

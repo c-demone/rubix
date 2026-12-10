@@ -147,7 +147,7 @@ func TestSpotOnBurstableSizeHasAFix(t *testing.T) {
 		}
 	}
 	if f == nil || f.Severity != Error || f.Resource != "pool" || f.Fix == nil || f.Fix.Label != "Use Standard_D2s_v5" ||
-		f.Fix.Ops[0].Path != "provider_override.size" || f.Fix.Ops[0].Value != "Standard_D2s_v5" {
+		f.Fix.Ops[0].Path != "properties.size" || f.Fix.Ops[0].Value != "Standard_D2s_v5" {
 		t.Fatalf("%+v", f)
 	}
 }

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { SizePicker } from "./SizePicker"
 import type { FieldSpec } from "../../lib/api"
 import { humanize } from "../../lib/messages"
 import { isSshPublicKey } from "../../lib/sshKey"
@@ -20,6 +21,8 @@ export interface FieldProps {
   firewalls?: { id: string; name: string }[]
   /** The resource's region (or the diagram's), for fields Azure supplies choices for. */
   region?: string
+  /** For a VM size: the scale set runs as Spot, so only Spot sizes are offered. */
+  spot?: boolean
   /** For a "ref" field: the resources it can point at, and how to make a new one. */
   refs?: { id: string; name: string }[]
   onNewRef?: () => void
@@ -73,13 +76,16 @@ function LinesInput({ id, value, onChange, placeholder, invalid }: {
 }
 
 /** One field of the inspector form, drawn according to its kind. */
-export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [], region = "", refs = [], onNewRef, refLabel = "resource" }: FieldProps) {
+export function FieldControl({ spec, value, onChange, errors, sshFromConnection, firewalls = [], region = "", spot = false, refs = [], onNewRef, refLabel = "resource" }: FieldProps) {
   const own = errors.get("") ?? []
   const invalid = own.length > 0
   const id = `rx-f-${spec.path}`
 
   let control: React.ReactNode
-  switch (spec.live ? "live" : spec.kind) {
+  switch (spec.kind === "vmsize" ? "vmsize" : spec.live ? "live" : spec.kind) {
+    case "vmsize":
+      control = <SizePicker id={id} value={str(value)} region={region} spot={spot} invalid={invalid} onChange={(v) => onChange(v)} />
+      break
     case "live":
       control = <LiveField spec={spec} id={id} value={str(value)} region={region} invalid={invalid} onChange={onChange} />
       break

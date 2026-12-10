@@ -236,7 +236,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		if p.Size == "" {
 			fail("size", "%s requires properties.size", r.Type)
 		} else if !isValidVMSize(p.Size) {
-			fail("size", "properties.size %q is invalid (use: tiny/small/medium/large/xlarge)", p.Size)
+			fail("size", "properties.size %q isn't an Azure VM size (e.g. Standard_D2s_v5)", p.Size)
 		}
 		if p.OS == "" {
 			fail("os", "%s requires properties.os", r.Type)
@@ -1238,11 +1238,8 @@ func isValidResourceType(t ResourceType) bool {
 }
 
 func isValidVMSize(s VMSize) bool {
-	switch s {
-	case VMSizeTiny, VMSizeSmall, VMSizeMedium, VMSizeLarge, VMSizeXLarge:
-		return true
-	}
-	return false
+	_, legacy := LegacyVMSizes[s]
+	return legacy || IsAzureVMSize(string(s))
 }
 
 func isValidLBType(t LBType) bool {

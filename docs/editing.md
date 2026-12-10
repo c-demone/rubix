@@ -205,10 +205,10 @@ It takes the same size, image, SSH key and disk settings as a VM, plus:
 
 - **Instances:** how many VMs. `0` keeps the pool defined but empty, for a scheduler
   (Slurm, CycleCloud) that grows it.
-- **Size:** a new scale set starts on **Standard_D2s_v5** (in **Exact Azure size**),
-  because pools are usually Spot and the t-shirt sizes are burstable B-series, which Azure
-  doesn't sell as Spot. A Spot scale set on a B-series size is an error in Review, with a
-  fix that switches it to Standard_D2s_v5.
+- **Size:** a new scale set starts on **Standard_D2s_v5**, because pools are usually Spot
+  and Azure doesn't sell burstable B-series sizes as Spot. With Spot on, the size picker
+  only lists sizes Azure sells as Spot; a Spot scale set on a B-series size is an error in
+  Review, with a fix that switches it to Standard_D2s_v5.
 - **Spot:** Azure's spare capacity at a large discount. Azure can take the VMs back at
   short notice, so use it for jobs that checkpoint or can rerun. Under advanced: whether
   evicted VMs are deleted (the default, nothing left to pay for) or stopped (disks kept
@@ -462,10 +462,16 @@ the top bar chooses:
 
 ### Choices from Azure
 
-**Exact Azure size** (VMs and scale sets), the disk type fields and **Region** offer
-Azure's own choices rather than a fixed list. Start typing a size to search, for example
-`HB` or `D8s`. Each size shows its vCPUs, memory and GPUs, and its Linux pay-as-you-go
-price per hour.
+**Size** (VMs and scale sets), the disk type fields and **Region** offer Azure's own
+choices rather than a fixed list.
+
+**Size** opens a picker: common sizes first, then every size in the region. Type to search
+(`d8s`, `hb120`, `a100`) or filter by family: **B** burstable, **D** general purpose,
+**E** memory, **F** compute, **H** HPC (HB, HC, HX), **N** GPU. Each size shows its vCPUs,
+memory and GPUs and its Linux pay-as-you-go price per hour; sizes your subscription can't
+use are greyed out with the reason. The diagram stores the exact Azure size. Diagrams from
+before v0.5, which had a Small/Medium/Large size and a separate *Exact Azure size*, open
+with the exact size they deploy as.
 
 Where the list comes from depends on the connection chosen in the top bar. A line under
 the field says which source is in use and when the list was last updated.

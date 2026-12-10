@@ -140,7 +140,7 @@
         "region": "canadacentral",
         "container_id": "snet-app",
         "properties": {
-          "size": "small",
+          "size": "Standard_B1s",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
         }
@@ -157,7 +157,7 @@
         "region": "canadacentral",
         "container_id": "snet-app",
         "properties": {
-          "size": "small",
+          "size": "Standard_B1s",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
         }

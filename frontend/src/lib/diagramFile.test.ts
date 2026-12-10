@@ -22,7 +22,7 @@ describe("diagram files", () => {
       metadata: { id: "d", name: "n", provider: "azure", region: "canadacentral", created_at: at, updated_at: at },
       resources: [
         { id: "vm", type: "compute.virtual_machine", name: "vm-1", provider: "azure", container_id: "snet",
-          properties: { size: "small", os: "ubuntu-22.04", tags: { owner: "c", env: "dev" } }, canvas: { x: 10.4, y: -0.2 } },
+          properties: { size: "Standard_B1s", os: "ubuntu-22.04", tags: { owner: "c", env: "dev" } }, canvas: { x: 10.4, y: -0.2 } },
         { id: "rg", type: "management.resource_group", name: "rg", provider: "azure", properties: {}, canvas: { x: 0, y: 0, width: 300.6, height: 200 } },
       ],
       edges: [{ id: "e1", source: "vm", target: "nsg", relationship: "protected_by" }],
@@ -31,7 +31,7 @@ describe("diagram files", () => {
     const b = {
       edges: [{ relationship: "protected_by", target: "nsg", source: "vm", id: "e1" }],
       resources: [
-        { canvas: { y: 0.3, x: 9.6 }, properties: { tags: { env: "dev", owner: "c" }, os: "ubuntu-22.04", size: "small" },
+        { canvas: { y: 0.3, x: 9.6 }, properties: { tags: { env: "dev", owner: "c" }, os: "ubuntu-22.04", size: "Standard_B1s" },
           container_id: "snet", provider: "azure", name: "vm-1", type: "compute.virtual_machine", id: "vm", region: undefined },
         { canvas: { height: 200, width: 300.6, y: 0, x: 0 }, properties: {}, provider: "azure", name: "rg", type: "management.resource_group", id: "rg" },
       ],
@@ -62,7 +62,7 @@ describe("diagram files", () => {
       "container_id": "snet",
       "properties": {
         "os": "ubuntu-22.04",
-        "size": "small",
+        "size": "Standard_B1s",
         "tags": {
           "env": "dev",
           "owner": "c"

@@ -21,6 +21,7 @@ func builtInSizes(prices map[string]float64) []Option {
 	}
 	for i := range sizes {
 		sizes[i].Hourly = prices[sizes[i].Value]
+		sizes[i].NoSpot = noSpot(sizes[i].Value, "")
 		sizes[i].Label = sizeLabel(sizes[i])
 	}
 	return sizes
