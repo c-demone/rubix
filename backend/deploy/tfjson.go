@@ -55,7 +55,11 @@ type Translator struct {
 	Hub   *Hub
 
 	total, done int
+	deletes     []string // addresses a plan deletes, in plan order
 }
+
+// Deletes are the addresses the last plan would delete (or replace).
+func (t *Translator) Deletes() []string { return append([]string{}, t.deletes...) }
 
 // NewTranslator creates a translator that emits to hub.
 func NewTranslator(hub *Hub, index map[string]string) *Translator {
@@ -77,6 +81,9 @@ func (t *Translator) Line(raw string) {
 	switch l.Type {
 	case "planned_change":
 		if l.Change != nil && l.Change.Action != "no-op" {
+			if a := l.Change.Action; a == "delete" || a == "replace" {
+				t.deletes = append(t.deletes, l.Change.Resource.Addr)
+			}
 			t.res(l.Change.Resource.Addr, l.Change.Action, Pending, 0)
 		}
 	case "change_summary":

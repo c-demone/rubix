@@ -12,7 +12,7 @@ let runId: string | undefined
  * The diagram is pinned to the chosen connection's tenant/scope here, so the
  * backend can refuse to deploy if the signed-in identity does not match.
  */
-export async function runAction(action: Action, conn: Connection, confirm?: string) {
+export async function runAction(action: Action, conn: Connection, confirm?: string, expect?: string[]) {
   const d = useDiagram.getState().snapshot()
   if (!d) return
   d.metadata.target = { connection: conn.id, tenant: conn.tenant, scope: conn.scope }
@@ -22,7 +22,7 @@ export async function runAction(action: Action, conn: Connection, confirm?: stri
   try {
     const b = await getBackend()
     const { id } = await startRun(b, {
-      diagram: d, connection: conn.id, action, confirm,
+      diagram: d, connection: conn.id, action, confirm, expect,
       ssh_public_key: useConnections.getState().sshKeys[conn.id] || undefined,
     })
     runId = id

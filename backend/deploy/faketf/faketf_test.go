@@ -73,3 +73,53 @@ loop:
 		t.Fatal(err)
 	}
 }
+
+// Demo mode: Destroy previews what it would remove, then removes exactly
+// that, confirmed with the diagram's name.
+func TestDemoDestroyPreviewThenDestroy(t *testing.T) {
+	m, _ := auth.NewManager(t.TempDir(), &keystore.Memory{}, nil, demo.Method{})
+	c, _ := demo.EnsureConnection(m)
+	exe, _ := os.Executable()
+	svc := &deploy.Service{Auth: m, WorkRoot: t.TempDir(), TF: deploy.Terraform{Bin: exe, Prefix: []string{faketf.Flag}}}
+	tp, _ := templates.Get("network-starter")
+	d := tp.Diagram
+	d.Metadata.Target = &ir.Target{Connection: c.ID, Tenant: demo.Tenant, Scope: demo.Scope}
+
+	finish := func(r *deploy.Run) []deploy.Event {
+		past, ch := r.Hub.Subscribe()
+		ev := past
+		for e := range ch {
+			ev = append(ev, e)
+		}
+		return ev
+	}
+	run, err := svc.Start(deploy.Request{Diagram: &d, Connection: c.ID, Action: deploy.ActionDestroyPreview})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var addrs []string
+	for _, e := range finish(run) {
+		if e.Kind == deploy.KindDestroyList {
+			for _, it := range e.Items {
+				addrs = append(addrs, it.Addr)
+			}
+		}
+	}
+	if len(addrs) == 0 {
+		t.Fatal("preview listed nothing")
+	}
+	run, err = svc.Start(deploy.Request{Diagram: &d, Connection: c.ID, Action: deploy.ActionDestroy, Confirm: d.Metadata.Name, Expect: addrs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := finish(run)
+	deleted := 0
+	for _, e := range ev {
+		if e.Kind == deploy.KindResource && e.Action == "delete" && e.Status == deploy.Done {
+			deleted++
+		}
+	}
+	if last := ev[len(ev)-1]; last.Status != deploy.Done || deleted != len(addrs) {
+		t.Fatalf("end %+v, deleted %d of %d", last, deleted, len(addrs))
+	}
+}

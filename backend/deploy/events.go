@@ -41,6 +41,8 @@ const (
 	KindSummary  = "summary"
 	KindOutputs  = "outputs"
 	KindEnd      = "end"
+	// KindDestroyList ends a destroy preview: what Destroy would remove.
+	KindDestroyList = "destroy_list"
 )
 
 // Event is one thing that happened during a run.
@@ -70,6 +72,9 @@ type Event struct {
 	Remove int `json:"remove,omitempty"`
 
 	Outputs map[string]any `json:"outputs,omitempty"`
+
+	// Destroy list events.
+	Items []DestroyItem `json:"items,omitempty"`
 }
 
 // Hub stores a run's events and fans them out to subscribers. A late

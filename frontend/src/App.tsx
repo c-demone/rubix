@@ -86,7 +86,13 @@ export default function App() {
   const costUsd = doc.costUsd
   const dirty = useDiagram((s) => s.dirty)
   const [settings, setSettings] = useState(false)
-  const [confirm, setConfirm] = useState(false)
+  // Destroy runs a preview first; when it has listed what would go, ask,
+  // once per preview run.
+  const destroyList = useDeploy((s) => (s.action === "destroy_preview" && s.ended && !s.error ? s.destroyList : undefined))
+  const previewRun = useDeploy((s) => s.startedAt)
+  const [answered, setAnswered] = useState<number | undefined>()
+  const confirm = !!destroyList && answered !== previewRun
+  const closeConfirm = () => setAnswered(previewRun)
 
   useEffect(() => {
     getBackend()
@@ -129,15 +135,15 @@ export default function App() {
   }, [])
 
   const reviewOpen = useReview((s) => s.open)
-  function run(a: Action, confirmText?: string) {
+  function run(a: Action, confirmText?: string, expect?: string[]) {
     // Errors would fail the compile anyway; show them instead of starting a run.
     const errors = useReview.getState().counts.error
-    if (a !== "destroy" && errors > 0) {
+    if (a !== "destroy" && a !== "destroy_preview" && errors > 0) {
       useReview.getState().setOpen(true, `Fix the ${errors === 1 ? "error" : `${errors} errors`} below before ${a === "plan" ? "Plan" : "Deploy"}. Destroy still works.`)
       return
     }
     stopMock.current()
-    if (backend === "up" && conn) void runAction(a, conn, confirmText)
+    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect)
     else stopMock.current = playMockRun(a, addrs) // no backend: scripted preview
   }
   const cancel = () => {
@@ -207,7 +213,7 @@ export default function App() {
               <CostBadge fallbackUsd={costUsd} />
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
               <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>
-              <button className="rx-btn destroy" disabled={!canRun} onClick={() => (backend === "up" ? setConfirm(true) : run("destroy"))}>Destroy</button>
+              <button className="rx-btn destroy" disabled={!canRun} onClick={() => run(backend === "up" ? "destroy_preview" : "destroy")}>Destroy</button>
             </>
           )}
           <ThemeToggle />
@@ -255,8 +261,11 @@ export default function App() {
       <RecoveryDialog />
       <FileToast />
       {settings && <SettingsDialog onClose={() => setSettings(false)} onOpenConnections={() => { setSettings(false); setPage("connections") }} />}
-      {confirm && conn?.scope && (
-        <ConfirmDestroy expected={conn.scope} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); run("destroy", conn.scope) }} />
+      {confirm && diagram && destroyList && (
+        <ConfirmDestroy name={diagram.metadata.name} items={destroyList}
+          boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
+          onCancel={closeConfirm}
+          onConfirm={() => { closeConfirm(); run("destroy", diagram.metadata.name, destroyList.map((i) => i.addr)) }} />
       )}
     </div>
   )

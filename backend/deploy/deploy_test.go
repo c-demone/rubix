@@ -125,10 +125,21 @@ const fakeTF = `#!/bin/sh
 case "$1" in
  init) echo "Terraform has been successfully initialized!" ;;
  plan)
+  if [ "$2" = "-destroy" ]; then
+   for a in $(cat deployed 2>/dev/null || echo azurerm_resource_group.rg); do
+    echo "{\"type\":\"planned_change\",\"change\":{\"resource\":{\"addr\":\"$a\"},\"action\":\"delete\"}}"
+   done
+   echo destroy > tfplan
+   exit 0
+  fi
   echo '{"type":"planned_change","change":{"resource":{"addr":"azurerm_resource_group.rg"},"action":"create"}}'
   echo '{"type":"change_summary","changes":{"add":1,"change":0,"remove":0,"operation":"plan"}}'
   echo plan > tfplan ;;
  apply)
+  if [ "$(cat tfplan)" = destroy ]; then
+   echo '{"type":"change_summary","changes":{"add":0,"change":0,"remove":1,"operation":"destroy"}}'
+   exit 0
+  fi
   echo '{"type":"apply_start","hook":{"resource":{"addr":"azurerm_resource_group.rg"},"action":"create"}}'
   echo "token is $ARM_CLIENT_SECRET" >&2
   echo '{"type":"apply_complete","hook":{"resource":{"addr":"azurerm_resource_group.rg"},"action":"create","elapsed_seconds":3}}'
@@ -271,21 +282,102 @@ func TestPipelineStopsOnWrongTarget(t *testing.T) {
 	}
 }
 
+// Destroy needs the diagram's name typed (not the subscription, which every
+// diagram in it shares) and the list the user reviewed in the preview.
 func TestDestroyNeedsTypedConfirmation(t *testing.T) {
 	svc, conn, d := setup(t)
+	d.Metadata.Name = "hpc-prod"
 	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
-	if _, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionDestroy}); err == nil {
-		t.Fatal("destroy without confirmation accepted")
+	reviewed := []string{"azurerm_resource_group.rg"}
+	for name, req := range map[string]Request{
+		"no confirmation":        {Expect: reviewed},
+		"subscription, not name": {Confirm: "sub", Expect: reviewed},
+		"wrong case":             {Confirm: "HPC-prod", Expect: reviewed},
+		"no reviewed list":       {Confirm: "hpc-prod"},
+	} {
+		req.Diagram, req.Connection, req.Action = d, conn, ActionDestroy
+		if _, err := svc.Start(req); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
-	if _, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionDestroy, Confirm: "wrong"}); err == nil {
-		t.Fatal("wrong confirmation accepted")
+	if _, err := svc.Start(Request{Diagram: d, Connection: conn, Action: "wipe"}); err == nil {
+		t.Error("unknown action accepted")
 	}
-	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionDestroy, Confirm: "sub"})
+	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionDestroy, Confirm: "hpc-prod", Expect: reviewed})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ev := wait(t, run); stepStatus(ev, StepDestroy) != Done {
-		t.Fatal("destroy did not run")
+	ev := wait(t, run)
+	if stepStatus(ev, StepPlan) != Done || stepStatus(ev, StepDestroy) != Done || ev[len(ev)-1].Status != Done {
+		t.Fatalf("destroy did not run: plan=%q destroy=%q", stepStatus(ev, StepPlan), stepStatus(ev, StepDestroy))
+	}
+}
+
+// The preview plans the destroy and lists it, data first; it removes nothing.
+func TestDestroyPreview(t *testing.T) {
+	svc, conn, d := setup(t)
+	deployed(t, svc, conn, d, "azurerm_resource_group.rg", "azurerm_storage_account.st", "azurerm_virtual_network.vnet")
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionDestroyPreview})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := wait(t, run)
+	var list []DestroyItem
+	for _, e := range ev {
+		if e.Kind == KindDestroyList {
+			list = e.Items
+		}
+	}
+	if stepStatus(ev, StepDestroy) != "" || stepStatus(ev, StepPreflight) != "" {
+		t.Error("the preview must not destroy (or run preflight)")
+	}
+	if len(list) != 3 || list[0].Addr != "azurerm_storage_account.st" || !list[0].Data ||
+		list[1].Type != "azurerm_resource_group" || list[1].NodeID != "rg-1" || list[1].Data {
+		t.Fatalf("list: %+v", list)
+	}
+}
+
+// If what would be destroyed changed since the review, nothing is destroyed.
+func TestDestroyStopsWhenTheListChanged(t *testing.T) {
+	svc, conn, d := setup(t)
+	deployed(t, svc, conn, d, "azurerm_resource_group.rg", "azurerm_storage_account.st")
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionDestroy, Confirm: "d", Expect: []string{"azurerm_resource_group.rg"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := wait(t, run)
+	end := ev[len(ev)-1]
+	if stepStatus(ev, StepDestroy) != "" || end.Status != Failed || !strings.Contains(end.Message, "changed since you reviewed it (1 new, 0 no longer there)") {
+		t.Fatalf("destroy=%q end=%+v", stepStatus(ev, StepDestroy), end)
+	}
+}
+
+// deployed tells the fake terraform what a destroy plan would remove: a file
+// in the run's folder (terraform gets no environment Rubix didn't set).
+func deployed(t *testing.T, svc *Service, conn string, d *ir.Diagram, addrs ...string) {
+	t.Helper()
+	dir := filepath.Join(svc.WorkRoot, d.Metadata.ID+"-"+conn)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "deployed"), []byte(strings.Join(addrs, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDestroyList(t *testing.T) {
+	got := DestroyList([]string{"azurerm_subnet.a", "module.m.azurerm_managed_disk.d[0]", "azurerm_key_vault_secret.s", "azurerm_lb.lb"},
+		map[string]string{"azurerm_subnet.a": "snet"})
+	want := []string{"azurerm_key_vault_secret.s", "module.m.azurerm_managed_disk.d[0]", "azurerm_lb.lb", "azurerm_subnet.a"}
+	for i, it := range got {
+		if it.Addr != want[i] {
+			t.Fatalf("order: %+v", got)
+		}
+	}
+	if got[1].Type != "azurerm_managed_disk" || !got[1].Data || got[3].NodeID != "snet" || got[2].Data {
+		t.Errorf("%+v", got)
 	}
 }
 

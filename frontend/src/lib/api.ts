@@ -53,7 +53,10 @@ export interface StartRun {
   diagram: Diagram
   connection: string
   action: Action
+  /** Destroy: the diagram's name, typed by the user. */
   confirm?: string
+  /** Destroy: the addresses the user reviewed in the preview. */
+  expect?: string[]
   /** From Settings; used for Linux VMs whose diagram has no key of its own. */
   ssh_public_key?: string
 }
@@ -67,7 +70,7 @@ export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "P
  */
 export function watchRun(b: Backend, id: string, onEvent: (e: DeployEvent) => void): () => void {
   const es = new EventSource(`${b.baseUrl}/runs/${id}/events?token=${encodeURIComponent(b.token)}`)
-  const kinds = ["step", "resource", "log", "progress", "summary", "outputs", "end"]
+  const kinds: DeployEvent["kind"][] = ["step", "resource", "log", "progress", "summary", "outputs", "destroy_list", "end"]
   for (const k of kinds) {
     es.addEventListener(k, (m) => {
       const e = JSON.parse((m as MessageEvent).data) as DeployEvent

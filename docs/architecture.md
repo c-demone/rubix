@@ -204,7 +204,9 @@ sequenceDiagram
 
 Credentials reach Terraform only as environment variables for that one run. Logs pass
 through a redactor before they leave rubixd, and plan files are deleted after the run.
-Plan is read-only and free. Destroy asks you to type a name to confirm.
+Plan is read-only and free. Destroy runs `terraform plan -destroy` first and shows what
+it would remove; you confirm by typing the diagram's name (not pasted), and rubixd
+checks the name and that the reviewed list still matches before it applies that plan.
 
 ## Security model
 

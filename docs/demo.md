@@ -57,7 +57,8 @@ make demo
 3. Pick the connection and click **Plan**. Planning is read-only and costs nothing: the
    canvas shows what each box *will create*, *will change* or *will be destroyed*, and the
    dock counts them.
-4. **Deploy** creates it; **Destroy** removes it (you type the subscription to confirm).
+4. **Deploy** creates it; **Destroy** removes it. Destroy first lists what it would
+   remove, then you type the diagram's name to confirm.
 
 Templates with Linux VMs use the SSH public key set on the connection (**SSH key** on its
 card). Rubix fills it from `~/.ssh/id_ed25519.pub` (then `id_ecdsa.pub`, then

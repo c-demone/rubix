@@ -29,10 +29,14 @@ export function planCounts(resources: Record<string, { action?: string }>, summa
  * it says what it found: "30 to create · 0 to change · 0 to destroy".
  */
 export function progressNote(action: Action, done: number, total: number, counts: { add: number; change: number; remove: number }): string {
-  if (action === "plan") {
+  if (action === "plan" || action === "destroy_preview") {
     if (!total && !counts.add && !counts.change && !counts.remove) return ""
     return `${counts.add} to create · ${counts.change} to change · ${counts.remove} to destroy`
   }
   if (!total) return ""
   return `${done}/${total} · ${Math.round((done / total) * 100)}%`
 }
+
+/** The dock's title for a run. */
+export const runTitle = (a: Action) =>
+  a === "plan" ? "Plan" : a === "apply" ? "Apply" : a === "destroy_preview" ? "Destroy preview" : "Destroy"

@@ -23,6 +23,9 @@ const (
 	ActionPlan    Action = "plan"
 	ActionApply   Action = "apply"
 	ActionDestroy Action = "destroy"
+	// ActionDestroyPreview plans a destroy and lists what it would remove,
+	// changing nothing. Destroy needs that list back, reviewed.
+	ActionDestroyPreview Action = "destroy_preview"
 )
 
 // Request starts a run. Connection is the local connection id that supplies
@@ -31,9 +34,13 @@ type Request struct {
 	Diagram    *ir.Diagram
 	Connection string
 	Action     Action
-	// Confirm must equal the target scope (subscription, account or project)
-	// for destroy. It makes the user type the thing they are about to wipe.
+	// Confirm must equal the diagram's name for destroy: the user types what
+	// they're about to wipe, and it differs from one diagram to the next
+	// (unlike the subscription, which every diagram in it shares).
 	Confirm string
+	// Expect is, for destroy, the Terraform addresses the user reviewed in
+	// the preview. Destroy re-plans and stops if what it would remove differs.
+	Expect []string
 	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
 	SSHPublicKey string
@@ -96,11 +103,17 @@ func (s *Service) Start(req Request) (*Run, error) {
 	if k := req.SSHPublicKey; k != "" && !ValidSSHPublicKey(k) {
 		return nil, errors.New("the SSH public key in Settings is not a valid OpenSSH public key (expected \"ssh-ed25519 AAAA… user@host\")")
 	}
-	if req.Action == ActionDestroy {
-		t := req.Diagram.Metadata.Target
-		if t == nil || req.Confirm == "" || req.Confirm != t.Scope {
-			return nil, errors.New("destroy needs confirmation: type the target subscription/account/project to continue")
+	switch req.Action {
+	case ActionPlan, ActionApply, ActionDestroyPreview:
+	case ActionDestroy:
+		if req.Confirm == "" || req.Confirm != req.Diagram.Metadata.Name {
+			return nil, errors.New("destroy needs confirmation: type the diagram's name to continue")
 		}
+		if len(req.Expect) == 0 {
+			return nil, errors.New("destroy needs the reviewed list of what it will remove: run Destroy from the app, which shows it first")
+		}
+	default:
+		return nil, fmt.Errorf("unknown action %q", req.Action)
 	}
 	b := make([]byte, 6)
 	if _, err := rand.Read(b); err != nil {
@@ -207,7 +220,8 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 	defer sess.Close()
 	red := NewRedactor(sess.Env)
 
-	if run.Req.Action != ActionDestroy {
+	destroying := run.Req.Action == ActionDestroy || run.Req.Action == ActionDestroyPreview
+	if !destroying {
 		if err := step(h, StepPreflight, func() error { return s.preflight(ctx, run) }); err != nil {
 			return err
 		}
@@ -245,10 +259,27 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 	defer os.Remove(filepath.Join(run.Dir, "tfplan")) // plan files can hold secrets
 
 	switch run.Req.Action {
-	case ActionDestroy:
-		return step(h, StepDestroy, func() error {
-			return s.TF.Run(ctx, run.Dir, env, tr, red, "destroy", "-json", "-auto-approve", "-input=false", "-no-color")
-		})
+	case ActionDestroyPreview, ActionDestroy:
+		// Always plan first, so the user sees (and Destroy checks) exactly
+		// what will go.
+		if err := step(h, StepPlan, func() error {
+			return s.TF.Run(ctx, run.Dir, env, tr, red, "plan", "-destroy", "-json", "-input=false", "-no-color", "-out=tfplan")
+		}); err != nil {
+			return err
+		}
+		items := DestroyList(tr.Deletes(), res.Index)
+		if run.Req.Action == ActionDestroyPreview {
+			h.Emit(Event{Kind: KindDestroyList, Items: items})
+			break
+		}
+		if added, gone := diffAddrs(run.Req.Expect, tr.Deletes()); len(added)+len(gone) > 0 {
+			return fmt.Errorf("what Destroy would remove changed since you reviewed it (%d new, %d no longer there): nothing was destroyed; run Destroy again to review the new list", len(added), len(gone))
+		}
+		if err := step(h, StepDestroy, func() error {
+			return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
+		}); err != nil {
+			return err
+		}
 	default:
 		if err := step(h, StepPlan, func() error {
 			return s.TF.Run(ctx, run.Dir, env, tr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan")
