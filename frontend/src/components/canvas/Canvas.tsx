@@ -1,7 +1,7 @@
-import { Background, BackgroundVariant, ConnectionMode, Controls, ReactFlow, useReactFlow, type Connection, type IsValidConnection, type OnConnectEnd } from "@xyflow/react"
+import { Background, BackgroundVariant, ConnectionMode, Controls, ReactFlow, SelectionMode, useReactFlow, type Connection, type IsValidConnection, type OnConnectEnd } from "@xyflow/react"
 import { useCallback, useMemo, type DragEvent, type ReactNode } from "react"
 import { useSettings } from "../../state/settings"
-import { dropTarget, linkBetween } from "../../lib/ops"
+import { containerAt, dropTarget, linkBetween } from "../../lib/ops"
 import { useDiagram } from "../../state/diagram"
 import { editBox } from "../../state/edit"
 import { useSchema } from "../../state/schema"
@@ -12,6 +12,7 @@ import { edgeTypes, nodeTypes } from "./nodeTypes"
 import { lineLabel } from "../../lib/lines"
 import { accessLook, accessParticipants } from "../../lib/grants"
 import type { MenuAt } from "./ContextMenu"
+import { SelectionBar } from "./SelectionBar"
 
 /**
  * The design canvas. On top of showing the diagram it handles:
@@ -22,7 +23,7 @@ import type { MenuAt } from "./ContextMenu"
  *  - right-click, double-click and line selection
  */
 export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) => void; onCloseMenu: () => void; children?: ReactNode }) {
-  const { nodes, edges, diagram, onNodesChange, onEdgesChange, select, connect, add } = useDiagram()
+  const { nodes, edges, diagram, onNodesChange, onEdgesChange, select, connect, add, clearSelection } = useDiagram()
   const flow = useReactFlow()
   const grantLines = useSettings((s) => s.grantLines)
   const lineLabels = useSettings((s) => s.lineLabels)
@@ -86,9 +87,13 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
     if (!state.fromNode) return
     const p = "changedTouches" in e ? e.changedTouches[0] : e
     const el = document.elementFromPoint(p.clientX, p.clientY)?.closest<HTMLElement>(".react-flow__node")
-    const to = el?.dataset.id ?? (state.isValid ? state.toNode?.id : undefined)
+    // A container's body lets clicks through (so a drag there draws a
+    // selection box): find the container under the pointer by its shape.
+    const snap = el ? null : useDiagram.getState().snapshot()
+    const under = snap ? containerAt(snap, flow.screenToFlowPosition({ x: p.clientX, y: p.clientY })) : undefined
+    const to = el?.dataset.id ?? under ?? (state.isValid ? state.toNode?.id : undefined)
     if (to && to !== state.fromNode.id) onConnect({ source: state.fromNode.id, target: to, sourceHandle: null, targetHandle: null })
-  }, [onConnect])
+  }, [onConnect, flow])
 
   const onDragOver = (e: DragEvent) => {
     if (!e.dataTransfer.types.includes(DRAG_MIME)) return
@@ -117,12 +122,18 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
     <ReactFlow nodes={shownNodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
       nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24}
+      // Drag on empty canvas draws a selection box (boxes fully inside it);
+      // scroll or two fingers pan, pinch or ⌘/Ctrl+scroll zoom, Space+drag or
+      // the middle button pan too. Shift, ⌘ or Ctrl+click adds to the selection.
+      selectionOnDrag panOnDrag={[1]} panOnScroll zoomOnScroll={false} selectionMode={SelectionMode.Full}
+      multiSelectionKeyCode={["Shift", "Meta", "Control"]} onPaneClick={clearSelection}
       onDragOver={onDragOver} onDrop={onDrop}
       onNodeDoubleClick={(_, n) => editBox(n.id)} deleteKeyCode={null}
       onNodeContextMenu={(e, n) => { e.preventDefault(); select(n.id); onMenu({ id: n.id, x: e.clientX, y: e.clientY }) }}
       onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={onCloseMenu}>
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
       <Controls showInteractive={false} />
+      <SelectionBar />
       {participants && participants.size === 0 && (
         <div className="rx-access-empty" role="status">
           No one has access to anything in this diagram yet. Grant roles in a box's Access list, or connect a VM with

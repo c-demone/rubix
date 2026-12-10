@@ -20,3 +20,10 @@
 .rx-access-empty{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;max-width:420px;padding:9px 14px;border-radius:12px;
   border:1px solid color-mix(in srgb,var(--grant) 45%,transparent);background:var(--glass-strong);backdrop-filter:blur(12px);
   color:var(--text);font-size:12px;line-height:1.5;text-align:center}
+/* Several boxes selected: count and actions, floating over the canvas */
+.rx-selbar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;
+  border-radius:999px;border:1px solid var(--glass-border);background:var(--glass-strong);backdrop-filter:blur(12px);font-size:12px;color:var(--text)}
+.rx-selbar b{font-weight:600;color:var(--text-bright)}
+.rx-selbar button,.rx-selbar select{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--glass-border);background:var(--field);color:var(--text);font:inherit;cursor:pointer}
+.rx-selbar button:hover,.rx-selbar select:hover{border-color:var(--azure-light)}
+.rx-selbar button.danger{color:var(--danger)}

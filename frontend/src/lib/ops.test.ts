@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { addReferenced, addResource, connect, connectOptions, descendants, routeAllOptions, routeAllTo, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
+import { addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -278,5 +278,41 @@ describe("admin password vaults", () => {
   it("deleting the vault clears the VM's choice", () => {
     const { diagram: d, id } = addReferenced(diagram(), s, "vm-1", "properties.credential_vault", "security.key_vault")
     expect(remove(d, id).resources.find((r) => r.id === "vm-1")!.properties.credential_vault).toBeUndefined()
+  })
+})
+
+describe("dropping a box into another container", () => {
+  // From diagram(): rg (0,0) > vnet (24,56) > snet-a at (48,112) holding vm-1, snet-b at (384,112), 300x120.
+  const at = (x: number, y: number, id = "vm-1") => {
+    const d = diagram()
+    return { ...d, resources: d.resources.map((r) => (r.id === id ? { ...r, canvas: { ...r.canvas, x, y } } : r)) }
+  }
+
+  it("moves a box into the subnet it's dropped on, where it was dropped", () => {
+    const r = dropMove(at(352, 8), schema, ["vm-1"]) // vm-1 now at (400,120): its centre is in snet-b
+    if ("error" in r) throw new Error(r.error)
+    const vm = r.diagram.resources.find((x) => x.id === "vm-1")!
+    expect(r.moves).toBe(1)
+    expect(vm.container_id).toBe("snet-b")
+    expect(vm.canvas).toMatchObject({ x: 16, y: 8 })
+    expect(r.diagram.edges.find((e) => e.source === "vm-1" && e.relationship === "deployed_in")?.target).toBe("snet-b")
+  })
+
+  it("leaves a box that stays in its own container alone", () => {
+    const r = dropMove(at(40, 60), schema, ["vm-1"])
+    expect("error" in r ? r.error : r.moves).toBe(0)
+  })
+
+  it("refuses a container its type can't sit in, saying why", () => {
+    const r = dropMove(at(52, 288), schema, ["vm-1"]) // on the VNet, below the subnets
+    expect("error" in r && r.error).toMatch(/VM can't go in a vnet: it sits in a subnet/)
+    const out = dropMove(at(1952, 1888), schema, ["vm-1"])
+    expect("error" in out && out.error).toMatch(/vm-1 has to sit in a subnet/)
+  })
+
+  it("keeps boxes carried along with their container", () => {
+    const r = dropMove(at(30, 300, "snet-a"), schema, ["snet-a", "vm-1"])
+    if ("error" in r) throw new Error(r.error)
+    expect(r.diagram.resources.find((x) => x.id === "vm-1")?.container_id).toBe("snet-a")
   })
 })

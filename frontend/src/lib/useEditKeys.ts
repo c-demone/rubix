@@ -3,6 +3,8 @@ import { useDiagram } from "../state/diagram"
 import { useSchema } from "../state/schema"
 import { useToolbox } from "../state/toolbox"
 import { menuAction } from "./menuActions"
+import { descendants } from "./ops"
+import { editBox } from "../state/edit"
 import { hasNativeMenu } from "./store"
 
 /**
@@ -31,8 +33,10 @@ function selectedId(): string | undefined {
 /**
  * Canvas shortcuts, active while `enabled` (Design page, no dialog open):
  *  - ⌘Z / Ctrl+Z undo; ⇧⌘Z, Ctrl+Shift+Z or Ctrl+Y redo
- *  - ⌘D / Ctrl+D duplicate the selected box
- *  - Delete or Backspace delete the selected box
+ *  - ⌘A / Ctrl+A select everything, or everything inside the one selected container
+ *  - Enter open the inspector for the selected box
+ *  - ⌘D / Ctrl+D duplicate the selected boxes (not containers)
+ *  - Delete or Backspace delete the selected boxes (one confirmation for several)
  *  - Shift+F10 or the menu key open the right-click menu for it
  *  - ⌘K / Ctrl+K open or close the toolbox
  *  - ⌘S save, ⇧⌘S save as, ⌘O open, ⌘N new (browser only; the desktop menu has them)
@@ -64,8 +68,32 @@ export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
         d.removeEdge(line.id)
         return
       }
+      if (mod && k === "a" && !e.shiftKey) {
+        e.preventDefault()
+        const one = selectedId()
+        const r = one ? d.diagram?.resources.find((x) => x.id === one) : undefined
+        const inside = r && useSchema.getState().byType[r.type]?.container && d.diagram ? descendants(d.diagram, r.id) : null
+        d.selectMany(inside?.length ? inside : d.nodes.map((n) => n.id))
+        return
+      }
+      const many = d.nodes.filter((n) => n.selected).map((n) => n.id)
+      if (many.length > 1 && !mod && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault()
+        if (window.confirm(`Delete ${many.length} items, and everything inside them?`)) d.removeMany(many)
+        return
+      }
+      if (many.length > 1 && mod && k === "d") {
+        e.preventDefault()
+        d.duplicateMany(many)
+        return
+      }
       const id = selectedId()
       if (!id) return
+      if (e.key === "Enter" && !mod) {
+        e.preventDefault()
+        editBox(id)
+        return
+      }
       if (mod && k === "d") {
         e.preventDefault()
         const r = d.diagram?.resources.find((x) => x.id === id)

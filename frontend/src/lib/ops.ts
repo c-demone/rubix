@@ -239,12 +239,12 @@ export function moveOptions(d: Diagram, id: string, schema: EditorSchema): Resou
  * structural edge (the compiler reads edges first), places it below its new
  * siblings and grows the container (and moves its neighbours) to fit.
  */
-export function moveTo(d: Diagram, id: string, parentId: string): Diagram {
+export function moveTo(d: Diagram, id: string, parentId: string, at?: { x: number; y: number }): Diagram {
   const all = byId(d)
   const r = all.get(id)
   const parent = all.get(parentId)
   if (!r || !parent) return d
-  const moved: Resource = { ...r, container_id: parentId, canvas: { ...r.canvas, ...freeSpot(d, parentId, id) } }
+  const moved: Resource = { ...r, container_id: parentId, canvas: { ...r.canvas, ...(at ?? freeSpot(d, parentId, id)) } }
   const edges = d.edges.filter((e) => !(e.source === id && STRUCTURAL.includes(e.relationship)))
   const edge = structuralEdge(moved, parent, new Set(edges.map((e) => e.id)))
   return fit({ ...d, resources: d.resources.map((x) => (x.id === id ? moved : x)), edges: [...edges, edge] }, parentId)
@@ -432,4 +432,71 @@ export function addReferenced(d: Diagram, schema: EditorSchema, id: string, path
     diagram: { ...made.diagram, resources: made.diagram.resources.map((r) => (r.id === id ? setAt(r, path, made.id) : r)) },
     id: made.id,
   }
+}
+
+// ---- dragging a box into another container -------------------------------------
+
+/**
+ * After a drag: each moved box whose centre now lies in a different container
+ * moves into it, where it was dropped, if its type may sit there (the same
+ * check as Move to). Boxes moved along with a moved container stay in it.
+ * Returns the new diagram and how many boxes changed container, or the reason
+ * the drop isn't allowed, in which case the caller puts everything back.
+ */
+export function dropMove(d: Diagram, schema: EditorSchema, moved: string[]): { diagram: Diagram; moves: number } | { error: string } {
+  const all = byId(d)
+  const set = new Set(moved)
+  const label = (t: Resource["type"]) => schema.types.find((x) => x.type === t)?.label ?? t
+  const a = (t: Resource["type"]) => (/^[aeiou]/i.test(label(t)) ? "an " : "a ") + label(t).toLowerCase()
+  let out = d
+  let moves = 0
+  for (const id of moved) {
+    const r = all.get(id)
+    if (!r) continue
+    // Moved with its container: it stays where it is inside it.
+    let anc = r.container_id
+    let carried = false
+    for (; anc; anc = all.get(anc)?.container_id) if (set.has(anc)) { carried = true; break }
+    if (carried) continue
+    const p = absolute(out, id)
+    const cx = p.x + (r.canvas.width ?? LEAF_W) / 2, cy = p.y + (r.canvas.height ?? LEAF_H) / 2
+    const inside = new Set([id, ...descendants(out, id)])
+    let best: { r: Resource; depth: number } | undefined
+    for (const c of out.resources) {
+      if (inside.has(c.id) || !c.canvas.width || !c.canvas.height) continue
+      const q = absolute(out, c.id)
+      if (cx < q.x || cy < q.y || cx > q.x + c.canvas.width || cy > q.y + c.canvas.height) continue
+      let depth = 0
+      for (let x = c.container_id; x; x = all.get(x)?.container_id) depth++
+      if (!best || depth > best.depth) best = { r: c, depth }
+    }
+    const target = best?.r
+    if ((target?.id ?? undefined) === (r.container_id ?? undefined)) continue
+    const parents = schema.types.find((t) => t.type === r.type)?.parents ?? []
+    if (!target) {
+      if (parents.length) return { error: `${r.name} has to sit in ${parents.map(a).join(" or ")}.` }
+      continue
+    }
+    if (!parents.includes(target.type)) {
+      return { error: parents.length ? `${label(r.type)} can't go in ${a(target.type)}: it sits in ${parents.map(a).join(" or ")}.` : `${label(r.type)} can't go inside ${a(target.type)}.` }
+    }
+    const q = absolute(out, target.id)
+    out = moveTo(out, id, target.id, { x: Math.max(0, Math.round(p.x - q.x)), y: Math.max(0, Math.round(p.y - q.y)) })
+    moves++
+  }
+  return { diagram: out, moves }
+}
+
+/** The innermost container (resource group, VNet, subnet) under a point, if any. */
+export function containerAt(d: Diagram, at: { x: number; y: number }): string | undefined {
+  let best: { id: string; depth: number } | undefined
+  for (const c of d.resources) {
+    if (!c.canvas.width || !c.canvas.height) continue
+    const q = absolute(d, c.id)
+    if (at.x < q.x || at.y < q.y || at.x > q.x + c.canvas.width || at.y > q.y + c.canvas.height) continue
+    let depth = 0
+    for (let x = c.container_id; x; x = d.resources.find((r) => r.id === x)?.container_id) depth++
+    if (!best || depth > best.depth) best = { id: c.id, depth }
+  }
+  return best?.id
 }
