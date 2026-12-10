@@ -121,7 +121,7 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   return (
     <ReactFlow nodes={shownNodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
-      nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24}
+      nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24} snapToGrid snapGrid={[11, 11]}
       // Drag on empty canvas draws a selection box (boxes fully inside it);
       // scroll or two fingers pan, pinch or ⌘/Ctrl+scroll zoom, Space+drag or
       // the middle button pan too. Shift, ⌘ or Ctrl+click adds to the selection.

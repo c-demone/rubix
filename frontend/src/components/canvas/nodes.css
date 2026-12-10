@@ -49,8 +49,6 @@
 .rx-container.connect-ok{outline:2px solid var(--ok-text);outline-offset:-2px}
 .rx-container.drop-ok{outline:2px dashed var(--ok-text);outline-offset:-2px;background:color-mix(in srgb,var(--ok-text) 6%,transparent)}
 /* Handles: hidden until hovering a box, so the canvas stays clean. */
-.rx-node .react-flow__handle{opacity:0;transition:opacity .15s;width:10px;height:10px;background:var(--c);border:2px solid var(--glass-strong)}
-.rx-node:hover .react-flow__handle,.react-flow__node.selected .rx-node .react-flow__handle{opacity:1}
 .react-flow__edge.selected .react-flow__edge-path{stroke:var(--azure-light);stroke-width:2.5}
 .rx-container .react-flow__handle.rx-container__anchor{opacity:0;pointer-events:none;width:1px;height:1px;min-width:0;min-height:0;border:0}
 
@@ -99,3 +97,29 @@ button.rx-tray__cell:focus-visible{outline:1px solid var(--azure-light);outline-
 .react-flow__node-container{pointer-events:none!important}
 .react-flow__node-container .rx-container__label,.react-flow__node-container .react-flow__resize-control{pointer-events:all}
 .react-flow__node-container .rx-container__label{cursor:grab}
+
+/* Connect from anywhere on a box's edge: a thin strip along each side that
+   lights up on hover. The hidden anchor only gives lines a place to attach. */
+.rx-node .react-flow__handle.rx-anchor,.rx-container .react-flow__handle.rx-container__anchor{opacity:0;pointer-events:none;width:1px;height:1px;min-width:0;min-height:0;border:0}
+.rx-node .react-flow__handle.rx-ring{opacity:0;border:0;border-radius:4px;background:var(--c);transform:none;transition:opacity .15s;cursor:crosshair}
+.rx-node:hover .react-flow__handle.rx-ring{opacity:.35}
+.rx-node .react-flow__handle.rx-ring:hover{opacity:.9}
+.rx-ring--t{top:-4px!important;left:8px!important;right:8px;width:auto!important;height:8px!important}
+.rx-ring--b{bottom:-4px!important;top:auto!important;left:8px!important;right:8px;width:auto!important;height:8px!important}
+.rx-ring--l{left:-4px!important;top:8px!important;bottom:8px;height:auto!important;width:8px!important}
+.rx-ring--r{right:-4px!important;left:auto!important;top:8px!important;bottom:8px;height:auto!important;width:8px!important}
+
+/* Container resize: wide invisible strips on every edge, corner squares on hover. */
+.react-flow__resize-control.line.rx-resize-line{border-color:transparent}
+.react-flow__resize-control.line.rx-resize-line.top,.react-flow__resize-control.line.rx-resize-line.bottom{height:10px}
+.react-flow__resize-control.line.rx-resize-line.left,.react-flow__resize-control.line.rx-resize-line.right{width:10px}
+.react-flow__resize-control.handle.rx-resize-corner{width:10px;height:10px;border-radius:2px;background:var(--c);border:1px solid var(--glass-strong);opacity:0;transition:opacity .15s}
+.react-flow__node-container:hover>.rx-container>.react-flow__resize-control.handle.rx-resize-corner{opacity:1}
+.react-flow__node-container:hover>.rx-container>.react-flow__resize-control.line.rx-resize-line{border-color:color-mix(in srgb,var(--c) 45%,transparent)}
+
+/* Draw a line from a container: the dot at the end of its title. */
+.rx-container .react-flow__handle.rx-container__connect{position:relative;inset:auto;transform:none;width:10px;height:10px;min-width:0;min-height:0;margin-left:2px;
+  background:var(--c);border:2px solid var(--glass-strong);opacity:0;transition:opacity .15s;cursor:crosshair}
+.rx-container__label:hover .react-flow__handle.rx-container__connect,.react-flow__node.selected .rx-container__connect{opacity:1}
+.rx-container__fit{border:0;background:none;color:var(--text-dim);cursor:pointer;padding:0 2px;font-size:13px}
+.rx-container__fit:hover{color:var(--text)}
