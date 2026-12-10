@@ -7,6 +7,15 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Choices from Azure, preflight and the directory search work with every Azure sign-in
+  method, not only browser sign-in and service principal secrets:
+  - **Federated identity (OIDC):** trades the token file's token, read fresh each time.
+  - **Managed identity:** the VM's metadata service, or the endpoint App Service and
+    Container Apps provide. Off Azure it says so and falls back as before.
+  - **Service principal (certificate):** signs a short-lived assertion with the
+    certificate's key (RS256), so no secret is sent.
+  - New dependency `software.sslmate.com/src/go-pkcs12` to read PFX certificates
+    (Go's own reader can't read modern, AES-encrypted ones).
 - **Writes to** connections: a VM or scale set can write to a storage account, file
   share, Lustre file system or key vault. Like *reads from* it carries traffic (same
   port labels and network checks), and with an identity it becomes a role assignment

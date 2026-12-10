@@ -49,9 +49,20 @@ Only public keys (`.pub`) are ever read.
 
 Rubix also uses the connection, read-only, to fill the inspector's VM size, disk type and
 region choices from your subscription, and to check sizes and vCPU quota before Plan and
-Deploy (see [Choices from Azure](editing.md#choices-from-azure)). It does this with
-browser sign-in and with a service principal secret. Other methods fall back to Azure's
-public price list. The answers are cached for a day in the Rubix cache folder; they say
+Deploy (see [Choices from Azure](editing.md#choices-from-azure)), and to search your
+directory for Entra users, groups and apps. Every Azure sign-in method can do this:
+
+| Method | How Rubix gets a short-lived lookup token |
+|---|---|
+| Browser sign-in | From the connection's Azure CLI session |
+| Federated identity (OIDC) | Trades the token in the token file (read fresh each time) |
+| Managed identity | From the machine Rubix runs on: the VM's metadata service, or the endpoint App Service and Container Apps provide |
+| Service principal (certificate) | Signs a short-lived request with the certificate's key; the key isn't sent anywhere |
+| Service principal (secret) | Sends the secret to Microsoft Entra ID |
+
+Tokens are held in memory only. A managed identity connection only works with Rubix
+running on Azure; elsewhere, lookups fall back to Azure's public price list and the
+search says so. The answers are cached for a day in the Rubix cache folder; they say
 what the subscription can use, never anything secret.
 
 ## What the account needs
@@ -76,7 +87,7 @@ account also needs to read Microsoft Entra ID:
 - **Browser sign-in**: most members of a directory can already read its users, groups
   and apps. Guest accounts, or directories that restrict this, can't; type object IDs
   instead.
-- **Service principal**: Microsoft Graph application permissions **User.Read.All**,
+- **Service principal, managed identity or federated identity**: Microsoft Graph application permissions **User.Read.All**,
   **Group.Read.All** and **Application.Read.All** (or **Directory.Read.All** for all
   three), with admin consent. Without them, deploying works as before; only the search
   is unavailable.

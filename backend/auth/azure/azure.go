@@ -17,7 +17,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os/exec"
@@ -270,32 +269,7 @@ func (spSecret) Token(ctx context.Context, e auth.Env, res auth.Resource) (strin
 	if err != nil {
 		return "", fmt.Errorf("client secret missing from keychain: %w", err)
 	}
-	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {e.Conn.Params["client_id"]},
-		"client_secret": {sec}, "scope": {string(res) + ".default"}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf(TokenURL, url.PathEscape(e.Conn.Tenant)), strings.NewReader(form.Encode()))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := tokenClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("signing in to Microsoft Entra ID: %w", err)
-	}
-	defer resp.Body.Close()
-	var body struct {
-		AccessToken string `json:"access_token"`
-		Error       string `json:"error"`
-		Description string `json:"error_description"`
-	}
-	_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body)
-	if resp.StatusCode != http.StatusOK || body.AccessToken == "" {
-		msg := body.Error
-		if body.Description != "" {
-			msg = strings.SplitN(body.Description, "\r\n", 2)[0]
-		}
-		return "", fmt.Errorf("Microsoft Entra ID refused the service principal (%s): %s", resp.Status, msg)
-	}
-	return body.AccessToken, nil
+	return clientCredentials(ctx, e, res, url.Values{"client_secret": {sec}})
 }
 func (spSecret) Open(_ context.Context, e auth.Env) (*auth.Session, error) {
 	if err := target(e); err != nil {
