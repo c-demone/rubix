@@ -13,7 +13,7 @@ export const LINE_KIND: Record<Relationship, LineKind> = {
   routes_to: "traffic", reads_from: "traffic", writes_to: "traffic", peered_with: "traffic",
   protected_by: "security", routed_by: "security",
   uses_identity: "identity", has_role: "identity",
-  mounts: "structure", egress_via: "structure", belongs_to: "structure", deployed_in: "structure",
+  mounts: "structure", egress_via: "structure", uses_blob: "structure", belongs_to: "structure", deployed_in: "structure",
 }
 
 /** Which label a line shows: its port (default), its relationship, or none. */

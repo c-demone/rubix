@@ -278,6 +278,10 @@ export interface Properties {
   lustre_capacity_tib?:  number
   maintenance_day?:      string
   maintenance_time_utc?: string
+  /** Blob integration (uses_blob): the container imported from and exported to ("lustre"), its logs container ("lustre-logs") and the import prefix ("/"). */
+  lustre_blob_container?: string
+  lustre_logs_container?: string
+  lustre_import_prefix?: string
   file_share_protocol?:   FileShareProtocol
   file_share_sku?:        FileShareSKU
   file_share_access_tier?: FileShareAccessTier
@@ -434,6 +438,7 @@ export type Relationship =
   | "mounts"        // vm → block storage
   | "reads_from"    // vm → object storage | file share
   | "writes_to"     // vm → object storage | file share | lustre | key vault (reading included)
+  | "uses_blob"     // lustre → object storage (Blob integration: import and export)
   | "routes_to"     // load_balancer → vm
   | "egress_via"    // subnet → nat_gateway
   | "routed_by"     // subnet → route_table

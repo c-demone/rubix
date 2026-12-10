@@ -94,6 +94,10 @@ account also needs to read Microsoft Entra ID:
 
 Search results are fetched when you type and never stored on disk.
 
+**Lustre Blob integration** needs the same read access at Deploy: Terraform looks up
+Azure's HPC Cache Resource Provider in your directory (by its app ID) to grant it roles
+on the storage account. Without it, Plan stops with a Microsoft Graph permission error.
+
 Signing in to VMs with Entra ID is separate: it's for the people who log in to the
 machines, and is granted per VM (Virtual Machine User Login or Administrator Login). See
 [Signing in with Entra ID](editing.md#signing-in-with-entra-id).

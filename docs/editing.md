@@ -200,7 +200,24 @@ mounts it with *reads from*.
   30-minute maintenance window (Saturday 22:00 UTC unless you change it).
 
 Clients reach it on TCP 988 and 1019-1023 in both directions; Review warns when an NSG or
-route blocks them. Importing from and exporting to Blob storage comes later.
+route blocks them.
+
+**Blob integration.** Connect the file system to a storage account (*imports from and
+exports to*) to load files from Blob storage when it's created and copy results back
+with export jobs. One storage account per file system. Rubix then:
+
+- creates two private containers in the account: **Blob container** (`lustre` unless you
+  change it under Advanced) for the files, and **Logs container** (`lustre-logs`) for the
+  import and export logs;
+- imports what's under **Import prefix** (`/`, everything, unless you change it);
+- gives Azure's *HPC Cache Resource Provider*, the Microsoft service that does the
+  copying, **Storage Account Contributor** and **Storage Blob Data Contributor** on the
+  account, and waits a minute for them to apply before creating the file system. These
+  roles are for Azure's service, so they aren't in the diagram's Access lists. Rubix
+  finds the service in your tenant by its app ID, so the deploying account needs to read
+  the directory (see [What the account needs](connections.md#what-the-account-needs)).
+
+Changing the containers or prefix later replaces the file system, as it does in Azure.
 
 ### Load balancers
 

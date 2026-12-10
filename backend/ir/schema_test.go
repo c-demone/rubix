@@ -1355,6 +1355,44 @@ func TestLustre(t *testing.T) {
 	}
 }
 
+// Blob integration: one storage account per file system, valid container
+// names, and a prefix that's a path.
+func TestLustreBlob(t *testing.T) {
+	d := validDiagram()
+	d.Resources = append(d.Resources,
+		Resource{ID: "amlfs", Type: TypeLustre, Name: "amlfs-1", Provider: ProviderAzure, ContainerID: "subnet-1",
+			Properties: Properties{LustreThroughput: "125", LustreCapacityTiB: 16}},
+		Resource{ID: "st", Type: TypeObjectStorage, Name: "stdata", Provider: ProviderAzure, ContainerID: "rg-1"},
+		Resource{ID: "st2", Type: TypeObjectStorage, Name: "stmore", Provider: ProviderAzure, ContainerID: "rg-1"},
+	)
+	d.Edges = append(d.Edges, Edge{ID: "b1", Source: "amlfs", Target: "st", Relationship: RelUsesBlob})
+	assertValid(t, d)
+	if c, l, p := LustreBlob(d.Resources[len(d.Resources)-3].Properties); c != "lustre" || l != "lustre-logs" || p != "/" {
+		t.Errorf("defaults: %s %s %s", c, l, p)
+	}
+
+	two := d
+	two.Edges = append(append([]Edge{}, d.Edges...), Edge{ID: "b2", Source: "amlfs", Target: "st2", Relationship: RelUsesBlob})
+	assertInvalid(t, two, "already uses a storage account for Blob integration")
+
+	wrong := d
+	wrong.Edges = append(append([]Edge{}, d.Edges...), Edge{ID: "b3", Source: "st", Target: "amlfs", Relationship: RelUsesBlob})
+	assertInvalid(t, wrong, "uses_blob")
+
+	for want, p := range map[string]Properties{
+		"a container name is 3 to 63 lowercase":     {LustreBlobContainer: "Lustre_Data"},
+		"the logs need their own container":         {LustreBlobContainer: "data", LustreLogsContainer: "data"},
+		"the import prefix is a path starting with": {LustreImportPrefix: "projects"},
+	} {
+		bad := d
+		bad.Resources = append([]Resource{}, d.Resources...)
+		i := len(bad.Resources) - 3
+		p.LustreThroughput, p.LustreCapacityTiB = "125", 16
+		bad.Resources[i].Properties = p
+		assertInvalid(t, bad, want)
+	}
+}
+
 // ── Managed identities ──────────────────────────────────────────────────────
 
 func withIdentity() Diagram {

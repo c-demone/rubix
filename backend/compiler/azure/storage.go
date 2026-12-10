@@ -354,7 +354,21 @@ func init() {
 func (c *compiler) genLustre(r ir.Resource) string {
 	p := r.Properties
 	zone := strOrDefault(p.AvailabilityZone, "1")
-	return fmt.Sprintf(`resource "azurerm_managed_lustre_file_system" %q {
+	var pre, hsm, deps string
+	if st := c.lustreBlobAccount(r); st != nil {
+		containers, h, wait := genLustreContainers(r, *st)
+		if c.blobAccess == nil {
+			c.blobAccess = map[string]bool{}
+		}
+		if !c.blobAccess[st.ID] {
+			c.blobAccess[st.ID] = true
+			pre += genLustreBlobAccess(*st)
+		}
+		pre += containers + "\n"
+		hsm = h
+		deps = fmt.Sprintf("\n  depends_on = [%s]\n", wait)
+	}
+	return pre + fmt.Sprintf(`resource "azurerm_managed_lustre_file_system" %q {
   name                   = %q
   resource_group_name    = %s
   location               = %q
@@ -367,9 +381,9 @@ func (c *compiler) genLustre(r ir.Resource) string {
     day_of_week        = %q
     time_of_day_in_utc = %q
   }
-
+%s
   tags = local.common_tags
-}
+%s}
 `, tfName(r.Name), r.Name, c.resolveResourceGroup(r), c.resolveRegion(r), strOrDefault(p.LustreThroughput, "125"),
-		c.resolveSubnetRef(r), p.LustreCapacityTiB, zone, strOrDefault(p.MaintenanceDay, "Saturday"), strOrDefault(p.MaintenanceTimeUTC, "22:00"))
+		c.resolveSubnetRef(r), p.LustreCapacityTiB, zone, strOrDefault(p.MaintenanceDay, "Saturday"), strOrDefault(p.MaintenanceTimeUTC, "22:00"), hsm, deps)
 }

@@ -133,6 +133,17 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_firewall_policy_rule_collection_group", n+"_rules")
 		case ir.TypeManagedIdentity:
 			add("azurerm_user_assigned_identity", n)
+		case ir.TypeLustre:
+			add("azurerm_managed_lustre_file_system", n)
+			if st := c.lustreBlobAccount(r); st != nil {
+				add("azurerm_storage_container", n+"_blob")
+				add("azurerm_storage_container", n+"_logs")
+				sn := tfName(st.Name)
+				for _, role := range hpcCacheRoles {
+					idx["azurerm_role_assignment."+sn+"_"+role.suffix] = r.ID
+				}
+				idx["time_sleep."+sn+"_hpc_cache_role"] = r.ID
+			}
 		case ir.TypeKeyVault:
 			add("azurerm_key_vault", n)
 			if c.holdsPasswords(r.ID) {
@@ -198,8 +209,6 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_lb_backend_address_pool", n+"_pool")
 			add("azurerm_lb_probe", n+"_probe")
 			add("azurerm_lb_rule", n+"_rule")
-		case ir.TypeLustre:
-			add("azurerm_managed_lustre_file_system", n)
 		case ir.TypeScaleSet:
 			if IsWindows(r) {
 				add("azurerm_windows_virtual_machine_scale_set", n)
@@ -243,6 +252,8 @@ type compiler struct {
 	edges   edgeIndex
 
 	needsSSHKeyVar bool // a Linux VM's ssh_key was not key text; emit variables.tf
+	// blobAccess: storage accounts whose Lustre Blob roles are already written.
+	blobAccess map[string]bool
 }
 
 // edgeIndex provides fast lookup of edges by source or target resource ID.
@@ -348,7 +359,7 @@ func (c *compiler) generateProviders() string {
     azurerm = {
       source  = "hashicorp/azurerm"
       version = "~> 3.100"
-    }` + c.passwordProviders() + `
+    }` + c.extraProviders() + `
   }
 }
 
@@ -367,19 +378,31 @@ func hclHeader(diagramName string) string {
 `, diagramName)
 }
 
-// passwordProviders are the extra providers generated admin passwords need:
-// random makes the password, time waits for the vault role to apply.
-func (c *compiler) passwordProviders() string {
-	if !c.generatesPasswords() {
-		return ""
-	}
-	return `
+// extraProviders are the providers only some diagrams need: random and time
+// for generated passwords, time and azuread for Lustre Blob integration.
+func (c *compiler) extraProviders() string {
+	pw, blob := c.generatesPasswords(), c.usesLustreBlob()
+	var b strings.Builder
+	if pw {
+		b.WriteString(`
     random = {
       source  = "hashicorp/random"
       version = "~> 3.6"
-    }
+    }`)
+	}
+	if pw || blob {
+		b.WriteString(`
     time = {
       source  = "hashicorp/time"
       version = "~> 0.11"
-    }`
+    }`)
+	}
+	if blob {
+		b.WriteString(`
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 2.47"
+    }`)
+	}
+	return b.String()
 }
