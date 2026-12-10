@@ -160,6 +160,9 @@ var Relationships = []RelationshipRule{
 	// Documents data access today; becomes a role assignment with batch C.
 	// For a Lustre file system, "reads from" means the VMs mount it as Lustre clients.
 	{Relationship: RelReadsFrom, Label: "reads from", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare, TypeLustre, TypeKeyVault}},
+	// Writing includes reading: a writer gets the Contributor (or Officer)
+	// data role instead of the Reader one.
+	{Relationship: RelWritesTo, Label: "writes to", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare, TypeLustre, TypeKeyVault}},
 	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine, TypeScaleSet}},
 	// One edge peers two VNets both ways; its direction doesn't matter.
 	// An existing VNet (the organisation's hub) can be peered with too.

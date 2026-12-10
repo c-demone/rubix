@@ -663,6 +663,13 @@ resource "azurerm_role_assignment" "vm_login_vmss_compute_hjr" {
   principal_id       = azurerm_linux_virtual_machine.vm_login.identity[0].principal_id
 }
 
+# vm-login → kv-hpc-dev (writes to)
+resource "azurerm_role_assignment" "vm_login_kv_hpc_dev_kvso" {
+  scope                = azurerm_key_vault.kv_hpc_dev.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = azurerm_linux_virtual_machine.vm_login.identity[0].principal_id
+}
+
 # vm-login → stdatalake (reads from)
 resource "azurerm_role_assignment" "vm_login_stdatalake_sbdr" {
   scope                = azurerm_storage_account.stdatalake.id

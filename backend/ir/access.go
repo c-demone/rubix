@@ -105,7 +105,7 @@ type Grant struct {
 	RoleDef string `json:"role_definition,omitempty"`
 	// Edge is the has_role edge that holds it; empty for a derived grant.
 	Edge string `json:"edge,omitempty"`
-	// From is the reads_from edge a derived grant comes from.
+	// From is the reads_from or writes_to edge a derived grant comes from.
 	From string `json:"from,omitempty"`
 }
 
@@ -170,6 +170,22 @@ func ReadRole(target Resource) string {
 	return ""
 }
 
+// WriteRole is the role "writes to" grants on a target: the data role that
+// reads and writes, or "" when the target is reached over the network only.
+func WriteRole(target Resource) string {
+	switch target.Type {
+	case TypeObjectStorage:
+		return "Storage Blob Data Contributor"
+	case TypeFileShare:
+		if target.Properties.FileShareProtocol != FileShareProtocolNFS {
+			return "Storage File Data SMB Share Contributor"
+		}
+	case TypeKeyVault:
+		return "Key Vault Secrets Officer"
+	}
+	return ""
+}
+
 // ReadPrincipals are who a "reads from" grant goes to for a reader: its own
 // system-assigned identity if it has one, otherwise each managed identity it
 // uses. None means it has no identity, so the read can't be granted.
@@ -187,7 +203,9 @@ func ReadPrincipals(d *Diagram, reader Resource) []string {
 }
 
 // Grants lists every role assignment in the diagram: the has_role edges, then
-// the ones "reads from" connections derive (skipping any already granted).
+// the ones "writes to" and "reads from" connections derive (skipping any
+// already granted). A reader that also writes to the same target gets only
+// the writing role, which includes reading.
 func Grants(d *Diagram) []Grant {
 	byID := map[string]Resource{}
 	for _, r := range d.Resources {
@@ -212,18 +230,32 @@ func Grants(d *Diagram) []Grant {
 			add(Grant{Principal: e.Source, Scope: e.Target, Role: EdgeRole(e), Edge: e.ID})
 		}
 	}
+	writes := map[[2]string]bool{}
 	for _, e := range d.Edges {
-		reader, ok1 := byID[e.Source]
-		target, ok2 := byID[e.Target]
-		if e.Relationship != RelReadsFrom || !ok1 || !ok2 {
-			continue
+		if e.Relationship == RelWritesTo {
+			writes[[2]string{e.Source, e.Target}] = true
 		}
-		role := ReadRole(target)
-		if role == "" {
-			continue
-		}
-		for _, p := range ReadPrincipals(d, reader) {
-			add(Grant{Principal: p, Scope: target.ID, Role: role, From: e.ID})
+	}
+	for _, rel := range []Relationship{RelWritesTo, RelReadsFrom} {
+		for _, e := range d.Edges {
+			client, ok1 := byID[e.Source]
+			target, ok2 := byID[e.Target]
+			if e.Relationship != rel || !ok1 || !ok2 {
+				continue
+			}
+			role := WriteRole(target)
+			if rel == RelReadsFrom {
+				if writes[[2]string{e.Source, e.Target}] {
+					continue // the writing role covers it
+				}
+				role = ReadRole(target)
+			}
+			if role == "" {
+				continue
+			}
+			for _, p := range ReadPrincipals(d, client) {
+				add(Grant{Principal: p, Scope: target.ID, Role: role, From: e.ID})
+			}
 		}
 	}
 	return out
@@ -234,7 +266,7 @@ func Grants(d *Diagram) []Grant {
 const KeyVaultEndpoint = "Microsoft.KeyVault"
 
 // VaultClientSubnets are the subnets of the VMs and scale sets that use a key
-// vault: ones that read from it, or hold a role on it. With "selected
+// vault: ones that read from it, write to it, or hold a role on it. With "selected
 // networks" these are the subnets the vault lets in. In diagram order.
 func VaultClientSubnets(d *Diagram, vault string) []Resource {
 	byID := map[string]Resource{}
@@ -244,7 +276,7 @@ func VaultClientSubnets(d *Diagram, vault string) []Resource {
 	var out []Resource
 	seen := map[string]bool{}
 	for _, e := range d.Edges {
-		if e.Target != vault || (e.Relationship != RelReadsFrom && e.Relationship != RelHasRole) {
+		if e.Target != vault || (e.Relationship != RelReadsFrom && e.Relationship != RelWritesTo && e.Relationship != RelHasRole) {
 			continue
 		}
 		client, ok := byID[e.Source]

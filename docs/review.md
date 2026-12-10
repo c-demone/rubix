@@ -68,7 +68,7 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `vm.login-role-without-entra` | warning | someone has Virtual Machine User or Administrator Login on a VM with Entra sign-in off | Turns Entra sign-in on (and its own identity) |
 | `vm.entra-login-firewall` | warning | a VM with Entra sign-in sends its traffic through an Azure Firewall that doesn't allow the sign-in addresses on HTTPS | Adds an `entra-sign-in` application rule for the VM's subnet |
 | `identity.grant-to-user` | info | an Entra user (a person) is granted roles directly instead of through a group | — |
-| `identity.reads-without-identity` | warning | a VM or scale set reads from a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
+| `identity.reads-without-identity` | warning | a VM or scale set reads from or writes to a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |
 | `preflight.quota` | warning | the VMs and scale sets need more vCPUs than the subscription's quota has free in the region (family, regional total or Spot) | — |

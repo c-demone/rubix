@@ -10,7 +10,7 @@ import type { Relationship, Resource } from "../types/ir"
 export type LineKind = "traffic" | "security" | "identity" | "structure"
 
 export const LINE_KIND: Record<Relationship, LineKind> = {
-  routes_to: "traffic", reads_from: "traffic", peered_with: "traffic",
+  routes_to: "traffic", reads_from: "traffic", writes_to: "traffic", peered_with: "traffic",
   protected_by: "security", routed_by: "security",
   uses_identity: "identity", has_role: "identity",
   mounts: "structure", egress_via: "structure", belongs_to: "structure", deployed_in: "structure",
@@ -28,7 +28,7 @@ export function portLabel(rel: Relationship, source: Resource, target: Resource)
     const p = source.properties
     return `${p.protocol ?? "tcp"}/${p.port ?? 80}`.toLowerCase()
   }
-  if (rel !== "reads_from") return ""
+  if (rel !== "reads_from" && rel !== "writes_to") return ""
   switch (target.type) {
     case "storage.object": return "443"
     case "security.key_vault": return "443"

@@ -22,7 +22,7 @@ export interface Grant {
   roleDef?: string
   /** The has_role edge that holds it; unset for a derived grant. */
   edge?: string
-  /** The reads_from edge a derived grant comes from. */
+  /** The reads_from or writes_to edge a derived grant comes from. */
   from?: string
 }
 
@@ -64,13 +64,25 @@ export function readRole(target: Resource): string {
   return ""
 }
 
+/** The role "writes to" grants on a target (reading included), or "" when it's reached over the network only. */
+export function writeRole(target: Resource): string {
+  if (target.type === "storage.object") return "Storage Blob Data Contributor"
+  if (target.type === "storage.fileshare" && target.properties.file_share_protocol !== "NFS") return "Storage File Data SMB Share Contributor"
+  if (target.type === "security.key_vault") return "Key Vault Secrets Officer"
+  return ""
+}
+
 /** Who a "reads from" grant goes to: the reader's own identity, else the managed identities it uses. */
 export function readPrincipals(d: Diagram, reader: Resource): string[] {
   if (hasSystemIdentity(reader)) return [reader.id]
   return d.edges.filter((e) => e.source === reader.id && e.relationship === "uses_identity").map((e) => e.target)
 }
 
-/** Every grant in the diagram: has_role edges, then the ones "reads from" implies (not repeated). */
+/**
+ * Every grant in the diagram: has_role edges, then the ones "writes to" and
+ * "reads from" imply (not repeated). Reading and writing the same target
+ * grants only the writing role, which includes reading. Mirrors ir.Grants.
+ */
 export function grants(d: Diagram): Grant[] {
   const byId = new Map(d.resources.map((r) => [r.id, r]))
   const out: Grant[] = []
@@ -86,13 +98,17 @@ export function grants(d: Diagram): Grant[] {
       ? { principal: e.source, scope: e.target, role: byId.get(def)?.name ?? def, roleDef: def, edge: e.id }
       : { principal: e.source, scope: e.target, role: edgeRole(e), edge: e.id })
   }
-  for (const e of d.edges) {
-    const reader = byId.get(e.source)
-    const target = byId.get(e.target)
-    if (e.relationship !== "reads_from" || !reader || !target) continue
-    const role = readRole(target)
-    if (!role) continue
-    for (const p of readPrincipals(d, reader)) add({ principal: p, scope: target.id, role, from: e.id })
+  const writes = new Set(d.edges.filter((e) => e.relationship === "writes_to").map((e) => `${e.source}|${e.target}`))
+  for (const rel of ["writes_to", "reads_from"] as const) {
+    for (const e of d.edges) {
+      const client = byId.get(e.source)
+      const target = byId.get(e.target)
+      if (e.relationship !== rel || !client || !target) continue
+      if (rel === "reads_from" && writes.has(`${e.source}|${e.target}`)) continue // the writing role covers it
+      const role = rel === "writes_to" ? writeRole(target) : readRole(target)
+      if (!role) continue
+      for (const p of readPrincipals(d, client)) add({ principal: p, scope: target.id, role, from: e.id })
+    }
   }
   return out
 }

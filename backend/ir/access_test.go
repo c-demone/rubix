@@ -280,3 +280,37 @@ func TestEntraPrincipalValidation(t *testing.T) {
 	ops.Properties.EntraKind, ops.ContainerID = EntraUser, d.Resources[0].ID
 	assertInvalid(t, d, "belongs to the directory, not a resource group")
 }
+
+// "Writes to" grants the role that reads and writes; a reader that also
+// writes to the same target gets only that one.
+func TestGrantsFromWrites(t *testing.T) {
+	d := grantsDiagram()
+	d.Resources = append(d.Resources, Resource{ID: "kv", Type: TypeKeyVault, Name: "kv-1", Provider: ProviderAzure, ContainerID: "rg-1"})
+	d.Edges = append(d.Edges,
+		Edge{ID: "w1", Source: "vm-1", Target: "st", Relationship: RelWritesTo},
+		Edge{ID: "w2", Source: "vm-1", Target: "nfs", Relationship: RelWritesTo},
+		Edge{ID: "w3", Source: "vm-1", Target: "kv", Relationship: RelWritesTo},
+	)
+	assertValid(t, d)
+	want := []Grant{
+		{Principal: "id-1", Scope: "rg-1", Role: "Reader", Edge: "g1"},
+		{Principal: "id-1", Scope: "st", Role: "Storage Blob Data Contributor", From: "w1"},
+		{Principal: "id-1", Scope: "kv", Role: "Key Vault Secrets Officer", From: "w3"},
+		{Principal: "id-1", Scope: "smb", Role: "Storage File Data SMB Share Reader", From: "r2"},
+	} // the Blob reader role is covered by Contributor; NFS is network only
+	if got := Grants(&d); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
+	if got := VaultClientSubnets(&d, "kv"); len(got) != 1 {
+		t.Errorf("a writer is a vault client: %v", got)
+	}
+}
+
+// Writes to only starts at a VM or scale set, and only ends at data.
+func TestWritesToEnds(t *testing.T) {
+	d := grantsDiagram()
+	d.Edges = append(d.Edges, Edge{ID: "bad", Source: "st", Target: "vm-1", Relationship: RelWritesTo})
+	if Check(&d) == nil || len(Check(&d)) == 0 {
+		t.Error("storage → VM writes_to accepted")
+	}
+}

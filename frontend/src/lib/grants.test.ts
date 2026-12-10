@@ -230,3 +230,16 @@ describe("Entra sign-in to VMs", () => {
     expect(signInGrants(d, "vm").map((g) => g.role)).toEqual([LOGIN_ROLES.admin])
   })
 })
+
+describe("writes to", () => {
+  it("grants the writing role, which replaces the reading one for the same target", () => {
+    const d = diagram()
+    const st = d.resources.find((r) => r.type === "storage.object")!
+    const reader = d.edges.find((e) => e.relationship === "reads_from" && e.target === st.id)
+    expect(reader).toBeDefined()
+    const d2 = { ...d, edges: [...d.edges, { id: "w1", source: reader!.source, target: st.id, relationship: "writes_to" as const }] }
+    const roles = grants(d2).filter((g) => g.scope === st.id).map((g) => g.role)
+    expect(roles).toContain("Storage Blob Data Contributor")
+    expect(roles).not.toContain("Storage Blob Data Reader")
+  })
+})

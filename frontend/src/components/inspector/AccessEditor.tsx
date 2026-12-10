@@ -8,7 +8,7 @@ import type { Diagram, EntraKind, Resource } from "../../types/ir"
 /**
  * Role grants in the inspector, from both ends: **Access** on what can be
  * granted a role on (who can reach this, and how), and **Roles** on a
- * principal (what it can reach). Grants that "reads from" implies are shown
+ * principal (what it can reach). Grants that "reads from" or "writes to" imply are shown
  * locked: they change with the connection.
  */
 export function AccessEditor({ diagram, resource: r, schema, issues }: {
@@ -28,6 +28,8 @@ export function AccessEditor({ diagram, resource: r, schema, issues }: {
   const isPrincipal = alwaysPrincipal(r) ||
     (PRINCIPAL_TYPES.includes(r.type) && (hasSystemIdentity(r) || held.length > 0 || through.length > 0))
 
+  const via = (g: Grant) =>
+    diagram.edges.find((e) => e.id === g.from)?.relationship === "writes_to" ? "writes to" : "reads from"
   const row = (g: Grant, otherId: string) => {
     const other = name(otherId)
     const msgs = g.edge ? issues.filter((i) => i.edge === g.edge).map((i) => i.message) : []
@@ -45,8 +47,8 @@ export function AccessEditor({ diagram, resource: r, schema, issues }: {
               {scopeType && <RoleOptions schema={schema} type={scopeType} custom={custom} />}
             </select>
           ) : (
-            <span className="rx-access__derived" title="Granted because of a reads from connection; remove that connection to remove it">
-              {g.role} <em>from reads from</em>
+            <span className="rx-access__derived" title={`Granted because of a ${via(g)} connection; remove that connection to remove it`}>
+              {g.role} <em>from {via(g)}</em>
             </span>
           )}
           {g.edge
