@@ -57,6 +57,8 @@ interface DiagramState {
   duplicateMany: (ids: string[]) => void
   /** Moves several boxes into a container as one step. */
   moveManyTo: (ids: string[], parentId: string) => void
+  /** Shrinks or grows a container to just fit what's in it. */
+  fitContainer: (id: string) => void
   /** The off-canvas resource open in the inspector (a custom role), if any. */
   editing: string | null
   /** Copies a box next to itself and selects the copy. */
@@ -137,10 +139,11 @@ export const useDiagram = create<DiagramState>((set, get) => ({
       })
       const name = end.resources.find((r) => r.id === moved[0])?.name ?? moved[0]
       const label = moved.length > 1 ? `Move ${moved.length} items` : `Move ${name}`
+      // Re-show: dropping near a container's edge may have grown it.
       set((s) => ({
+        ...show(end, s.nodes),
         dragStart: null,
         history: changed ? hist.record(s.history, label, start, end) : s.history,
-        diagram: end,
       }))
     }
   },
@@ -251,6 +254,10 @@ export const useDiagram = create<DiagramState>((set, get) => ({
   moveManyTo: (ids, parentId) => {
     const d = get().diagram
     get().edit(`Move ${ids.length} items to ${nameOf(d, parentId)}`, (x) => ids.reduce((acc, id) => ops.moveTo(acc, id, parentId), x))
+  },
+
+  fitContainer: (id) => {
+    get().edit(`Fit ${nameOf(get().diagram, id)} to contents`, (d) => ops.fitToContents(d, id))
   },
 
   undo: () => {

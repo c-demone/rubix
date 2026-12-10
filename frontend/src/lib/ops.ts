@@ -471,7 +471,17 @@ export function dropMove(d: Diagram, schema: EditorSchema, moved: string[]): { d
       if (!best || depth > best.depth) best = { r: c, depth }
     }
     const target = best?.r
-    if ((target?.id ?? undefined) === (r.container_id ?? undefined)) continue
+    if ((target?.id ?? undefined) === (r.container_id ?? undefined)) {
+      // Still in its own container: pull it back off the left and top edges,
+      // and grow the container when it was dropped near the right or bottom.
+      if (r.container_id) {
+        const kept = out.resources.find((x) => x.id === id)!
+        const x = Math.max(PAD, kept.canvas.x), y = Math.max(HEAD, kept.canvas.y)
+        if (x !== kept.canvas.x || y !== kept.canvas.y) out = { ...out, resources: out.resources.map((q) => (q.id === id ? { ...q, canvas: { ...q.canvas, x, y } } : q)) }
+        out = fit(out, r.container_id)
+      }
+      continue
+    }
     const parents = schema.types.find((t) => t.type === r.type)?.parents ?? []
     if (!target) {
       if (parents.length) return { error: `${r.name} has to sit in ${parents.map(a).join(" or ")}.` }
@@ -485,6 +495,30 @@ export function dropMove(d: Diagram, schema: EditorSchema, moved: string[]): { d
     moves++
   }
   return { diagram: out, moves }
+}
+
+/**
+ * Shrinks (or grows) a container to just fit what's in it: its children are
+ * shifted so the first sits PAD in from the left and just under the title,
+ * the container moves by the same amount so nothing moves on screen, and
+ * the containers it sits in grow if they have to.
+ */
+export function fitToContents(d: Diagram, id: string): Diagram {
+  const box = d.resources.find((r) => r.id === id)
+  if (!box) return d
+  const kids = d.resources.filter((r) => r.container_id === id && !OFF_CANVAS.has(r.type))
+  const MIN_W = 160, MIN_H = 100
+  if (!kids.length) return { ...d, resources: d.resources.map((r) => (r.id === id ? { ...r, canvas: { ...r.canvas, width: MIN_W, height: MIN_H } } : r)) }
+  const dx = PAD - Math.min(...kids.map((k) => k.canvas.x))
+  const dy = HEAD - Math.min(...kids.map((k) => k.canvas.y))
+  const w = Math.max(MIN_W, ...kids.map((k) => k.canvas.x + dx + (k.canvas.width ?? LEAF_W) + PAD))
+  const h = Math.max(MIN_H, ...kids.map((k) => k.canvas.y + dy + (k.canvas.height ?? LEAF_H) + PAD))
+  const resources = d.resources.map((r) => {
+    if (r.id === id) return { ...r, canvas: { ...r.canvas, x: r.canvas.x - dx, y: r.canvas.y - dy, width: w, height: h } }
+    if (r.container_id === id && !OFF_CANVAS.has(r.type)) return { ...r, canvas: { ...r.canvas, x: r.canvas.x + dx, y: r.canvas.y + dy } }
+    return r
+  })
+  return fit({ ...d, resources }, box.container_id)
 }
 
 /** The innermost container (resource group, VNet, subnet) under a point, if any. */

@@ -26,6 +26,11 @@ All notable changes to Rubix are recorded here. The format follows
   Several selected boxes get a bar with Move to, Duplicate and Delete (one confirmation),
   and ⌘D / Delete work on all of them. Containers move by their header; their body
   draws a selection box.
+- **Connect from anywhere on a box's edge** (or the dot on a container's title), and
+  lines float: they leave each box from the side facing the other end.
+- **Resizing containers**: wider grab strips on every edge and corner, shown on hover;
+  double-click an edge or click ⤡ to fit a container to its contents; dropping a box near
+  a container's edge grows it. Boxes snap to the grid.
 - **Drag a box into another container** to move it there (same check as Move to); an
   invalid drop snaps back and says why.
 - Inspector fields that apply to one OS show only for it: the SSH key for Linux, the admin

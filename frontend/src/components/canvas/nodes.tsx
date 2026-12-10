@@ -12,6 +12,7 @@ import type { ResourceType } from "../../types/ir"
 import { KIND_COLOR, type IconKind } from "./iconKinds"
 import { ResourceIcon } from "./ResourceIcon"
 import { ReviewMark } from "../review/ReviewMark"
+import type { MouseEvent } from "react"
 import "./nodes.css"
 
 export interface ResourceData extends Record<string, unknown> {
@@ -82,6 +83,8 @@ function useConnectFit(id: string): "ok" | "no" | undefined {
   })
 }
 
+const SIDES: [string, Position][] = [["t", Position.Top], ["r", Position.Right], ["b", Position.Bottom], ["l", Position.Left]]
+
 /** A resource box. The service icon sits in the top-right corner. */
 export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>) {
   const st = useNodeStatus(id)
@@ -95,13 +98,15 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
       <ReviewMark id={id} />
       {/* The badge tray: what's attached to the box (its own NSG, its identity), under its icon. */}
       <BadgeTray badges={badges} />
-      <Handle type="target" position={Position.Left} />
+      {/* Lines start from anywhere on the box's edge: a thin strip on each
+          side. The target anchor is hidden; lines end by releasing over a box. */}
+      <Handle type="target" position={Position.Left} className="rx-anchor" isConnectable={false} />
+      {SIDES.map(([side, pos]) => <Handle key={side} id={side} type="source" position={pos} className={`rx-ring rx-ring--${side}`} />)}
       <div className="rx-node__text">
         <b>{data.name}</b>
         <small>{statusText(st, data.subtitle)}</small>
       </div>
       <span className="rx-node__icon"><ResourceIcon kind={data.kind} /></span>
-      <Handle type="source" position={Position.Right} />
     </div>
   )
 }
@@ -115,22 +120,32 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
   // line onto a subnet). Ones it can't stay as they are, not dimmed: they
   // hold the boxes it might be aimed at.
   const fit = useConnectFit(id)
+  const fitContainer = useDiagram((s) => s.fitContainer)
+  const onDoubleClick = (e: MouseEvent) => {
+    if (!(e.target as Element).closest(".react-flow__resize-control")) return
+    e.stopPropagation()
+    fitContainer(id)
+  }
   return (
-    <div
+    <div onDoubleClickCapture={onDoubleClick}
       className={`rx-container ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${dropOk ? "drop-ok" : ""} ${fit === "ok" ? "connect-ok" : ""}`}
       style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
     >
-      <NodeResizer isVisible={selected} minWidth={160} minHeight={100} />
+      {/* Always there, shown on hover: wide grab strips on every edge and corner.
+          Double-clicking an edge fits the container to what's in it. */}
+      <NodeResizer isVisible minWidth={160} minHeight={100} lineClassName="rx-resize-line" handleClassName="rx-resize-corner" />
       <ReviewMark id={id} />
       {/* Invisible anchors so lines to and from a container can be drawn.
           A line is ended by releasing it anywhere over the container. */}
       <Handle type="target" position={Position.Left} className="rx-container__anchor" isConnectable={false} />
-      <Handle type="source" position={Position.Right} className="rx-container__anchor" isConnectable={false} />
       <div className="rx-container__label">
         <ResourceIcon kind={data.kind} size={22} />
         <span>{data.name}</span>
         {data.subtitle && <em>{data.subtitle}</em>}
         <AttachBadges items={data.attached} />
+        {selected && <button className="rx-container__fit nodrag" title="Fit to contents" onClick={() => fitContainer(id)}>⤡</button>}
+        {/* Drag from the dot at the end of the title to draw a line from the container. */}
+        <Handle type="source" position={Position.Right} className="rx-container__connect" />
       </div>
     </div>
   )

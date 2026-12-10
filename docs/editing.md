@@ -19,12 +19,16 @@ inspector is open to change anything.
 
 ## Connect resources
 
-Hover a box to show its connection dots, then drag from it to another box. While you drag,
+Hover a box and its edges light up: drag from anywhere on its edge to another box. For a
+resource group, VNet or subnet, drag from the dot at the end of its title. While you drag,
 the boxes and containers it may connect to glow and the other boxes fade. Release anywhere
 on a glowing box or inside a glowing container: the box under the pointer is the one that's
 connected, so a line dropped inside a subnet goes to the subnet even when a VM's dot is
 close by. Direction doesn't matter: dragging from an NSG to a VM still makes *VM protected
 by NSG*.
+
+Lines float: each leaves a box from the side facing the other end, so moving a box
+re-routes its lines rather than looping them round it.
 
 Lines have arrowheads pointing the way the connection reads (*VM → NSG* for *protected
 by*); peering has one at each end. Like a reference architecture, lines are labelled only
@@ -45,6 +49,13 @@ one to each Azure Firewall its routes use, labelled with the destination ranges.
 follows the routes, so change it in the route table's inspector, not by deleting it.
 
 To remove a connection, click the line and press **Delete**, or use ✕ in the inspector.
+
+## Arrange containers
+
+Boxes snap to the canvas grid as you drag them. Hover a resource group, VNet or subnet to
+show its resize corners; drag any edge or corner to resize it. **Double-click an edge**, or
+select the container and click **⤡** in its title, to fit it to what's in it. Dropping a
+box near a container's right or bottom edge grows the container to hold it.
 
 ## Select and inspect
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
+import { addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -310,9 +310,36 @@ describe("dropping a box into another container", () => {
     expect("error" in out && out.error).toMatch(/vm-1 has to sit in a subnet/)
   })
 
+  it("grows the container when a box is dropped near its edge, and pulls it off the top", () => {
+    const r = dropMove(at(120, 20), schema, ["vm-1"]) // snet-a is 300x200: vm-1 now hangs off the right
+    if ("error" in r) throw new Error(r.error)
+    const vm = r.diagram.resources.find((x) => x.id === "vm-1")!
+    const snet = r.diagram.resources.find((x) => x.id === "snet-a")!
+    expect(r.moves).toBe(0)
+    expect(vm.canvas).toMatchObject({ x: 120, y: 56 })
+    expect(snet.canvas.width).toBe(120 + 220 + 24)
+  })
+
   it("keeps boxes carried along with their container", () => {
     const r = dropMove(at(30, 300, "snet-a"), schema, ["snet-a", "vm-1"])
     if ("error" in r) throw new Error(r.error)
     expect(r.diagram.resources.find((x) => x.id === "vm-1")?.container_id).toBe("snet-a")
+  })
+})
+
+describe("fitting a container to its contents", () => {
+  it("shrink-wraps a subnet without moving its boxes on screen", () => {
+    const d = diagram()
+    d.resources = d.resources.map((r) => (r.id === "vm-1" ? { ...r, canvas: { x: 60, y: 90 } } : r))
+    const out = fitToContents(d, "snet-a")
+    const snet = out.resources.find((r) => r.id === "snet-a")!
+    const vm = out.resources.find((r) => r.id === "vm-1")!
+    expect(vm.canvas).toMatchObject({ x: 24, y: 56 })
+    expect(snet.canvas).toMatchObject({ x: 24 + 36, y: 56 + 34, width: 24 + 220 + 24, height: 56 + 84 + 24 })
+  })
+
+  it("gives an empty container the smallest size", () => {
+    const out = fitToContents(diagram(), "snet-b")
+    expect(out.resources.find((r) => r.id === "snet-b")!.canvas).toMatchObject({ width: 160, height: 100 })
   })
 })
