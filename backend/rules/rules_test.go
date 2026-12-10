@@ -780,3 +780,19 @@ func TestEntraSignInThroughFirewall(t *testing.T) {
 		}
 	}
 }
+
+// Writing to storage without an identity is flagged like reading, with the
+// same fix; with an identity, the writer gets Contributor.
+func TestWritesWithoutIdentity(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	d.Edges = append(d.Edges, ir.Edge{ID: "w", Source: "vm", Target: "st", Relationship: ir.RelWritesTo})
+	f, ok := byRule(e.Check(d))["identity.reads-without-identity@vm"]
+	if !ok || f.Fix == nil || f.Fix.Ops[0].Value != "system_assigned" {
+		t.Fatalf("writes without identity: %+v", f)
+	}
+	d.Resources[4].Properties.IdentityType = ir.VMIdentitySystemAssigned
+	if _, ok := byRule(e.Check(d))["identity.reads-without-identity@vm"]; ok {
+		t.Error("vm-web has an identity now")
+	}
+}

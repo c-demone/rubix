@@ -149,7 +149,7 @@ rules:
     pillar: reliability
     applies_to: [compute.virtual_machine, compute.scale_set]
     when: >-
-      linked(resource, "reads_from").exists(l, l.type == "storage.lustre" &&
+      (linked(resource, "reads_from") + linked(resource, "writes_to")).exists(l, l.type == "storage.lustre" &&
         !(reachable(resource, l, 988) && reachable(l, resource, 988) &&
           reachable(resource, l, 1021) && reachable(l, resource, 1021)))
     message: "{name} mounts a Lustre file system, but the network blocks Lustre traffic between them"
@@ -304,7 +304,7 @@ rules:
     when: >-
       parent(resource).type == "network.subnet" &&
       !(has(parent(resource).properties.service_endpoints) && "Microsoft.KeyVault" in parent(resource).properties.service_endpoints) &&
-      (linked(resource, "reads_from") + linked(resource, "has_role")).exists(v, v.type == "security.key_vault" &&
+      (linked(resource, "reads_from") + linked(resource, "writes_to") + linked(resource, "has_role")).exists(v, v.type == "security.key_vault" &&
         has(v.properties.kv_network) && v.properties.kv_network == "selected")
     message: "{name} uses a key vault that only lets in selected networks, but its subnet has no Microsoft.KeyVault service endpoint"
     hint: >-
@@ -312,20 +312,21 @@ rules:
       service endpoint. Without it, this VM's requests are refused.
 
   - id: identity.reads-without-identity
-    title: Reads from storage without an identity
+    title: Reads or writes storage without an identity
     severity: warning
     pillar: security
     applies_to: [compute.virtual_machine, compute.scale_set]
     when: >-
       !has_identity(resource) &&
-      linked(resource, "reads_from").exists(t, t.type == "storage.object" ||
+      (linked(resource, "reads_from") + linked(resource, "writes_to")).exists(t, t.type == "storage.object" ||
         (t.type == "storage.fileshare" && (!has(t.properties.file_share_protocol) || t.properties.file_share_protocol != "NFS")))
-    message: "{name} reads from storage but has no managed identity, so Rubix can't grant it access"
+    message: "{name} reads or writes storage but has no managed identity, so Rubix can't grant it access"
     hint: >-
-      With an identity, "reads from" becomes a role assignment (Storage Blob
-      Data Reader, or Storage File Data SMB Share Reader), so the VM needs no
-      account key. Turn on its system-assigned identity, or connect it to a
-      managed identity (uses identity).
+      With an identity, "reads from" and "writes to" become role assignments
+      (Storage Blob Data Reader or Contributor, or Storage File Data SMB Share
+      Reader or Contributor), so the VM needs no account key. Turn on its
+      system-assigned identity, or connect it to a managed identity (uses
+      identity).
 
   - id: identity.grant-to-user
     title: Roles granted to a person directly

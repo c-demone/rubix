@@ -433,6 +433,7 @@ export type Relationship =
   | "protected_by"  // vm → security_group
   | "mounts"        // vm → block storage
   | "reads_from"    // vm → object storage | file share
+  | "writes_to"     // vm → object storage | file share | lustre | key vault (reading included)
   | "routes_to"     // load_balancer → vm
   | "egress_via"    // subnet → nat_gateway
   | "routed_by"     // subnet → route_table

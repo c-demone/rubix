@@ -137,6 +137,19 @@ func (c *compiler) grants() []struct {
 	return out
 }
 
+// derivedFrom names the connection a derived grant comes from ("reads from",
+// "writes to").
+func (c *compiler) derivedFrom(edge string) string {
+	for _, e := range c.diagram.Edges {
+		if e.ID == edge {
+			if rule, ok := ir.RelationshipRuleFor(e.Relationship); ok {
+				return rule.Label
+			}
+		}
+	}
+	return "reads from"
+}
+
 // genGrants writes every role assignment.
 func (c *compiler) genGrants() string {
 	var b strings.Builder
@@ -146,7 +159,7 @@ func (c *compiler) genGrants() string {
 			why = "Entra " + strings.ToLower(g.principal.Properties.EntraKind.PrincipalType()) + " " + why
 		}
 		if g.From != "" {
-			why += " (reads from)"
+			why += " (" + c.derivedFrom(g.From) + ")"
 		}
 		if g.RoleDef != "" {
 			fmt.Fprintf(&b, `# %s (custom role %s)

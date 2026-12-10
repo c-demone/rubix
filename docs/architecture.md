@@ -121,7 +121,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 
 Everything revolves around one format, the **intermediate representation**: a list of
 resources (type, name, properties, which container they sit in, canvas position) and a
-list of edges (*protected by*, *mounts*, *reads from*,
+list of edges (*protected by*, *mounts*, *reads from*, *writes to*,
 *routes to*, *sends outbound traffic through*, *uses routes from*, *peered with*, …). It's cloud-neutral in shape: `compute.virtual_machine`, not
 `azurerm_linux_virtual_machine`. The Azure compiler decides the Azure details.
 

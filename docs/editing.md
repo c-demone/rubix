@@ -32,7 +32,7 @@ with the port they carry and coloured by kind:
 
 | Colour | Lines | Label |
 |---|---|---|
-| Blue | traffic: a load balancer to its backends, *reads from*, peering | the port: the load balancer's rule (`tcp/80`), `443` to storage or a key vault, `445` to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre |
+| Blue | traffic: a load balancer to its backends, *reads from*, *writes to*, peering | the port: the load balancer's rule (`tcp/80`), `443` to storage or a key vault, `445` to an SMB share, `2049` to NFS, `988, 1019–1023` to Lustre |
 | Amber | security: *protected by*, route tables | none |
 | Violet | identity: *uses identity*, role grants | none (grants show their roles) |
 | Grey | everything else: *mounts*, *egress via* | none |
@@ -382,13 +382,18 @@ granted. A role's inspector shows who it's granted to, leads back to its resourc
 and has **Delete role**, which also removes every grant of it. Review warns when a custom
 role allows `*` or changing who has access (`identity.broad-custom-role`).
 
-*Reads from* grants access too. When a VM or scale set reads from a storage account it
-gets **Storage Blob Data Reader** on it, and from an SMB file share **Storage File Data
-SMB Share Reader** (NFS shares and Lustre are reached over the network, with no role).
-The role goes to the reader's system-assigned identity if it has one, otherwise to each
-managed identity it uses. These grants show in the lists marked *from reads from* and
-locked: remove the connection to remove them. Without any identity, Review warns
-(`identity.reads-without-identity`) and **Fix** turns on its system-assigned identity.
+*Reads from* and *writes to* grant access too. When a VM or scale set reads from a
+storage account it gets **Storage Blob Data Reader** on it, from an SMB file share
+**Storage File Data SMB Share Reader**, and from a key vault **Key Vault Secrets User**.
+When it *writes to* one, it gets the role that reads and writes instead: **Storage Blob
+Data Contributor**, **Storage File Data SMB Share Contributor** or **Key Vault Secrets
+Officer**. A VM that both reads from and writes to the same account gets only the
+writing role. NFS shares and Lustre are reached over the network, with no role either
+way. The role goes to the VM's system-assigned identity if it has one, otherwise to each
+managed identity it uses. These grants show in the lists marked *from reads from* or
+*from writes to* and locked: remove the connection to remove them. Without any
+identity, Review warns (`identity.reads-without-identity`) and **Fix** turns on its
+system-assigned identity.
 
 **On the canvas**, grants can be drawn as dashed violet lines from who to what, labelled
 with the roles. They're hidden by default, since a real design has many. **Grants** in
@@ -461,6 +466,7 @@ Esc to close it.
 | protected by (in the inspector) | virtual machine, scale set or subnet | network security group |
 | mounts | virtual machine | managed disk |
 | reads from | virtual machine, scale set | storage account, file share, Lustre, key vault |
+| writes to | virtual machine, scale set | storage account, file share, Lustre, key vault |
 | routes to | load balancer | virtual machine |
 | sends outbound traffic through | subnet | NAT gateway |
 | uses routes from (in the inspector) | subnet | route table |

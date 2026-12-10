@@ -62,7 +62,7 @@ creates, it needs:
 
 - **Contributor**, to create the resources; and
 - **User Access Administrator** (or **Owner**, which includes both), because Rubix
-  creates role assignments: managed identities' roles, *reads from* grants, roles for
+  creates role assignments: managed identities' roles, *reads from* and *writes to* grants, roles for
   Entra users and groups, and **Key Vault Secrets Officer** for itself on a vault that
   keeps generated admin passwords.
 - **A custom role defined for the whole subscription** also needs permission to create

@@ -239,7 +239,7 @@ func (c *compiler) genFileShare(r ir.Resource) string {
 	// Determine the backing storage account
 	// For PoC: generate a dedicated storage account per file share.
 	// In V1 this will be smarter — reuse an existing storage.object account
-	// if one is referenced via reads_from or explicit container.
+	// if one is referenced via reads_from / writes_to or explicit container.
 	storageAccountRef := fmt.Sprintf("azurerm_storage_account.%s_sa", name)
 
 	// Generate the backing storage account

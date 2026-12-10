@@ -673,10 +673,14 @@ const (
 	RelProtectedBy Relationship = "protected_by"
 	RelMounts      Relationship = "mounts"
 	RelReadsFrom   Relationship = "reads_from"
-	RelRoutesTo    Relationship = "routes_to"
-	RelEgressVia   Relationship = "egress_via"
-	RelPeeredWith  Relationship = "peered_with" // VNet ↔ VNet, either direction
-	RelRoutedBy    Relationship = "routed_by"   // subnet → route table
+	// RelWritesTo: a VM or scale set writes to storage, a share, Lustre or a
+	// key vault. Like reads_from it carries traffic, and with an identity it
+	// becomes a role assignment (a Contributor or Officer data role).
+	RelWritesTo   Relationship = "writes_to"
+	RelRoutesTo   Relationship = "routes_to"
+	RelEgressVia  Relationship = "egress_via"
+	RelPeeredWith Relationship = "peered_with" // VNet ↔ VNet, either direction
+	RelRoutedBy   Relationship = "routed_by"   // subnet → route table
 	// RelUsesIdentity: a VM, scale set or storage account → the user-assigned
 	// managed identity it runs as (one resource can use several).
 	RelUsesIdentity Relationship = "uses_identity"

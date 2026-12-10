@@ -7,6 +7,13 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Writes to** connections: a VM or scale set can write to a storage account, file
+  share, Lustre file system or key vault. Like *reads from* it carries traffic (same
+  port labels and network checks), and with an identity it becomes a role assignment
+  that reads and writes: Storage Blob Data Contributor, Storage File Data SMB Share
+  Contributor or Key Vault Secrets Officer. Reading and writing the same target grants
+  only the writing role. `identity.reads-without-identity`, the Lustre port check and the
+  key vault subnet check cover writers too.
 - Sign in to VMs with Entra ID. A VM's new **Sign-in** section has **Sign in with Entra
   ID**, which adds Azure's sign-in extension (`AADSSHLoginForLinux` or
   `AADLoginForWindows`) and turns on the VM's own identity, which the extension needs.

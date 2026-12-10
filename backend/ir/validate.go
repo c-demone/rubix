@@ -1252,6 +1252,7 @@ func isValidRelationship(r Relationship) bool {
 		RelProtectedBy,
 		RelMounts,
 		RelReadsFrom,
+		RelWritesTo,
 		RelRoutesTo,
 		RelEgressVia,
 		RelPeeredWith,
