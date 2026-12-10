@@ -113,6 +113,27 @@ export function grants(d: Diagram): Grant[] {
   return out
 }
 
+/**
+ * The boxes at either end of the grant lines the canvas draws: who holds a
+ * role, and what it's on. Taken from the drawn lines, not the grants, because
+ * a managed identity is a badge: its grants are drawn from the boxes that use it.
+ */
+export function accessParticipants(grantLines: { source: string; target: string }[]): Set<string> {
+  const ids = new Set<string>()
+  for (const l of grantLines) { ids.add(l.source); ids.add(l.target) }
+  return ids
+}
+
+/**
+ * How a box looks in the access view: as usual if it holds or grants access,
+ * a faint outline if it's a container (resource group, VNet, subnet) kept for
+ * context, otherwise faded.
+ */
+export function accessLook(id: string, container: boolean, participants: Set<string>): "" | "rx-access-frame" | "rx-access-dim" {
+  if (participants.has(id)) return ""
+  return container ? "rx-access-frame" : "rx-access-dim"
+}
+
 /** Grants with id at either end. */
 export const grantsOf = (all: Grant[], id: string) => all.filter((g) => g.principal === id || g.scope === id)
 

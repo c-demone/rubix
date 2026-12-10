@@ -8,8 +8,11 @@ export type LlmProvider = "none" | "anthropic" | "openai-compatible" | "ollama"
 export type Currency = "CAD" | "USD"
 /** What connection lines are labelled with: ports (default), relationship names, or nothing. */
 export type { LineLabels }
-/** Which role-grant lines the canvas draws: none (default), the selected box's, or all. */
-export type GrantLines = "selected" | "all" | "off"
+/**
+ * Which role-grant lines the canvas draws: none (default), the selected box's,
+ * all, or the access view (all grants, everything else faded).
+ */
+export type GrantLines = "selected" | "all" | "access" | "off"
 
 /**
  * Per-user preferences. Never put secrets here: this is plain localStorage.

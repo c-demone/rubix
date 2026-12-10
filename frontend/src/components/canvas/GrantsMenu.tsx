@@ -5,7 +5,8 @@ import "./grants.css"
 const OPTIONS: { value: GrantLines; label: string; hint: string }[] = [
   { value: "off", label: "Hide grant lines", hint: "Grants stay in each box's Access and Roles lists" },
   { value: "selected", label: "Selected box", hint: "Only the selected box's grants" },
-  { value: "all", label: "All grants", hint: "Every role grant, for a security review" },
+  { value: "all", label: "All grants", hint: "Every role grant, on top of the diagram" },
+  { value: "access", label: "Access view", hint: "Who can reach what: grants only, everything else faded" },
 ]
 
 /**

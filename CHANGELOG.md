@@ -7,6 +7,9 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Access view** in the Grants menu: every grant drawn, other lines hidden, boxes that
+  aren't part of any grant faded, and resource groups, VNets and subnets kept as faint
+  outlines. Answers "who can reach what" at a glance without changing the diagram.
 - **Lustre Blob integration.** Connect an Azure Managed Lustre file system to a storage
   account (*imports from and exports to*) and Rubix creates the data and logs containers,
   sets `hsm_setting` (container, logs container, import prefix; under Advanced), and gives
