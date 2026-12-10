@@ -417,7 +417,13 @@ the top bar chooses:
 
 - **Hide grant lines** (default): none; grants stay in the inspector.
 - **Selected box**: only the selected box's grants.
-- **All grants**: every grant, for a security review or an export.
+- **All grants**: every grant, drawn on top of the diagram.
+- **Access view**: who can reach what, for a security review. Every grant is drawn, all
+  other lines are hidden, the boxes that hold or are granted a role keep their look,
+  and everything else fades. Resource groups, VNets and subnets stay as faint outlines
+  so you can still see where things are. It only changes the view: the diagram is the
+  same, and you can still select and edit any box. Roles given to Azure's own services
+  (such as Lustre Blob integration) aren't diagram grants, so they don't show here.
 
 ### Choices from Azure
 

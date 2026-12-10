@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { customRolesFor, entraByObjectId, LOGIN_ROLES, setEntraLogin, signInGrants, entraIn, grant, grants, grantsOf, grantToEntra, grantToNewEntra, isObjectId, roleValue, rolesFor, setRole } from "./grants"
+import { accessLook, accessParticipants, customRolesFor, entraByObjectId, LOGIN_ROLES, setEntraLogin, signInGrants, entraIn, grant, grants, grantsOf, grantToEntra, grantToNewEntra, isObjectId, roleValue, rolesFor, setRole } from "./grants"
 import { grantEdges, identityNote, toFlow } from "./irConvert"
 import { addResource, connectOptions, remove } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
@@ -241,5 +241,17 @@ describe("writes to", () => {
     const roles = grants(d2).filter((g) => g.scope === st.id).map((g) => g.role)
     expect(roles).toContain("Storage Blob Data Contributor")
     expect(roles).not.toContain("Storage Blob Data Reader")
+  })
+})
+
+describe("access view", () => {
+  it("keeps who holds a role and what it's on, outlines containers and fades the rest", () => {
+    const ids = accessParticipants([{ source: "vm", target: "st" }])
+    expect(ids.has("vm")).toBe(true)
+    expect(ids.has("st")).toBe(true)
+    expect(accessLook("vm", false, ids)).toBe("")
+    expect(accessLook("rg", true, ids)).toBe(ids.has("rg") ? "" : "rx-access-frame")
+    expect(accessLook("nobody", false, ids)).toBe("rx-access-dim")
+    expect(accessLook("nobody", true, ids)).toBe("rx-access-frame")
   })
 })

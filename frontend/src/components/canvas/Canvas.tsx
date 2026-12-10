@@ -10,6 +10,7 @@ import type { ResourceType } from "../../types/ir"
 import { DRAG_MIME, placementHint } from "../../lib/toolbox"
 import { edgeTypes, nodeTypes } from "./nodeTypes"
 import { lineLabel } from "../../lib/lines"
+import { accessLook, accessParticipants } from "../../lib/grants"
 import type { MenuAt } from "./ContextMenu"
 
 /**
@@ -29,8 +30,11 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
     const sel = s.nodes.filter((n) => n.selected)
     return sel.length === 1 ? sel[0].id : null
   })
-  // Role grant lines: the selected box's, every one, or none.
+  // Role grant lines: the selected box's, every one, or none. The access view
+  // shows every grant and hides every other line.
+  const access = grantLines === "access"
   const shown = useMemo(() => edges.map((e) => {
+    if (access && !e.data?.grant) return e.hidden ? e : { ...e, hidden: true }
     if (e.data?.selectedOnly) {
       // Route lines: only for the selected subnet or firewall (the route table is a badge).
       const hidden = e.source !== selectedId && e.target !== selectedId
@@ -44,7 +48,19 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
     if (!e.data?.grant) return e
     const hidden = grantLines === "off" || (grantLines === "selected" && e.source !== selectedId && e.target !== selectedId)
     return e.hidden === hidden ? e : { ...e, hidden }
-  }), [edges, grantLines, selectedId, lineLabels])
+  }), [edges, grantLines, selectedId, lineLabels, access])
+
+  // Access view: boxes that hold or grant access as usual, containers as faint
+  // outlines for context, everything else faded. The diagram isn't changed.
+  const participants = useMemo(() => (access ? accessParticipants(edges.filter((e) => e.data?.grant)) : null), [access, edges])
+  const shownNodes = useMemo(() => {
+    if (!participants) return nodes
+    return nodes.map((n) => {
+      const look = accessLook(n.id, n.type === "container", participants)
+      const className = [n.className?.replace(/\brx-access-\w+\b/g, "").trim(), look].filter(Boolean).join(" ")
+      return n.className === className ? n : { ...n, className }
+    })
+  }, [nodes, participants])
 
   const valid: IsValidConnection = useCallback((c) => {
     const d = useDiagram.getState().diagram
@@ -98,7 +114,7 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   }
 
   return (
-    <ReactFlow nodes={nodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+    <ReactFlow nodes={shownNodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
       nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24}
       onDragOver={onDragOver} onDrop={onDrop}
@@ -107,6 +123,12 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
       onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={onCloseMenu}>
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
       <Controls showInteractive={false} />
+      {participants && participants.size === 0 && (
+        <div className="rx-access-empty" role="status">
+          No one has access to anything in this diagram yet. Grant roles in a box's Access list, or connect a VM with
+          an identity to storage (<i>reads from</i>).
+        </div>
+      )}
       {children}
     </ReactFlow>
   )
