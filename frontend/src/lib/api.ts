@@ -143,7 +143,7 @@ export interface CheckResult { status: CheckStatus; identity?: Identity; error?:
 
 // ---- editor schema and validation --------------------------------------------
 
-export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey" | "lines" | "ref"
+export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey" | "lines" | "ref" | "vmsize"
 export interface FieldOption { value: string; label: string }
 /** One editable value of a resource. `path` is "name", "properties.cidr_block", "provider_override.size"… */
 export interface FieldSpec {
@@ -243,6 +243,8 @@ export interface LiveOption {
   memory_gb?: number
   gpus?: number
   zones?: string[]
+  /** A VM size Azure doesn't sell as Spot. */
+  no_spot?: boolean
 }
 export interface OptionsList {
   field: string

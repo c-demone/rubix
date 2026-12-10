@@ -173,7 +173,7 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 	case rule == "compute.spot-burstable":
 		f.Pillar = Reliability
 		f.Hint = "Pick a size that can run as Spot (D, E, F, HB, HC series…), or turn Spot off."
-		f.Fix = &Fix{Label: "Use " + spotFallback, Ops: []Op{{Op: "set", Resource: is.Resource, Path: "provider_override.size", Value: spotFallback}}}
+		f.Fix = &Fix{Label: "Use " + spotFallback, Ops: []Op{{Op: "set", Resource: is.Resource, Path: "properties.size", Value: spotFallback}}}
 	case rule == "net.nat-basic":
 		f.Pillar = Reliability
 		f.Hint = "Basic public IPs and load balancers can't share a subnet with a NAT gateway, and Azure is retiring them. Switch to Standard."

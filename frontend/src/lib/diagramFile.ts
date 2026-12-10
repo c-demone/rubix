@@ -1,4 +1,5 @@
 import type { Diagram } from "../types/ir"
+import { migrateSizes } from "./vmSizes"
 
 /**
  * The .rbx file format: the IR diagram as pretty-printed JSON, with
@@ -76,7 +77,8 @@ export function fromText(text: string, what = "This file"): Diagram {
   if (typeof o.version === "string" && o.version.split(".")[0] !== IR_VERSION.split(".")[0]) {
     throw new Error(`${what} was made by a newer Rubix (format ${o.version}). Update Rubix to open it.`)
   }
-  return { ...o, edges: Array.isArray(o.edges) ? o.edges : [] } as Diagram
+  // Sizes from before v0.5 (t-shirt sizes, "Exact Azure size") become the exact size.
+  return migrateSizes({ ...o, edges: Array.isArray(o.edges) ? o.edges : [] } as Diagram)
 }
 
 /** "HPC cluster (Slurm)" → "hpc-cluster-slurm". */

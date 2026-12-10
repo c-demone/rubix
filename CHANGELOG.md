@@ -31,6 +31,11 @@ All notable changes to Rubix are recorded here. The format follows
 - **Resizing containers**: wider grab strips on every edge and corner, shown on hover;
   double-click an edge or click ⤡ to fit a container to its contents; dropping a box near
   a container's edge grows it. Boxes snap to the grid.
+- **One VM size field.** Size and *Exact Azure size* are replaced by one picker with
+  search, family filters (B, D, E, F, H, N), vCPUs, memory, GPUs and price per row, common
+  sizes on top, restricted sizes greyed with the reason, and only Spot-capable sizes when
+  Spot is on. Same picker for scale sets. The diagram stores the exact Azure size; older
+  diagrams open with the size they deploy as, so nothing deployed changes.
 - **Drag a box into another container** to move it there (same check as Move to); an
   invalid drop snaps back and says why.
 - Inspector fields that apply to one OS show only for it: the SSH key for Linux, the admin

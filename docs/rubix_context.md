@@ -172,7 +172,10 @@ Canvas Edit → IR Updated (Zustand) → POST /compile → HCL Generated
 | `routes_to` | load_balancer → vm | Adds vm to backend pool |
 | `peered_with` | vnet ↔ vnet (either direction) | Writes a peering on each VNet |
 
-### Size Map (t-shirt sizes → Azure VM sizes)
+### Size Map (legacy t-shirt sizes → Azure VM sizes)
+Since v0.5 `properties.size` holds the exact Azure size (`Standard_D2s_v5`). Older diagrams
+with a t-shirt size, or an exact size in `provider_override.size`, still compile and are
+rewritten as the exact size when opened.
 ```
 tiny   → Standard_B1ls
 small  → Standard_B1s
@@ -180,7 +183,7 @@ medium → Standard_B2s
 large  → Standard_B4ms
 xlarge → Standard_B8ms
 ```
-UI shows full live list from Azure API. T-shirt size is just the default.
+The size picker shows the live list from Azure, with family filters.
 
 ### Dynamic Resolution (fetched from Azure API, 24hr cache)
 - OS images → Azure publisher/offer/sku refs, version: "latest"

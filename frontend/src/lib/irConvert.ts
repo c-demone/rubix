@@ -126,9 +126,9 @@ function subtitle(r: Resource): string {
     case "management.resource_group": return r.region ?? ""
     case "network.vpc":
     case "network.subnet": return s("cidr_block") ?? ""
-    case "compute.virtual_machine": return (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
+    case "compute.virtual_machine": return s("size") ?? ""
     case "compute.scale_set": {
-      const size = (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
+      const size = s("size") ?? ""
       return `${p.instances ?? 0} × ${size}${p.spot ? " · Spot" : ""}`
     }
     case "storage.block": return `${p.size_gb ?? ""} GB · ${s("disk_type") ?? ""}`

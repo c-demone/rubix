@@ -1,6 +1,7 @@
 package ir
 
 import (
+	"regexp"
 	"time"
 )
 
@@ -389,10 +390,25 @@ var LustreTiers = map[string]LustreTier{
 // PROPERTY ENUMS
 // ─────────────────────────────────────────────────────────────────────────────
 
-// VMSize is the abstract t-shirt size for compute resources.
-// The UI shows this as the default. Power users pick a specific instance
-// type from the dynamic provider table - stored in ProviderOverride["size"].
+// VMSize is a VM or scale set size: the exact Azure size (Standard_D2s_v5).
+// Diagrams saved before v0.5 may hold a t-shirt size (tiny…xlarge) or an
+// exact size in ProviderOverride["size"]; both still compile, and the editor
+// rewrites them as the exact size when it opens the diagram.
 type VMSize string
+
+// LegacyVMSizes is what each old t-shirt size deploys as.
+var LegacyVMSizes = map[VMSize]string{
+	VMSizeTiny:   "Standard_B1ls",
+	VMSizeSmall:  "Standard_B1s",
+	VMSizeMedium: "Standard_B2s",
+	VMSizeLarge:  "Standard_B4ms",
+	VMSizeXLarge: "Standard_B8ms",
+}
+
+var azureVMSize = regexp.MustCompile(`^Standard_[A-Za-z0-9_-]+$`)
+
+// IsAzureVMSize says whether s looks like an Azure size name (Standard_…).
+func IsAzureVMSize(s string) bool { return azureVMSize.MatchString(s) }
 
 const (
 	VMSizeTiny   VMSize = "tiny"   // Azure: Standard_B1ls  AWS: t3.nano   GCP: e2-micro
