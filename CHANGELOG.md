@@ -7,6 +7,14 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Lustre Blob integration.** Connect an Azure Managed Lustre file system to a storage
+  account (*imports from and exports to*) and Rubix creates the data and logs containers,
+  sets `hsm_setting` (container, logs container, import prefix; under Advanced), and gives
+  Azure's HPC Cache Resource Provider Storage Account Contributor and Storage Blob Data
+  Contributor on the account, waiting a minute for them to apply. The service is found
+  by its app ID with the `azuread` provider, added to `providers.tf` only when a diagram
+  uses this. One storage account per file system; container names and the prefix are
+  validated.
 - Choices from Azure, preflight and the directory search work with every Azure sign-in
   method, not only browser sign-in and service principal secrets:
   - **Federated identity (OIDC):** trades the token file's token, read fresh each time.

@@ -80,8 +80,9 @@ func fullDiagram() *ir.Diagram {
 			edge("e19", "vmss", "amlfs", ir.RelReadsFrom),
 			edge("e20", "id", "rg", ir.RelBelongsTo),
 			edge("e21", "vm", "id", ir.RelUsesIdentity), edge("e22", "vmss", "id", ir.RelUsesIdentity),
-			edge("e23", "vm", "st", ir.RelReadsFrom), // vm-login's system identity gets Blob Data Reader
-			edge("e34", "vm", "kv", ir.RelWritesTo),  // vm-login's system identity gets Key Vault Secrets Officer
+			edge("e23", "vm", "st", ir.RelReadsFrom),   // vm-login's system identity gets Blob Data Reader
+			edge("e35", "amlfs", "st", ir.RelUsesBlob), // Lustre imports from and exports to stdatalake
+			edge("e34", "vm", "kv", ir.RelWritesTo),    // vm-login's system identity gets Key Vault Secrets Officer
 			{ID: "e24", Source: "id", Target: "st", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage Blob Data Contributor"}},
 			{ID: "e25", Source: "id", Target: "fs", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage File Data SMB Share Reader"}},
 			edge("e26", "role", "rg", ir.RelBelongsTo),
@@ -186,6 +187,8 @@ func TestNoCredentialsInOutput(t *testing.T) {
 	all := r.Files["main.tf"] + r.Files["providers.tf"]
 	// A key vault names its tenant by reference to the signed-in session, not a value.
 	all = strings.ReplaceAll(all, "tenant_id                     = data.azurerm_client_config.current.tenant_id", "")
+	// Lustre Blob integration looks up Microsoft's HPC Cache service by its public app ID.
+	all = strings.ReplaceAll(all, `client_id = "4392ab71-2ce2-4b0d-8770-b352745c73f5"`, "")
 	for _, bad := range []string{"client_secret", "client_id", "tenant_id", "subscription_id", "ARM_"} {
 		if strings.Contains(all, bad) {
 			t.Errorf("generated Terraform mentions %q", bad)
@@ -196,13 +199,16 @@ func TestNoCredentialsInOutput(t *testing.T) {
 func TestIndexMapsAddressesToDiagramIDs(t *testing.T) {
 	idx := compile(t, fullDiagram()).Index
 	for addr, id := range map[string]string{
-		"azurerm_resource_group.rg_hpc_dev":          "rg",
-		"azurerm_linux_virtual_machine.vm_login":     "vm",
-		"azurerm_network_interface.vm_login_nic":     "vm",
-		"azurerm_lb_rule.lb_front_rule":              "lb",
-		"azurerm_storage_share.share_home":           "fs",
-		"azurerm_managed_disk.disk_scratch":          "disk",
-		"azurerm_network_security_group.nsg_compute": "nsg",
+		"azurerm_resource_group.rg_hpc_dev":                        "rg",
+		"azurerm_storage_container.amlfs_scratch_blob":             "amlfs",
+		"time_sleep.stdatalake_hpc_cache_role":                     "amlfs",
+		"azurerm_role_assignment.stdatalake_hpc_cache_contributor": "amlfs",
+		"azurerm_linux_virtual_machine.vm_login":                   "vm",
+		"azurerm_network_interface.vm_login_nic":                   "vm",
+		"azurerm_lb_rule.lb_front_rule":                            "lb",
+		"azurerm_storage_share.share_home":                         "fs",
+		"azurerm_managed_disk.disk_scratch":                        "disk",
+		"azurerm_network_security_group.nsg_compute":               "nsg",
 	} {
 		if idx[addr] != id {
 			t.Errorf("index[%s] = %q, want %q", addr, idx[addr], id)

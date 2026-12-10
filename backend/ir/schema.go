@@ -365,6 +365,12 @@ type Properties struct {
 	LustreCapacityTiB  int      `json:"lustre_capacity_tib,omitempty"`  // a multiple of the tier's step
 	MaintenanceDay     string   `json:"maintenance_day,omitempty"`      // Sunday..Saturday; Saturday when blank
 	MaintenanceTimeUTC string   `json:"maintenance_time_utc,omitempty"` // HH:MM; 22:00 when blank
+	// Blob integration (a uses_blob connection to a storage account): the
+	// container files are imported from and exported to, the container for
+	// its logs, and the path prefix imported ("/" for all).
+	LustreBlobContainer string `json:"lustre_blob_container,omitempty"` // "lustre" when blank
+	LustreLogsContainer string `json:"lustre_logs_container,omitempty"` // "lustre-logs" when blank
+	LustreImportPrefix  string `json:"lustre_import_prefix,omitempty"`  // "/" when blank
 }
 
 // LustreTier is one Azure Managed Lustre throughput tier: its smallest size,
@@ -676,7 +682,10 @@ const (
 	// RelWritesTo: a VM or scale set writes to storage, a share, Lustre or a
 	// key vault. Like reads_from it carries traffic, and with an identity it
 	// becomes a role assignment (a Contributor or Officer data role).
-	RelWritesTo   Relationship = "writes_to"
+	RelWritesTo Relationship = "writes_to"
+	// RelUsesBlob: an Azure Managed Lustre file system → the storage account
+	// it imports files from and exports them to (Blob integration).
+	RelUsesBlob   Relationship = "uses_blob"
 	RelRoutesTo   Relationship = "routes_to"
 	RelEgressVia  Relationship = "egress_via"
 	RelPeeredWith Relationship = "peered_with" // VNet ↔ VNet, either direction

@@ -163,6 +163,8 @@ var Relationships = []RelationshipRule{
 	// Writing includes reading: a writer gets the Contributor (or Officer)
 	// data role instead of the Reader one.
 	{Relationship: RelWritesTo, Label: "writes to", Sources: []ResourceType{TypeVirtualMachine, TypeScaleSet}, Targets: []ResourceType{TypeObjectStorage, TypeFileShare, TypeLustre, TypeKeyVault}},
+	// Blob integration: the file system imports from and exports to the account.
+	{Relationship: RelUsesBlob, Label: "imports from and exports to", Sources: []ResourceType{TypeLustre}, Targets: []ResourceType{TypeObjectStorage}},
 	{Relationship: RelRoutesTo, Label: "routes to", Sources: []ResourceType{TypeLoadBalancer}, Targets: []ResourceType{TypeVirtualMachine, TypeScaleSet}},
 	// One edge peers two VNets both ways; its direction doesn't matter.
 	// An existing VNet (the organisation's hub) can be peered with too.
@@ -417,6 +419,12 @@ var types = []TypeInfo{
 					"Thursday", "Thursday", "Friday", "Friday", "Saturday", "Saturday")},
 			{Path: "properties.maintenance_time_utc", Label: "Maintenance time (UTC)", Kind: KindText, Advanced: true, Placeholder: "22:00",
 				Help: "Azure may update the file system during a 30-minute window starting then each week."},
+			{Path: "properties.lustre_blob_container", Label: "Blob container", Kind: KindText, Advanced: true, Placeholder: "lustre",
+				Help: "With Blob integration (connect the file system to a storage account): the container files are imported from and exported to. Rubix creates it."},
+			{Path: "properties.lustre_logs_container", Label: "Logs container", Kind: KindText, Advanced: true, Placeholder: "lustre-logs",
+				Help: "Where import and export jobs write their logs."},
+			{Path: "properties.lustre_import_prefix", Label: "Import prefix", Kind: KindText, Advanced: true, Placeholder: "/",
+				Help: "Only paths under this prefix are imported when the file system is created."},
 		}},
 	{Type: TypeFileShare, Label: "File share", Category: "Storage", Parents: inRG, NamePrefix: "share",
 		Defaults: Properties{FileShareSizeGB: 100, FileShareProtocol: FileShareProtocolSMB, FileShareSKU: FileShareSKUStandard}, Fields: []Field{

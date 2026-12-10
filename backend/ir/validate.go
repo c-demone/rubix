@@ -477,6 +477,17 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		default:
 			fail("availability_zone", "zone must be 1, 2 or 3")
 		}
+		for _, f := range []struct{ field, v string }{{"lustre_blob_container", p.LustreBlobContainer}, {"lustre_logs_container", p.LustreLogsContainer}} {
+			if f.v != "" && !containerNameRE.MatchString(f.v) {
+				fail(f.field, "a container name is 3 to 63 lowercase letters, digits and single hyphens, starting with a letter or digit")
+			}
+		}
+		if lustreContainer(p) == lustreLogsContainer(p) {
+			fail("lustre_logs_container", "the logs need their own container, not the one files are imported from")
+		}
+		if x := p.LustreImportPrefix; x != "" && !strings.HasPrefix(x, "/") {
+			fail("lustre_import_prefix", "the import prefix is a path starting with /, such as /projects")
+		}
 
 	case TypeFileShare:
 		if p.FileShareSizeGB <= 0 {
@@ -571,6 +582,7 @@ func (v *validator) checkEdges() {
 	v.validatePrivateIPs()
 	v.validateFirewalls()
 	v.validateIdentities()
+	v.validateLustreBlob()
 	v.validateGrants()
 	v.validateCustomRoles()
 	v.validatePasswords()
@@ -685,6 +697,38 @@ func (v *validator) validateGrants() {
 			v.errors.Errors = append(v.errors.Errors, prefix+": "+msg)
 			v.errors.Issues = append(v.errors.Issues, Issue{Rule: "identity.no-identity", Resource: src.ID, Field: "properties.identity_type", Message: msg})
 		}
+	}
+}
+
+// containerNameRE is a valid Blob container name.
+var containerNameRE = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9]|-[a-z0-9]){2,62}$`)
+
+func lustreContainer(p Properties) string     { return orDefault(p.LustreBlobContainer, "lustre") }
+func lustreLogsContainer(p Properties) string { return orDefault(p.LustreLogsContainer, "lustre-logs") }
+
+// LustreBlob is a Lustre file system's Blob integration settings, defaults filled in.
+func LustreBlob(p Properties) (container, logs, prefix string) {
+	return lustreContainer(p), lustreLogsContainer(p), orDefault(p.LustreImportPrefix, "/")
+}
+
+func orDefault(s, d string) string {
+	if s == "" {
+		return d
+	}
+	return s
+}
+
+// validateLustreBlob: a Lustre file system imports from one storage account.
+func (v *validator) validateLustreBlob() {
+	seen := map[string]bool{}
+	for i, e := range v.diagram.Edges {
+		if e.Relationship != RelUsesBlob {
+			continue
+		}
+		if seen[e.Source] {
+			v.edgeError(fmt.Sprintf("edges[%d] (%s)", i, e.ID), e.ID, "target", "%s already uses a storage account for Blob integration; it can use one", e.Source)
+		}
+		seen[e.Source] = true
 	}
 }
 
@@ -1253,6 +1297,7 @@ func isValidRelationship(r Relationship) bool {
 		RelMounts,
 		RelReadsFrom,
 		RelWritesTo,
+		RelUsesBlob,
 		RelRoutesTo,
 		RelEgressVia,
 		RelPeeredWith,

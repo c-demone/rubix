@@ -4,6 +4,11 @@
 
 data "azurerm_client_config" "current" {}
 
+# Azure's HPC Cache Resource Provider, which copies files for Lustre Blob integration.
+data "azuread_service_principal" "hpc_cache" {
+  client_id = "4392ab71-2ce2-4b0d-8770-b352745c73f5"
+}
+
 resource "azurerm_resource_group" "rg_hpc_dev" {
   name     = "rg-hpc-dev"
   location = "canadacentral"
@@ -469,6 +474,37 @@ resource "azurerm_storage_account" "stdatalake" {
   tags = local.common_tags
 }
 
+# Lets Azure's HPC Cache Resource Provider copy files between Lustre and stdatalake.
+resource "azurerm_role_assignment" "stdatalake_hpc_cache_contributor" {
+  scope                = azurerm_storage_account.stdatalake.id
+  role_definition_name = "Storage Account Contributor"
+  principal_id         = data.azuread_service_principal.hpc_cache.object_id
+}
+
+resource "azurerm_role_assignment" "stdatalake_hpc_cache_blob" {
+  scope                = azurerm_storage_account.stdatalake.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = data.azuread_service_principal.hpc_cache.object_id
+}
+
+# A new role assignment takes a minute to apply.
+resource "time_sleep" "stdatalake_hpc_cache_role" {
+  create_duration = "60s"
+  depends_on      = [azurerm_role_assignment.stdatalake_hpc_cache_contributor, azurerm_role_assignment.stdatalake_hpc_cache_blob]
+}
+
+resource "azurerm_storage_container" "amlfs_scratch_blob" {
+  name                  = "lustre"
+  storage_account_name  = azurerm_storage_account.stdatalake.name
+  container_access_type = "private"
+}
+
+resource "azurerm_storage_container" "amlfs_scratch_logs" {
+  name                  = "lustre-logs"
+  storage_account_name  = azurerm_storage_account.stdatalake.name
+  container_access_type = "private"
+}
+
 resource "azurerm_managed_lustre_file_system" "amlfs_scratch" {
   name                   = "amlfs-scratch"
   resource_group_name    = azurerm_resource_group.rg_hpc_dev.name
@@ -483,7 +519,15 @@ resource "azurerm_managed_lustre_file_system" "amlfs_scratch" {
     time_of_day_in_utc = "22:00"
   }
 
+  hsm_setting {
+    container_id         = azurerm_storage_container.amlfs_scratch_blob.resource_manager_id
+    logging_container_id = azurerm_storage_container.amlfs_scratch_logs.resource_manager_id
+    import_prefix        = "/"
+  }
+
   tags = local.common_tags
+
+  depends_on = [time_sleep.stdatalake_hpc_cache_role]
 }
 
 resource "azurerm_key_vault" "kv_hpc_dev" {

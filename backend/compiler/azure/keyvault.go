@@ -91,6 +91,9 @@ func (c *compiler) dataSources() string {
 	if sub {
 		b.WriteString("data \"azurerm_subscription\" \"current\" {}\n\n")
 	}
+	if c.usesLustreBlob() {
+		fmt.Fprintf(&b, "# Azure's HPC Cache Resource Provider, which copies files for Lustre Blob integration.\ndata \"azuread_service_principal\" \"hpc_cache\" {\n  client_id = %q\n}\n\n", hpcCacheAppID)
+	}
 	return b.String()
 }
 
