@@ -6,6 +6,18 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Safer Destroy.** Destroy now shows what it will remove before anything happens: a
+  `terraform plan -destroy` preview, one row per diagram box with its parts counted,
+  and anything that holds data (storage accounts, disks, shares, Lustre, key vaults and
+  their secrets) listed first in red. You confirm by typing the **diagram's name**
+  instead of the subscription ID (which every diagram in the subscription shares);
+  pasting is blocked. rubixd checks the name, re-plans, and stops without destroying
+  anything if the list changed since you reviewed it; then it applies that exact plan.
+  The API's destroy now needs `confirm` (the diagram's name) and `expect` (the reviewed
+  addresses), and there's a new `destroy_preview` action. `scripts/demo.sh destroy`
+  follows the same steps.
+
 ### Added
 - **Access view** in the Grants menu: every grant drawn, other lines hidden, boxes that
   aren't part of any grant faded, and resource groups, VNets and subnets kept as faint

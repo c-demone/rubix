@@ -54,15 +54,24 @@ func Main(args []string, dir string, out io.Writer) int {
 	case "init":
 		fmt.Fprintln(out, "Terraform has been successfully initialized! (demo mode: nothing was downloaded)")
 	case "plan":
+		action, kind := "create", "demo"
+		if len(args) > 1 && args[1] == "-destroy" {
+			action, kind = "delete", "destroy"
+		}
 		for _, a := range rs {
 			emit(out, map[string]any{"type": "planned_change", "change": map[string]any{
-				"resource": map[string]any{"addr": a}, "action": "create"}})
+				"resource": map[string]any{"addr": a}, "action": action}})
 		}
-		emit(out, map[string]any{"type": "change_summary", "changes": map[string]any{"add": len(rs), "change": 0, "remove": 0, "operation": "plan"}})
-		_ = os.WriteFile(filepath.Join(dir, "tfplan"), []byte("demo"), 0o600)
+		ch := map[string]any{"add": len(rs), "change": 0, "remove": 0, "operation": "plan"}
+		if kind == "destroy" {
+			ch["add"], ch["remove"] = 0, len(rs)
+		}
+		emit(out, map[string]any{"type": "change_summary", "changes": ch})
+		_ = os.WriteFile(filepath.Join(dir, "tfplan"), []byte(kind), 0o600)
 	case "apply", "destroy":
 		action, op := "create", "apply"
-		if args[0] == "destroy" {
+		// "destroy", or applying a plan made with plan -destroy.
+		if plan, _ := os.ReadFile(filepath.Join(dir, "tfplan")); args[0] == "destroy" || string(plan) == "destroy" {
 			action, op = "delete", "destroy"
 		}
 		for i, a := range rs {

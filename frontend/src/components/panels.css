@@ -37,3 +37,15 @@
 .rx-pill.ok{--c:var(--ok-text)}.rx-pill.warn{--c:var(--warn-text)}.rx-pill.err{--c:var(--danger)}.rx-pill.dim{--c:var(--text-dim)}
 .rx-pill.ok i{animation:rx-ping 1.8s ease-out infinite}
 
+/* Destroy: the preview's list, what holds data first */
+.rx-destroy{width:min(520px,92vw)}
+.rx-destroy__list{max-height:min(46vh,380px);overflow-y:auto;margin:10px 0;padding:8px 10px;border-radius:10px;border:1px solid var(--glass-border);background:var(--field)}
+.rx-destroy__list section+section{margin-top:10px}
+.rx-destroy__list h3{margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--text-dim)}
+.rx-destroy__list h3 small{font-weight:400;margin-left:4px}
+.rx-destroy__list ul{margin:0;padding:0 0 0 14px;font-size:12.5px;color:var(--text)}
+.rx-destroy__list li{padding:1px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-destroy__data{padding:6px 8px;border-radius:8px;border:1px solid color-mix(in srgb,var(--danger) 45%,transparent);background:color-mix(in srgb,var(--danger) 8%,transparent)}
+.rx-destroy__data h3{color:var(--danger)}
+.rx-destroy__confirm{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.rx-destroy__confirm b{color:var(--text-bright);font-family:var(--mono,monospace)}

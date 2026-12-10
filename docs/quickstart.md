@@ -57,3 +57,15 @@ The dock lists what would be created. Nothing is created until you click **Deplo
     **Network starter** has no hourly-charged resources (a resource group, a virtual
     network and a subnet), which makes it a safe first **Deploy** and **Destroy**. Templates with VMs cost
     money while they run, shown as the estimate in the top bar.
+
+## 6. Destroy
+
+**Destroy** never removes anything straight away. It first works out what it would
+remove (`terraform plan -destroy`, read-only) and lists it, with anything that holds data
+(storage accounts, disks, file shares, Lustre, key vaults) at the top in red. Each
+diagram box is listed once, with its parts counted. To go ahead, type the diagram's name:
+pasting it is blocked, so it's a deliberate step, and it's different for every diagram.
+
+Rubix then plans the destroy again and checks it matches what you reviewed. If anything
+changed in between (someone deployed more, or removed something), it stops without
+destroying anything and asks you to review the new list.

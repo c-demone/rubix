@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import type { Action, DeployEvent, Status } from "../lib/events"
+import type { Action, DeployEvent, DestroyItem, Status } from "../lib/events"
 
 export interface ResourceState { status: Status; action?: string; elapsed: number; addr: string }
 export interface LogLine { seq: number; time: string; level: "info" | "warn" | "error"; message: string }
@@ -26,11 +26,20 @@ export const STEPS: Record<Action, { id: string; label: string }[]> = {
     { id: "apply", label: "Applying resources" },
     { id: "done", label: "Done" },
   ],
+  destroy_preview: [
+    { id: "validate", label: "Validate diagram" },
+    { id: "auth", label: "Check sign-in & target" },
+    { id: "compile", label: "Compile to Terraform" },
+    { id: "init", label: "terraform init" },
+    { id: "plan", label: "What would be destroyed" },
+    { id: "done", label: "Done" },
+  ],
   destroy: [
     { id: "validate", label: "Validate diagram" },
     { id: "auth", label: "Check sign-in & target" },
     { id: "compile", label: "Compile to Terraform" },
     { id: "init", label: "terraform init" },
+    { id: "plan", label: "Check it's what you reviewed" },
     { id: "destroy", label: "Destroying resources" },
     { id: "done", label: "Done" },
   ],
@@ -67,6 +76,8 @@ interface DeployState {
   total: number
   summary?: { add: number; change: number; remove: number }
   outputs?: Record<string, unknown>
+  /** A destroy preview's list, once it has run. */
+  destroyList?: DestroyItem[]
   ended: boolean
   error?: string
   startedAt?: number
@@ -81,7 +92,7 @@ interface DeployState {
 
 const empty = {
   active: false, steps: {}, resources: {}, logs: [], done: 0, total: 0,
-  summary: undefined, outputs: undefined, ended: false, error: undefined, startedAt: undefined,
+  summary: undefined, outputs: undefined, destroyList: undefined, ended: false, error: undefined, startedAt: undefined,
 } satisfies Partial<DeployState>
 
 export const useDeploy = create<DeployState>((set) => ({
@@ -128,6 +139,8 @@ export const useDeploy = create<DeployState>((set) => ({
           return { summary: { add: e.add ?? 0, change: e.change ?? 0, remove: e.remove ?? 0 } }
         case "outputs":
           return { outputs: e.outputs }
+        case "destroy_list":
+          return { destroyList: e.items ?? [] }
         case "end":
           return { ended: true, active: false, error: e.status === "failed" ? e.message : undefined }
         default:

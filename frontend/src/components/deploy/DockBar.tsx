@@ -1,4 +1,4 @@
-import { planCounts, progressNote } from "../../lib/runText"
+import { planCounts, progressNote, runTitle } from "../../lib/runText"
 import { STEPS, useDeploy } from "../../state/deploy"
 
 const R = 8
@@ -11,7 +11,7 @@ const C = 2 * Math.PI * R
 export function DockBar() {
   const s = useDeploy()
   const steps = STEPS[s.action]
-  const title = s.action === "plan" ? "Plan" : s.action === "apply" ? "Apply" : "Destroy"
+  const title = runTitle(s.action)
 
   const state = s.error ? "failed" : s.ended ? "done" : "running"
   const pct = s.ended && !s.error ? 100 : s.total > 0 ? Math.round((s.done / s.total) * 100) : 0

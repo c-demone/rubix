@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { planCounts, progressNote } from "../../lib/runText"
+import { planCounts, progressNote, runTitle } from "../../lib/runText"
 import { STEPS, useDeploy } from "../../state/deploy"
 import type { Target } from "../../types/ir"
 import "./dock.css"
@@ -50,7 +50,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
 
   if (!s.open) return null
 
-  const title = s.action === "plan" ? "Plan" : s.action === "apply" ? "Apply" : "Destroy"
+  const title = runTitle(s.action)
   const state = s.error ? "failed" : s.ended ? "done" : "running"
 
   return (

@@ -20,8 +20,33 @@ echo "Signing in to Azure (a browser window opens)..."
 curl -fsS "${H[@]}" -X POST "$API/connections/$CONN/login" >/dev/null
 
 DIAGRAM=$(sed "s/__TENANT__/$TENANT/; s/__SUBSCRIPTION__/$SUB/" docs/examples/rg-only.ir.json)
-BODY=$(jq -n --argjson d "$DIAGRAM" --arg c "$CONN" --arg a "$ACTION" --arg s "$SUB" '{diagram:$d,connection:$c,action:$a,confirm:$s}')
-RUN=$(curl -fsS "${H[@]}" -X POST "$API/runs" -d "$BODY" | jq -r .id)
-curl -fsSN "$API/runs/$RUN/events?token=$RUBIX_TOKEN" | while IFS= read -r l; do
-  case "$l" in data:*) echo "${l#data: }" | jq -r 'select(.kind=="step" or .kind=="log" or .kind=="end") | "\(.kind)\t\(.step // "")\t\(.status // "")\t\(.message // "")"';; esac
-done
+NAME=$(echo "$DIAGRAM" | jq -r .metadata.name)
+
+# run ACTION [extra JSON]: start a run and print its steps, logs and end;
+# the raw events are kept in $EVENTS.
+EVENTS=$(mktemp)
+run() {
+  local body
+  body=$(jq -n --argjson d "$DIAGRAM" --arg c "$CONN" --arg a "$1" --argjson x "${2:-{\}}" '{diagram:$d,connection:$c,action:$a} + $x')
+  local id; id=$(curl -fsS "${H[@]}" -X POST "$API/runs" -d "$body" | jq -r .id)
+  : >"$EVENTS"
+  curl -fsSN "$API/runs/$id/events?token=$RUBIX_TOKEN" | while IFS= read -r l; do
+    case "$l" in data:*)
+      echo "${l#data: }" >>"$EVENTS"
+      echo "${l#data: }" | jq -r 'select(.kind=="step" or .kind=="log" or .kind=="end") | "\(.kind)\t\(.step // "")\t\(.status // "")\t\(.message // "")"';;
+    esac
+  done
+}
+
+if [ "$ACTION" = destroy ]; then
+  # Destroy shows what it would remove first, then needs the diagram's name
+  # and that exact list back.
+  run destroy_preview
+  EXPECT=$(jq -s '[.[] | select(.kind=="destroy_list") | .items[].addr]' "$EVENTS")
+  echo "Destroy would remove:"; echo "$EXPECT" | jq -r '.[]' | sed 's/^/  /'
+  [ "$(echo "$EXPECT" | jq length)" -gt 0 ] || { echo "Nothing to destroy."; exit 0; }
+  read -r -p "Type the diagram's name ($NAME) to destroy: " TYPED
+  run destroy "$(jq -n --arg n "$TYPED" --argjson e "$EXPECT" '{confirm:$n,expect:$e}')"
+else
+  run "$ACTION"
+fi
