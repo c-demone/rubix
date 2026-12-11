@@ -15,6 +15,12 @@ All notable changes to Rubix are recorded here. The format follows
   them. Validation checks the target, the subresource it offers and the zone's name;
   priced per endpoint. Storage accounts get **Network access › Private only**, and key
   vaults' *Private only* now has endpoints to go with it.
+- **Private endpoints drawn like reference architectures:** a small round icon in the
+  subnet (name, target and DNS zone on hover), a **Private** lock badge on the service
+  (its endpoints and whether public access is off on hover), and a dashed line between
+  them only while either is selected, with the endpoint's subnet outlined. The HPC
+  template's dataset account is now private only, through an endpoint in a new
+  `snet-endpoints` subnet.
 - Review: `net.private-without-endpoint` (private-only service nothing can reach),
   `pe.zone-not-linked` and `pe.no-zone`.
 

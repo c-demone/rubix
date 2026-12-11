@@ -344,6 +344,13 @@ into a subnet and give the target's Azure resource ID (advanced), then **DNS** â
 zone in the endpoint's inspector. Zones aren't drawn; a virtual network's inspector lists
 the zones linked to it.
 
+On the canvas an endpoint is a small round icon in its subnet, with no label: hover for
+its name, what it reaches and its DNS zone. The service it reaches wears a **Private**
+badge (a lock) in its badge tray, whose tooltip lists its endpoints and whether public
+access is off; click it to open the first endpoint. Selecting the endpoint or the service
+draws a dashed line between them and outlines the endpoint's subnet; nothing else is
+drawn, so the diagram stays like a reference architecture.
+
 Set **Network access** to *Private only* on the account or vault to turn public access
 off. Review warns when a private-only service has no endpoint, and when an endpoint's zone
 isn't linked to its network.

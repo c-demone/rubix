@@ -1,5 +1,5 @@
 import type { EditorSchema, RelationshipRule } from "./api"
-import { LEAF_H, LEAF_W } from "./layout"
+import { ICON, ICON_GAP, isIcon, LEAF_H, LEAF_W, sizeOf } from "./layout"
 import { resourceGroupOf } from "./grants"
 import { OFF_CANVAS } from "./offCanvas"
 import { setAt } from "./paths"
@@ -41,7 +41,7 @@ export function nextName(taken: Set<string>, base: string, hyphen = true): strin
 }
 
 type Box = { x: number; y: number; w: number; h: number }
-const boxOf = (r: Resource): Box => ({ x: r.canvas.x, y: r.canvas.y, w: r.canvas.width ?? LEAF_W, h: r.canvas.height ?? LEAF_H })
+const boxOf = (r: Resource): Box => ({ x: r.canvas.x, y: r.canvas.y, ...sizeOf(r) })
 /** Whether two boxes overlap or sit closer than PAD apart. */
 const crowds = (a: Box, b: Box) => a.x < b.x + b.w + PAD && b.x < a.x + a.w + PAD && a.y < b.y + b.h + PAD && b.y < a.y + a.h + PAD
 
@@ -86,8 +86,8 @@ function fit(d: Diagram, id: string | undefined): Diagram {
     const kids = res.filter((r) => r.container_id === id && !OFF_CANVAS.has(r.type))
     const oldW = box.canvas.width ?? 0
     const oldH = box.canvas.height ?? 0
-    const w = Math.max(oldW, ...kids.map((k) => k.canvas.x + (k.canvas.width ?? LEAF_W) + PAD))
-    const h = Math.max(oldH, ...kids.map((k) => k.canvas.y + (k.canvas.height ?? LEAF_H) + PAD))
+    const w = Math.max(oldW, ...kids.map((k) => k.canvas.x + sizeOf(k).w + PAD))
+    const h = Math.max(oldH, ...kids.map((k) => k.canvas.y + sizeOf(k).h + PAD))
     if (w === oldW && h === oldH) break
     res = res.map((r) => (r.id === id ? { ...r, canvas: { ...r.canvas, width: w, height: h } } : r))
     if (box.container_id) res = clearAround(res, id)
@@ -97,9 +97,15 @@ function fit(d: Diagram, id: string | undefined): Diagram {
 }
 
 /** A free spot in a container: left edge, below everything already in it. */
-function freeSpot(d: Diagram, parentId: string, skip?: string): { x: number; y: number } {
+function freeSpot(d: Diagram, parentId: string, skip?: string, type?: Resource["type"]): { x: number; y: number } {
   const siblings = d.resources.filter((x) => x.container_id === parentId && x.id !== skip && !OFF_CANVAS.has(x.type))
-  return { x: PAD, y: Math.max(HEAD, ...siblings.map((s) => s.canvas.y + (s.canvas.height ?? LEAF_H) + PAD)) }
+  // An endpoint icon joins the row of icons already there.
+  const icons = siblings.filter((x) => isIcon(x.type))
+  if (type && isIcon(type) && icons.length) {
+    const last = icons.reduce((a, b) => (b.canvas.y > a.canvas.y || (b.canvas.y === a.canvas.y && b.canvas.x > a.canvas.x) ? b : a))
+    return { x: last.canvas.x + ICON + ICON_GAP, y: last.canvas.y }
+  }
+  return { x: PAD, y: Math.max(HEAD, ...siblings.map((s) => s.canvas.y + sizeOf(s).h + PAD)) }
 }
 
 /** The edge that ties r to its container: deployed_in for a subnet, belongs_to otherwise. */
@@ -122,7 +128,7 @@ export function duplicate(d: Diagram, id: string): { diagram: Diagram; id: strin
   const copy: Resource = structuredClone(src)
   copy.id = nextName(ids, src.id)
   copy.name = nextName(names, src.name, src.type !== "storage.object")
-  copy.canvas = src.container_id ? { ...src.canvas, ...freeSpot(d, src.container_id) } : { ...src.canvas, y: src.canvas.y + LEAF_H + PAD }
+  copy.canvas = src.container_id ? { ...src.canvas, ...freeSpot(d, src.container_id, undefined, src.type) } : { ...src.canvas, y: src.canvas.y + LEAF_H + PAD }
   const edgeIds = new Set(d.edges.map((e) => e.id))
   const edges = d.edges.filter((e) => e.source === id).map((e) => {
     const nid = nextName(edgeIds, `${e.id}-copy`)
@@ -449,19 +455,19 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
     return { diagram: next, id: r.id }
   }
   let pos: { x: number; y: number }
-  const size = NEW_BOX[type] ?? { width: LEAF_W, height: LEAF_H }
+  const size = NEW_BOX[type] ?? (isIcon(type) ? { width: ICON, height: ICON } : { width: LEAF_W, height: LEAF_H })
   if (parent && at) {
     const p = absolute(d, parent.id)
     pos = { x: Math.max(PAD / 2, Math.round(at.x - p.x - size.width / 2)), y: Math.max(HEAD, Math.round(at.y - p.y - size.height / 2)) }
     // Dropped on top of something already there: use the free spot instead.
     const hit = d.resources.some((s) => s.container_id === parent.id &&
-      pos.x < s.canvas.x + (s.canvas.width ?? LEAF_W) && s.canvas.x < pos.x + size.width &&
-      pos.y < s.canvas.y + (s.canvas.height ?? LEAF_H) && s.canvas.y < pos.y + size.height)
+      pos.x < s.canvas.x + sizeOf(s).w && s.canvas.x < pos.x + size.width &&
+      pos.y < s.canvas.y + sizeOf(s).h && s.canvas.y < pos.y + size.height)
     if (hit) pos = freeSpot(d, parent.id)
   } else if (parent) {
-    pos = freeSpot(d, parent.id)
+    pos = freeSpot(d, parent.id, undefined, type)
   } else {
-    const bottom = Math.max(0, ...d.resources.filter((r) => !r.container_id).map((r) => r.canvas.y + (r.canvas.height ?? LEAF_H) + 40))
+    const bottom = Math.max(0, ...d.resources.filter((r) => !r.container_id).map((r) => r.canvas.y + sizeOf(r).h + 40))
     pos = at ? { x: Math.round(at.x), y: Math.round(at.y) } : { x: 0, y: bottom }
   }
 
@@ -513,7 +519,7 @@ export function dropMove(d: Diagram, schema: EditorSchema, moved: string[]): { d
     for (; anc; anc = all.get(anc)?.container_id) if (set.has(anc)) { carried = true; break }
     if (carried) continue
     const p = absolute(out, id)
-    const cx = p.x + (r.canvas.width ?? LEAF_W) / 2, cy = p.y + (r.canvas.height ?? LEAF_H) / 2
+    const cx = p.x + sizeOf(r).w / 2, cy = p.y + sizeOf(r).h / 2
     const inside = new Set([id, ...descendants(out, id)])
     let best: { r: Resource; depth: number } | undefined
     for (const c of out.resources) {
@@ -567,8 +573,8 @@ export function fitToContents(d: Diagram, id: string): Diagram {
   if (!kids.length) return { ...d, resources: d.resources.map((r) => (r.id === id ? { ...r, canvas: { ...r.canvas, width: MIN_W, height: MIN_H } } : r)) }
   const dx = PAD - Math.min(...kids.map((k) => k.canvas.x))
   const dy = HEAD - Math.min(...kids.map((k) => k.canvas.y))
-  const w = Math.max(MIN_W, ...kids.map((k) => k.canvas.x + dx + (k.canvas.width ?? LEAF_W) + PAD))
-  const h = Math.max(MIN_H, ...kids.map((k) => k.canvas.y + dy + (k.canvas.height ?? LEAF_H) + PAD))
+  const w = Math.max(MIN_W, ...kids.map((k) => k.canvas.x + dx + sizeOf(k).w + PAD))
+  const h = Math.max(MIN_H, ...kids.map((k) => k.canvas.y + dy + sizeOf(k).h + PAD))
   const resources = d.resources.map((r) => {
     if (r.id === id) return { ...r, canvas: { ...r.canvas, x: r.canvas.x - dx, y: r.canvas.y - dy, width: w, height: h } }
     if (r.container_id === id && !OFF_CANVAS.has(r.type)) return { ...r, canvas: { ...r.canvas, x: r.canvas.x + dx, y: r.canvas.y + dy } }

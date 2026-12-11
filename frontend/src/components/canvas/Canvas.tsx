@@ -54,14 +54,25 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   // Access view: boxes that hold or grant access as usual, containers as faint
   // outlines for context, everything else faded. The diagram isn't changed.
   const participants = useMemo(() => (access ? accessParticipants(edges.filter((e) => e.data?.grant)) : null), [access, edges])
+  // A selected endpoint outlines the subnet it sits in.
+  const host = useMemo(() => {
+    const n = selectedId ? nodes.find((x) => x.id === selectedId) : undefined
+    return n?.type === "endpoint" ? n.parentId : undefined
+  }, [nodes, selectedId])
   const shownNodes = useMemo(() => {
-    if (!participants) return nodes
+    const mark = (n: (typeof nodes)[number]) => {
+      const has = !!n.className?.includes("is-pe-host")
+      if ((n.id === host) === has) return n
+      const className = n.id === host ? `${n.className ?? ""} is-pe-host`.trim() : n.className?.replace(/\bis-pe-host\b/, "").trim()
+      return { ...n, className }
+    }
+    if (!participants) return host || nodes.some((n) => n.className?.includes("is-pe-host")) ? nodes.map(mark) : nodes
     return nodes.map((n) => {
       const look = accessLook(n.id, n.type === "container", participants)
       const className = [n.className?.replace(/\brx-access-\w+\b/g, "").trim(), look].filter(Boolean).join(" ")
       return n.className === className ? n : { ...n, className }
     })
-  }, [nodes, participants])
+  }, [nodes, participants, host])
 
   const valid: IsValidConnection = useCallback((c) => {
     const d = useDiagram.getState().diagram

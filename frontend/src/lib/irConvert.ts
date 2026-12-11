@@ -5,7 +5,7 @@ import type { Diagram, Resource } from "../types/ir"
 import { grants } from "./grants"
 import { LINE_KIND, portLabel } from "./lines"
 import { onCanvas } from "./offCanvas"
-import { isContainer, layout } from "./layout"
+import { isContainer, isIcon, layout } from "./layout"
 
 /** Relationships that the canvas shows by nesting, not by drawing a line. */
 const STRUCTURAL = new Set(["belongs_to", "deployed_in"])
@@ -15,6 +15,29 @@ const GRANT = "has_role"
 const SYMMETRIC = new Set(["peered_with"])
 
 const arrow: EdgeMarker = { type: MarkerType.ArrowClosed, width: 14, height: 14 }
+
+/**
+ * The Private badge's tooltip on a storage account or key vault with private
+ * endpoints ("Private only · pe-st-blob: blob in snet-pe"), and the endpoint
+ * a click opens. Undefined when it has none.
+ */
+export function privateNote(d: Diagram, r: Resource): { note: string; open: string } | undefined {
+  const byId = new Map(d.resources.map((x) => [x.id, x]))
+  const pes = d.edges.filter((e) => e.target === r.id && e.relationship === "private_link_to").map((e) => byId.get(e.source)).filter((x): x is Resource => !!x)
+  if (!pes.length) return undefined
+  const off = r.properties.storage_network === "private" || r.properties.kv_network === "private"
+  const lines = pes.map((pe) => `${pe.name}: ${pe.properties.pe_subresource ?? "?"} in ${byId.get(pe.container_id ?? "")?.name ?? "?"}`)
+  return { note: [off ? "Private only (public access off)" : "Private endpoints (public access still on)", ...lines].join("\n"), open: pes[0].id }
+}
+
+/** An endpoint icon's tooltip: what it reaches, where, and its DNS zone. */
+function endpointNote(d: Diagram, r: Resource): string {
+  const byId = new Map(d.resources.map((x) => [x.id, x]))
+  const out = (rel: string) => byId.get(d.edges.find((e) => e.source === r.id && e.relationship === rel)?.target ?? "")
+  const target = out("private_link_to")?.name ?? (r.properties.pe_target_id?.split("/").pop() || "no target")
+  const zone = out("registers_in")?.name
+  return `${r.name}\n${r.properties.pe_subresource ?? "?"} of ${target}${zone ? `\nDNS: ${zone}` : ""}`
+}
 
 /**
  * Lines the canvas draws but the user doesn't: role grants, one line per
@@ -173,7 +196,7 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
     const parent = r.container_id && ids.has(r.container_id) ? r.container_id : undefined
     return {
       id: r.id,
-      type: container ? "container" : "resource",
+      type: container ? "container" : isIcon(r.type) ? "endpoint" : "resource",
       position: box ? { x: box.x, y: box.y } : { x: r.canvas.x, y: r.canvas.y },
       // A box takes its card's size, so lines meet the card's edge. The
       // room layout leaves for one (LEAF_W x LEAF_H) is a little bigger.
@@ -184,7 +207,8 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
       ...(parent ? { parentId: parent } : {}),
       ...(container ? { dragHandle: ".rx-container__label" } : {}),
       data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), identity: identityNote(all, r),
-        identityId: all.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target, attached: attachments(all, r) },
+        identityId: all.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target, attached: attachments(all, r),
+        private: privateNote(all, r), ...(isIcon(r.type) ? { subtitle: endpointNote(all, r) } : {}) },
     }
   })
 
@@ -200,6 +224,11 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
       const head = { ...arrow, color: `var(--line-${kind})` }
       const port = portLabel(e.relationship, src, dst)
       const rel = e.relationship.replace("_", " ")
+      // An endpoint's line to what it reaches shows only while either end is selected.
+      if (e.relationship === "private_link_to") {
+        return { id: e.id, source: e.source, target: e.target, type: "rx", label: "", className: "rx-edge--pe", selectable: false, focusable: false,
+          data: { fixedLabel: true, selectedOnly: true, title: `${src.name} private endpoint for ${dst.name}` } }
+      }
       return {
         id: e.id, source: e.source, target: e.target, type: "rx", label: port, className: `rx-edge--${kind}`,
         markerEnd: head, ...(SYMMETRIC.has(e.relationship) ? { markerStart: head } : {}),

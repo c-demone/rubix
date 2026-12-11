@@ -58,7 +58,7 @@ func TestHPCTemplateShape(t *testing.T) {
 	for _, r := range tp.Diagram.Resources {
 		counts[r.Type]++
 	}
-	if counts[ir.TypeVirtualMachine] != 6 || counts[ir.TypeSubnet] != 2 || counts[ir.TypeFileShare] != 1 {
+	if counts[ir.TypeVirtualMachine] != 6 || counts[ir.TypeSubnet] != 3 || counts[ir.TypeFileShare] != 1 || counts[ir.TypePrivateEndpoint] != 1 {
 		t.Fatalf("unexpected shape: %v", counts)
 	}
 	if len(tp.Needs) == 0 {

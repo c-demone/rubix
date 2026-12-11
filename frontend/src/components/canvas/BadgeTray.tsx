@@ -11,6 +11,7 @@ export function BadgeGlyph({ kind }: { kind: BadgeKind }) {
     <svg className="rx-badge__glyph" viewBox="0 0 24 24" aria-hidden>
       {kind === "nsg" && <path d="M12 3.5l6.5 2.6v5.1c0 4.4-2.7 7.6-6.5 9.3-3.8-1.7-6.5-4.9-6.5-9.3V6.1z" />}
       {kind === "rt" && <><path d="M12 3.5v17" /><path d="M12 6.5h5.5l2 2.2-2 2.2H12M12 13.1H6.5l-2 2.2 2 2.2H12" /></>}
+      {kind === "private" && <><rect x="5.5" y="10.5" width="13" height="10" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></>}
       {kind === "identity" && <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><circle cx="9" cy="11" r="2" /><path d="M5.9 16c.6-1.5 1.7-2.2 3.1-2.2s2.5.7 3.1 2.2M14.5 10h3.5M14.5 13h3.5" /></>}
     </svg>
   )

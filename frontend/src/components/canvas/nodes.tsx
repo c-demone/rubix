@@ -27,6 +27,8 @@ export interface ResourceData extends Record<string, unknown> {
   identityId?: string
   /** NSG and route table attached to it, drawn as badges. */
   attached?: Attachment[]
+  /** Private endpoints to it (storage, key vaults): the Private badge. */
+  private?: { note: string; open: string }
 }
 
 /**
@@ -89,7 +91,7 @@ const SIDES: [string, Position][] = [["t", Position.Top], ["r", Position.Right],
 export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>) {
   const st = useNodeStatus(id)
   const fit = useConnectFit(id)
-  const badges = boxBadges(data.attached, data.identity ? { note: data.identity, open: data.identityId } : undefined)
+  const badges = boxBadges(data.attached, data.identity ? { note: data.identity, open: data.identityId } : undefined, data.private)
   return (
     <div
       className={`rx-node ${badges.length ? "has-tray" : ""} ${data.kind === "xvnet" ? "is-existing" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
@@ -107,6 +109,25 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
         <small>{statusText(st, data.subtitle)}</small>
       </div>
       <span className="rx-node__icon"><ResourceIcon kind={data.kind} /></span>
+    </div>
+  )
+}
+
+export type EndpointNodeType = Node<ResourceData, "endpoint">
+
+/**
+ * A private endpoint: a small icon in its subnet, no label (its name, what
+ * it reaches and its DNS zone show on hover). The service it reaches wears
+ * the Private badge; selecting either draws a dashed line between them.
+ */
+export function EndpointNode({ id, data, selected }: NodeProps<EndpointNodeType>) {
+  const st = useNodeStatus(id)
+  return (
+    <div className={`rx-pe ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""}`} title={data.subtitle} aria-label={data.name}>
+      <ReviewMark id={id} />
+      <Handle type="target" position={Position.Left} className="rx-anchor" isConnectable={false} />
+      <Handle type="source" position={Position.Right} className="rx-anchor" />
+      <ResourceIcon kind={data.kind} />
     </div>
   )
 }
