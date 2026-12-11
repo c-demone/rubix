@@ -28,6 +28,9 @@ reliability, security, cost optimization, operational excellence and performance
 efficiency. Problems that stop a diagram deploying at all, such as an invalid address,
 are listed under **Deployability**.
 
+![The Review panel listing two findings, each with the path traffic takes from the internet](assets/screenshots/review-panel.png)
+*Reachability findings show the path, hop by hop, and the rule that decided it.*
+
 Each finding shows:
 
 - the resource and what's wrong, with a hint on how to fix it

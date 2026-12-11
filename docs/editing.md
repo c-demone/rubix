@@ -5,6 +5,9 @@
 Click **+** in the top bar, or press **⌘K** (Ctrl+K), to open the **toolbox**. It lists every
 resource Rubix can deploy, grouped by category; type to search.
 
+![The Add resource toolbox open beside the canvas, with categories and a search box](assets/screenshots/toolbox.png)
+*The toolbox: drag a resource onto the canvas, or click to add it to the selected container.*
+
 - **Drag** an item onto the canvas. While you drag, the containers it may go in are
   outlined: VMs and load balancers go in a subnet, subnets in a virtual network, everything
   else in a resource group. It lands in the innermost one under the pointer. Dropped
@@ -64,6 +67,9 @@ the right-click menu) to open the **inspector** on the right; that also brings t
 inspector back when the Review panel is open in its place. Once open, the inspector
 follows whatever you click. **Esc** or the ✕ closes it and keeps the selection; clicking
 empty canvas closes it and clears the selection.
+
+![The inspector open on the vm-login virtual machine, showing its size, image, SSH key and identity settings](assets/screenshots/inspector-vm.png)
+*Double-click a box to open the inspector.*
 
 **Selecting several:**
 

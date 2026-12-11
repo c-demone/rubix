@@ -124,3 +124,21 @@ export TF_VAR_admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"   # templates 
 out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run TestEmit)
 for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && terraform init -backend=false && terraform test); done
 ```
+
+## Docs screenshots
+
+The screenshots in these docs are taken by a script, in demo mode, so they can be
+retaken whenever the UI changes:
+
+```sh
+pip install playwright pillow && python3 -m playwright install chromium   # once
+make screenshots
+```
+
+It builds rubixd, starts it in demo mode with a throwaway data folder and the Vite dev
+server on their own ports (9157 and 5183, or `SHOTS_API_PORT` / `SHOTS_WEB_PORT`),
+clicks through the app, and writes PNGs to `docs/assets/screenshots/`, then stops both.
+File names stay the same, so pages don't need editing; check the new images before
+committing. The cost breakdown is only taken when Azure's public price list can be
+reached. The script is `scripts/docs-screenshots/shoot.py`: add a shot there when a page
+needs one.

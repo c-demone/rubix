@@ -14,6 +14,9 @@ Every diagram has an environment, shown next to its name in the top bar:
 | **Test** | The same as development; marks the diagram as a test system. |
 | **Production** | Shown in red, in the top bar and on the deploy target. Destroy is off, resource groups are locked in Azure, and changes that delete or replace go through a change window. |
 
+![The environment menu next to the diagram name: development, test and production](assets/screenshots/environment-menu.png)
+*The environment menu, next to the diagram's name.*
+
 Click the environment to change it. It's saved in the diagram (`metadata.environment`)
 and can be undone like any edit.
 
@@ -34,6 +37,9 @@ for the identity that deploys to your production subscription.
   unless you release that one resource in a change window. While a change window
   applies, everything you didn't release keeps `lifecycle { prevent_destroy = true }`,
   so Terraform itself refuses to delete it.
+
+![The top bar of a production diagram: a red Production chip, a Prod tag on the target, and Destroy turned off](assets/screenshots/environment-production.png)
+*Production is shown in red; Destroy is off.*
 
 Editing is never locked: a production diagram can be changed on the canvas at any time,
 like any drawing. The locks only matter when a Deploy would delete or replace something.
@@ -90,6 +96,9 @@ Each successful Deploy that changes the design keeps a copy of the design it app
 normal `.rbx` file you can open in Rubix. A Deploy that changes nothing in the design
 (only the layout, say) doesn't add a version, and a failed Deploy never becomes one.
 
+![The deploy dock Versions tab listing a deployed version](assets/screenshots/versions-tab.png)
+*The dock's Versions tab.*
+
 - **How many:** the newest **10** per diagram by default; *Settings › Deployed versions
   kept* (1–100). The oldest goes first.
 - **Rolling back:** the dock's **Versions** tab lists them, newest first, with when, who
@@ -136,6 +145,9 @@ For a change you'd rather try before it touches production, work on a **dev copy
    Nothing is deployed.
 5. **Open production diagram**, Plan to check, then Deploy. If the change deletes or
    replaces anything, a change window opens, as for any production change.
+
+![The Promote dialog listing a removed virtual machine](assets/screenshots/promote-dialog.png)
+*Promote lists what changes before it writes anything.*
 
 A dev copy can't be production, and can't be made from another dev copy. Keep using
 the same dev copy for later changes, or make a fresh one from production.
