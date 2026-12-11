@@ -178,6 +178,9 @@ var Relationships = []RelationshipRule{
 	// its own system-assigned one, if it has one).
 	{Relationship: RelUsesIdentity, Label: "uses identity", Sources: identityUsers, Targets: []ResourceType{TypeManagedIdentity}},
 	{Relationship: RelHasRole, Label: "has a role on", Sources: principalTypes, Targets: grantScopes, Grant: true},
+	{Relationship: RelPrivateLinkTo, Label: "private endpoint for", Sources: []ResourceType{TypePrivateEndpoint}, Targets: []ResourceType{TypeObjectStorage, TypeKeyVault}},
+	{Relationship: RelRegistersIn, Label: "registers in", Sources: []ResourceType{TypePrivateEndpoint}, Targets: []ResourceType{TypePrivateDNSZone}},
+	{Relationship: RelLinkedTo, Label: "linked to", Sources: []ResourceType{TypePrivateDNSZone}, Targets: []ResourceType{TypeVPC}},
 }
 
 // identityUsers are the types that can use managed identities, system- or
@@ -300,6 +303,16 @@ var types = []TypeInfo{
 				Options: opts("Alert", "Alert only", "Deny", "Alert and deny", "Off", "Off"), Placeholder: "Default: alert and deny (alert only on Basic)",
 				Help: "Microsoft's feed of known malicious addresses and domains."},
 		}},
+	{Type: TypePrivateEndpoint, Label: "Private endpoint", Category: "Networking", Parents: inSubnet, NamePrefix: "pe", Defaults: Properties{PESubresource: "blob"}, Fields: []Field{
+		{Path: "properties.pe_subresource", Label: "Reaches", Kind: KindEnum, Required: true, Options: opts(
+			"blob", "Blobs (blob)", "file", "File shares (file)", "dfs", "Data Lake (dfs)", "queue", "Queues (queue)", "table", "Tables (table)",
+			"web", "Static website (web)", "vault", "Key vault (vault)"),
+			Help: "The part of the service this endpoint reaches. A storage account needs one endpoint per part used (blob and file are separate)."},
+		{Path: "properties.pe_target_id", Label: "Target outside the diagram", Kind: KindText, Advanced: true,
+			Placeholder: "/subscriptions/…/providers/Microsoft.Storage/storageAccounts/…",
+			Help:        "The Azure resource ID of an existing storage account or key vault. Leave empty when the target is in the diagram (connect the endpoint to it)."},
+	}},
+	{Type: TypePrivateDNSZone, Label: "Private DNS zone", Category: "Networking", Parents: inRG, NamePrefix: "privatelink", OffCanvas: true, Fields: []Field{}},
 	// Bastion sits alone in AzureBastionSubnet; adding one to a virtual
 	// network makes that subnet (a free /26) as well.
 	{Type: TypeBastion, Label: "Azure Bastion", Category: "Networking", Parents: []ResourceType{TypeSubnet, TypeVPC}, NamePrefix: "bas",
@@ -402,6 +415,9 @@ var types = []TypeInfo{
 			{Path: "properties.account_kind", Label: "Account kind", Kind: KindEnum, Advanced: true, Options: opts(
 				"StorageV2", "General purpose v2", "BlockBlobStorage", "Premium block blobs", "FileStorage", "Premium files")},
 			{Path: "properties.versioning", Label: "Blob versioning", Kind: KindBool, Advanced: true},
+			{Path: "properties.storage_network", Label: "Network access", Kind: KindEnum, Placeholder: "All networks",
+				Options: opts("private", "Private only"),
+				Help:    "Private only turns public access off: the account is reached through its private endpoints."},
 			{Path: "properties.allow_blob_public_access", Label: "Allow anonymous blob access", Kind: KindBool, Advanced: true,
 				Help: "Lets anyone read blobs in public containers. Leave off unless you host public files."},
 			{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
@@ -448,7 +464,7 @@ var types = []TypeInfo{
 	{Type: TypeKeyVault, Label: "Key vault", Category: "Security", Parents: inRG, NamePrefix: "kv", Fields: []Field{
 		{Path: "properties.kv_network", Label: "Network access", Kind: KindEnum, Placeholder: "All networks",
 			Options: opts("selected", "Selected networks", "private", "Private only"),
-			Help:    "Selected networks lets in the subnets of what reads from the vault, and the IP ranges below. Private only needs private endpoints (coming with private networking)."},
+			Help:    "Selected networks lets in the subnets of what reads from the vault, and the IP ranges below. Private only turns public access off: it's reached through private endpoints."},
 		{Path: "properties.kv_allowed_ips", Label: "Allowed IP ranges", Kind: KindCIDRList, Placeholder: "203.0.113.0/24",
 			Help: "With selected networks: addresses that may reach the vault, such as your office."},
 		{Path: "properties.kv_sku", Label: "Tier", Kind: KindEnum, Advanced: true, Placeholder: "Standard",

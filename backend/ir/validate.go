@@ -582,6 +582,7 @@ func (v *validator) checkEdges() {
 	v.validatePrivateIPs()
 	v.validateFirewalls()
 	v.validateBastions()
+	v.validatePrivateEndpoints()
 	v.validateIdentities()
 	v.validateLustreBlob()
 	v.validateGrants()
@@ -1225,6 +1226,8 @@ func isValidResourceType(t ResourceType) bool {
 		TypeRouteTable,
 		TypeFirewall,
 		TypeBastion,
+		TypePrivateEndpoint,
+		TypePrivateDNSZone,
 		TypeExistingVNet,
 		TypeBlockStorage,
 		TypeObjectStorage,
@@ -1302,7 +1305,10 @@ func isValidRelationship(r Relationship) bool {
 		RelPeeredWith,
 		RelRoutedBy,
 		RelUsesIdentity,
-		RelHasRole:
+		RelHasRole,
+		RelPrivateLinkTo,
+		RelRegistersIn,
+		RelLinkedTo:
 		return true
 	}
 	return false

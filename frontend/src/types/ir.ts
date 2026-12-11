@@ -78,6 +78,8 @@ export type ResourceType =
   | "network.route_table"
   | "network.firewall"
   | "network.bastion"
+  | "network.private_endpoint"
+  | "network.private_dns_zone"
   | "network.existing_vnet"
   // Storage
   | "storage.block"
@@ -104,6 +106,8 @@ export const ResourceTypes = {
   RouteTable:     "network.route_table"        as ResourceType,
   Firewall:       "network.firewall"           as ResourceType,
   Bastion:        "network.bastion"            as ResourceType,
+  PrivateEndpoint: "network.private_endpoint"  as ResourceType,
+  PrivateDNSZone: "network.private_dns_zone"   as ResourceType,
   ExistingVNet:   "network.existing_vnet"      as ResourceType,
   BlockStorage:   "storage.block"              as ResourceType,
   ObjectStorage:  "storage.object"             as ResourceType,
@@ -252,6 +256,10 @@ export interface Properties {
   bastion_sku?:       "developer" | "basic" | "standard" | "premium"
   bastion_tunneling?: boolean
 
+  // ── Networking: private endpoint (target by private_link_to, or pe_target_id) ─
+  pe_subresource?:    "blob" | "file" | "dfs" | "queue" | "table" | "web" | "vault"
+  pe_target_id?:      string
+
   // ── Storage: Block ───────────────────────────────────────────────────────
   size_gb?:          number
   disk_type?:        DiskType
@@ -269,6 +277,7 @@ export interface Properties {
   versioning?:              boolean
   public_access?:           boolean
   allow_blob_public_access?: boolean
+  storage_network?:          "private"
   object_replication?:      boolean
   static_website?:          boolean
   account_kind?:            StorageAccountKind
@@ -448,6 +457,9 @@ export type Relationship =
   | "peered_with"   // vpc ↔ vpc (either direction)
   | "uses_identity" // vm | scale set | storage account → managed identity
   | "has_role"      // principal → scope; properties.role names the role
+  | "private_link_to" // private endpoint → storage account | key vault
+  | "registers_in"  // private endpoint → private DNS zone
+  | "linked_to"     // private DNS zone → vpc
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FRONTEND-ONLY TYPES

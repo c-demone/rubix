@@ -63,6 +63,23 @@ resource "azurerm_user_assigned_identity" "id_hpc_compute" {
   tags = local.common_tags
 }
 
+resource "azurerm_private_dns_zone" "privatelink_blob_core_windows_net" {
+  name                = "privatelink.blob.core.windows.net"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+
+  tags = local.common_tags
+}
+
+resource "azurerm_private_dns_zone_virtual_network_link" "privatelink_blob_core_windows_net_vnet_hub" {
+  name                  = "vnet-hub-link"
+  resource_group_name   = azurerm_resource_group.rg_hpc_dev.name
+  private_dns_zone_name = azurerm_private_dns_zone.privatelink_blob_core_windows_net.name
+  virtual_network_id    = azurerm_virtual_network.vnet_hub.id
+  registration_enabled  = false
+
+  tags = local.common_tags
+}
+
 resource "azurerm_role_definition" "role_hpc_job_runner" {
   name        = "HPC job runner"
   scope       = azurerm_resource_group.rg_hpc_dev.id
@@ -504,6 +521,7 @@ resource "azurerm_storage_account" "stdatalake" {
   access_tier              = "Hot"
   min_tls_version          = "TLS1_2"
   allow_nested_items_to_be_public = false
+  public_network_access_enabled = false
 
   tags = local.common_tags
 }
@@ -670,6 +688,27 @@ resource "azurerm_virtual_machine_extension" "vm_win_tools_entra_login" {
   type                       = "AADLoginForWindows"
   type_handler_version       = "2.0"
   auto_upgrade_minor_version = true
+
+  tags = local.common_tags
+}
+
+resource "azurerm_private_endpoint" "pe_stdatalake_blob" {
+  name                = "pe-stdatalake-blob"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  subnet_id           = azurerm_subnet.snet_compute.id
+
+  private_service_connection {
+    name                           = "pe-stdatalake-blob-connection"
+    private_connection_resource_id = azurerm_storage_account.stdatalake.id
+    subresource_names              = ["blob"]
+    is_manual_connection           = false
+  }
+
+  private_dns_zone_group {
+    name                 = "default"
+    private_dns_zone_ids = [azurerm_private_dns_zone.privatelink_blob_core_windows_net.id]
+  }
 
   tags = local.common_tags
 }

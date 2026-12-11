@@ -13,6 +13,7 @@ export const LINE_KIND: Record<Relationship, LineKind> = {
   routes_to: "traffic", reads_from: "traffic", writes_to: "traffic", peered_with: "traffic",
   protected_by: "security", routed_by: "security",
   uses_identity: "identity", has_role: "identity",
+  private_link_to: "traffic", registers_in: "structure", linked_to: "structure",
   mounts: "structure", egress_via: "structure", uses_blob: "structure", belongs_to: "structure", deployed_in: "structure",
 }
 

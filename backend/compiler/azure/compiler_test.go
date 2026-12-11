@@ -61,7 +61,9 @@ func fullDiagram() *ir.Diagram {
 				IdentityType: ir.VMIdentitySystemAssigned, EntraLogin: true}),
 			res("amlfs", ir.TypeLustre, "amlfs-scratch", "snet", ir.Properties{LustreThroughput: "250", LustreCapacityTiB: 16, AvailabilityZone: "2"}),
 			res("disk", ir.TypeBlockStorage, "disk-scratch", "rg", ir.Properties{SizeGB: 512, DiskType: ir.DiskTypePremium}),
-			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{}),
+			res("st", ir.TypeObjectStorage, "stdatalake", "rg", ir.Properties{StorageNetwork: "private"}),
+			res("pe", ir.TypePrivateEndpoint, "pe-stdatalake-blob", "snet", ir.Properties{PESubresource: "blob"}),
+			res("zone", ir.TypePrivateDNSZone, ir.PrivateDNSZones["blob"], "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
 			res("id", ir.TypeManagedIdentity, "id-hpc-compute", "rg", ir.Properties{}),
 			res("kv", ir.TypeKeyVault, "kv-hpc-dev", "rg", ir.Properties{KeyVaultNetwork: "selected", KeyVaultAllowedIPs: []string{"203.0.113.0/24"}}),
@@ -84,6 +86,9 @@ func fullDiagram() *ir.Diagram {
 			edge("e21", "vm", "id", ir.RelUsesIdentity), edge("e22", "vmss", "id", ir.RelUsesIdentity),
 			edge("e23", "vm", "st", ir.RelReadsFrom),   // vm-login's system identity gets Blob Data Reader
 			edge("e35", "amlfs", "st", ir.RelUsesBlob), // Lustre imports from and exports to stdatalake
+			edge("e40", "pe", "st", ir.RelPrivateLinkTo),
+			edge("e41", "pe", "zone", ir.RelRegistersIn),
+			edge("e42", "zone", "vnet", ir.RelLinkedTo),
 			edge("e34", "vm", "kv", ir.RelWritesTo),    // vm-login's system identity gets Key Vault Secrets Officer
 			{ID: "e24", Source: "id", Target: "st", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage Blob Data Contributor"}},
 			{ID: "e25", Source: "id", Target: "fs", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage File Data SMB Share Reader"}},
@@ -459,6 +464,28 @@ func TestDeveloperBastion(t *testing.T) {
 	}
 	if r.Index["azurerm_bastion_host.bas_dev"] != "bas" {
 		t.Errorf("index: %v", r.Index)
+	}
+}
+
+// An endpoint to a service outside the diagram names it by resource ID.
+func TestPrivateEndpointOutside(t *testing.T) {
+	id := "/subscriptions/0000/resourceGroups/rg-data/providers/Microsoft.KeyVault/vaults/kv-shared"
+	d := &ir.Diagram{
+		Version:  ir.Version,
+		Metadata: ir.Metadata{ID: "d5", Name: "pe", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "rg-app", "", ir.Properties{}),
+			res("vnet", ir.TypeVPC, "vnet-app", "rg", ir.Properties{CIDRBlock: "10.0.0.0/16"}),
+			res("snet", ir.TypeSubnet, "snet-pe", "vnet", ir.Properties{CIDRBlock: "10.0.0.0/24"}),
+			res("pe", ir.TypePrivateEndpoint, "pe-kv-shared", "snet", ir.Properties{PESubresource: "vault", PETargetID: id}),
+		},
+	}
+	hcl := compile(t, d).Files["main.tf"]
+	if !strings.Contains(hcl, `private_connection_resource_id = "`+id+`"`) || !strings.Contains(hcl, `subresource_names              = ["vault"]`) {
+		t.Errorf("endpoint:\n%s", hcl)
+	}
+	if strings.Contains(hcl, "private_dns_zone_group") {
+		t.Error("no zone in the diagram, so no zone group")
 	}
 }
 

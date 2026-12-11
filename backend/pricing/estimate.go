@@ -242,6 +242,22 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Note = "plus data processed, billed by use"
 		return l
 
+	case ir.TypePrivateEndpoint:
+		h, err := e.hourly(region, "Private endpoint",
+			fmt.Sprintf("serviceName eq 'Virtual Network' and productName eq 'Virtual Network Private Link' and armRegionName eq '%s' and priceType eq 'Consumption'", region),
+			func(it Item) bool { return strings.Contains(it.MeterName, "Private Endpoint") && strings.Contains(it.UnitOfMeasure, "Hour") })
+		if err != nil {
+			return e.missing(l, err)
+		}
+		l.Kind, l.Monthly, l.Detail = "priced", round2(h*HoursPerMonth), "endpoint"
+		l.Note = "plus data processed, billed by use"
+		return l
+
+	case ir.TypePrivateDNSZone:
+		l.Kind, l.Detail = "usage", "private DNS zone"
+		l.Note = "billed per zone per month and per million queries; cents"
+		return l
+
 	case ir.TypeBastion:
 		sku := ir.BastionSKUOf(r)
 		if sku == ir.BastionDeveloper {

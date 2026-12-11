@@ -295,8 +295,8 @@ rules:
     message: "{name} accepts connections from any network (roles still decide what callers can do)"
     hint: >-
       Choose Selected networks to let in only the subnets of what uses the
-      vault and the address ranges you list. Private only, with private
-      endpoints, comes with private networking.
+      vault and the address ranges you list, or Private only with a private
+      endpoint.
 
   - id: kv.subnet-no-endpoint
     title: Can't reach a key vault on selected networks
@@ -432,3 +432,45 @@ rules:
       Azure's naming convention starts each name with a short code for its type
       (rg-, vnet-, snet-, nsg-, lb-, vm-, disk-, st, share-, id-), so resources are
       easy to tell apart in the portal and in bills.
+
+  - id: pe.zone-not-linked
+    title: Private endpoint's DNS zone isn't linked to its network
+    severity: warning
+    pillar: reliability
+    applies_to: [network.private_endpoint]
+    when: >-
+      linked(resource, "registers_in").exists(z,
+        !linked(z, "linked_to").exists(v, v.id == parent(parent(resource)).id))
+    message: "{name} registers in a private DNS zone its virtual network isn't linked to"
+    hint: >-
+      VMs in the endpoint's network resolve the service's name through the
+      zones linked to that network. Without the link, the name still resolves
+      to the public address, which a private-only service refuses. In the
+      endpoint's inspector, DNS › Link zone adds the link.
+
+  - id: pe.no-zone
+    title: Private endpoint without a DNS zone
+    severity: info
+    pillar: reliability
+    applies_to: [network.private_endpoint]
+    when: >-
+      !has_edge(resource, "registers_in")
+    message: "{name} registers its address in no private DNS zone"
+    hint: >-
+      Clients find the endpoint by the service's usual name, resolved through
+      a privatelink zone. Fine when your organisation's central DNS does
+      that; otherwise add the zone in the endpoint's inspector.
+
+  - id: net.private-without-endpoint
+    title: Private-only service with no private endpoint
+    severity: warning
+    pillar: reliability
+    applies_to: [storage.object, security.key_vault]
+    when: >-
+      ((has(resource.properties.storage_network) && resource.properties.storage_network == "private") ||
+       (has(resource.properties.kv_network) && resource.properties.kv_network == "private")) &&
+      linked_from(resource, "private_link_to").size() == 0
+    message: "{name} turns public access off but has no private endpoint, so nothing can reach it"
+    hint: >-
+      Add a private endpoint in a subnet of the network that uses it
+      (Private endpoints in its inspector), or allow selected networks.
