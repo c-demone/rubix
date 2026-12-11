@@ -25,7 +25,7 @@ func edge(id, src, dst string, r ir.Relationship) ir.Edge {
 // fullDiagram exercises every resource type and every relationship.
 func fullDiagram() *ir.Diagram {
 	d := &ir.Diagram{
-		Version:  ir.Version,
+		Version: ir.Version,
 		Metadata: ir.Metadata{ID: "d1", Name: "hpc-dev", Provider: ir.ProviderAzure, Region: "canadacentral",
 			Budget: &ir.Budget{Monthly: 750, Currency: "CAD", Emails: []string{"ops@example.com"}, Forecast: true}},
 		Resources: []ir.Resource{
