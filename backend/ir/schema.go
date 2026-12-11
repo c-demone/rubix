@@ -115,6 +115,10 @@ const (
 	TypeNATGateway    ResourceType = "network.nat_gateway"
 	TypeRouteTable    ResourceType = "network.route_table"
 	TypeFirewall      ResourceType = "network.firewall"
+	// Azure Bastion: SSH and RDP to VMs from the browser (or the native
+	// client) without public IPs on them. Sits alone in AzureBastionSubnet;
+	// the Developer SKU has no subnet and sits in the virtual network.
+	TypeBastion ResourceType = "network.bastion"
 	// An existing virtual network that someone else owns (usually the
 	// organisation's hub): referenced by its Azure ID, never created, changed
 	// or destroyed.
@@ -290,6 +294,11 @@ type Properties struct {
 	FirewallTier    string         `json:"firewall_tier,omitempty"`     // basic | standard | premium
 	ThreatIntelMode string         `json:"threat_intel_mode,omitempty"` // Alert | Deny | Off
 	FirewallRules   []FirewallRule `json:"firewall_rules,omitempty"`
+
+	// ── Networking: Azure Bastion ──────────────────────────────────────────
+	// Sits in a subnet named AzureBastionSubnet (Developer: in the VNet).
+	BastionSKU       string `json:"bastion_sku,omitempty"`       // developer | basic | standard | premium
+	BastionTunneling bool   `json:"bastion_tunneling,omitempty"` // native client (az network bastion ssh/tunnel); Standard and Premium
 
 	// ── Networking: Load Balancer ──────────────────────────────────────────
 	LBType          LBType `json:"lb_type,omitempty"`
@@ -662,6 +671,8 @@ const (
 const (
 	FirewallSubnetName           = "AzureFirewallSubnet"
 	FirewallManagementSubnetName = "AzureFirewallManagementSubnet"
+	// BastionSubnetName is the subnet Azure requires for Azure Bastion.
+	BastionSubnetName = "AzureBastionSubnet"
 )
 
 // Next hop types a user route can use.

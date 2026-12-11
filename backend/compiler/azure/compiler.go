@@ -131,6 +131,11 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_firewall_policy", n+"_policy")
 			add("azurerm_firewall", n)
 			add("azurerm_firewall_policy_rule_collection_group", n+"_rules")
+		case ir.TypeBastion:
+			if ir.BastionSKUOf(r) != ir.BastionDeveloper {
+				add("azurerm_public_ip", n+"_pip")
+			}
+			add("azurerm_bastion_host", n)
 		case ir.TypeManagedIdentity:
 			add("azurerm_user_assigned_identity", n)
 		case ir.TypeLustre:

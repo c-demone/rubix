@@ -242,6 +242,28 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Note = "plus data processed, billed by use"
 		return l
 
+	case ir.TypeBastion:
+		sku := ir.BastionSKUOf(r)
+		if sku == ir.BastionDeveloper {
+			l.Detail, l.Note = "Developer", "the Developer SKU has no charge"
+			return l
+		}
+		name := strings.ToUpper(sku[:1]) + sku[1:]
+		h, err := e.hourly(region, "Azure Bastion "+name,
+			fmt.Sprintf("serviceName eq 'Azure Bastion' and armRegionName eq '%s' and priceType eq 'Consumption'", region),
+			func(it Item) bool { return it.SkuName == name && strings.Contains(it.MeterName, "Gateway") })
+		if err != nil {
+			return e.missing(l, err)
+		}
+		ip, err := e.publicIP(region, false)
+		if err != nil {
+			return e.missing(l, err)
+		}
+		l.Kind, l.Monthly = "priced", round2((h+ip)*HoursPerMonth)
+		l.Detail = name + " · public IP"
+		l.Note = "plus outbound data, billed by use"
+		return l
+
 	case ir.TypeKeyVault:
 		l.Kind, l.Detail = "usage", "key vault"
 		l.Note = "billed by operations (and HSM keys on Premium); no monthly fee"

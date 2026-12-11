@@ -15,6 +15,7 @@ import { IdentityEditor } from "./IdentityEditor"
 import { OFF_CANVAS } from "../../lib/offCanvas"
 import { FieldControl } from "./FieldControl"
 import { HubSide } from "./HubSide"
+import { BastionSection } from "./BastionSection"
 import "./inspector.css"
 
 /** Messages for one field: "" holds its own, "[0].to_port" etc. hold sub-fields. */
@@ -129,6 +130,7 @@ export function Inspector() {
           <HubSide diagram={diagram} resource={r} />
         </>)}
 
+        {r.type === "network.vpc" && schema && <BastionSection diagram={diagram} vnet={r} schema={schema} />}
         <AttachEditor diagram={diagram} resource={r} schema={schema} />
         <AttachedTo diagram={diagram} resource={r} />
         <IdentityEditor diagram={diagram} resource={r} schema={schema} errors={errs.get("properties.identity_type") ?? []} />

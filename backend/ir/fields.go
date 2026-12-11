@@ -300,6 +300,17 @@ var types = []TypeInfo{
 				Options: opts("Alert", "Alert only", "Deny", "Alert and deny", "Off", "Off"), Placeholder: "Default: alert and deny (alert only on Basic)",
 				Help: "Microsoft's feed of known malicious addresses and domains."},
 		}},
+	// Bastion sits alone in AzureBastionSubnet; adding one to a virtual
+	// network makes that subnet (a free /26) as well.
+	{Type: TypeBastion, Label: "Azure Bastion", Category: "Networking", Parents: []ResourceType{TypeSubnet, TypeVPC}, NamePrefix: "bas",
+		Defaults: Properties{BastionSKU: BastionBasic}, Fields: []Field{
+			{Path: "properties.bastion_sku", Label: "SKU", Kind: KindEnum, Required: true, Options: opts(
+				BastionDeveloper, "Developer · free, this network only", BastionBasic, "Basic", BastionStandard, "Standard · native client, peered networks",
+				BastionPremium, "Premium · session recording"),
+				Help: "Sign in to VMs over SSH or RDP from the Azure portal, with no public IP on them. Basic and above reach VMs in peered networks too; Developer only its own network."},
+			{Path: "properties.bastion_tunneling", Label: "Native client", Kind: KindBool,
+				Help: "Connect with az network bastion ssh or tunnel from your own terminal (Standard or Premium)."},
+		}},
 	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, NamePrefix: "lb",
 		Defaults: Properties{LBType: LBTypeNetwork, LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{
 			{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,

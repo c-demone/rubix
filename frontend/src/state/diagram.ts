@@ -206,7 +206,7 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     const label = schema.types.find((t) => t.type === type)?.label.toLowerCase() ?? type
     let id = ""
     get().edit(`Add ${label}`, (d) => {
-      const r = ops.addResource(d, schema, type, parentId, at)
+      const r = type === "network.bastion" ? ops.addBastion(d, schema, parentId, at) : ops.addResource(d, schema, type, parentId, at)
       id = r.id
       return r.diagram
     })

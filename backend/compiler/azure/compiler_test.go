@@ -48,6 +48,8 @@ func fullDiagram() *ir.Diagram {
 				{Name: "updates", Kind: ir.FirewallRuleApplication, Protocol: "https", Source: "10.0.0.0/16",
 					FQDNs: []string{"*.ubuntu.com", "packages.microsoft.com"}},
 			}}),
+			res("bassnet", ir.TypeSubnet, ir.BastionSubnetName, "vnet", ir.Properties{CIDRBlock: "10.0.3.0/26"}),
+			res("bas", ir.TypeBastion, "bas-hub", "bassnet", ir.Properties{BastionSKU: ir.BastionStandard, BastionTunneling: true}),
 			res("vm", ir.TypeVirtualMachine, "vm-login", "snet", ir.Properties{Size: ir.VMSizeSmall, OS: "ubuntu-22.04", SSHKey: testSSHKey,
 				PrivateIP: "10.0.1.4", IPForwarding: true, IdentityType: ir.VMIdentitySystemAssigned, EntraLogin: true}),
 			res("vmss", ir.TypeScaleSet, "vmss-compute", "snet", ir.Properties{Size: ir.VMSizeLarge, OS: "ubuntu-22.04", SSHKey: testSSHKey,
@@ -429,6 +431,33 @@ func TestBasicFirewall(t *testing.T) {
 		t.Error("no rules, so no rule collection group")
 	}
 	if r.Index["azurerm_public_ip.afw_hub_mgmt_pip"] != "fw" {
+		t.Errorf("index: %v", r.Index)
+	}
+}
+
+// A Developer Bastion has no subnet or public IP: it sits in the VNet and
+// names it.
+func TestDeveloperBastion(t *testing.T) {
+	d := &ir.Diagram{
+		Version:  ir.Version,
+		Metadata: ir.Metadata{ID: "d4", Name: "bas", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			res("rg", ir.TypeResourceGroup, "rg-net", "", ir.Properties{}),
+			res("vnet", ir.TypeVPC, "vnet-dev", "rg", ir.Properties{CIDRBlock: "10.0.0.0/16"}),
+			res("bas", ir.TypeBastion, "bas-dev", "vnet", ir.Properties{BastionSKU: ir.BastionDeveloper}),
+		},
+	}
+	r := compile(t, d)
+	hcl := r.Files["main.tf"]
+	for _, want := range []string{`sku                 = "Developer"`, `virtual_network_id  = azurerm_virtual_network.vnet_dev.id`} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("missing %q in:\n%s", want, hcl)
+		}
+	}
+	if strings.Contains(hcl, "azurerm_public_ip") || strings.Contains(hcl, "ip_configuration") {
+		t.Errorf("Developer Bastion has no public IP or subnet:\n%s", hcl)
+	}
+	if r.Index["azurerm_bastion_host.bas_dev"] != "bas" {
 		t.Errorf("index: %v", r.Index)
 	}
 }

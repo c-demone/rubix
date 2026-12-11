@@ -40,6 +40,14 @@ resource "azurerm_virtual_network" "vnet_hub" {
   tags = local.common_tags
 }
 
+resource "azurerm_subnet" "azurebastionsubnet" {
+  name                 = "AzureBastionSubnet"
+  resource_group_name  = azurerm_resource_group.rg_hpc_dev.name
+  virtual_network_name = azurerm_virtual_network.vnet_hub.name
+  address_prefixes     = ["10.0.3.0/26"]
+  #checkov:skip=CKV2_AZURE_31:AzureBastionSubnet is hardened by Azure; an NSG there needs Bastion's own rules
+}
+
 resource "azurerm_subnet" "azurefirewallsubnet" {
   name                 = "AzureFirewallSubnet"
   resource_group_name  = azurerm_resource_group.rg_hpc_dev.name
@@ -256,6 +264,32 @@ resource "azurerm_route_table" "rt_compute" {
 resource "azurerm_subnet_route_table_association" "snet_compute_rt_compute" {
   subnet_id      = azurerm_subnet.snet_compute.id
   route_table_id = azurerm_route_table.rt_compute.id
+}
+
+resource "azurerm_public_ip" "bas_hub_pip" {
+  name                = "bas-hub-pip"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  allocation_method   = "Static"
+  sku                 = "Standard"
+
+  tags = local.common_tags
+}
+
+resource "azurerm_bastion_host" "bas_hub" {
+  name                = "bas-hub"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  location            = "canadacentral"
+  sku                 = "Standard"
+  tunneling_enabled   = true
+
+  ip_configuration {
+    name                 = "configuration"
+    subnet_id            = azurerm_subnet.azurebastionsubnet.id
+    public_ip_address_id = azurerm_public_ip.bas_hub_pip.id
+  }
+
+  tags = local.common_tags
 }
 
 resource "azurerm_linux_virtual_machine" "vm_login" {

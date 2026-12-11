@@ -17,6 +17,7 @@ which needs no account or sign-in, in the currency chosen in **Settings** (CAD o
 | Load balancer | Standard: the hourly charge for the first five rules, plus its public IP (internal ones have none) |
 | NAT gateway | Its hourly charge, plus its public IP |
 | Azure Firewall | The tier's hourly deployment charge, plus its public IP (two for Basic). Usually the biggest networking line in a design |
+| Azure Bastion | The SKU's hourly charge, plus its public IP. Developer has no charge |
 | File share | Premium: provisioned size × price per GB. Standard: billed by use |
 | Azure Managed Lustre | Capacity × the tier's price per GiB. Usually the biggest storage line: 16 TiB is 16,384 GiB |
 | Storage account | Billed by use (data stored and operations), so it's listed but not added up |

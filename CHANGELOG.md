@@ -6,6 +6,20 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Azure Bastion.** Drop it on a virtual network (or use **Add Bastion** in the network's
+  inspector) and Rubix adds `AzureBastionSubnet` on the first free /26 with the Bastion in
+  it, as one undoable step. SKUs Developer (free, no subnet, in the virtual network),
+  Basic, Standard and Premium; the native client on Standard and Premium. Validation keeps
+  Azure's rules: the subnet is Bastion's alone and at least a /26, and one Bastion per
+  network. Priced as the SKU's hourly charge plus its public IP.
+- Dropping or moving a box into `AzureBastionSubnet`, `AzureFirewallSubnet` or
+  `AzureFirewallManagementSubnet` snaps back with the reason, and Move to no longer offers
+  them; Azure Firewall and Bastion can't be moved out to an ordinary subnet either.
+
+### Changed
+- *Subnet without an NSG* no longer fires on `AzureBastionSubnet`.
+
 ## [0.5.0] - 2026-12-10
 
 Identity and access: managed identities, role assignments and custom roles, Key Vault,

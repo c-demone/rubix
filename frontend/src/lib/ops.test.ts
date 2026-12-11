@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove } from "./ops"
+import { addBastion, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -341,5 +341,48 @@ describe("fitting a container to its contents", () => {
   it("gives an empty container the smallest size", () => {
     const out = fitToContents(diagram(), "snet-b")
     expect(out.resources.find((r) => r.id === "snet-b")!.canvas).toMatchObject({ width: 160, height: 100 })
+  })
+})
+
+describe("Azure Bastion and reserved subnets", () => {
+  const bas: ResourceType = "network.bastion"
+  const withBastion: EditorSchema = { ...schema, types: [...schema.types,
+    { type: bas, label: "Azure Bastion", category: "Networking", fields: [], parents: ["network.subnet", "network.vpc"], name_prefix: "bas", defaults: { bastion_sku: "basic" } }] }
+  const addressed = (): Diagram => {
+    const d = diagram()
+    const cidr: Record<string, string> = { vnet: "10.0.0.0/16", "snet-a": "10.0.0.0/24", "snet-b": "10.0.1.0/24" }
+    return { ...d, resources: d.resources.map((r) => (cidr[r.id] ? { ...r, properties: { cidr_block: cidr[r.id] } } : r)) }
+  }
+
+  it("makes AzureBastionSubnet on the first free /26 and puts Bastion in it", () => {
+    const { diagram: d, id } = addBastion(addressed(), withBastion, "snet-a") // dropped on a VM subnet: goes to its VNet
+    const b = d.resources.find((r) => r.id === id)!
+    const sn = d.resources.find((r) => r.id === b.container_id)!
+    expect(b.type).toBe(bas)
+    expect(sn).toMatchObject({ name: "AzureBastionSubnet", container_id: "vnet", properties: { cidr_block: "10.0.2.0/26" } })
+    expect(d.edges).toContainEqual(expect.objectContaining({ source: id, target: sn.id, relationship: "deployed_in" }))
+  })
+
+  it("reuses an existing AzureBastionSubnet", () => {
+    const once = addBastion(addressed(), withBastion, "vnet").diagram
+    const twice = addBastion(once, withBastion, "vnet").diagram
+    expect(twice.resources.filter((r) => r.name === "AzureBastionSubnet")).toHaveLength(1)
+  })
+
+  it("keeps reserved subnets for their own service", () => {
+    const d = addBastion(addressed(), withBastion, "vnet").diagram
+    const sn = d.resources.find((r) => r.name === "AzureBastionSubnet")!
+    const vm1 = d.resources.find((r) => r.id === "vm-1")!
+    expect(reservedProblem(vm1, sn)).toBe("AzureBastionSubnet is only for Azure Bastion.")
+    expect(moveOptions(d, "vm-1", withBastion).map((r) => r.id)).not.toContain(sn.id)
+    const b = d.resources.find((r) => r.type === bas)!
+    expect(reservedProblem(b, d.resources.find((r) => r.id === "snet-b")!)).toMatch(/goes in a subnet named AzureBastionSubnet/)
+    expect(reservedProblem(b, d.resources.find((r) => r.id === "vnet")!)).toMatch(/Only the Developer SKU/)
+    expect(reservedProblem({ ...b, properties: { bastion_sku: "developer" } }, d.resources.find((r) => r.id === "vnet")!)).toBeNull()
+    // Dragging the VM into Bastion's subnet snaps back with the reason.
+    const p = { x: 0, y: 0 }
+    for (let r = sn; r; r = d.resources.find((x) => x.id === r.container_id)!) { p.x += r.canvas.x; p.y += r.canvas.y; if (!r.container_id) break }
+    const moved = { ...d, resources: d.resources.map((r) => (r.id === "vm-1" ? { ...r, container_id: undefined, canvas: { ...r.canvas, x: p.x + 10, y: p.y + 60 } } : r)) }
+    expect(dropMove(moved, withBastion, ["vm-1"])).toEqual({ error: "AzureBastionSubnet is only for Azure Bastion." })
   })
 })

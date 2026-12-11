@@ -77,6 +77,7 @@ export type ResourceType =
   | "network.nat_gateway"
   | "network.route_table"
   | "network.firewall"
+  | "network.bastion"
   | "network.existing_vnet"
   // Storage
   | "storage.block"
@@ -102,6 +103,7 @@ export const ResourceTypes = {
   NATGateway:     "network.nat_gateway"        as ResourceType,
   RouteTable:     "network.route_table"        as ResourceType,
   Firewall:       "network.firewall"           as ResourceType,
+  Bastion:        "network.bastion"            as ResourceType,
   ExistingVNet:   "network.existing_vnet"      as ResourceType,
   BlockStorage:   "storage.block"              as ResourceType,
   ObjectStorage:  "storage.object"             as ResourceType,
@@ -245,6 +247,10 @@ export interface Properties {
   firewall_tier?:     "basic" | "standard" | "premium"
   threat_intel_mode?: "Alert" | "Deny" | "Off"
   firewall_rules?:    FirewallRule[]
+
+  // ── Networking: Azure Bastion (in AzureBastionSubnet; Developer in the VNet) ─
+  bastion_sku?:       "developer" | "basic" | "standard" | "premium"
+  bastion_tunneling?: boolean
 
   // ── Storage: Block ───────────────────────────────────────────────────────
   size_gb?:          number
