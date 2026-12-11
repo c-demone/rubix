@@ -12,6 +12,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/c-demone/rubix/backend/icons"
 	"log"
 	"net"
 	"net/http"
@@ -135,7 +136,7 @@ func main() {
 	}
 
 	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger,
-		Prices: prices, Options: opts, Directory: dir})
+		Prices: prices, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")}})
 	if err != nil {
 		logger.Fatal(err)
 	}

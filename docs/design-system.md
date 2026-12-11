@@ -129,8 +129,8 @@ Every looping animation is switched off under `prefers-reduced-motion: reduce`.
 ## Resource icons and categories
 
 Each resource type has an icon kind (`frontend/src/components/canvas/iconKinds.ts`). If
-the official Azure Architecture Icons are installed (see `public/azure-icons/README.md`)
-they're used; otherwise Rubix draws its own line glyphs. The box's accent colour comes
+the user has downloaded or imported the Azure icon pack ([Azure icons](icons.md),
+kept by rubixd and served as SVG text from `GET /icons/azure`) they're used; otherwise Rubix draws its own line glyphs. The box's accent colour comes
 from its category:
 
 | Category | Colour | Kinds |
