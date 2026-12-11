@@ -59,7 +59,7 @@ export function RulesEditor({ dir, value, onChange, errors }: Props) {
                   title="One port (22), a range (8000-8100) or * for any" onChange={(e) => set(i, parsePorts(e.target.value))} />
               </label>
               <label><span>{dir === "in" ? "From" : "To"}</span>
-                <input className="mono" value={r.cidr} aria-invalid={err(i, "cidr")} placeholder="10.0.0.0/8"
+                <input className="mono" value={r.cidr} aria-invalid={err(i, "cidr")} placeholder="10.0.0.0/8 or a service tag" title="An address range, an IP, * or a service tag: Internet, VirtualNetwork, AzureLoadBalancer, GatewayManager, AzureCloud"
                   onChange={(e) => set(i, { cidr: e.target.value.trim() })} />
               </label>
               <label><span>Priority</span>

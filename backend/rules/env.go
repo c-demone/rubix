@@ -73,6 +73,24 @@ func newEnv(s *state) (*cel.Env, error) {
 		cel.Function("exposed",
 			cel.Overload("exposed_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
 				cel.UnaryBinding(s.exposed))),
+		cel.Function("bastion_nsg_missing",
+			cel.Overload("bastion_nsg_missing_dyn", []*cel.Type{cel.DynType}, cel.ListType(cel.StringType),
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					names := []string{}
+					for _, e := range s.ix.Out(id, ir.RelProtectedBy) {
+						if nsg, ok := s.ix.Resource(e.Target); ok {
+							in, out := ir.BastionNSGMissing(nsg)
+							for _, x := range append(in, out...) {
+								names = append(names, x.Name)
+							}
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(names)
+				}))),
 		cel.Function("protected",
 			cel.Overload("protected_dyn", []*cel.Type{cel.DynType}, cel.BoolType,
 				cel.UnaryBinding(s.protected))),

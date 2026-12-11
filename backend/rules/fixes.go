@@ -51,6 +51,7 @@ var fixers = map[string]Fixer{
 		return &review.Fix{Label: "Turn on Entra sign-in for " + vm.Name, Ops: ops}
 	},
 	"vm.entra-login-firewall": allowEntraSignIn,
+	"bas.nsg-rules":           addBastionRules,
 	"net.appliance-no-forwarding": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on IP forwarding for " + vm.Name,
 			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.ip_forwarding", Value: true}}}
@@ -231,4 +232,28 @@ func ruleNamed(rules []ir.FirewallRule, name string) bool {
 		}
 	}
 	return false
+}
+
+// addBastionRules adds the rules Azure Bastion needs, that its subnet's NSG
+// lacks, after the NSG's own rules.
+func addBastionRules(_ *ir.Diagram, ix *graph.Index, subnet ir.Resource, _ *netmodel.Result) *review.Fix {
+	for _, e := range ix.Out(subnet.ID, ir.RelProtectedBy) {
+		nsg, ok := ix.Resource(e.Target)
+		if !ok {
+			continue
+		}
+		in, out := ir.BastionNSGMissing(nsg)
+		if len(in)+len(out) == 0 {
+			return nil
+		}
+		var ops []review.Op
+		if len(in) > 0 {
+			ops = append(ops, review.Op{Op: "set", Resource: nsg.ID, Path: "properties.ingress", Value: append(append([]ir.SecurityRule{}, nsg.Properties.IngressRules...), in...)})
+		}
+		if len(out) > 0 {
+			ops = append(ops, review.Op{Op: "set", Resource: nsg.ID, Path: "properties.egress", Value: append(append([]ir.SecurityRule{}, nsg.Properties.EgressRules...), out...)})
+		}
+		return &review.Fix{Label: fmt.Sprintf("Add the %d rules Azure Bastion needs to %s", len(in)+len(out), nsg.Name), Ops: ops}
+	}
+	return nil
 }
