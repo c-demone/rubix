@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import type { Connection } from "../lib/api"
 import { AddConnectionDialog } from "../components/connections/AddConnectionDialog"
 import { SshKeyField } from "../components/connections/SshKeyField"
-import { STATUS_LABEL, useConnections, type ConnStatus } from "../state/connections"
+import { STATUS_LABEL, useConnections, useDiagramConnection, type ConnStatus } from "../state/connections"
 import "./connections.css"
 
 const delay = (s: number) => ({ animationDelay: `${s.toFixed(2)}s` })
@@ -14,13 +14,14 @@ function StatusPill({ s }: { s?: ConnStatus }) {
 }
 
 function ConnectionCard({ c, index }: { c: Connection; index: number }) {
-  const { methods, status, selected, sshKeys, select, signIn, test, remove, setSshKey } = useConnections()
+  const { methods, status, sshKeys, signIn, test, remove, setSshKey } = useConnections()
+  const diagramConn = useDiagramConnection()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
   const s = status[c.id]
   const m = methods.find((x) => x.provider === c.provider && x.name === c.method)
   const busy = s?.state === "checking" || s?.state === "signing-in"
-  const inUse = selected === c.id
+  const inUse = diagramConn?.id === c.id
   const isDemo = c.method === "demo"
 
   async function doDelete() {
@@ -39,7 +40,7 @@ function ConnectionCard({ c, index }: { c: Connection; index: number }) {
 
       <dl className="rx-conn__facts">
         <dt>Tenant</dt><dd>{c.tenant || "—"}</dd>
-        <dt>Subscription</dt><dd>{c.scope || "—"}</dd>
+        <dt>Default subscription</dt><dd>{c.scope || "—"}</dd>
         <dt>Acts as</dt><dd>{s?.identity?.principal ?? <span className="dim">{s?.state === "sign_in_required" ? "not signed in" : "run Test to see"}</span>}</dd>
       </dl>
       {s?.state === "ready" && <p className="dim">Everything this method needs is stored. Azure confirms the identity when a run starts.</p>}
@@ -47,8 +48,7 @@ function ConnectionCard({ c, index }: { c: Connection; index: number }) {
       {s?.state === "signing-in" && <p className="dim">Finish signing in in your browser. This page updates when you're done.</p>}
 
       <div className="rx-conn__actions">
-        {inUse ? <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>Used for Plan / Deploy</span>
-          : <button className="rx-btn" onClick={() => select(c.id)}>Use for deploys</button>}
+        {inUse && <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }} title="Signs in for the open diagram">Used by this diagram</span>}
         <span className="sp" />
         {m?.interactive && (
           <button className="rx-btn plan" disabled={busy} onClick={() => signIn(c.id)}>

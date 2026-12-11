@@ -282,6 +282,21 @@ func TestPipelineStopsOnWrongTarget(t *testing.T) {
 	}
 }
 
+// A diagram that doesn't say which subscription it deploys to never runs,
+// even though the connection has a default one.
+func TestPipelineNeedsTheDiagramsSubscription(t *testing.T) {
+	svc, conn, d := setup(t)
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	for _, tg := range []*ir.Target{nil, {Tenant: "ten"}} {
+		d.Metadata.Target = tg
+		run, _ := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionPlan})
+		ev := wait(t, run)
+		if stepStatus(ev, StepAuth) != Failed || !strings.Contains(ev[len(ev)-1].Message, "choose a subscription") {
+			t.Fatalf("%+v: %+v", tg, ev[len(ev)-1])
+		}
+	}
+}
+
 // Destroy needs the diagram's name typed (not the subscription, which every
 // diagram in it shares) and the list the user reviewed in the preview.
 func TestDestroyNeedsTypedConfirmation(t *testing.T) {

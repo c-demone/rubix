@@ -1,13 +1,14 @@
 # Connections
 
-A connection is how Rubix signs in to a cloud subscription. Plan, Deploy and Destroy
-run against the connection picked in the top bar. Diagrams never hold credentials:
-they name a tenant and subscription, and every run checks that the connection's
-signed-in identity matches them before anything starts.
+A connection is how Rubix signs in: an identity in a tenant. Each diagram says where it
+deploys (a subscription in a tenant), and Plan, Deploy and Destroy sign in with a
+connection in that tenant. Diagrams never hold credentials: they hold IDs only, and every
+run checks that the signed-in identity can reach the diagram's subscription before
+anything starts.
 
 ## Add a connection
 
-1. Open **Connections** in the left rail (or the link icon next to the picker in the top bar).
+1. Open **Connections** in the left rail (or the link icon next to the target in the top bar).
 2. Click **Add connection**.
 3. Choose how to sign in. Methods are listed safest first:
 
@@ -19,14 +20,42 @@ signed-in identity matches them before anything starts.
    | Service principal (certificate) | PFX in the OS keychain | Enterprise service principals. |
    | Service principal (client secret) | secret in the OS keychain | Discouraged: a leaked secret works until it expires. |
 
-4. Give it a name and enter the **tenant ID** and **subscription ID**. `az account show`
-   prints both, or find them in the Azure portal under *Subscriptions*.
+4. Give it a name and enter the **tenant ID** and a **default subscription ID**.
+   `az account show` prints both, or find them in the Azure portal under *Subscriptions*.
+   The subscription is only a default: each diagram can pick another one the identity
+   can reach in that tenant (see below).
 5. Fill in the method's fields and click **Add**. Browser sign-in opens your browser
    straight away; other methods are tested right after they are saved.
 
 Secret fields (client secret, certificate, certificate password) are sent once to the
 local Rubix backend, which stores them in the OS keychain. They are never written to
 disk or kept by the app.
+
+## Where a diagram deploys
+
+The top bar shows where the open diagram deploys: its subscription, and the connection
+that signs in for it (*Production · via Corp sign-in*). Click it to change either:
+
+1. Pick a **connection**. Each one is an identity in one tenant.
+2. Pick one of the **subscriptions** that identity can see in that tenant (enabled ones,
+   by name). Connections whose sign-in method can't list subscriptions offer their own
+   default, and a box to type another ID.
+3. **Save.** The choice is saved in the diagram (`metadata.target`: tenant, subscription
+   and its name), and can be undone like any edit.
+
+So two diagrams open one after the other can go to different subscriptions, or different
+tenants, without changing anything else. A diagram remembers the connection it used;
+on another machine any connection in the same tenant stands in for it.
+
+- **No target yet:** the top bar says *Choose where this deploys*, and Plan or Deploy
+  opens the picker first.
+- **No connection in the diagram's tenant:** the top bar says so in red, and Plan and
+  Deploy stay off until you add one or pick another subscription.
+- **Every run checks** that the identity signed in to the diagram's tenant and can reach
+  its subscription. If not, nothing runs.
+
+Live pick lists (VM sizes, regions) and the size and quota check ask about the diagram's
+subscription too.
 
 ## Status
 

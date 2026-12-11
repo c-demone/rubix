@@ -138,6 +138,11 @@ export interface NewConnection {
 }
 
 export interface Identity { principal: string; tenant?: string; scope?: string }
+
+/** A subscription a connection's identity can deploy to. default: the connection's own. */
+export interface Subscription { id: string; name: string; default?: boolean }
+/** GET /connections/{id}/subscriptions. source "connection": only its own (with a note why). */
+export interface SubscriptionList { tenant?: string; source: "azure" | "demo" | "connection"; note?: string; subscriptions: Subscription[] }
 export type CheckStatus = "signed_in" | "ready" | "sign_in_required" | "error"
 export interface CheckResult { status: CheckStatus; identity?: Identity; error?: string }
 
@@ -256,7 +261,10 @@ export interface OptionsList {
   note?: string
   options: LiveOption[]
 }
-export const getOptions = (b: Backend, field: string, q: { region?: string; connection?: string; currency?: string }) =>
+export const getSubscriptions = (b: Backend, connection: string) =>
+  call<SubscriptionList>(b, "GET", `/connections/${encodeURIComponent(connection)}/subscriptions`)
+
+export const getOptions = (b: Backend, field: string, q: { region?: string; connection?: string; subscription?: string; currency?: string }) =>
   call<OptionsList>(b, "GET", `/options/${field}?` + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString())
 
 /** One Entra user, group or app from GET /principals. */

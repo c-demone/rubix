@@ -359,3 +359,18 @@ func TestCostEndpoint(t *testing.T) {
 		t.Fatalf("no token: %d", resp.StatusCode)
 	}
 }
+
+func TestSubscriptionsEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	_, cb := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "mi", Provider: ir.ProviderAzure, Method: "managed-identity",
+		Tenant: "t", Scope: "s"}, token)
+	var c auth.Connection
+	_ = json.Unmarshal(cb, &c)
+	resp, b := do(t, "GET", ts.URL+"/connections/"+c.ID+"/subscriptions", nil, token)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), `"id":"s"`) || !strings.Contains(string(b), `"default":true`) {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	if resp, _ := do(t, "GET", ts.URL+"/connections/0123abcd/subscriptions", nil, token); resp.StatusCode != 404 {
+		t.Fatalf("unknown connection: %d", resp.StatusCode)
+	}
+}

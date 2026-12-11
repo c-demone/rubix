@@ -1,18 +1,18 @@
 import { useEffect } from "react"
 import { getBackend, getPreflight } from "../lib/api"
-import { useSelectedConnection } from "./connections"
+import { useDiagramConnection } from "./connections"
 import { useDiagram } from "./diagram"
 import { useReview } from "./review"
 
 /**
- * Keeps Review's preflight findings (VM sizes and vCPU quota in the selected
- * connection's subscription) up to date. It asks less often than Review does:
+ * Keeps Review's preflight findings (VM sizes and vCPU quota in the diagram's
+ * subscription) up to date. It asks less often than Review does:
  * a while after the last edit, and when the connection changes. rubixd caches
  * Azure's answers, so most checks don't reach Azure at all.
  */
 export function usePreflight() {
   const diagram = useDiagram((s) => s.diagram)
-  const connection = useSelectedConnection()?.id ?? ""
+  const connection = useDiagramConnection()?.id ?? ""
   useEffect(() => {
     const set = useReview.getState().setPreflight
     if (!diagram || !connection) return set([])

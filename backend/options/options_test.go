@@ -113,7 +113,7 @@ func values(l List) string {
 
 func TestSizesFromTheSubscription(t *testing.T) {
 	s, calls := service(t, nil)
-	l, err := s.List(context.Background(), VMSize, "CanadaCentral ", "conn-1", "USD")
+	l, err := s.List(context.Background(), VMSize, "CanadaCentral ", "conn-1", "", "USD")
 	if err != nil || l.Source != SourceAzure || l.Region != "canadacentral" || l.Stale || l.Note != "" {
 		t.Fatalf("%v %+v", err, l)
 	}
@@ -130,13 +130,13 @@ func TestSizesFromTheSubscription(t *testing.T) {
 	}
 	// Cached for a day, per connection and region.
 	n := calls.Load()
-	if _, err := s.List(context.Background(), VMSize, "canadacentral", "conn-1", "USD"); err != nil || calls.Load() != n {
+	if _, err := s.List(context.Background(), VMSize, "canadacentral", "conn-1", "", "USD"); err != nil || calls.Load() != n {
 		t.Errorf("not cached: %d → %d", n, calls.Load())
 	}
 	// Past the day, with Azure unreachable: the last answer, marked stale.
 	s.now = func() time.Time { return time.Now().Add(25 * time.Hour) }
 	s.ARM.BaseURL = "http://127.0.0.1:1"
-	l, _ = s.List(context.Background(), VMSize, "canadacentral", "conn-1", "USD")
+	l, _ = s.List(context.Background(), VMSize, "canadacentral", "conn-1", "", "USD")
 	if !l.Stale || l.Source != SourceAzure || !strings.HasPrefix(l.Note, "Couldn't ask Azure") || len(l.Options) != 4 {
 		t.Errorf("stale: %+v", l)
 	}
@@ -144,23 +144,23 @@ func TestSizesFromTheSubscription(t *testing.T) {
 
 func TestSizesWithoutAConnection(t *testing.T) {
 	s, calls := service(t, nil)
-	l, _ := s.List(context.Background(), VMSize, "canadacentral", "", "USD")
+	l, _ := s.List(context.Background(), VMSize, "canadacentral", "", "", "USD")
 	if l.Source != SourcePriceList || values(l) != "Standard_D2s_v5 Standard_D16s_v5" || l.Options[0].Hourly != 0.096 || calls.Load() != 0 {
 		t.Errorf("price list: %+v", l)
 	}
 	// A connection that can't look things up: the price list, and why.
 	s, _ = service(t, auth.ErrNoToken)
-	l, _ = s.List(context.Background(), VMSize, "canadacentral", "mi", "USD")
+	l, _ = s.List(context.Background(), VMSize, "canadacentral", "mi", "", "USD")
 	if l.Source != SourcePriceList || !strings.Contains(l.Note, "browser or a service principal secret") {
 		t.Errorf("no token: %+v", l)
 	}
 	s, _ = service(t, auth.ErrSignInRequired)
-	if l, _ = s.List(context.Background(), VMSize, "canadacentral", "c", "USD"); l.Note != "Sign in to the connection to see what your subscription can use." {
+	if l, _ = s.List(context.Background(), VMSize, "canadacentral", "c", "", "USD"); l.Note != "Sign in to the connection to see what your subscription can use." {
 		t.Errorf("signed out: %+v", l)
 	}
 	// No price list either (demo mode): Rubix's own list.
 	s.Prices = nil
-	l, _ = s.List(context.Background(), VMSize, "canadacentral", "", "USD")
+	l, _ = s.List(context.Background(), VMSize, "canadacentral", "", "", "USD")
 	if l.Source != SourceBuiltIn || len(l.Options) < 10 || l.Options[0].Label != "Standard_B1ls · 1 vCPU · 0.5 GB" {
 		t.Errorf("built in: %+v", l)
 	}
@@ -168,18 +168,18 @@ func TestSizesWithoutAConnection(t *testing.T) {
 
 func TestDisksAndRegions(t *testing.T) {
 	s, _ := service(t, nil)
-	l, _ := s.List(context.Background(), Disk, "canadacentral", "c", "USD")
+	l, _ := s.List(context.Background(), Disk, "canadacentral", "c", "", "USD")
 	if got := values(l); got != "Premium_LRS StandardSSD_LRS Standard_LRS Premium_ZRS(not offered in this region) StandardSSD_ZRS(not offered in this region)" {
 		t.Errorf("disks: %s", got)
 	}
-	l, _ = s.List(context.Background(), Region, "", "c", "USD")
+	l, _ = s.List(context.Background(), Region, "", "c", "", "USD")
 	if values(l) != "canadacentral canadaeast" || l.Options[0].Label != "Canada Central · canadacentral" || strings.Join(l.Options[0].Zones, "") != "123" {
 		t.Errorf("regions: %+v", l)
 	}
-	if l, _ = s.List(context.Background(), Region, "", "", "USD"); l.Source != SourceBuiltIn || len(l.Options) < 30 {
+	if l, _ = s.List(context.Background(), Region, "", "", "", "USD"); l.Source != SourceBuiltIn || len(l.Options) < 30 {
 		t.Errorf("built-in regions: %d", len(l.Options))
 	}
-	if _, err := s.List(context.Background(), "os_image", "", "", "USD"); !errors.Is(err, ErrUnknownField) {
+	if _, err := s.List(context.Background(), "os_image", "", "", "", "USD"); !errors.Is(err, ErrUnknownField) {
 		t.Errorf("unknown field: %v", err)
 	}
 }
@@ -252,7 +252,7 @@ func TestSchemaLiveFieldsAreServed(t *testing.T) {
 				continue
 			}
 			n++
-			if l, err := s.List(context.Background(), f.Live, "canadacentral", "", "USD"); err != nil || len(l.Options) == 0 {
+			if l, err := s.List(context.Background(), f.Live, "canadacentral", "", "", "USD"); err != nil || len(l.Options) == 0 {
 				t.Errorf("%s %s: %v", ti.Type, f.Path, err)
 			}
 		}

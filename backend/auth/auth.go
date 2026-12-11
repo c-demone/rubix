@@ -135,7 +135,9 @@ type Connection struct {
 	CreatedAt time.Time         `json:"created_at"`
 }
 
-// Matches reports whether this connection is allowed to deploy to target.
+// Matches reports whether this connection's own tenant and default scope are
+// the target's. Open only checks the tenant: a diagram may pick any
+// subscription the identity can reach there.
 func (c Connection) Matches(t ir.Target) error {
 	if t.Tenant != "" && c.Tenant != "" && !equalFold(t.Tenant, c.Tenant) {
 		return &MismatchError{Field: "tenant", Want: t.Tenant, Got: c.Tenant}
@@ -411,13 +413,21 @@ func (m *Manager) Check(ctx context.Context, id string) (CheckResult, error) {
 
 // Open builds a deploy session for a diagram target. It fails closed: if the
 // connection or the live identity does not match the target, nothing runs.
+//
+// A connection is an identity in a tenant; its subscription is only a default.
+// The target's subscription replaces it, so one sign-in can deploy diagrams to
+// any subscription it can reach in that tenant. The method then signs in to
+// the target's subscription, and the live identity must land there.
 func (m *Manager) Open(ctx context.Context, id string, target ir.Target) (*Session, error) {
 	c, mt, err := m.load(id)
 	if err != nil {
 		return nil, err
 	}
-	if err := c.Matches(target); err != nil {
+	if err := c.Matches(ir.Target{Tenant: target.Tenant}); err != nil {
 		return nil, err
+	}
+	if target.Scope != "" {
+		c.Scope = target.Scope
 	}
 	s, err := mt.Open(ctx, m.env(c))
 	if err != nil {

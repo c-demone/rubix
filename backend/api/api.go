@@ -88,6 +88,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("DELETE /connections/{id}", s.deleteConnection)
 	mux.HandleFunc("POST /connections/{id}/login", s.login)
 	mux.HandleFunc("POST /connections/{id}/test", s.testConnection)
+	mux.HandleFunc("GET /connections/{id}/subscriptions", s.subscriptions)
 
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.events)
@@ -223,7 +224,7 @@ func (s *server) options(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	l, err := svc.List(ctx, r.PathValue("field"), q.Get("region"), q.Get("connection"), cur)
+	l, err := svc.List(ctx, r.PathValue("field"), q.Get("region"), q.Get("connection"), q.Get("subscription"), cur)
 	if errors.Is(err, options.ErrUnknownField) {
 		writeErr(w, http.StatusNotFound, err.Error())
 		return
@@ -416,6 +417,23 @@ func (s *server) testConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, res)
+}
+
+// subscriptions lists where a diagram can deploy with a connection: the
+// enabled subscriptions its identity sees in its tenant. Read-only.
+func (s *server) subscriptions(w http.ResponseWriter, r *http.Request) {
+	svc := s.cfg.Options
+	if svc == nil {
+		svc = &options.Service{Auth: s.cfg.Auth}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	out, err := svc.Subscriptions(ctx, r.PathValue("id"))
+	if err != nil {
+		writeErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJSON(w, 200, out)
 }
 
 type runRequest struct {

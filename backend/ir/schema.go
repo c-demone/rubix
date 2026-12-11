@@ -44,11 +44,15 @@ type Metadata struct {
 // Target identifies where a diagram deploys. Which fields apply depends on the
 // provider: Azure uses Tenant + Scope (subscription), AWS uses Scope (account
 // id), GCP uses Scope (project id). Connection is a local alias that each
-// machine resolves to its own credentials.
+// machine resolves to its own credentials; any connection in the same tenant
+// can stand in for it.
 type Target struct {
 	Connection string `json:"connection,omitempty"`
 	Tenant     string `json:"tenant,omitempty"`
 	Scope      string `json:"scope,omitempty"`
+	// ScopeName is the subscription's (or account's) display name, kept for
+	// the top bar. Rubix never relies on it.
+	ScopeName string `json:"scope_name,omitempty"`
 }
 
 // Provider is a supported cloud provider identifier.

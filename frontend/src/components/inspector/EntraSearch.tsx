@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { getBackend, searchPrincipals, type FoundPrincipal, type PrincipalSearch } from "../../lib/api"
 import { entraByObjectId } from "../../lib/grants"
-import { useSelectedConnection } from "../../state/connections"
+import { useDiagramConnection } from "../../state/connections"
 import type { Diagram, EntraKind } from "../../types/ir"
 
 const KIND: Record<EntraKind, string> = { group: "Group", user: "User", service_principal: "App" }
@@ -10,13 +10,13 @@ const KIND: Record<EntraKind, string> = { group: "Group", user: "User", service_
 const DEBOUNCE_MS = 300
 
 /**
- * Searches the selected connection's Microsoft Entra ID for a user, group or
+ * Searches the Microsoft Entra ID of the diagram's connection for a user, group or
  * app, and hands the pick to the fields below it (kind, name, object ID).
  * Searching is optional: when it can't search, its note says why and the
  * fields can still be typed in.
  */
 export function EntraSearch({ diagram, onPick }: { diagram: Diagram; onPick: (p: FoundPrincipal) => void }) {
-  const connection = useSelectedConnection()?.id ?? ""
+  const connection = useDiagramConnection()?.id ?? ""
   const [q, setQ] = useState("")
   const [answer, setAnswer] = useState<PrincipalSearch | null>(null)
   const [busy, setBusy] = useState(false)

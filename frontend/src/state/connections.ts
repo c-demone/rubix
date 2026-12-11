@@ -5,6 +5,8 @@ import {
   testConnection, type CheckResult, type Connection, type MethodInfo, type NewConnection,
 } from "../lib/api"
 import { useSettings } from "./settings"
+import { useDiagram } from "./diagram"
+import { pickConnection } from "../lib/target"
 
 /** What the list shows for one connection. "checking" and "signing-in" are local, in-flight states. */
 export type ConnState = CheckResult["status"] | "unknown" | "checking" | "signing-in"
@@ -16,7 +18,7 @@ interface ConnectionsState {
   list: Connection[]
   methods: MethodInfo[]
   status: Record<string, ConnStatus>
-  /** Connection used by Plan/Deploy/Destroy. Persisted. */
+  /** Connection last chosen in the target picker; used when a diagram's own isn't available. Persisted. */
   selected: string
   /** OpenSSH public key per connection id. Public, so plain storage is fine. Persisted. */
   sshKeys: Record<string, string>
@@ -133,9 +135,16 @@ export const useConnections = create<ConnectionsState>()(
   ),
 )
 
-/** The connection Plan/Deploy/Destroy will use, if any. */
-export const useSelectedConnection = () =>
-  useConnections((s) => s.list.find((c) => c.id === s.selected))
+/**
+ * The connection the open diagram runs with: one in the diagram's tenant
+ * (see pickConnection). Undefined when none reaches it.
+ */
+export function useDiagramConnection() {
+  const target = useDiagram((s) => s.diagram?.metadata.target)
+  const list = useConnections((s) => s.list)
+  const chosen = useConnections((s) => s.selected)
+  return pickConnection(list, target, chosen)
+}
 
 /** Short labels and tones for a status, shared by the page and the top-bar picker. */
 export const STATUS_LABEL: Record<ConnState, { text: string; tone: "ok" | "warn" | "err" | "dim" }> = {

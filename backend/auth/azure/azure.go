@@ -131,6 +131,18 @@ func (interactive) Open(ctx context.Context, e auth.Env) (*auth.Session, error) 
 	if err := json.Unmarshal(out, &acct); err != nil {
 		return nil, fmt.Errorf("unexpected az output: %w", err)
 	}
+	// Signed in; now the subscription this run is for (the diagram's, or the
+	// connection's default). The CLI only answers for subscriptions the
+	// identity can see, so a wrong one stops here.
+	if !strings.EqualFold(acct.ID, e.Conn.Scope) {
+		out, err := az(ctx, e, "account", "show", "--subscription", e.Conn.Scope, "-o", "json")
+		if err != nil {
+			return nil, fmt.Errorf("the signed-in identity can't reach subscription %s in this tenant: %v", e.Conn.Scope, err)
+		}
+		if err := json.Unmarshal(out, &acct); err != nil {
+			return nil, fmt.Errorf("unexpected az output: %w", err)
+		}
+	}
 	s := &auth.Session{Identity: auth.Identity{Principal: acct.User.Name, Tenant: acct.TenantID, Scope: acct.ID}}
 	s.Env = append(append(cfg(e), armEnv(e)...), "ARM_USE_CLI=true")
 	return s, nil
