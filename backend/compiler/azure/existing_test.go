@@ -96,8 +96,8 @@ func TestExistingVNets(t *testing.T) {
 		t.Errorf("managed elsewhere should emit nothing:\n%s", hcl)
 	}
 	// One provider per subscription read from, which doesn't register providers there.
-	if strings.Count(prov, "alias ") != 2 || !strings.Contains(prov, `alias                      = "sub_11111111"`) ||
-		!strings.Contains(prov, "skip_provider_registration = true") {
+	if strings.Count(prov, "alias ") != 2 || !strings.Contains(prov, `alias                           = "sub_11111111"`) ||
+		!strings.Contains(prov, `resource_provider_registrations = "none"`) {
 		t.Errorf("providers:\n%s", prov)
 	}
 	for addr, id := range map[string]string{

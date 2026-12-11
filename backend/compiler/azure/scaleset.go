@@ -117,7 +117,7 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 		}
 	}
 	if p.AcceleratedNetworking {
-		nic = append(nic, [2]string{"enable_accelerated_networking", "true"})
+		nic = append(nic, [2]string{"accelerated_networking_enabled", "true"})
 	}
 	b.WriteString(attrs("    ", nic))
 	var pools []string

@@ -98,13 +98,13 @@ func genLustreContainers(lustre, st ir.Resource) (containers, hsm, wait string) 
 	data, logs, prefix := ir.LustreBlob(lustre.Properties)
 	containers = fmt.Sprintf(`resource "azurerm_storage_container" %q {
   name                  = %q
-  storage_account_name  = azurerm_storage_account.%s.name
+  storage_account_id    = azurerm_storage_account.%s.id
   container_access_type = "private"
 }
 
 resource "azurerm_storage_container" %q {
   name                  = %q
-  storage_account_name  = azurerm_storage_account.%s.name
+  storage_account_id    = azurerm_storage_account.%s.id
   container_access_type = "private"
 }
 `, n+"_blob", data, sn, n+"_logs", logs, sn)

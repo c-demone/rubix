@@ -351,7 +351,7 @@ resource "azurerm_network_interface" "vm_login_nic" {
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
   location            = "canadacentral"
   #checkov:skip=CKV_AZURE_118:IP forwarding is on because this VM forwards traffic (a virtual appliance)
-  enable_ip_forwarding          = true
+  ip_forwarding_enabled = true
 
   ip_configuration {
     name                          = "internal"
@@ -467,10 +467,10 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss_compute" {
   }
 
   network_interface {
-    name                          = "nic"
-    primary                       = true
-    network_security_group_id     = azurerm_network_security_group.nsg_compute.id
-    enable_accelerated_networking = true
+    name                           = "nic"
+    primary                        = true
+    network_security_group_id      = azurerm_network_security_group.nsg_compute.id
+    accelerated_networking_enabled = true
 
     ip_configuration {
       name      = "internal"
@@ -562,7 +562,7 @@ resource "azurerm_storage_container" "amlfs_scratch_blob" {
   }
 
   name                  = "lustre"
-  storage_account_name  = azurerm_storage_account.stdatalake.name
+  storage_account_id    = azurerm_storage_account.stdatalake.id
   container_access_type = "private"
 }
 
@@ -573,7 +573,7 @@ resource "azurerm_storage_container" "amlfs_scratch_logs" {
   }
 
   name                  = "lustre-logs"
-  storage_account_name  = azurerm_storage_account.stdatalake.name
+  storage_account_id    = azurerm_storage_account.stdatalake.id
   container_access_type = "private"
 }
 
@@ -774,7 +774,7 @@ resource "azurerm_storage_share" "share_home" {
   }
 
   name                 = "share-home"
-  storage_account_name = azurerm_storage_account.share_home_sa.name
+  storage_account_id   = azurerm_storage_account.share_home_sa.id
   quota                = 100
   access_tier          = "TransactionOptimized"
   enabled_protocol     = "SMB"

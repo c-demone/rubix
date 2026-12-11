@@ -795,3 +795,27 @@ func TestDeployedVersions(t *testing.T) {
 		t.Fatal("a failed deploy became a version")
 	}
 }
+
+// A diagram deployed with azurerm 3 moves to 4 on its next run (init -upgrade);
+// one already on 4 doesn't.
+func TestProviderMajorUpgrade(t *testing.T) {
+	svc, conn, d := setup(t)
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	dir := changes(t, svc, conn, d)
+	lock := func(v string) {
+		_ = os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), []byte("provider \"registry.terraform.io/hashicorp/azurerm\" {\n  version     = \""+v+"\"\n}\n"), 0o600)
+	}
+	for _, tc := range []struct {
+		v       string
+		upgrade bool
+	}{{"3.116.0", true}, {"4.30.0", false}} {
+		lock(tc.v)
+		_ = os.Remove(filepath.Join(dir, "calls"))
+		run, _ := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionPlan})
+		wait(t, run)
+		calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+		if got := strings.Contains(string(calls), "init -input=false -no-color -upgrade"); got != tc.upgrade {
+			t.Errorf("%s: upgrade %v\n%s", tc.v, got, calls)
+		}
+	}
+}

@@ -57,6 +57,13 @@ All notable changes to Rubix are recorded here. The format follows
   identity sees in its tenant, by name. Demo mode adds two made-up ones.
 
 ### Changed
+- **azurerm 4.** Generated Terraform now targets the azurerm 4 provider (`~> 4.30`), so V1
+  starts on the current provider: `accelerated_networking_enabled` and
+  `ip_forwarding_enabled` on NICs and scale sets, `resource_provider_registrations =
+  "none"` for providers reading other subscriptions, and file shares and Lustre's Blob
+  containers by `storage_account_id` (through Azure Resource Manager, which shared-key-off
+  storage needs). A diagram first deployed with azurerm 3 is moved to 4 on its next run
+  (`terraform init -upgrade`).
 - **A connection is an identity in a tenant; its subscription is only a default.** Runs
   sign in to the diagram's subscription instead (`az account show --subscription` for
   browser sign-in, `ARM_SUBSCRIPTION_ID` for every method), and stop unless the live
