@@ -6,6 +6,12 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-11
+
+Private by default: Azure Bastion in its own subnet, private endpoints and private DNS
+zones (drawn as icons with a Private badge), Bastion's NSG rules with service tags, and
+the Azure icon pack from Settings.
+
 ### Added
 - **Private endpoints and private DNS zones.** A storage account's or key vault's
   inspector adds a private endpoint in a chosen subnet in one undoable step: the
