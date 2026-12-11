@@ -77,6 +77,15 @@
 .rx-badge__glyph{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .is-nsg,.is-rt{color:var(--line-security)}
 .is-identity{color:var(--grant)}
+.is-private{color:var(--line-traffic)}
+
+/* private endpoints: a small round icon in the subnet; dashed line to the service only while selected */
+.rx-pe{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--glass-border);
+  color:var(--line-traffic);position:relative}
+.rx-pe svg{width:20px;height:20px}
+.rx-pe.is-selected{border-color:var(--line-traffic);box-shadow:0 0 0 2px color-mix(in srgb,var(--line-traffic) 35%,transparent)}
+.rx-edge--pe .react-flow__edge-path{stroke:var(--line-traffic);stroke-dasharray:4 4;stroke-width:1.2}
+.is-pe-host > .rx-container{outline:1.5px solid var(--line-traffic);outline-offset:-1px}
 
 /* the badge tray: right-aligned under the 26px icon (right:7px), 22px cells, grows left */
 /* The tray sits a fixed gap under the icon (7px + 28px icon + 4px), right-aligned with it. */

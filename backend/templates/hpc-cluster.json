@@ -1,7 +1,7 @@
 {
   "id": "hpc-cluster",
   "name": "HPC cluster (Slurm)",
-  "description": "Login node, Slurm controller, four compute nodes on a private network, shared disk, NFS scratch and a dataset account. Compute nodes use Standard_D8s_v5 so it is cheap to try; switch to HB/HC-series for real jobs.",
+  "description": "Login node, Slurm controller, four compute nodes on a private network, shared disk, NFS scratch and a dataset account reached only through a private endpoint. Compute nodes use Standard_D8s_v5 so it is cheap to try; switch to HB/HC-series for real jobs.",
   "tags": [
     "HPC",
     "Slurm",
@@ -284,8 +284,50 @@
         "container_id": "rg",
         "properties": {
           "storage_class": "standard",
-          "account_replication": "LRS"
+          "account_replication": "LRS",
+          "storage_network": "private"
         }
+      },
+      {
+        "id": "snet-pe",
+        "type": "network.subnet",
+        "name": "snet-endpoints",
+        "provider": "azure",
+        "canvas": {
+          "x": 300,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.20.2.0/24"
+        }
+      },
+      {
+        "id": "pe-st-data",
+        "type": "network.private_endpoint",
+        "name": "pe-stdatasets-blob",
+        "provider": "azure",
+        "properties": {
+          "pe_subresource": "blob"
+        },
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "container_id": "snet-pe"
+      },
+      {
+        "id": "zone-blob",
+        "type": "network.private_dns_zone",
+        "name": "privatelink.blob.core.windows.net",
+        "provider": "azure",
+        "properties": {},
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "container_id": "rg"
       }
     ],
     "edges": [
@@ -408,6 +450,48 @@
         "source": "snet-compute",
         "target": "nat-hpc",
         "relationship": "egress_via"
+      },
+      {
+        "id": "e-snet-pe-vnet",
+        "source": "snet-pe",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e-snet-pe-nsg",
+        "source": "snet-pe",
+        "target": "nsg-mgmt",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e-pe-snet",
+        "source": "pe-st-data",
+        "target": "snet-pe",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e-pe-st",
+        "source": "pe-st-data",
+        "target": "st-data",
+        "relationship": "private_link_to"
+      },
+      {
+        "id": "e-pe-dns",
+        "source": "pe-st-data",
+        "target": "zone-blob",
+        "relationship": "registers_in"
+      },
+      {
+        "id": "e-zone-rg",
+        "source": "zone-blob",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e-zone-vnet",
+        "source": "zone-blob",
+        "target": "vnet",
+        "relationship": "linked_to"
       }
     ]
   }

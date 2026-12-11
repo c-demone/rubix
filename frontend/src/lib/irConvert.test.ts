@@ -67,3 +67,36 @@ describe("toFlow edges", () => {
     expect(edges.some((e) => e.id === "n" || e.id === "s")).toBe(false)
   })
 })
+
+describe("private endpoints on the canvas", () => {
+  const d = (): Diagram => ({
+    version: "1.0.0",
+    metadata: { id: "d", name: "d", provider: "azure", region: "canadacentral", created_at: "", updated_at: "" },
+    resources: [
+      res("vnet", "network.vpc"),
+      { ...res("snet-pe", "network.subnet"), container_id: "vnet" },
+      res("st", "storage.object", { storage_network: "private" }),
+      { ...res("pe-st-blob", "network.private_endpoint", { pe_subresource: "blob" }), container_id: "snet-pe" },
+      res("privatelink.blob.core.windows.net", "network.private_dns_zone"),
+    ],
+    edges: [
+      { id: "pl", source: "pe-st-blob", target: "st", relationship: "private_link_to" },
+      { id: "dns", source: "pe-st-blob", target: "privatelink.blob.core.windows.net", relationship: "registers_in" },
+      { id: "lk", source: "privatelink.blob.core.windows.net", target: "vnet", relationship: "linked_to" },
+    ],
+  })
+
+  it("draws the endpoint as an icon, badges the service and hides the line until selected", () => {
+    const { nodes, edges } = toFlow(d())
+    const pe = nodes.find((n) => n.id === "pe-st-blob")!
+    expect(pe.type).toBe("endpoint")
+    expect(pe.data.subtitle).toContain("blob of st")
+    expect(pe.data.subtitle).toContain("DNS: privatelink.blob.core.windows.net")
+    expect(nodes.find((n) => n.id === "st")!.data.private).toEqual({ note: "Private only (public access off)\npe-st-blob: blob in snet-pe", open: "pe-st-blob" })
+    expect(nodes.some((n) => n.id === "privatelink.blob.core.windows.net")).toBe(false)
+    const line = edges.find((e) => e.id === "pl")!
+    expect(line.data?.selectedOnly).toBe(true)
+    expect(line.className).toBe("rx-edge--pe")
+    expect(edges.some((e) => e.id === "dns" || e.id === "lk")).toBe(false)
+  })
+})
