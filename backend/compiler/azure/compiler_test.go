@@ -891,3 +891,26 @@ func TestProductionLocksAndPreventDestroy(t *testing.T) {
 		}
 	}
 }
+
+// A change window leaves the locks out, and prevent_destroy only on what it
+// releases; a review plan leaves prevent_destroy out everywhere.
+func TestProductionProtectionOptions(t *testing.T) {
+	d := fullDiagram()
+	d.Metadata.Environment = ir.EnvProduction
+	cw, err := Compiler{}.CompileProtected(d, base.Protection{NoLocks: true, Release: map[string]bool{"azurerm_storage_account.stdatalake": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	main := cw.Files["main.tf"]
+	if strings.Contains(main, `resource "azurerm_management_lock"`) {
+		t.Error("change window still writes locks")
+	}
+	sa := strings.SplitN(strings.Split(main, `resource "azurerm_storage_account" "stdatalake"`)[1], "\n}\n", 2)[0]
+	if strings.Contains(sa, "prevent_destroy") || !strings.Contains(main, "prevent_destroy = true") {
+		t.Error("only the released account loses prevent_destroy")
+	}
+	rv, _ := Compiler{}.CompileProtected(d, base.Protection{NoPreventDestroy: true})
+	if strings.Contains(rv.Files["main.tf"], "prevent_destroy") || !strings.Contains(rv.Files["main.tf"], `resource "azurerm_management_lock"`) {
+		t.Error("review plan: locks yes, prevent_destroy no")
+	}
+}

@@ -45,6 +45,20 @@ export const STEPS: Record<Action, { id: string; label: string }[]> = {
   ],
 }
 
+/**
+ * The steps to show for a run. A production change window adds two around
+ * the apply (remove the delete locks, put them back) once they start.
+ */
+export function stepsFor(action: Action, steps: Record<string, StepState>) {
+  const base = STEPS[action]
+  if (action !== "apply" || !(steps.unlock || steps.relock)) return base
+  return base.flatMap((x) => x.id !== "apply" ? [x] : [
+    { id: "unlock", label: "Remove delete locks" },
+    { id: "apply", label: "Applying the change" },
+    { id: "relock", label: "Put delete locks back" },
+  ])
+}
+
 /** Dock height limits (px). The max is also capped at 70% of the window. */
 export const DOCK_MIN = 160
 export const DOCK_DEFAULT = 340
@@ -78,6 +92,8 @@ interface DeployState {
   outputs?: Record<string, unknown>
   /** A destroy preview's list, once it has run. */
   destroyList?: DestroyItem[]
+  /** What a deploy would delete or replace; it stopped before applying. */
+  deleteList?: DestroyItem[]
   ended: boolean
   error?: string
   startedAt?: number
@@ -92,7 +108,7 @@ interface DeployState {
 
 const empty = {
   active: false, steps: {}, resources: {}, logs: [], done: 0, total: 0,
-  summary: undefined, outputs: undefined, destroyList: undefined, ended: false, error: undefined, startedAt: undefined,
+  summary: undefined, outputs: undefined, destroyList: undefined, deleteList: undefined, ended: false, error: undefined, startedAt: undefined,
 } satisfies Partial<DeployState>
 
 export const useDeploy = create<DeployState>((set) => ({
@@ -141,6 +157,8 @@ export const useDeploy = create<DeployState>((set) => ({
           return { outputs: e.outputs }
         case "destroy_list":
           return { destroyList: e.items ?? [] }
+        case "delete_list":
+          return { deleteList: e.items ?? [] }
         case "end":
           return { ended: true, active: false, error: e.status === "failed" ? e.message : undefined }
         default:

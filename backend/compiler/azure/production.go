@@ -24,6 +24,9 @@ var DataTypes = []string{
 // resource groups.
 const lockName = "rubix-no-delete"
 
+// LockType is the Terraform type of the delete locks.
+const LockType = "azurerm_management_lock"
+
 // lockAddr is the Terraform name of a resource group's delete lock.
 func lockAddr(rg ir.Resource) string { return tfName(rg.Name) + "_no_delete" }
 
@@ -32,7 +35,7 @@ func lockAddr(rg ir.Resource) string { return tfName(rg.Name) + "_no_delete" }
 // or anything in it, from the portal, the CLI or Terraform, until the lock
 // is removed: taking the diagram out of production and deploying does that.
 func (c *compiler) genLocks() string {
-	if !c.diagram.Metadata.IsProduction() {
+	if !c.diagram.Metadata.IsProduction() || c.protection.NoLocks {
 		return ""
 	}
 	var b strings.Builder
@@ -53,17 +56,21 @@ resource "azurerm_management_lock" %q {
 	return b.String()
 }
 
-var dataBlock = regexp.MustCompile(`(?m)^resource "(` + strings.Join(DataTypes, "|") + `)" "[^"]+" \{\n`)
+var dataBlock = regexp.MustCompile(`(?m)^resource "(` + strings.Join(DataTypes, "|") + `)" "([^"]+)" \{\n`)
 
 // preventDestroy adds lifecycle { prevent_destroy = true } to every
 // data-holding resource in a production diagram, so Terraform itself refuses
 // a plan that would delete one. No emitter writes its own lifecycle block
 // (a test checks), so this is the only one.
 func (c *compiler) preventDestroy(main string) string {
-	if !c.diagram.Metadata.IsProduction() {
+	if !c.diagram.Metadata.IsProduction() || c.protection.NoPreventDestroy {
 		return main
 	}
 	return dataBlock.ReplaceAllStringFunc(main, func(open string) string {
+		m := dataBlock.FindStringSubmatch(open)
+		if c.protection.Release[m[1]+"."+m[2]] {
+			return open + "  # Released for this change window: may be deleted.\n"
+		}
 		return open + "  # Production: holds data, so Terraform refuses to destroy it.\n  lifecycle {\n    prevent_destroy = true\n  }\n\n"
 	})
 }

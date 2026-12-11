@@ -5,6 +5,7 @@ import { ContextMenu, type MenuAt } from "./components/canvas/ContextMenu"
 import { Toolbox } from "./components/toolbox/Toolbox"
 import { AssistantPanel } from "./components/assistant/AssistantPanel"
 import { ConfirmDestroy } from "./components/deploy/ConfirmDestroy"
+import { ConfirmDeletes } from "./components/deploy/ConfirmDeletes"
 import { DeployDock } from "./components/deploy/DeployDock"
 import { DockBar } from "./components/deploy/DockBar"
 import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
@@ -96,6 +97,9 @@ export default function App() {
   const [answered, setAnswered] = useState<number | undefined>()
   const confirm = !!destroyList && answered !== previewRun
   const closeConfirm = () => setAnswered(previewRun)
+  // A deploy that deletes or replaces stops and lists them: ask, once per run.
+  const deleteList = useDeploy((s) => (s.action === "apply" && s.ended ? s.deleteList : undefined))
+  const confirmDeletes = !!deleteList && answered !== previewRun
 
   useEffect(() => {
     getBackend()
@@ -140,7 +144,7 @@ export default function App() {
   }, [])
 
   const reviewOpen = useReview((s) => s.open)
-  function run(a: Action, confirmText?: string, expect?: string[]) {
+  function run(a: Action, confirmText?: string, expect?: string[], release?: string[]) {
     // Errors would fail the compile anyway; show them instead of starting a run.
     const errors = useReview.getState().counts.error
     if (a !== "destroy" && a !== "destroy_preview" && errors > 0) {
@@ -153,7 +157,7 @@ export default function App() {
       return
     }
     stopMock.current()
-    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect)
+    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect, release)
     else stopMock.current = playMockRun(a, addrs) // no backend: scripted preview
   }
   const cancel = () => {
@@ -174,7 +178,7 @@ export default function App() {
     const r = el?.getBoundingClientRect()
     if (r) setMenu({ id, x: r.left + 24, y: r.top + 24 })
   }, [])
-  useEditKeys(page === "design" && !picker && !settings && !confirm && !menu, menuFor)
+  useEditKeys(page === "design" && !picker && !settings && !confirm && !confirmDeletes && !menu, menuFor)
   // Refit the diagram when the space around the canvas changes: dock, toolbox.
   const layoutKey = `${!open ? "none" : minimized ? "bar" : height}:${toolboxOpen ? "tb" : ""}`
   // A new diagram starts with the Review panel closed.
@@ -281,6 +285,12 @@ export default function App() {
           boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
           onCancel={closeConfirm}
           onConfirm={() => { closeConfirm(); run("destroy", diagram.metadata.name, destroyList.map((i) => i.addr)) }} />
+      )}
+      {confirmDeletes && diagram && deleteList && (
+        <ConfirmDeletes items={deleteList} production={production} name={diagram.metadata.name}
+          boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
+          onCancel={closeConfirm}
+          onConfirm={(release) => { closeConfirm(); run("apply", production ? diagram.metadata.name : undefined, deleteList.map((i) => i.addr), release) }} />
       )}
     </div>
   )

@@ -1,5 +1,5 @@
 import { planCounts, progressNote, runTitle } from "../../lib/runText"
-import { STEPS, useDeploy } from "../../state/deploy"
+import { stepsFor, useDeploy } from "../../state/deploy"
 
 const R = 8
 const C = 2 * Math.PI * R
@@ -10,7 +10,7 @@ const C = 2 * Math.PI * R
  */
 export function DockBar() {
   const s = useDeploy()
-  const steps = STEPS[s.action]
+  const steps = stepsFor(s.action, s.steps)
   const title = runTitle(s.action)
 
   const state = s.error ? "failed" : s.ended ? "done" : "running"

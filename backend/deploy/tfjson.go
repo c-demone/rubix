@@ -55,11 +55,15 @@ type Translator struct {
 	Hub   *Hub
 
 	total, done int
-	deletes     []string // addresses a plan deletes, in plan order
+	deletes     []string        // addresses a plan deletes, in plan order
+	replaces    map[string]bool // those of them it replaces (delete, then create again)
 }
 
 // Deletes are the addresses the last plan would delete (or replace).
 func (t *Translator) Deletes() []string { return append([]string{}, t.deletes...) }
+
+// Replaces reports whether the last plan replaces addr rather than deleting it.
+func (t *Translator) Replaces(addr string) bool { return t.replaces[addr] }
 
 // NewTranslator creates a translator that emits to hub.
 func NewTranslator(hub *Hub, index map[string]string) *Translator {
@@ -83,6 +87,12 @@ func (t *Translator) Line(raw string) {
 		if l.Change != nil && l.Change.Action != "no-op" {
 			if a := l.Change.Action; a == "delete" || a == "replace" {
 				t.deletes = append(t.deletes, l.Change.Resource.Addr)
+				if a == "replace" {
+					if t.replaces == nil {
+						t.replaces = map[string]bool{}
+					}
+					t.replaces[l.Change.Resource.Addr] = true
+				}
 			}
 			t.res(l.Change.Resource.Addr, l.Change.Action, Pending, 0)
 		}
