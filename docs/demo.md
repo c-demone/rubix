@@ -51,6 +51,15 @@ Things worth trying in demo mode (v0.5):
 - Deploy, then **Destroy**: the preview lists what goes, data first, and you confirm
   with the diagram's name.
 
+Things worth trying in demo mode (v0.6):
+
+- Drop **Azure Bastion** on a virtual network: `AzureBastionSubnet` appears with it.
+- Open the **HPC cluster** template: the dataset account is private, reached through the
+  endpoint icon in `snet-endpoints`; select either end to see the line between them.
+- A storage account's inspector › **Private endpoints** › **Add** makes the endpoint, its
+  DNS zone and the zone's link in one step.
+- **Settings › Icons › Download Azure icons** (needs internet) for Microsoft's icons.
+
 To run the backend on its own in demo mode, for the browser build of the UI
 (`cd frontend && npm run dev`):
 
