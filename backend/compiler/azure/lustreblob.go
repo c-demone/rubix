@@ -110,8 +110,8 @@ resource "azurerm_storage_container" %q {
 `, n+"_blob", data, sn, n+"_logs", logs, sn)
 	hsm = fmt.Sprintf(`
   hsm_setting {
-    container_id         = azurerm_storage_container.%s.resource_manager_id
-    logging_container_id = azurerm_storage_container.%s.resource_manager_id
+    container_id         = azurerm_storage_container.%s.id
+    logging_container_id = azurerm_storage_container.%s.id
     import_prefix        = %q
   }
 `, n+"_blob", n+"_logs", prefix)

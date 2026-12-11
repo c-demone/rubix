@@ -47,7 +47,7 @@ func (c *compiler) scopeRef(r ir.Resource) string {
 	case ir.TypeObjectStorage:
 		return "azurerm_storage_account." + n + ".id"
 	case ir.TypeFileShare:
-		return "azurerm_storage_share." + n + ".resource_manager_id"
+		return "azurerm_storage_share." + n + ".id"
 	case ir.TypeLustre:
 		return "azurerm_managed_lustre_file_system." + n + ".id"
 	case ir.TypeManagedIdentity:

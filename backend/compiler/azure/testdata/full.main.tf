@@ -467,10 +467,10 @@ resource "azurerm_linux_virtual_machine_scale_set" "vmss_compute" {
   }
 
   network_interface {
-    name                           = "nic"
-    primary                        = true
-    network_security_group_id      = azurerm_network_security_group.nsg_compute.id
-    accelerated_networking_enabled = true
+    name                          = "nic"
+    primary                       = true
+    network_security_group_id     = azurerm_network_security_group.nsg_compute.id
+    enable_accelerated_networking = true
 
     ip_configuration {
       name      = "internal"
@@ -572,8 +572,8 @@ resource "azurerm_managed_lustre_file_system" "amlfs_scratch" {
   }
 
   hsm_setting {
-    container_id         = azurerm_storage_container.amlfs_scratch_blob.resource_manager_id
-    logging_container_id = azurerm_storage_container.amlfs_scratch_logs.resource_manager_id
+    container_id         = azurerm_storage_container.amlfs_scratch_blob.id
+    logging_container_id = azurerm_storage_container.amlfs_scratch_logs.id
     import_prefix        = "/"
   }
 
@@ -590,7 +590,7 @@ resource "azurerm_key_vault" "kv_hpc_dev" {
   sku_name                      = "standard"
   soft_delete_retention_days    = 90
   purge_protection_enabled      = true
-  enable_rbac_authorization     = true
+  rbac_authorization_enabled    = true
   public_network_access_enabled = true
 
   network_acls {
@@ -744,7 +744,7 @@ resource "azurerm_role_assignment" "id_hpc_compute_stdatalake_sbdc" {
 
 # id-hpc-compute → share-home
 resource "azurerm_role_assignment" "id_hpc_compute_share_home_sfdssr" {
-  scope                = azurerm_storage_share.share_home.resource_manager_id
+  scope                = azurerm_storage_share.share_home.id
   role_definition_name = "Storage File Data SMB Share Reader"
   principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
 }

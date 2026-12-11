@@ -179,7 +179,7 @@ edges, not resources: a ring of them (a hub and spokes peered with each other) w
 dependency loop, so they're written after every resource. The address index lets the
 deploy dock light up the right box as Terraform works.
 
-Rubix writes for **Terraform 1.5 or later** and the **azurerm 4** provider (`~> 4.30`;
+Rubix writes for **Terraform 1.5 or later** and the **azurerm 4** provider (`~> 4.81`;
 `random`, `time` and `azuread` only when a diagram needs them). A diagram first
 deployed with azurerm 3 moves to 4 on its next run: rubixd sees the older version in
 the working folder's lock file and runs `terraform init -upgrade`, which the dock notes.
