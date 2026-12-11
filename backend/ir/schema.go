@@ -36,10 +36,53 @@ type Metadata struct {
 	Region      string   `json:"region"`
 	// Target pins the diagram to a cloud account. It holds identifiers only,
 	// never secrets, so a diagram is safe to share or commit.
-	Target    *Target   `json:"target,omitempty"`
+	Target *Target `json:"target,omitempty"`
+	// Environment is development (the default when empty), test or
+	// production. Production diagrams can't be destroyed, get Azure delete
+	// locks on their resource groups and keep their data from Terraform.
+	Environment Environment `json:"environment,omitempty"`
+	// PromotesTo marks a dev copy: the production diagram its design is
+	// promoted into once it's been rehearsed. Only the design moves; the
+	// production diagram keeps its own target and environment.
+	PromotesTo *PromotesTo `json:"promotes_to,omitempty"`
+	// Budget is the diagram's monthly budget: warned on in Rubix, and created
+	// in Azure with email alerts when it has an address to send them to.
+	Budget    *Budget   `json:"budget,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+// Budget is a monthly budget for everything a diagram deploys.
+type Budget struct {
+	// Monthly is the amount per month, in Currency.
+	Monthly float64 `json:"monthly"`
+	// Currency is CAD or USD. Azure measures a budget in the subscription's
+	// billing currency, so it should be that one.
+	Currency string `json:"currency"`
+	// Emails get Azure's alerts at 80% and 100% of actual spend. Without
+	// any, Rubix only warns in the app and creates no Azure budget.
+	Emails []string `json:"emails,omitempty"`
+	// Forecast also alerts when the month is forecast to go over.
+	Forecast bool `json:"forecast,omitempty"`
+}
+
+// PromotesTo names the production diagram a dev copy is promoted into.
+type PromotesTo struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
+// Environment says how carefully a diagram's deployment is treated.
+type Environment string
+
+const (
+	EnvDevelopment Environment = "development"
+	EnvTest        Environment = "test"
+	EnvProduction  Environment = "production"
+)
+
+// IsProduction reports whether the diagram is production.
+func (m Metadata) IsProduction() bool { return m.Environment == EnvProduction }
 
 // Target identifies where a diagram deploys. Which fields apply depends on the
 // provider: Azure uses Tenant + Scope (subscription), AWS uses Scope (account

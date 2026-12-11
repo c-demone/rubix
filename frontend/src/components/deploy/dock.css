@@ -62,3 +62,11 @@
 .rx-wheel.done .arc{stroke:var(--infracost)}.rx-wheel.failed .arc{stroke:#e5484d}
 .rx-wheel.spin{animation:rx-spin 1s linear infinite;transform-origin:50% 50%}
 @media (prefers-reduced-motion:reduce){.rx-wheel.spin{animation:none}.rx-wheel .arc{transition:none}}
+.rx-dock__failed{display:flex;align-items:center;gap:8px;margin:6px 0;padding:8px 10px;border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);border-radius:10px;font-size:12px;color:var(--text)}
+.rx-dock__failed span{flex:1}
+.rx-dock__failed .rx-btn{height:28px;font-size:12px}
+.rx-versions ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rx-versions li{display:grid;grid-template-columns:44px 170px 1fr auto auto;align-items:center;gap:10px}
+.rx-versions small{font-family:var(--font-mono,monospace);font-size:11px}
+.rx-versions .rx-btn{height:26px;font-size:11.5px;padding:0 10px}
+.rx-versions__done{margin:0 0 8px;color:var(--ok-text,var(--azure-text))}

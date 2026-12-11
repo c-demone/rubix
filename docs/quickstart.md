@@ -7,6 +7,9 @@ plan for real against your own subscription. Planning is read-only and costs not
 
 When Rubix opens, choose a template:
 
+![The start screen: blank diagram, open, your templates and the built-in templates](assets/screenshots/template-picker.png)
+*The start screen: your own templates and the built-in ones, each with its size and a rough monthly cost.*
+
 | Template | What it is |
 |---|---|
 | **Network starter** | A resource group, a virtual network and a subnet. Free to deploy: the safest first real run. |
@@ -21,6 +24,9 @@ in the inspector on the right.
 Click the target at the top, pick **Demo (simulated)** and a demo subscription, **Save**, then click **Plan**, then
 **Deploy**. The deploy dock at the bottom shows each step (validate, sign in, compile,
 init, plan, apply) with live progress. Nothing is created: demo mode replays a scripted run.
+
+![The deploy dock after a finished simulated deploy: steps on the left, the log on the right](assets/screenshots/deploy-dock.png)
+*The deploy dock: each step on the left, Terraform's log on the right.*
 
 ## 3. Change something
 
@@ -69,3 +75,6 @@ pasting it is blocked, so it's a deliberate step, and it's different for every d
 Rubix then plans the destroy again and checks it matches what you reviewed. If anything
 changed in between (someone deployed more, or removed something), it stops without
 destroying anything and asks you to review the new list.
+
+Production diagrams can't be destroyed at all: see
+[Production and live systems](production.md).

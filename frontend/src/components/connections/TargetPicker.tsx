@@ -16,6 +16,7 @@ export function TargetPicker({ onManage }: { onManage: () => void }) {
   const status = useConnections((s) => s.status)
   const target = useDiagram((s) => s.diagram?.metadata.target)
   const hasDiagram = useDiagram((s) => !!s.diagram)
+  const ownEnv = useDiagram((s) => s.diagram?.metadata.environment)
   const conn = useDiagramConnection()
   const { open, reason, show, hide } = useTargetPicker()
   const root = useRef<HTMLSpanElement>(null)
@@ -30,6 +31,7 @@ export function TargetPicker({ onManage }: { onManage: () => void }) {
     return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", close) }
   }, [open, hide])
 
+  const prod = ownEnv === "production" || !!conn?.production
   if (!list.length) {
     return (
       <button className="rx-status warn" onClick={onManage} title="Add a connection to plan and deploy for real">
@@ -51,9 +53,9 @@ export function TargetPicker({ onManage }: { onManage: () => void }) {
 
   return (
     <span className="rx-connpick rx-target" ref={root}>
-      <button className={`rx-status ${cls}`} disabled={!hasDiagram} onClick={() => (open ? hide() : show())}
+      <button className={`rx-status ${cls}${prod ? " prod" : ""}`} disabled={!hasDiagram} onClick={() => (open ? hide() : show())}
         aria-haspopup="dialog" aria-expanded={open} title={title}>
-        <i />{label}{conn && target?.scope && <small>via {conn.name}</small>}
+        <i />{prod && <b className="rx-target__prod">Prod</b>}{label}{conn && target?.scope && <small>via {conn.name}</small>}
       </button>
       <button className="rx-iconbtn" onClick={onManage} aria-label="Manage connections" title="Manage connections">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M9 15l6-6M10 6l1-1a4 4 0 0 1 6 6l-1 1M14 18l-1 1a4 4 0 0 1-6-6l1-1" /></svg>
@@ -116,7 +118,7 @@ function TargetForm({ reason, onDone, onManage }: { reason?: string; onDone: () 
       {reason && <p className="rx-target__why">{reason}</p>}
       <label>Connection
         <select value={connId} onChange={(e) => setConnId(e.target.value)}>
-          {list.map((c) => <option key={c.id} value={c.id}>{c.name}{c.tenant ? ` · tenant ${c.tenant.slice(0, 8)}…` : ""}</option>)}
+          {list.map((c) => <option key={c.id} value={c.id}>{c.name}{c.production ? " · production" : ""}{c.tenant ? ` · tenant ${c.tenant.slice(0, 8)}…` : ""}</option>)}
         </select>
       </label>
       <label>Subscription

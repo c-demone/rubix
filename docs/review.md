@@ -28,6 +28,9 @@ reliability, security, cost optimization, operational excellence and performance
 efficiency. Problems that stop a diagram deploying at all, such as an invalid address,
 are listed under **Deployability**.
 
+![The Review panel listing two findings, each with the path traffic takes from the internet](assets/screenshots/review-panel.png)
+*Reachability findings show the path, hop by hop, and the rule that decided it.*
+
 Each finding shows:
 
 - the resource and what's wrong, with a hint on how to fix it
@@ -72,6 +75,9 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |
 | `preflight.quota` | warning | the VMs and scale sets need more vCPUs than the subscription's quota has free in the region (family, regional total or Spot) | — |
+| `cost.over-budget` | warning | the cost estimate is over the diagram's monthly budget (Deploy asks before going ahead) | — |
+| `cost.near-budget` | info | the cost estimate is 80% or more of the budget | — |
+| `cost.budget-no-alerts` | info | the budget has no email, so Rubix warns but creates no Azure budget | — |
 | `vm.no-nsg` | info | a VM has no NSG, on itself or its subnet | — |
 | `naming.caf-prefix` | info | a name doesn't start with Azure's usual prefix for its type (`vm-`, `vnet-`, …) | — |
 | `net.internet-exposure` | info | lists every port the internet can reach, and how | — |

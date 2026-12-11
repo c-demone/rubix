@@ -53,13 +53,37 @@ export interface StartRun {
   diagram: Diagram
   connection: string
   action: Action
-  /** Destroy: the diagram's name, typed by the user. */
+  /** Destroy, and a production change window: the diagram's name, typed by the user. */
   confirm?: string
-  /** Destroy: the addresses the user reviewed in the preview. */
+  /** Destroy: the addresses reviewed in the preview. Deploy: what it deletes or replaces, reviewed. */
   expect?: string[]
+  /** Production change window: data-holding addresses the user agreed to lose. */
+  release?: string[]
+  /** Settings › Deployed versions kept. */
+  keep_versions?: number
   /** From Settings; used for Linux VMs whose diagram has no key of its own. */
   ssh_public_key?: string
 }
+
+/** One successful deploy of a diagram, kept for rollback. Mirror of deploy.Version. */
+export interface DeployedVersion {
+  number: number
+  /** v0007-20261211T192233Z.rbx in the data folder's deployed/<diagram id>/ */
+  file: string
+  time: string
+  diagram_name: string
+  environment?: string
+  connection: string
+  principal?: string
+  tenant?: string
+  subscription?: string
+  change_window?: boolean
+  backup?: string
+}
+export const getDeployedVersions = (b: Backend, diagramId: string) =>
+  call<DeployedVersion[]>(b, "GET", `/deployed/${encodeURIComponent(diagramId)}`)
+export const getDeployedVersion = (b: Backend, diagramId: string, n: number) =>
+  call<Diagram>(b, "GET", `/deployed/${encodeURIComponent(diagramId)}/${n}`)
 
 export const startRun = (b: Backend, r: StartRun) => call<{ id: string }>(b, "POST", "/runs", r)
 export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "POST", `/runs/${id}/cancel`)
@@ -70,7 +94,7 @@ export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "P
  */
 export function watchRun(b: Backend, id: string, onEvent: (e: DeployEvent) => void): () => void {
   const es = new EventSource(`${b.baseUrl}/runs/${id}/events?token=${encodeURIComponent(b.token)}`)
-  const kinds: DeployEvent["kind"][] = ["step", "resource", "log", "progress", "summary", "outputs", "destroy_list", "end"]
+  const kinds: DeployEvent["kind"][] = ["step", "resource", "log", "progress", "summary", "outputs", "destroy_list", "delete_list", "end"]
   for (const k of kinds) {
     es.addEventListener(k, (m) => {
       const e = JSON.parse((m as MessageEvent).data) as DeployEvent
@@ -107,6 +131,8 @@ export interface Connection {
   scope?: string
   /** Non-secret method parameters only. */
   params?: Record<string, string>
+  /** Every diagram deployed with it is production. */
+  production?: boolean
   created_at?: string
 }
 
@@ -317,6 +343,9 @@ export const listMethods = (b: Backend, provider?: Provider) =>
 /** Secret params are passed straight through to the backend, which puts them in the keychain. */
 export const createConnection = (b: Backend, c: NewConnection) => call<Connection>(b, "POST", "/connections", c)
 export const deleteConnection = (b: Backend, id: string) => call<void>(b, "DELETE", `/connections/${id}`)
+/** Marks a connection as production, or not. */
+export const setConnectionProduction = (b: Backend, id: string, production: boolean) =>
+  call<Connection>(b, "PATCH", `/connections/${id}`, { production })
 /** Runs the method's interactive step (Azure opens the browser). Resolves when sign-in completes. */
 export const loginConnection = (b: Backend, id: string) => call<{ ok: boolean }>(b, "POST", `/connections/${id}/login`)
 /** Read-only: who this connection acts as, or why it cannot be used. */

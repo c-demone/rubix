@@ -5,6 +5,7 @@ import { ContextMenu, type MenuAt } from "./components/canvas/ContextMenu"
 import { Toolbox } from "./components/toolbox/Toolbox"
 import { AssistantPanel } from "./components/assistant/AssistantPanel"
 import { ConfirmDestroy } from "./components/deploy/ConfirmDestroy"
+import { ConfirmDeletes } from "./components/deploy/ConfirmDeletes"
 import { DeployDock } from "./components/deploy/DeployDock"
 import { DockBar } from "./components/deploy/DockBar"
 import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
@@ -29,6 +30,10 @@ import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
 import { TargetPicker } from "./components/connections/TargetPicker"
+import { EnvironmentBadge } from "./components/connections/EnvironmentBadge"
+import { DevCopyBar } from "./components/files/PromoteDialog"
+import { environmentOf } from "./lib/target"
+import { budgetFindings, budgetStatus } from "./lib/budget"
 import { useTargetPicker } from "./state/target"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
 import { getBackend, getStatus } from "./lib/api"
@@ -94,6 +99,9 @@ export default function App() {
   const [answered, setAnswered] = useState<number | undefined>()
   const confirm = !!destroyList && answered !== previewRun
   const closeConfirm = () => setAnswered(previewRun)
+  // A deploy that deletes or replaces stops and lists them: ask, once per run.
+  const deleteList = useDeploy((s) => (s.action === "apply" && s.ended ? s.deleteList : undefined))
+  const confirmDeletes = !!deleteList && answered !== previewRun
 
   useEffect(() => {
     getBackend()
@@ -118,6 +126,10 @@ export default function App() {
   // Re-price it too (debounced; prices come from Azure's list, cached by rubixd).
   const currency = useSettings((s) => s.currency)
   const estimate = useCost((s) => s.estimate)
+  // Budget findings come from the estimate, here rather than from rubixd.
+  const budget = diagram?.metadata.budget
+  useEffect(() => { useReview.getState().setBudget(budgetFindings(budget, estimate)) }, [budget, estimate])
+  const [overBudget, setOverBudget] = useState<string | null>(null)
   useEffect(() => { if (diagram && backend === "up") useCost.getState().update(diagram, currency) }, [diagram, backend, currency])
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])
 
@@ -138,20 +150,27 @@ export default function App() {
   }, [])
 
   const reviewOpen = useReview((s) => s.open)
-  function run(a: Action, confirmText?: string, expect?: string[]) {
+  function run(a: Action, confirmText?: string, expect?: string[], release?: string[]) {
     // Errors would fail the compile anyway; show them instead of starting a run.
     const errors = useReview.getState().counts.error
     if (a !== "destroy" && a !== "destroy_preview" && errors > 0) {
       useReview.getState().setOpen(true, `Fix the ${errors === 1 ? "error" : `${errors} errors`} below before ${a === "plan" ? "Plan" : "Deploy"}. Destroy still works.`)
       return
     }
+    // Over budget: Deploy asks first (a confirmed rerun passes "budget-ok").
+    const st = budgetStatus(diagram?.metadata.budget, estimate)
+    if (a === "apply" && st?.level === "over" && confirmText !== "budget-ok" && !expect && estimate) {
+      setOverBudget(`The estimate is ${formatAmount(estimate.monthly, estimate.currency)} a month, ${st.pct}% of this diagram's budget (${formatAmount(st.budget, estimate.currency)}).`)
+      return
+    }
+    if (confirmText === "budget-ok") confirmText = undefined
     // A real run needs to know where it deploys: ask first.
     if (backend === "up" && !diagram?.metadata.target?.scope) {
       useTargetPicker.getState().show("Choose the subscription this diagram deploys to.")
       return
     }
     stopMock.current()
-    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect)
+    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect, release)
     else stopMock.current = playMockRun(a, addrs) // no backend: scripted preview
   }
   const cancel = () => {
@@ -163,6 +182,7 @@ export default function App() {
   // With rubixd up, a run needs a connection in the diagram's tenant (a
   // diagram with no target yet opens the picker instead).
   const canRun = !!diagram && !active && (backend === "down" || !!conn || !diagram.metadata.target?.scope)
+  const production = environmentOf(diagram, conn).env === "production"
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   /** Keyboard route to the menu: open it at the selected box. */
@@ -171,7 +191,7 @@ export default function App() {
     const r = el?.getBoundingClientRect()
     if (r) setMenu({ id, x: r.left + 24, y: r.top + 24 })
   }, [])
-  useEditKeys(page === "design" && !picker && !settings && !confirm && !menu, menuFor)
+  useEditKeys(page === "design" && !picker && !settings && !confirm && !confirmDeletes && !menu, menuFor)
   // Refit the diagram when the space around the canvas changes: dock, toolbox.
   const layoutKey = `${!open ? "none" : minimized ? "bar" : height}:${toolboxOpen ? "tb" : ""}`
   // A new diagram starts with the Review panel closed.
@@ -197,6 +217,8 @@ export default function App() {
             <>
               <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram ? doc.name : "no diagram"}</b>{dirty && diagram && <i className="rx-dirty" title="Unsaved changes" aria-label="unsaved changes" />}</span>
               <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>{diagram?.metadata.provider ?? "azure"}</span>
+              <EnvironmentBadge />
+              <DevCopyBar />
             </>
           )}
           <span className="sp" />
@@ -223,7 +245,8 @@ export default function App() {
               <CostBadge fallbackUsd={costUsd} />
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
               <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>
-              <button className="rx-btn destroy" disabled={!canRun} onClick={() => run(backend === "up" ? "destroy_preview" : "destroy")}>Destroy</button>
+              <button className="rx-btn destroy" disabled={!canRun || production} onClick={() => run(backend === "up" ? "destroy_preview" : "destroy")}
+                title={production ? "Production can't be destroyed. Take it out of production (the environment next to its name) and deploy first." : undefined}>Destroy</button>
             </>
           )}
           <ThemeToggle />
@@ -248,7 +271,7 @@ export default function App() {
                 ) : (
                   <div className="rx-dockslot" style={{ height }}>
                     <DockResizeHandle />
-                    <DeployDock target={conn ? { tenant: conn.tenant, scope: conn.scope } : undefined} estimatedMonthly={estimate ? formatAmount(estimate.monthly, estimate.currency) : costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
+                    <DeployDock target={diagram?.metadata.target} onRetry={() => run("apply")} estimatedMonthly={estimate ? formatAmount(estimate.monthly, estimate.currency) : costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
                   </div>
                 ))}
               </div>
@@ -276,6 +299,24 @@ export default function App() {
           boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
           onCancel={closeConfirm}
           onConfirm={() => { closeConfirm(); run("destroy", diagram.metadata.name, destroyList.map((i) => i.addr)) }} />
+      )}
+      {overBudget && (
+        <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label="Over budget">
+          <div className="rx-modal__card rx-confirm">
+            <header><h2>Deploy over budget?</h2></header>
+            <p>{overBudget}</p>
+            <footer>
+              <button className="rx-btn" autoFocus onClick={() => setOverBudget(null)}>Cancel</button>
+              <button className="rx-btn apply" onClick={() => { setOverBudget(null); run("apply", "budget-ok") }}>Deploy anyway</button>
+            </footer>
+          </div>
+        </div>
+      )}
+      {confirmDeletes && diagram && deleteList && (
+        <ConfirmDeletes items={deleteList} production={production} name={diagram.metadata.name}
+          boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
+          onCancel={closeConfirm}
+          onConfirm={(release) => { closeConfirm(); run("apply", production ? diagram.metadata.name : undefined, deleteList.map((i) => i.addr), release) }} />
       )}
     </div>
   )

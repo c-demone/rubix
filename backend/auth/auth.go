@@ -125,14 +125,17 @@ type Method interface {
 // Connection is a local, non-secret identity profile. Secret parameters are
 // held in the keychain under the connection's id.
 type Connection struct {
-	ID        string            `json:"id"`
-	Name      string            `json:"name"`
-	Provider  ir.Provider       `json:"provider"`
-	Method    string            `json:"method"`
-	Tenant    string            `json:"tenant,omitempty"`
-	Scope     string            `json:"scope,omitempty"`
-	Params    map[string]string `json:"params,omitempty"`
-	CreatedAt time.Time         `json:"created_at"`
+	ID       string            `json:"id"`
+	Name     string            `json:"name"`
+	Provider ir.Provider       `json:"provider"`
+	Method   string            `json:"method"`
+	Tenant   string            `json:"tenant,omitempty"`
+	Scope    string            `json:"scope,omitempty"`
+	Params   map[string]string `json:"params,omitempty"`
+	// Production: every diagram deployed with this connection is treated as
+	// production, whatever the diagram says.
+	Production bool      `json:"production,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // Matches reports whether this connection's own tenant and default scope are
@@ -244,13 +247,15 @@ type NewConnection struct {
 	Tenant   string            `json:"tenant"`
 	Scope    string            `json:"scope"`
 	Params   map[string]string `json:"params"`
+	// Production marks the connection as production (see Connection).
+	Production bool `json:"production"`
 }
 
 // Create validates input, stores secrets in the keychain and writes the
 // non-secret profile to disk.
 func (m *Manager) Create(in NewConnection) (Connection, error) {
 	c := Connection{Name: in.Name, Provider: in.Provider, Method: in.Method,
-		Tenant: in.Tenant, Scope: in.Scope, Params: map[string]string{}, CreatedAt: time.Now().UTC()}
+		Tenant: in.Tenant, Scope: in.Scope, Params: map[string]string{}, Production: in.Production, CreatedAt: time.Now().UTC()}
 	if c.Name == "" {
 		return c, errors.New("connection name is required")
 	}
@@ -316,6 +321,17 @@ func (m *Manager) Get(id string) (Connection, error) {
 		return c, err
 	}
 	return c, json.Unmarshal(b, &c)
+}
+
+// SetProduction marks a connection as production, or not. Nothing else about
+// a connection changes after it's created.
+func (m *Manager) SetProduction(id string, on bool) (Connection, error) {
+	c, err := m.Get(id)
+	if err != nil {
+		return c, err
+	}
+	c.Production = on
+	return c, m.write(c)
 }
 
 // Delete removes a connection, its keychain entries and its private directory.

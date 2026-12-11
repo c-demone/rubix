@@ -374,3 +374,41 @@ func TestSubscriptionsEndpoint(t *testing.T) {
 		t.Fatalf("unknown connection: %d", resp.StatusCode)
 	}
 }
+
+func TestMarkConnectionProduction(t *testing.T) {
+	ts, _ := server(t)
+	_, cb := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "mi", Provider: ir.ProviderAzure, Method: "managed-identity", Tenant: "t", Scope: "s"}, token)
+	var c auth.Connection
+	_ = json.Unmarshal(cb, &c)
+	resp, b := do(t, "PATCH", ts.URL+"/connections/"+c.ID, map[string]bool{"production": true}, token)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), `"production":true`) {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	if _, list := do(t, "GET", ts.URL+"/connections", nil, token); !strings.Contains(string(list), `"production":true`) {
+		t.Fatalf("not saved: %s", list)
+	}
+	if resp, _ := do(t, "PATCH", ts.URL+"/connections/"+c.ID, map[string]string{}, token); resp.StatusCode != 400 {
+		t.Fatalf("empty patch: %d", resp.StatusCode)
+	}
+}
+
+func TestDeployLogEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	resp, b := do(t, "GET", ts.URL+"/deploy-log", nil, token)
+	if resp.StatusCode != 200 || strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+}
+
+func TestDeployedVersionsEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	if resp, b := do(t, "GET", ts.URL+"/deployed/d1", nil, token); resp.StatusCode != 200 || strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	if resp, _ := do(t, "GET", ts.URL+"/deployed/d1/x", nil, token); resp.StatusCode != 400 {
+		t.Fatalf("bad number: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, "GET", ts.URL+"/deployed/d1/3", nil, token); resp.StatusCode != 404 {
+		t.Fatalf("missing: %d", resp.StatusCode)
+	}
+}

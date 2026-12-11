@@ -49,3 +49,31 @@
 .rx-destroy__data h3{color:var(--danger)}
 .rx-destroy__confirm{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
 .rx-destroy__confirm b{color:var(--text-bright);font-family:var(--mono,monospace)}
+
+/* Top bar: the diagram's environment */
+.rx-env{position:relative;display:inline-flex}
+.rx-env__chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;cursor:pointer;font:inherit;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  --c:var(--text-dim);color:var(--c);background:none;border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.rx-env__chip.test{--c:var(--warn-text)}
+.rx-env__chip.production{--c:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent);font-weight:600}
+.rx-env__chip svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.rx-env__menu{left:0;right:auto;width:290px}
+.rx-env__dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none;background:var(--text-dim)}
+.rx-env__dot.test{background:var(--warn-text)}.rx-env__dot.production{background:var(--danger)}
+.rx-env__note{margin:4px 8px 6px;font-size:11px;color:var(--danger)}
+.rx-release{border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);border-radius:10px;padding:8px 12px;margin:10px 0;display:flex;flex-direction:column;gap:6px}
+.rx-release legend{padding:0 6px;font-size:12px;color:var(--danger)}
+.rx-release label{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;cursor:pointer}
+.rx-release small{display:block;font-size:11px}
+.rx-field-inline{display:flex;align-items:center;gap:10px}
+.rx-field-inline input{width:72px;height:30px;border-radius:8px;border:1px solid var(--glass-border);background:var(--field);color:var(--text-bright);font:inherit;padding:0 8px}
+.rx-downtime{font-size:12px;color:var(--warn-text);border-left:2px solid var(--warn-text);border-radius:0;padding-left:8px}
+
+/* Dev copy: top bar chip and Promote */
+.rx-devcopy{font:inherit;font-size:11px;color:var(--violet-text,var(--azure-text));background:none;cursor:pointer;border:1px dashed color-mix(in srgb,var(--violet-text,var(--azure-text)) 50%,transparent);border-radius:999px;padding:0 10px;height:22px;white-space:nowrap}
+.rx-devcopy:hover{border-style:solid}
+.rx-promote__busy{display:flex;align-items:center;gap:8px}
+.rx-promote__busy i{width:12px;height:12px;border-radius:50%;border:2px solid var(--azure-light);border-right-color:transparent;animation:rx-spin .8s linear infinite}
+@keyframes rx-spin{to{transform:rotate(360deg)}}
+.rx-promote__changes .add h3{color:var(--ok-text,#3fb950)}
+.rx-promote__changes .chg h3{color:var(--warn-text)}

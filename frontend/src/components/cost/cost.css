@@ -21,3 +21,18 @@
 .rx-costpanel li.usage .amt,.rx-costpanel li.missing .amt{color:var(--text-dim);font-style:italic}
 .rx-costpanel li.missing .amt{color:var(--warn-text)}
 .rx-costpanel footer{padding:10px 14px;border-top:1px solid var(--glass-border);color:var(--text-dim);font-size:11px;line-height:1.45}
+.rx-cost-btn[data-budget="near"]{color:var(--warn-text)}
+.rx-cost-btn[data-budget="over"]{color:var(--danger)}
+.rx-budget{padding:10px 14px;border-top:1px solid var(--glass-border);display:flex;align-items:center;gap:10px;font-size:12px}
+.rx-budget p{margin:0;flex:1}
+.rx-budget small{color:var(--text-dim);font-size:11px}
+.rx-budget b.near{color:var(--warn-text)}.rx-budget b.over{color:var(--danger)}
+.rx-budget .rx-btn{height:28px;font-size:12px}
+.rx-budget.editing{flex-direction:column;align-items:stretch}
+.rx-budget.editing label{display:flex;flex-direction:column;gap:4px}
+.rx-budget.editing label.row,.rx-budget .row{flex-direction:row;display:flex;align-items:center;gap:8px}
+.rx-budget .row .sp{flex:1}
+.rx-budget input:not([type=checkbox]),.rx-budget select{height:28px;border-radius:8px;border:1px solid var(--glass-border);background:var(--field);color:var(--text-bright);font:inherit;padding:0 8px}
+.rx-budget label span{display:flex;gap:6px}
+.rx-budget label span input{flex:1}
+.rx-budget .err{color:var(--danger)}

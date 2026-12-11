@@ -85,6 +85,12 @@ func specs() graph.Specs {
 // from Terraform address to IR resource id. Credentials never appear in the
 // output: the deploy pipeline supplies them as ARM_* environment variables.
 func (Compiler) Compile(diagram *ir.Diagram) (*base.Result, error) {
+	return Compiler{}.CompileProtected(diagram, base.Protection{})
+}
+
+// CompileProtected compiles with some production protections left out for
+// one run (see base.Protection).
+func (Compiler) CompileProtected(diagram *ir.Diagram, prot base.Protection) (*base.Result, error) {
 	if err := ir.Validate(diagram); err != nil {
 		return nil, fmt.Errorf("IR validation failed: %w", err)
 	}
@@ -99,7 +105,7 @@ func (Compiler) Compile(diagram *ir.Diagram) (*base.Result, error) {
 		}
 		return nil, fmt.Errorf("network settings Azure would reject: %s", strings.Join(msgs, "; "))
 	}
-	c := &compiler{diagram: *diagram, edges: buildEdgeIndex(diagram.Edges)}
+	c := &compiler{diagram: *diagram, edges: buildEdgeIndex(diagram.Edges), protection: prot}
 	mainTF, err := c.generateMain(order)
 	if err != nil {
 		return nil, err
@@ -123,6 +129,7 @@ func (c *compiler) addressIndex() map[string]string {
 		switch r.Type {
 		case ir.TypeResourceGroup:
 			add("azurerm_resource_group", n)
+			add("azurerm_management_lock", lockAddr(r))
 		case ir.TypeFirewall:
 			add("azurerm_public_ip", n+"_pip")
 			if firewallTier(r.Properties) == "Basic" && c.firewallMgmtSubnet(r) != nil {
@@ -270,6 +277,8 @@ type compiler struct {
 	needsSSHKeyVar bool // a Linux VM's ssh_key was not key text; emit variables.tf
 	// blobAccess: storage accounts whose Lustre Blob roles are already written.
 	blobAccess map[string]bool
+	// protection: production protections left out for this run.
+	protection base.Protection
 }
 
 // edgeIndex provides fast lookup of edges by source or target resource ID.
@@ -361,7 +370,9 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 		}
 	}
 	b.WriteString(c.genGrants())
-	return b.String(), nil
+	b.WriteString(c.genBudget())
+	b.WriteString(c.genLocks())
+	return c.preventDestroy(b.String()), nil
 }
 
 // generateProviders generates providers.tf with azurerm + required_providers.

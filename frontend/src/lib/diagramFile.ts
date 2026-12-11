@@ -29,8 +29,9 @@ export function toText(d: Diagram): string {
 type Kind = keyof typeof ORDER
 const ORDER = {
   diagram: ["$schema", "version", "metadata", "resources", "edges"],
-  metadata: ["id", "name", "description", "provider", "region", "target", "created_at", "updated_at"],
-  target: ["connection", "tenant", "scope"],
+  metadata: ["id", "name", "description", "provider", "region", "environment", "promotes_to", "budget", "target", "created_at", "updated_at"],
+  promotes_to: ["id", "name"],
+  target: ["connection", "tenant", "scope", "scope_name"],
   resource: ["id", "type", "name", "provider", "region", "container_id", "properties", "canvas", "provider_override"],
   canvas: ["x", "y", "width", "height"],
   edge: ["id", "source", "target", "relationship", "properties"],
@@ -39,7 +40,7 @@ const ORDER = {
 /** What kind of object sits under a key, for the fixed key orders above. */
 const CHILD: Partial<Record<Kind, Record<string, Kind>>> = {
   diagram: { metadata: "metadata", resources: "resource", edges: "edge" },
-  metadata: { target: "target" },
+  metadata: { target: "target", promotes_to: "promotes_to" },
   resource: { canvas: "canvas" },
 }
 

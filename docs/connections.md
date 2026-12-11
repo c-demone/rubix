@@ -12,6 +12,9 @@ anything starts.
 2. Click **Add connection**.
 3. Choose how to sign in. Methods are listed safest first:
 
+![The Connections page with the demo connection signed in](assets/screenshots/connections-page.png)
+*Each connection is an identity in a tenant; the card shows who it acts as and whether the open diagram uses it.*
+
    | Method | What is stored | When to use it |
    |---|---|---|
    | **Sign in with Azure** (recommended) | nothing secret | Your own account. MFA, Conditional Access and PIM apply. |
@@ -35,6 +38,9 @@ disk or kept by the app.
 
 The top bar shows where the open diagram deploys: its subscription, and the connection
 that signs in for it (*Production · via Corp sign-in*). Click it to change either:
+
+![The target picker open: a connection and one of the subscriptions it can see](assets/screenshots/target-picker.png)
+*Pick a connection, then one of the subscriptions it can see.*
 
 1. Pick a **connection**. Each one is an identity in one tenant.
 2. Pick one of the **subscriptions** that identity can see in that tenant (enabled ones,

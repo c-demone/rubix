@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { planCounts, progressNote, runTitle } from "../../lib/runText"
-import { STEPS, useDeploy } from "../../state/deploy"
+import { stepsFor, useDeploy } from "../../state/deploy"
 import type { Target } from "../../types/ir"
+import { VersionsTab } from "./VersionsTab"
 import "./dock.css"
 
-type Tab = "log" | "plan" | "outputs" | "errors"
+type Tab = "log" | "plan" | "outputs" | "errors" | "versions"
 
 function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000))
@@ -25,20 +26,22 @@ interface Props {
   target?: Target
   estimatedMonthly?: string
   onCancel: () => void
+  /** Deploy again after a failed deploy (a change window opens if it still deletes). */
+  onRetry: () => void
 }
 
 /**
  * The deploy dock: a step list, overall progress, and a log, pinned under the
  * canvas. Resource state is not shown here; it lights up the canvas nodes.
  */
-export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
+export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Props) {
   const s = useDeploy()
   const [tab, setTab] = useState<Tab>("log")
   const [follow, setFollow] = useState(true)
   const logRef = useRef<HTMLDivElement>(null)
   const elapsed = useElapsed(s.startedAt, s.active)
 
-  const steps = STEPS[s.action]
+  const steps = stepsFor(s.action, s.steps)
   const finished = steps.filter((x) => s.steps[x.id]?.status === "done").length
   const errors = useMemo(() => s.logs.filter((l) => l.level === "error"), [s.logs])
   const pct = s.total > 0 ? Math.round((s.done / s.total) * 100) : 0
@@ -87,7 +90,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
 
       <div className="rx-dock__main">
         <div className="rx-dock__tabs" role="tablist">
-          {(["log", "plan", "outputs", "errors"] as Tab[]).map((t) => (
+          {(["log", "plan", "outputs", "errors", "versions"] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
               {t === "plan" ? "Plan diff" : t[0].toUpperCase() + t.slice(1)}
               {t === "errors" && <span className={errors.length ? "bad" : ""}> {errors.length}</span>}
@@ -110,6 +113,13 @@ export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
           </span>
           <span className="dim">{progressNote(s.action, s.done, s.total, planCounts(s.resources, s.summary))}</span>
         </div>
+        {state === "failed" && s.action === "apply" && (
+          <div className="rx-dock__failed" role="alert">
+            <span>The deploy stopped partway: what finished stays, the rest didn't happen. Retry, or roll back to a deployed version.</span>
+            <button className="rx-btn" onClick={onRetry}>Retry</button>
+            <button className="rx-btn" onClick={() => setTab("versions")}>Roll back…</button>
+          </div>
+        )}
         <div className="rx-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <i className={state} style={{ width: `${s.ended && !s.error ? 100 : pct}%` }} />
         </div>
@@ -151,6 +161,8 @@ export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
               : <div className="dim">Outputs appear after a successful apply.</div>}
           </div>
         )}
+
+        {tab === "versions" && <VersionsTab ended={s.ended} />}
 
         {tab === "errors" && (
           <div className="rx-log">

@@ -50,6 +50,7 @@ nav:
       - Quickstart: quickstart.md
   - User guide:
       - Connections: connections.md
+      - Production and live systems: production.md
       - Editing a diagram: editing.md
       - Connecting to your organisation's hub: hub.md
       - Review: review.md

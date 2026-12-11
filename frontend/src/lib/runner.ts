@@ -3,6 +3,7 @@ import type { Action } from "./events"
 import { useDeploy } from "../state/deploy"
 import { useDiagram } from "../state/diagram"
 import { useConnections } from "../state/connections"
+import { useSettings } from "../state/settings"
 
 let stop: () => void = () => {}
 let runId: string | undefined
@@ -12,7 +13,7 @@ let runId: string | undefined
  * The diagram's own target says where it deploys; conn only signs in. The
  * backend refuses if that identity can't reach the target's subscription.
  */
-export async function runAction(action: Action, conn: Connection, confirm?: string, expect?: string[]) {
+export async function runAction(action: Action, conn: Connection, confirm?: string, expect?: string[], release?: string[]) {
   const d = useDiagram.getState().snapshot()
   if (!d) return
 
@@ -21,7 +22,8 @@ export async function runAction(action: Action, conn: Connection, confirm?: stri
   try {
     const b = await getBackend()
     const { id } = await startRun(b, {
-      diagram: d, connection: conn.id, action, confirm, expect,
+      diagram: d, connection: conn.id, action, confirm, expect, release,
+      keep_versions: useSettings.getState().keepVersions,
       ssh_public_key: useConnections.getState().sshKeys[conn.id] || undefined,
     })
     runId = id

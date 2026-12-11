@@ -4,6 +4,37 @@ The top bar shows what the diagram would cost per month on Azure, and updates as
 edit. Click the amount for the breakdown: one line per resource, most expensive first.
 Click a line to find its box on the canvas.
 
+## Budgets
+
+Each diagram can have a **monthly budget**. Open the cost breakdown and choose **Set
+budget**:
+
+- **Amount and currency.** Use your subscription's billing currency: Azure measures
+  budgets in it.
+- **Alert emails** (optional). With at least one, Deploy also creates an **Azure budget**
+  that emails them at 80% and 100% of actual spend, and, if you tick it, when the month
+  is forecast to go over. Without an email, Rubix warns in the app only.
+
+In Rubix, the amount in the top bar turns amber at 80% of the budget and red over it.
+Review adds `cost.near-budget` or `cost.over-budget`, and Deploy asks before deploying a
+diagram whose estimate is over budget. The budget is saved in the diagram
+(`metadata.budget`) and can be undone like any edit.
+
+The Azure budget covers everything the diagram deploys:
+
+| Diagram | Azure budget |
+|---|---|
+| One resource group | a budget on that resource group (`azurerm_consumption_budget_resource_group`) |
+| Several resource groups | one budget on the subscription, filtered to those resource groups (`azurerm_consumption_budget_subscription`) |
+
+It's named `rubix-<diagram name>` and starts with the month it's first deployed. The
+identity that deploys needs to be able to create budgets there: Contributor (or Cost
+Management Contributor) on the resource group, or on the subscription for diagrams
+with several resource groups.
+
+The estimate is list prices; Azure's alerts are on actual spend, which includes
+usage-based charges the estimate leaves out.
+
 ## Where the prices come from
 
 Rubix reads Azure's public [retail price list](https://learn.microsoft.com/rest/api/cost-management/retail-prices/azure-retail-prices),

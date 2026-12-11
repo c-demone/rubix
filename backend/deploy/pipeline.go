@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/c-demone/rubix/backend/auth"
 	"github.com/c-demone/rubix/backend/compiler"
@@ -38,13 +39,27 @@ type Request struct {
 	// they're about to wipe, and it differs from one diagram to the next
 	// (unlike the subscription, which every diagram in it shares).
 	Confirm string
-	// Expect is, for destroy, the Terraform addresses the user reviewed in
-	// the preview. Destroy re-plans and stops if what it would remove differs.
+	// Expect is what the user reviewed: for destroy, the Terraform addresses
+	// in the preview (Destroy re-plans and stops if what it would remove
+	// differs); for apply, what the deploy deletes or replaces (a deploy that
+	// deletes stops before applying until it gets that list back).
 	Expect []string
+	// Release lists, for a production change window, the data-holding
+	// addresses the user agreed to lose. Every data-holding delete in it
+	// must be listed, or nothing runs.
+	Release []string
+	// KeepVersions is how many deployed versions to keep for this diagram
+	// (Settings); 0 means DefaultKeepVersions.
+	KeepVersions int
 	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
 	SSHPublicKey string
 }
+
+// ErrProductionDestroy: production diagrams can't be destroyed. Taking one
+// out of production is a deliberate step of its own, with its own Deploy
+// (which removes the Azure delete locks); only then can it be destroyed.
+var ErrProductionDestroy = errors.New("this diagram is production, so Destroy is off: switch it out of production and deploy (that removes its delete locks), then destroy")
 
 // Run is one execution and its event stream.
 type Run struct {
@@ -74,6 +89,16 @@ type Service struct {
 	TF        Terraform
 	WorkRoot  string
 	Preflight Preflighter // nil skips the step
+	// VersionRoot keeps the design of each successful deploy (a .rbx per
+	// version) for rollback; "" keeps none.
+	VersionRoot string
+	// BackupRoot keeps a copy of the Terraform state from before each
+	// destroy and each deploy that deletes; "" keeps none.
+	BackupRoot string
+	// LogPath is the local log of destroys and deploys that delete
+	// (JSON lines); "" keeps none.
+	LogPath string
+	Now     func() time.Time // tests
 
 	mu   sync.Mutex
 	runs map[string]*Run
@@ -102,6 +127,20 @@ func (s *Service) Start(req Request) (*Run, error) {
 	}
 	if k := req.SSHPublicKey; k != "" && !ValidSSHPublicKey(k) {
 		return nil, errors.New("the SSH public key in Settings is not a valid OpenSSH public key (expected \"ssh-ed25519 AAAA… user@host\")")
+	}
+	// A production connection makes every diagram it deploys production.
+	// The run works on its own copy, so the editor's diagram is untouched.
+	if c, err := s.Auth.Get(req.Connection); err == nil && c.Production && !req.Diagram.Metadata.IsProduction() {
+		d := *req.Diagram
+		d.Metadata.Environment = ir.EnvProduction
+		req.Diagram = &d
+	}
+	switch req.Action {
+	case ActionPlan, ActionApply:
+	case ActionDestroyPreview, ActionDestroy:
+		if req.Diagram.Metadata.IsProduction() {
+			return nil, ErrProductionDestroy
+		}
 	}
 	switch req.Action {
 	case ActionPlan, ActionApply, ActionDestroyPreview:
@@ -229,12 +268,17 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 
 	var res *compiler.Result
 	env := append([]string{}, sess.Env...)
+	// In production the plan is written without prevent_destroy, so it can
+	// show what a change would delete; rubixd refuses those deletes itself
+	// unless they come through a change window (see changeWindow).
+	prod := d.Metadata.IsProduction()
+	var comp compiler.Compiler
 	if err := step(h, StepCompile, func() error {
-		c, err := compiler.New(d.Metadata.Provider)
-		if err != nil {
+		var err error
+		if comp, err = compiler.New(d.Metadata.Provider); err != nil {
 			return err
 		}
-		if res, err = c.Compile(d); err != nil {
+		if res, err = compiler.CompileWith(comp, d, compiler.Protection{NoPreventDestroy: prod}); err != nil {
 			return err
 		}
 		inputs, notes, err := inputEnv(run.Req, sess.Inputs, res.Inputs)
@@ -275,9 +319,12 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		if added, gone := diffAddrs(run.Req.Expect, tr.Deletes()); len(added)+len(gone) > 0 {
 			return fmt.Errorf("what Destroy would remove changed since you reviewed it (%d new, %d no longer there): nothing was destroyed; run Destroy again to review the new list", len(added), len(gone))
 		}
-		if err := step(h, StepDestroy, func() error {
+		backup := s.backup(run, "destroy")
+		err := step(h, StepDestroy, func() error {
 			return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
-		}); err != nil {
+		})
+		s.logRun(run, sess, items, backup, err)
+		if err != nil {
 			return err
 		}
 	default:
@@ -287,15 +334,92 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 			return err
 		}
 		if run.Req.Action == ActionApply {
-			if err := step(h, StepApply, func() error {
+			// A deploy can delete too: a box removed from the canvas, or a
+			// change Azure can only make by replacing. Those are listed and
+			// confirmed first; in production, through a change window.
+			var items []DestroyItem
+			backup := ""
+			if dels := tr.Deletes(); len(dels) > 0 {
+				items = DestroyList(dels, res.Index)
+				for i := range items {
+					items[i].Replace = tr.Replaces(items[i].Addr)
+				}
+				if why := confirmed(run.Req, d, items); why != "" {
+					h.Emit(Event{Kind: KindDeleteList, Items: items})
+					h.Log("warn", deleteMessage(items)+why)
+					return nil // nothing applied; the app asks, then deploys again with the list
+				}
+				backup = s.backup(run, "deploy")
+				if prod {
+					err := s.changeWindow(ctx, run, comp, env, tr, red, res.Index)
+					s.logRun(run, sess, items, backup, err)
+					if err != nil {
+						return err
+					}
+					s.keepVersion(run, sess, true, backup)
+					break
+				}
+			}
+			err := step(h, StepApply, func() error {
 				return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
-			}); err != nil {
+			})
+			if len(items) > 0 {
+				s.logRun(run, sess, items, backup, err)
+			}
+			if err != nil {
 				return err
 			}
+			s.keepVersion(run, sess, false, backup)
 		}
 	}
 	h.Step(StepDone, Done, "")
 	return nil
+}
+
+// backup copies the state before something is removed. A failed backup is
+// logged, not fatal: the reviewed list and the confirmation still apply.
+func (s *Service) backup(run *Run, what string) string {
+	path, err := s.backupState(run, what)
+	switch {
+	case err != nil:
+		run.Hub.Log("warn", "couldn't back up the Terraform state first: "+err.Error())
+	case path != "":
+		run.Hub.Log("info", "backed up the Terraform state to "+path)
+	}
+	return path
+}
+
+// keepVersion saves the design a successful deploy applied, for rollback.
+// Failing to save it is a warning: the deploy itself succeeded.
+func (s *Service) keepVersion(run *Run, sess *auth.Session, changeWindow bool, backup string) {
+	var who sessionInfo
+	if sess != nil {
+		who = sessionInfo{sess.Identity.Principal, sess.Identity.Tenant, sess.Identity.Scope}
+	}
+	v, err := s.saveVersion(run, who, changeWindow, backup)
+	switch {
+	case err != nil:
+		run.Hub.Log("warn", "couldn't keep this deployed version for rollback: "+err.Error())
+	case v != nil:
+		run.Hub.Log("info", fmt.Sprintf("kept as deployed version %d (%s) for rollback", v.Number, v.File))
+	}
+}
+
+// logRun records a destroy, or a deploy that deleted, in the deploy log.
+func (s *Service) logRun(run *Run, sess *auth.Session, items []DestroyItem, backup string, runErr error) {
+	d := run.Req.Diagram
+	e := LogEntry{Time: s.clock().UTC(), Action: run.Req.Action, DiagramID: d.Metadata.ID, DiagramName: d.Metadata.Name,
+		Environment: string(d.Metadata.Environment), Connection: run.Req.Connection, Removed: removedLabels(items), Backup: backup, Status: Done,
+		ChangeWindow: d.Metadata.IsProduction() && run.Req.Action == ActionApply}
+	if sess != nil {
+		e.Principal, e.Tenant, e.Subscription = sess.Identity.Principal, sess.Identity.Tenant, sess.Identity.Scope
+	}
+	if runErr != nil {
+		e.Status, e.Error = Failed, runErr.Error()
+	}
+	if err := s.record(e); err != nil {
+		run.Hub.Log("warn", "couldn't write the deploy log: "+err.Error())
+	}
 }
 
 func scopeLabel(i auth.Identity) string {

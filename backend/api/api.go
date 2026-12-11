@@ -86,6 +86,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /connections", s.listConnections)
 	mux.HandleFunc("POST /connections", s.createConnection)
 	mux.HandleFunc("DELETE /connections/{id}", s.deleteConnection)
+	mux.HandleFunc("PATCH /connections/{id}", s.updateConnection)
 	mux.HandleFunc("POST /connections/{id}/login", s.login)
 	mux.HandleFunc("POST /connections/{id}/test", s.testConnection)
 	mux.HandleFunc("GET /connections/{id}/subscriptions", s.subscriptions)
@@ -93,6 +94,9 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.events)
 	mux.HandleFunc("POST /runs/{id}/cancel", s.cancel)
+	mux.HandleFunc("GET /deploy-log", s.deployLog)
+	mux.HandleFunc("GET /deployed/{diagram}", s.deployedVersions)
+	mux.HandleFunc("GET /deployed/{diagram}/{number}", s.deployedVersion)
 
 	return s.cors(s.guard(s.logging(mux))), nil
 }
@@ -133,7 +137,7 @@ func (s *server) cors(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", o)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -400,6 +404,27 @@ func (s *server) deleteConnection(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// updateConnection changes what can change after a connection is made:
+// whether it is production.
+func (s *server) updateConnection(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Production *bool `json:"production"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Production == nil {
+		writeErr(w, http.StatusBadRequest, "nothing to change")
+		return
+	}
+	c, err := s.cfg.Auth.SetProduction(r.PathValue("id"), *in.Production)
+	if err != nil {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	writeJSON(w, 200, c)
+}
+
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	if err := s.cfg.Auth.Login(r.Context(), r.PathValue("id")); err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
@@ -442,6 +467,9 @@ type runRequest struct {
 	Action     deploy.Action `json:"action"`
 	Confirm    string        `json:"confirm"`
 	Expect     []string      `json:"expect"`
+	Release    []string      `json:"release"`
+	// KeepVersions: Settings › Deployed versions kept.
+	KeepVersions int `json:"keep_versions"`
 	// SSHPublicKey is the connection's key; see deploy.Request.SSHPublicKey.
 	SSHPublicKey string `json:"ssh_public_key"`
 }
@@ -451,12 +479,50 @@ func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm, Expect: in.Expect, SSHPublicKey: in.SSHPublicKey})
+	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm, Expect: in.Expect, Release: in.Release, KeepVersions: in.KeepVersions, SSHPublicKey: in.SSHPublicKey})
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": run.ID})
+}
+
+// deployLog lists destroys and deploys that deleted something, newest first
+// (?limit=, 100 by default).
+func (s *server) deployLog(w http.ResponseWriter, r *http.Request) {
+	limit := 100
+	fmt.Sscanf(r.URL.Query().Get("limit"), "%d", &limit)
+	out, err := s.cfg.Deploy.Log(limit)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, out)
+}
+
+// deployedVersions lists a diagram's deployed versions, newest first.
+func (s *server) deployedVersions(w http.ResponseWriter, r *http.Request) {
+	out, err := s.cfg.Deploy.Versions(r.PathValue("diagram"))
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, out)
+}
+
+// deployedVersion returns the design one deployed version applied.
+func (s *server) deployedVersion(w http.ResponseWriter, r *http.Request) {
+	var n int
+	if _, err := fmt.Sscanf(r.PathValue("number"), "%d", &n); err != nil {
+		writeErr(w, 400, "version must be a number")
+		return
+	}
+	d, err := s.cfg.Deploy.VersionDiagram(r.PathValue("diagram"), n)
+	if err != nil {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	writeJSON(w, 200, d)
 }
 
 // events streams a run as server-sent events. A reconnecting client sends

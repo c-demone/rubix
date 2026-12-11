@@ -801,3 +801,45 @@ resource "azurerm_role_assignment" "id_hpc_compute_kv_hpc_dev_kvsu" {
   principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
 }
 
+# Monthly budget for hpc-dev, in the subscription's billing currency (CAD in Rubix).
+resource "azurerm_consumption_budget_resource_group" "budget" {
+  name              = "rubix-hpc-dev"
+  resource_group_id = azurerm_resource_group.rg_hpc_dev.id
+
+  amount     = 750
+  time_grain = "Monthly"
+
+  time_period {
+    start_date = formatdate("YYYY-MM-01'T'00:00:00Z", timestamp())
+  }
+
+  notification {
+    enabled        = true
+    threshold      = 80
+    threshold_type = "Actual"
+    operator       = "GreaterThanOrEqualTo"
+    contact_emails = ["ops@example.com"]
+  }
+
+  notification {
+    enabled        = true
+    threshold      = 100
+    threshold_type = "Actual"
+    operator       = "GreaterThanOrEqualTo"
+    contact_emails = ["ops@example.com"]
+  }
+
+  notification {
+    enabled        = true
+    threshold      = 100
+    threshold_type = "Forecasted"
+    operator       = "GreaterThanOrEqualTo"
+    contact_emails = ["ops@example.com"]
+  }
+
+  # The start is fixed once the budget exists.
+  lifecycle {
+    ignore_changes = [time_period]
+  }
+}
+

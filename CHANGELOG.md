@@ -7,11 +7,52 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Budgets.** A monthly budget per diagram, set in the cost breakdown (amount, currency,
+  alert emails, forecast alert). The top-bar amount turns amber at 80% and red over it;
+  Review adds `cost.near-budget`, `cost.over-budget` and `cost.budget-no-alerts`; Deploy
+  asks before going over. With an email, Deploy creates an Azure budget with alerts at
+  80% and 100% of actual spend: on the diagram's resource group, or on the subscription
+  filtered to its resource groups when it has several. Saved as `metadata.budget`.
 - **Each diagram says where it deploys.** The top bar shows the diagram's subscription
   and the connection that signs in for it; click to pick a connection and one of the
   subscriptions its identity can see in that tenant. Saved in the `.rbx` file as
   `metadata.target` (tenant, subscription, and its name for display; IDs only), and
   undoable. Plan or Deploy on a diagram without one opens the picker first.
+- **Production environments.** Each diagram is development (default), test or
+  production, shown next to its name in the top bar (production in red, also on the
+  deploy target). A connection can be marked production, making every diagram it deploys
+  production. Taking a diagram out of production means typing its name.
+- **Protection for live systems.** Production diagrams can't be destroyed (button off,
+  and rubixd refuses). Each resource group they create gets an Azure `CanNotDelete`
+  lock, so nothing in it can be deleted from anywhere. Editing is never locked. New page:
+  *Production and live systems*.
+- **Deploys that delete or replace stop first.** When a Deploy's plan deletes or replaces
+  anything (a box removed from the canvas, or a change Azure makes by replacing), it stops
+  before applying and lists them, data first; confirming deploys again only if the plan
+  still matches.
+- **Change windows for production.** In production that confirmation is a change window:
+  type the diagram's name and release each data-holding resource to lose. One run then
+  removes the delete locks, re-plans (it must match), applies with `prevent_destroy` on
+  everything not released, and puts the locks back, even if the change fails or is
+  cancelled. The diagram stays production throughout.
+- **Deployed versions and rollback.** Each successful Deploy that changes the design keeps
+  it as a numbered `.rbx` (`deployed/<diagram id>/v0007-<UTC time>.rbx`, with
+  `versions.json`; newest 10, *Settings › Deployed versions kept*). The dock's
+  **Versions** tab rolls the diagram back to one as an undoable edit, keeping its target
+  and environment; Deploy applies it. After a failed Deploy the dock offers **Retry** and
+  **Roll back…**. `GET /deployed/{diagram}` and `/deployed/{diagram}/{n}`.
+- **Dev copies and Promote.** *File › Make Dev Copy…* saves `<name> (dev)`: same design,
+  new ID, development, no target, and `metadata.promotes_to` naming its production
+  diagram. Rehearse the change in a dev subscription, then **Dev copy · Promote…** (top
+  bar) finds the production file, refuses any other, lists what changes by resource,
+  and writes the design into it, keeping production's name, target and environment.
+  Promote never deploys: the production diagram is then planned and deployed as usual.
+- **Replacements marked as downtime** in the change window and the delete confirmation.
+- **State backups and a deploy log.** Before every Destroy and deleting Deploy, the
+  Terraform state is copied to `state-backups/` in the data folder (newest 20 per
+  diagram, readable only by you), and each one is recorded in `deploy-log.jsonl` (who,
+  when, diagram, connection, subscription, what was removed). `GET /deploy-log` lists it.
+- `PATCH /connections/{id}` (`{"production": true}`).
 - `GET /connections/{id}/subscriptions`: the enabled subscriptions a connection's
   identity sees in its tenant, by name. Demo mode adds two made-up ones.
 

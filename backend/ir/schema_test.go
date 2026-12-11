@@ -1434,3 +1434,46 @@ func TestIdentity_TypeValues(t *testing.T) {
 	d.Resources[3].Properties.IdentityType = "both"
 	assertInvalid(t, d, "identity_type must be system_assigned or blank")
 }
+
+func TestEnvironment(t *testing.T) {
+	for _, e := range []Environment{"", EnvDevelopment, EnvTest, EnvProduction} {
+		d := validDiagram()
+		d.Metadata.Environment = e
+		if err := Validate(&d); err != nil {
+			t.Errorf("%q: %v", e, err)
+		}
+	}
+	d := validDiagram()
+	d.Metadata.Environment = "prod"
+	assertInvalid(t, d, "must be development, test or production")
+	if !(Metadata{Environment: EnvProduction}).IsProduction() || (Metadata{}).IsProduction() {
+		t.Error("IsProduction")
+	}
+}
+
+func TestPromotesTo(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.PromotesTo = &PromotesTo{ID: "prod-1", Name: "hpc"}
+	if err := Validate(&d); err != nil {
+		t.Fatal(err)
+	}
+	d.Metadata.PromotesTo = &PromotesTo{}
+	assertInvalid(t, d, "needs the production diagram's id")
+	d.Metadata.PromotesTo = &PromotesTo{ID: d.Metadata.ID}
+	assertInvalid(t, d, "can't promote into itself")
+	d.Metadata.PromotesTo = &PromotesTo{ID: "prod-1"}
+	d.Metadata.Environment = EnvProduction
+	assertInvalid(t, d, "can't be production")
+}
+
+func TestBudgetValidation(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.Budget = &Budget{Monthly: 100, Currency: "CAD", Emails: []string{"a@b.ca"}}
+	if err := Validate(&d); err != nil {
+		t.Fatal(err)
+	}
+	d.Metadata.Budget = &Budget{Monthly: 0, Currency: "EUR", Emails: []string{"nope"}}
+	assertInvalid(t, d, "more than 0")
+	assertInvalid(t, d, "CAD or USD")
+	assertInvalid(t, d, "isn't an email address")
+}
