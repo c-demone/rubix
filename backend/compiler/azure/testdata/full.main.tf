@@ -45,6 +45,7 @@ resource "azurerm_subnet" "azurebastionsubnet" {
   resource_group_name  = azurerm_resource_group.rg_hpc_dev.name
   virtual_network_name = azurerm_virtual_network.vnet_hub.name
   address_prefixes     = ["10.0.3.0/26"]
+  #checkov:skip=CKV2_AZURE_31:AzureBastionSubnet is hardened by Azure; an NSG there needs Bastion's own rules
 }
 
 resource "azurerm_subnet" "azurefirewallsubnet" {

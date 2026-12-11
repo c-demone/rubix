@@ -149,6 +149,11 @@ func (c *compiler) genSubnet(r ir.Resource) string {
   virtual_network_name = %s
   address_prefixes     = [%q]
 `, name, r.Name, rgName, vnetRef, p.CIDRBlock)
+	// Azure Bastion is hardened by Azure, and an NSG on its subnet needs
+	// Bastion's own rules; Rubix doesn't ask for one there.
+	if r.Name == ir.BastionSubnetName && c.findEdge(r.ID, ir.RelProtectedBy) == nil {
+		b.WriteString("  #checkov:skip=CKV2_AZURE_31:AzureBastionSubnet is hardened by Azure; an NSG there needs Bastion's own rules\n")
+	}
 
 	if len(p.ServiceEndpoints) > 0 {
 		eps := make([]string, len(p.ServiceEndpoints))

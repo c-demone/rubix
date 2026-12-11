@@ -130,7 +130,7 @@ export function Inspector() {
           <HubSide diagram={diagram} resource={r} />
         </>)}
 
-        {r.type === "network.vpc" && <BastionSection diagram={diagram} vnet={r} schema={schema} />}
+        {r.type === "network.vpc" && schema && <BastionSection diagram={diagram} vnet={r} schema={schema} />}
         <AttachEditor diagram={diagram} resource={r} schema={schema} />
         <AttachedTo diagram={diagram} resource={r} />
         <IdentityEditor diagram={diagram} resource={r} schema={schema} errors={errs.get("properties.identity_type") ?? []} />
