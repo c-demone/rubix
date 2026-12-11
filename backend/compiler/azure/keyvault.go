@@ -84,6 +84,7 @@ func (c *compiler) dataSources() string {
 		vault = vault || r.Type == ir.TypeKeyVault
 		sub = sub || (r.Type == ir.TypeRoleDefinition && r.Properties.RoleAssignableAt == ir.RoleAssignableSubscription)
 	}
+	sub = sub || c.budgetScope() == budgetSubscription
 	var b strings.Builder
 	if vault {
 		b.WriteString("data \"azurerm_client_config\" \"current\" {}\n\n")

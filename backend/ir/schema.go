@@ -45,8 +45,25 @@ type Metadata struct {
 	// promoted into once it's been rehearsed. Only the design moves; the
 	// production diagram keeps its own target and environment.
 	PromotesTo *PromotesTo `json:"promotes_to,omitempty"`
-	CreatedAt  time.Time   `json:"created_at"`
-	UpdatedAt  time.Time   `json:"updated_at"`
+	// Budget is the diagram's monthly budget: warned on in Rubix, and created
+	// in Azure with email alerts when it has an address to send them to.
+	Budget    *Budget   `json:"budget,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Budget is a monthly budget for everything a diagram deploys.
+type Budget struct {
+	// Monthly is the amount per month, in Currency.
+	Monthly float64 `json:"monthly"`
+	// Currency is CAD or USD. Azure measures a budget in the subscription's
+	// billing currency, so it should be that one.
+	Currency string `json:"currency"`
+	// Emails get Azure's alerts at 80% and 100% of actual spend. Without
+	// any, Rubix only warns in the app and creates no Azure budget.
+	Emails []string `json:"emails,omitempty"`
+	// Forecast also alerts when the month is forecast to go over.
+	Forecast bool `json:"forecast,omitempty"`
 }
 
 // PromotesTo names the production diagram a dev copy is promoted into.

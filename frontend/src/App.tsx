@@ -33,6 +33,7 @@ import { TargetPicker } from "./components/connections/TargetPicker"
 import { EnvironmentBadge } from "./components/connections/EnvironmentBadge"
 import { DevCopyBar } from "./components/files/PromoteDialog"
 import { environmentOf } from "./lib/target"
+import { budgetFindings, budgetStatus } from "./lib/budget"
 import { useTargetPicker } from "./state/target"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
 import { getBackend, getStatus } from "./lib/api"
@@ -125,6 +126,10 @@ export default function App() {
   // Re-price it too (debounced; prices come from Azure's list, cached by rubixd).
   const currency = useSettings((s) => s.currency)
   const estimate = useCost((s) => s.estimate)
+  // Budget findings come from the estimate, here rather than from rubixd.
+  const budget = diagram?.metadata.budget
+  useEffect(() => { useReview.getState().setBudget(budgetFindings(budget, estimate)) }, [budget, estimate])
+  const [overBudget, setOverBudget] = useState<string | null>(null)
   useEffect(() => { if (diagram && backend === "up") useCost.getState().update(diagram, currency) }, [diagram, backend, currency])
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])
 
@@ -152,6 +157,13 @@ export default function App() {
       useReview.getState().setOpen(true, `Fix the ${errors === 1 ? "error" : `${errors} errors`} below before ${a === "plan" ? "Plan" : "Deploy"}. Destroy still works.`)
       return
     }
+    // Over budget: Deploy asks first (a confirmed rerun passes "budget-ok").
+    const st = budgetStatus(diagram?.metadata.budget, estimate)
+    if (a === "apply" && st?.level === "over" && confirmText !== "budget-ok" && !expect && estimate) {
+      setOverBudget(`The estimate is ${formatAmount(estimate.monthly, estimate.currency)} a month, ${st.pct}% of this diagram's budget (${formatAmount(st.budget, estimate.currency)}).`)
+      return
+    }
+    if (confirmText === "budget-ok") confirmText = undefined
     // A real run needs to know where it deploys: ask first.
     if (backend === "up" && !diagram?.metadata.target?.scope) {
       useTargetPicker.getState().show("Choose the subscription this diagram deploys to.")
@@ -287,6 +299,18 @@ export default function App() {
           boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
           onCancel={closeConfirm}
           onConfirm={() => { closeConfirm(); run("destroy", diagram.metadata.name, destroyList.map((i) => i.addr)) }} />
+      )}
+      {overBudget && (
+        <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label="Over budget">
+          <div className="rx-modal__card rx-confirm">
+            <header><h2>Deploy over budget?</h2></header>
+            <p>{overBudget}</p>
+            <footer>
+              <button className="rx-btn" autoFocus onClick={() => setOverBudget(null)}>Cancel</button>
+              <button className="rx-btn apply" onClick={() => { setOverBudget(null); run("apply", "budget-ok") }}>Deploy anyway</button>
+            </footer>
+          </div>
+        </div>
       )}
       {confirmDeletes && diagram && deleteList && (
         <ConfirmDeletes items={deleteList} production={production} name={diagram.metadata.name}

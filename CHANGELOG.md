@@ -7,6 +7,12 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Budgets.** A monthly budget per diagram, set in the cost breakdown (amount, currency,
+  alert emails, forecast alert). The top-bar amount turns amber at 80% and red over it;
+  Review adds `cost.near-budget`, `cost.over-budget` and `cost.budget-no-alerts`; Deploy
+  asks before going over. With an email, Deploy creates an Azure budget with alerts at
+  80% and 100% of actual spend: on the diagram's resource group, or on the subscription
+  filtered to its resource groups when it has several. Saved as `metadata.budget`.
 - **Each diagram says where it deploys.** The top bar shows the diagram's subscription
   and the connection that signs in for it; click to pick a connection and one of the
   subscriptions its identity can see in that tenant. Saved in the `.rbx` file as

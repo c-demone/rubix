@@ -29,7 +29,7 @@ export function toText(d: Diagram): string {
 type Kind = keyof typeof ORDER
 const ORDER = {
   diagram: ["$schema", "version", "metadata", "resources", "edges"],
-  metadata: ["id", "name", "description", "provider", "region", "environment", "promotes_to", "target", "created_at", "updated_at"],
+  metadata: ["id", "name", "description", "provider", "region", "environment", "promotes_to", "budget", "target", "created_at", "updated_at"],
   promotes_to: ["id", "name"],
   target: ["connection", "tenant", "scope", "scope_name"],
   resource: ["id", "type", "name", "provider", "region", "container_id", "properties", "canvas", "provider_override"],

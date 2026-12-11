@@ -15,6 +15,9 @@ interface ReviewState {
   base: Finding[] | null
   /** Findings from POST /preflight (sizes and quota in the connection's subscription). */
   preflight: Finding[]
+  /** Findings about the diagram's budget, worked out in the app from the cost estimate. */
+  budget: Finding[]
+  setBudget: (findings: Finding[]) => void
   setReport: (findings: Finding[] | null, counts?: Record<Severity, number>) => void
   setPreflight: (findings: Finding[]) => void
   setOpen: (open: boolean, notice?: string | null) => void
@@ -42,8 +45,10 @@ export const useReview = create<ReviewState>()((set) => ({
   open: false,
   notice: null,
   focus: null,
-  setReport: (findings) => set((s) => ({ base: findings, ...merge(findings, s.preflight) })),
-  setPreflight: (preflight) => set((s) => ({ preflight, ...merge(s.base, preflight) })),
+  budget: [],
+  setReport: (findings) => set((s) => ({ base: findings, ...merge(findings, [...s.preflight, ...s.budget]) })),
+  setPreflight: (preflight) => set((s) => ({ preflight, ...merge(s.base, [...preflight, ...s.budget]) })),
+  setBudget: (budget) => set((s) => (JSON.stringify(budget) === JSON.stringify(s.budget) ? s : { budget, ...merge(s.base, [...s.preflight, ...budget]) })),
   setOpen: (open, notice = null) => set({ open, notice }),
   focusOn: (id) => set((s) => ({ focus: { id, n: (s.focus?.n ?? 0) + 1 } })),
 }))

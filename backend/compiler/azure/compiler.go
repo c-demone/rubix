@@ -370,6 +370,7 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 		}
 	}
 	b.WriteString(c.genGrants())
+	b.WriteString(c.genBudget())
 	b.WriteString(c.genLocks())
 	return c.preventDestroy(b.String()), nil
 }

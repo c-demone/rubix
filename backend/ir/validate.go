@@ -83,6 +83,12 @@ func Check(d *Diagram) []Issue {
 // INTERNAL VALIDATOR
 // ─────────────────────────────────────────────────────────────────────────────
 
+var (
+	budgetEmail = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+)
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 type validator struct {
 	diagram *Diagram
 	errors  ValidationError
@@ -134,6 +140,19 @@ func (v *validator) checkMetadata() {
 	}
 	if m.Name == "" {
 		v.metaError("name", "metadata.name is required")
+	}
+	if b := m.Budget; b != nil {
+		if b.Monthly <= 0 {
+			v.metaError("budget.monthly", "the monthly budget must be more than 0")
+		}
+		if b.Currency != "CAD" && b.Currency != "USD" {
+			v.metaError("budget.currency", "the budget's currency must be CAD or USD, not %q", b.Currency)
+		}
+		for _, e := range b.Emails {
+			if !budgetEmail.MatchString(e) {
+				v.metaError("budget.emails", "%q isn't an email address", e)
+			}
+		}
 	}
 	switch m.Environment {
 	case "", EnvDevelopment, EnvTest, EnvProduction:
