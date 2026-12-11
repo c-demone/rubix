@@ -245,7 +245,9 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 	case ir.TypePrivateEndpoint:
 		h, err := e.hourly(region, "Private endpoint",
 			fmt.Sprintf("serviceName eq 'Virtual Network' and productName eq 'Virtual Network Private Link' and armRegionName eq '%s' and priceType eq 'Consumption'", region),
-			func(it Item) bool { return strings.Contains(it.MeterName, "Private Endpoint") && strings.Contains(it.UnitOfMeasure, "Hour") })
+			func(it Item) bool {
+				return strings.Contains(it.MeterName, "Private Endpoint") && strings.Contains(it.UnitOfMeasure, "Hour")
+			})
 		if err != nil {
 			return e.missing(l, err)
 		}

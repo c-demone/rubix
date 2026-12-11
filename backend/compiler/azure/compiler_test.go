@@ -89,7 +89,7 @@ func fullDiagram() *ir.Diagram {
 			edge("e40", "pe", "st", ir.RelPrivateLinkTo),
 			edge("e41", "pe", "zone", ir.RelRegistersIn),
 			edge("e42", "zone", "vnet", ir.RelLinkedTo),
-			edge("e34", "vm", "kv", ir.RelWritesTo),    // vm-login's system identity gets Key Vault Secrets Officer
+			edge("e34", "vm", "kv", ir.RelWritesTo), // vm-login's system identity gets Key Vault Secrets Officer
 			{ID: "e24", Source: "id", Target: "st", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage Blob Data Contributor"}},
 			{ID: "e25", Source: "id", Target: "fs", Relationship: ir.RelHasRole, Properties: ir.EdgeProps{"role": "Storage File Data SMB Share Reader"}},
 			edge("e26", "role", "rg", ir.RelBelongsTo),
