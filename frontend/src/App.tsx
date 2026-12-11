@@ -257,7 +257,7 @@ export default function App() {
                 ) : (
                   <div className="rx-dockslot" style={{ height }}>
                     <DockResizeHandle />
-                    <DeployDock target={conn ? { tenant: conn.tenant, scope: conn.scope } : undefined} estimatedMonthly={estimate ? formatAmount(estimate.monthly, estimate.currency) : costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
+                    <DeployDock target={diagram?.metadata.target} onRetry={() => run("apply")} estimatedMonthly={estimate ? formatAmount(estimate.monthly, estimate.currency) : costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
                   </div>
                 ))}
               </div>

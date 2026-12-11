@@ -59,9 +59,31 @@ export interface StartRun {
   expect?: string[]
   /** Production change window: data-holding addresses the user agreed to lose. */
   release?: string[]
+  /** Settings › Deployed versions kept. */
+  keep_versions?: number
   /** From Settings; used for Linux VMs whose diagram has no key of its own. */
   ssh_public_key?: string
 }
+
+/** One successful deploy of a diagram, kept for rollback. Mirror of deploy.Version. */
+export interface DeployedVersion {
+  number: number
+  /** v0007-20261211T192233Z.rbx in the data folder's deployed/<diagram id>/ */
+  file: string
+  time: string
+  diagram_name: string
+  environment?: string
+  connection: string
+  principal?: string
+  tenant?: string
+  subscription?: string
+  change_window?: boolean
+  backup?: string
+}
+export const getDeployedVersions = (b: Backend, diagramId: string) =>
+  call<DeployedVersion[]>(b, "GET", `/deployed/${encodeURIComponent(diagramId)}`)
+export const getDeployedVersion = (b: Backend, diagramId: string, n: number) =>
+  call<Diagram>(b, "GET", `/deployed/${encodeURIComponent(diagramId)}/${n}`)
 
 export const startRun = (b: Backend, r: StartRun) => call<{ id: string }>(b, "POST", "/runs", r)
 export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "POST", `/runs/${id}/cancel`)

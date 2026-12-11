@@ -27,6 +27,8 @@ interface SettingsState {
   currency: Currency
   grantLines: GrantLines
   lineLabels: LineLabels
+  /** How many deployed versions of each diagram rubixd keeps for rollback. */
+  keepVersions: number
   /**
    * @deprecated SSH keys are per connection now (state/connections.ts). Kept
    * only so an existing key seeds connections that have none; remove in v1.0.
@@ -40,6 +42,7 @@ interface SettingsState {
   setCurrency: (c: Currency) => void
   setGrantLines: (g: GrantLines) => void
   setLineLabels: (l: LineLabels) => void
+  setKeepVersions: (n: number) => void
   setSshPublicKey: (k: string) => void
 }
 
@@ -53,6 +56,7 @@ export const useSettings = create<SettingsState>()(
       currency: "CAD",
       grantLines: "off",
       lineLabels: "ports",
+      keepVersions: 10,
       sshPublicKey: "",
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
@@ -62,6 +66,7 @@ export const useSettings = create<SettingsState>()(
       setCurrency: (currency) => set({ currency }),
       setGrantLines: (grantLines) => set({ grantLines }),
       setLineLabels: (lineLabels) => set({ lineLabels }),
+      setKeepVersions: (n) => set({ keepVersions: Math.min(100, Math.max(1, Math.round(n) || 10)) }),
       setSshPublicKey: (sshPublicKey) => set({ sshPublicKey: sshPublicKey.trim() }),
     }),
     {

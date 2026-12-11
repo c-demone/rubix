@@ -45,9 +45,12 @@ export function ConfirmDeletes({ items, boxName, production, name, onConfirm, on
         {production
           ? <p>This diagram is production. Rubix will remove its delete locks, apply this change, and put the locks back, all in this run (even if the change fails). Nothing has been applied yet.</p>
           : <p>Nothing has been applied yet. Check what goes before deploying.</p>}
+        {replaced.length > 0 && (
+          <p className="rx-downtime">Each replacement is deleted before the new one is created, so it's down in between. If creating the new one fails, it stays down until you <b>Retry</b> or <b>Roll back</b> from the dock.</p>
+        )}
         <div className="rx-destroy__list">
           {deleted.length > 0 && <Part title="Deleted" items={deleted} boxName={boxName} />}
-          {replaced.length > 0 && <Part title="Replaced: deleted, then created again" items={replaced} boxName={boxName} />}
+          {replaced.length > 0 && <Part title="Replaced: down until recreated" items={replaced} boxName={boxName} />}
         </div>
         {production && data.length > 0 && (
           <fieldset className="rx-release">
