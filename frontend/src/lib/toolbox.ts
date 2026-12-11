@@ -15,6 +15,7 @@ export const BLURB: Record<string, string> = {
   "network.nat_gateway": "Fixed outbound IP for a subnet",
   "network.route_table": "Send traffic through a firewall",
   "network.firewall": "Managed firewall for a hub network",
+  "network.bastion": "SSH and RDP to VMs without public IPs",
   "network.existing_vnet": "Your organisation's hub, to peer a spoke with",
   "compute.virtual_machine": "Linux or Windows server",
   "compute.scale_set": "Pool of identical VMs (HPC compute, Spot)",

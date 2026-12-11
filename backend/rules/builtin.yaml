@@ -216,10 +216,12 @@ rules:
     severity: warning
     pillar: security
     applies_to: [network.subnet]
-    # Azure doesn't allow an NSG on the subnets it reserves for firewalls and gateways.
+    # Azure doesn't allow an NSG on the subnets it reserves for firewalls and
+    # gateways. AzureBastionSubnet may have one, but Bastion is hardened by
+    # Azure and an NSG there needs Bastion's own rules, so it isn't asked for.
     when: >-
       !protected(resource) &&
-      !(resource.name in ["AzureFirewallSubnet", "AzureFirewallManagementSubnet", "GatewaySubnet"])
+      !(resource.name in ["AzureFirewallSubnet", "AzureFirewallManagementSubnet", "GatewaySubnet", "AzureBastionSubnet"])
     message: "{name} has no NSG"
     hint: >-
       An NSG on the subnet filters traffic for everything in it, including

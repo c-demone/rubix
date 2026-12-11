@@ -231,8 +231,62 @@ export function moveOptions(d: Diagram, id: string, schema: EditorSchema): Resou
   const parents = schema.types.find((t) => t.type === r?.type)?.parents ?? []
   if (!r || !parents.length) return []
   const inside = new Set(descendants(d, id))
-  return d.resources.filter((c) => parents.includes(c.type) && c.id !== r.container_id && c.id !== id && !inside.has(c.id))
+  return d.resources.filter((c) => parents.includes(c.type) && c.id !== r.container_id && c.id !== id && !inside.has(c.id) && !reservedProblem(r, c))
 }
+
+// ---- subnets Azure reserves -------------------------------------------------------
+
+/** Subnets Azure keeps for one service, and the type that may sit in each. */
+const RESERVED: Record<string, Resource["type"]> = {
+  AzureFirewallSubnet: "network.firewall",
+  AzureFirewallManagementSubnet: "network.firewall",
+  AzureBastionSubnet: "network.bastion",
+}
+const SERVICE: Partial<Record<Resource["type"], string>> = { "network.firewall": "Azure Firewall", "network.bastion": "Azure Bastion" }
+const HOME: Partial<Record<Resource["type"], string>> = { "network.firewall": "AzureFirewallSubnet", "network.bastion": "AzureBastionSubnet" }
+
+/**
+ * Why r can't go in parent although the schema allows the parent's type:
+ * Azure's reserved subnets hold only their own service, which goes nowhere
+ * else (Bastion's Developer SKU sits in the virtual network). Null when fine.
+ */
+export function reservedProblem(r: Pick<Resource, "type" | "properties">, parent: Resource): string | null {
+  const home = HOME[r.type]
+  if (parent.type === "network.subnet") {
+    const owner = RESERVED[parent.name]
+    if (owner && owner !== r.type) return `${parent.name} is only for ${SERVICE[owner]}.`
+    if (home && parent.name !== home) return `${SERVICE[r.type]} goes in a subnet named ${home}, not ${parent.name}.`
+  }
+  if (r.type === "network.bastion" && parent.type === "network.vpc" && r.properties.bastion_sku !== "developer") {
+    return `Only the Developer SKU of Azure Bastion sits in the virtual network directly; others go in ${home}.`
+  }
+  return null
+}
+
+/**
+ * Adds Azure Bastion where it belongs for a drop on `parentId`: into an
+ * AzureBastionSubnet, else into the virtual network the drop landed in (or
+ * whose subnet it landed on), making AzureBastionSubnet there first, on the
+ * first free /26, unless it already exists. One edit, so one undo.
+ */
+export function addBastion(d: Diagram, schema: EditorSchema, parentId?: string, at?: { x: number; y: number }): { diagram: Diagram; id: string } {
+  const all = byId(d)
+  const parent = parentId ? all.get(parentId) : undefined
+  if (!parent || (parent.type === "network.subnet" && parent.name === RESERVED_BASTION)) return addResource(d, schema, "network.bastion", parentId, at)
+  const vnet = parent.type === "network.vpc" ? parent : parent.container_id ? all.get(parent.container_id) : undefined
+  if (!vnet || vnet.type !== "network.vpc") return addResource(d, schema, "network.bastion", parentId, at)
+  const existing = d.resources.find((r) => r.type === "network.subnet" && r.container_id === vnet.id && r.name === RESERVED_BASTION)
+  if (existing) return addResource(d, schema, "network.bastion", existing.id)
+  const made = addResource(d, schema, "network.subnet", vnet.id)
+  const space = parseCidr(vnet.properties.cidr_block)
+  const used = d.resources.filter((r) => r.type === "network.subnet" && r.container_id === vnet.id)
+    .map((r) => parseCidr(r.properties.cidr_block)).filter((x): x is Range => !!x)
+  const cidr = space ? firstFree(space, 26, used) : undefined
+  const named: Diagram = { ...made.diagram, resources: made.diagram.resources.map((r) => r.id !== made.id ? r
+    : { ...r, name: RESERVED_BASTION, properties: { ...r.properties, ...(cidr ? { cidr_block: cidr } : {}) } }) }
+  return addResource(named, schema, "network.bastion", made.id)
+}
+const RESERVED_BASTION = "AzureBastionSubnet"
 
 /**
  * Moves a box into another container: sets container_id, swaps the
@@ -490,6 +544,8 @@ export function dropMove(d: Diagram, schema: EditorSchema, moved: string[]): { d
     if (!parents.includes(target.type)) {
       return { error: parents.length ? `${label(r.type)} can't go in ${a(target.type)}: it sits in ${parents.map(a).join(" or ")}.` : `${label(r.type)} can't go inside ${a(target.type)}.` }
     }
+    const reserved = reservedProblem(r, target)
+    if (reserved) return { error: reserved }
     const q = absolute(out, target.id)
     out = moveTo(out, id, target.id, { x: Math.max(0, Math.round(p.x - q.x)), y: Math.max(0, Math.round(p.y - q.y)) })
     moves++

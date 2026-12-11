@@ -303,6 +303,27 @@ The firewall blocks everything no rule allows. Each rule has a kind:
 Send subnets' traffic through it with a route table whose next hop is *Azure Firewall*.
 Threat intelligence (advanced) defaults to alert and deny; Basic can only alert.
 
+### Azure Bastion
+
+Azure Bastion lets you sign in to VMs over SSH or RDP from the Azure portal, so they need
+no public IP and no port open to the internet. One Bastion serves its virtual network and,
+from the Basic SKU up, the networks peered with it.
+
+Drop **Azure Bastion** from the toolbox onto a virtual network (or anything in it), or use
+**Add Bastion** in the network's inspector. Rubix adds the subnet Azure requires,
+`AzureBastionSubnet`, on the first free /26, and puts the Bastion in it, as one step you
+can undo. That subnet is Bastion's alone: anything else dropped or moved into it snaps
+back, and Bastion goes in no other subnet. One Bastion per virtual network.
+
+- **SKU:** *Developer* is free but only reaches its own network and has no subnet (it sits
+  in the virtual network); *Basic* is the usual choice; *Standard* adds the native client
+  and scaling; *Premium* adds session recording.
+- **Native client** (Standard and Premium): connect with `az network bastion ssh` or
+  `tunnel` from your own terminal instead of the portal.
+
+`AzureBastionSubnet` may have an NSG, but Bastion needs specific rules in it, so Review
+doesn't ask for one.
+
 ### Key vaults
 
 A **Key vault** (toolbox › Security) holds secrets, keys and certificates. Rubix creates

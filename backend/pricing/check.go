@@ -42,6 +42,9 @@ func CheckDiagram(region string) *ir.Diagram {
 		r("afw-basic", ir.TypeFirewall, "afw-basic", ir.Properties{FirewallTier: "basic"}),
 		r("afw-standard", ir.TypeFirewall, "afw-standard", ir.Properties{FirewallTier: "standard"}),
 		r("afw-premium", ir.TypeFirewall, "afw-premium", ir.Properties{FirewallTier: "premium"}),
+		r("bas-basic", ir.TypeBastion, "bas-basic", ir.Properties{BastionSKU: ir.BastionBasic}),
+		r("bas-standard", ir.TypeBastion, "bas-standard", ir.Properties{BastionSKU: ir.BastionStandard}),
+		r("bas-premium", ir.TypeBastion, "bas-premium", ir.Properties{BastionSKU: ir.BastionPremium}),
 		r("share-premium", ir.TypeFileShare, "share-premium", ir.Properties{FileShareSKU: ir.FileShareSKUPremium, FileShareSizeGB: 100}),
 	}
 	tiers := make([]string, 0, len(ir.LustreTiers))
@@ -117,6 +120,8 @@ func Lookups(r ir.Resource, region string) []Lookup {
 		return []Lookup{{What: "NAT gateway", Filter: fmt.Sprintf("armRegionName eq '%s' and serviceName eq 'NAT Gateway'", NetworkRegion(region)), Keyword: "NAT Gateway"}, ip}
 	case ir.TypeFirewall:
 		return []Lookup{{What: "Azure Firewall", Filter: in + "serviceName eq 'Azure Firewall'", Keyword: "Firewall"}, ip}
+	case ir.TypeBastion:
+		return []Lookup{{What: "Azure Bastion", Filter: in + "serviceName eq 'Azure Bastion'", Keyword: "Gateway"}, ip}
 	case ir.TypeFileShare:
 		return []Lookup{{What: "Premium Files", Filter: in + "serviceName eq 'Storage' and productName eq 'Premium Files'", Keyword: "Files"}}
 	case ir.TypeLustre:

@@ -18,6 +18,7 @@ func init() {
 	// The subnet associations use the subnets that send traffic through it.
 	register(ir.TypeNATGateway, 45, graph.In(ir.RelEgressVia, "serves"), plain((*compiler).genNATGateway))
 	register(ir.TypeFirewall, 44, nil, plain((*compiler).genFirewall))
+	register(ir.TypeBastion, 47, nil, plain((*compiler).genBastion))
 	register(ir.TypeRouteTable, 46, graph.In(ir.RelRoutedBy, "routes"), plain((*compiler).genRouteTable))
 	// The backend pool associations use the NICs of the VMs it routes to.
 	register(ir.TypeLoadBalancer, 50, lbNeeds, plain((*compiler).genLoadBalancer))
@@ -710,4 +711,78 @@ func quoteAll(in []string) []string {
 		out[i] = fmt.Sprintf("%q", s)
 	}
 	return out
+}
+
+// bastionVNet is the virtual network a Bastion serves: its own container, or
+// its subnet's.
+func (c *compiler) bastionVNet(r ir.Resource) *ir.Resource {
+	cont := c.resourceByID(r.ContainerID)
+	if cont != nil && cont.Type == ir.TypeSubnet {
+		if e := c.findEdge(cont.ID, ir.RelBelongsTo); e != nil {
+			cont = c.resourceByID(e.Target)
+		} else {
+			cont = c.resourceByID(cont.ContainerID)
+		}
+	}
+	if cont == nil || cont.Type != ir.TypeVPC {
+		return nil
+	}
+	return cont
+}
+
+// genBastion writes an Azure Bastion host and, except for the Developer SKU,
+// its Standard public IP. Developer has no subnet or IP: it names the VNet.
+func (c *compiler) genBastion(r ir.Resource) string {
+	n := tfName(r.Name)
+	p := r.Properties
+	rg, region := c.resolveResourceGroup(r), c.resolveRegion(r)
+	sku := ir.BastionSKUOf(r)
+	var b strings.Builder
+	if sku == ir.BastionDeveloper {
+		vnet := `"" # ERROR: no virtual network found`
+		if v := c.bastionVNet(r); v != nil {
+			vnet = fmt.Sprintf("azurerm_virtual_network.%s.id", tfName(v.Name))
+		}
+		fmt.Fprintf(&b, `resource "azurerm_bastion_host" %q {
+  name                = %q
+  resource_group_name = %s
+  location            = %q
+  sku                 = "Developer"
+  virtual_network_id  = %s
+
+  tags = local.common_tags
+}
+`, n, r.Name, rg, region, vnet)
+		return b.String()
+	}
+	fmt.Fprintf(&b, `resource "azurerm_public_ip" "%s_pip" {
+  name                = "%s-pip"
+  resource_group_name = %s
+  location            = %q
+  allocation_method   = "Static"
+  sku                 = "Standard"
+
+  tags = local.common_tags
+}
+
+resource "azurerm_bastion_host" %q {
+  name                = %q
+  resource_group_name = %s
+  location            = %q
+  sku                 = %q
+`, n, r.Name, rg, region, n, r.Name, rg, region, titleCase(sku))
+	if p.BastionTunneling && ir.BastionTunnels(sku) {
+		b.WriteString("  tunneling_enabled   = true\n")
+	}
+	fmt.Fprintf(&b, `
+  ip_configuration {
+    name                 = "configuration"
+    subnet_id            = %s
+    public_ip_address_id = azurerm_public_ip.%s_pip.id
+  }
+
+  tags = local.common_tags
+}
+`, c.resolveSubnetRef(r), n)
+	return b.String()
 }

@@ -581,6 +581,7 @@ func (v *validator) checkEdges() {
 	v.validatePeerings()
 	v.validatePrivateIPs()
 	v.validateFirewalls()
+	v.validateBastions()
 	v.validateIdentities()
 	v.validateLustreBlob()
 	v.validateGrants()
@@ -1223,6 +1224,7 @@ func isValidResourceType(t ResourceType) bool {
 		TypeNATGateway,
 		TypeRouteTable,
 		TypeFirewall,
+		TypeBastion,
 		TypeExistingVNet,
 		TypeBlockStorage,
 		TypeObjectStorage,
