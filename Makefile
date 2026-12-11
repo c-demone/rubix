@@ -1,4 +1,4 @@
-.PHONY: test backend frontend dev golden demo app docs docs-build price-check
+.PHONY: test backend frontend dev golden demo app docs docs-build price-check screenshots
 test:            ## run every test
 	cd backend && go vet ./... && go test -race -count=1 ./...
 	cd frontend && npm run lint && npm test && npm run build
@@ -23,3 +23,6 @@ docs:            ## preview the docs site at http://127.0.0.1:8000 (pip install 
 
 docs-build:      ## build the docs site strictly, as CI does
 	mkdocs build --strict
+
+screenshots: backend ## retake the docs screenshots in demo mode (needs: pip install playwright pillow && python3 -m playwright install chromium)
+	python3 scripts/docs-screenshots/shoot.py
