@@ -6,6 +6,12 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
+Identity and access: managed identities, role assignments and custom roles, Key Vault,
+Entra principals and sign-in to VMs, the Access view, a safer Destroy and easier canvas
+editing.
+
 ### Changed
 - **Safer Destroy.** Destroy now shows what it will remove before anything happens: a
   `terraform plan -destroy` preview, one row per diagram box with its parts counted,

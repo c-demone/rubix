@@ -41,6 +41,16 @@ Demo runs need no account, no sign-in and no Terraform: rubixd compiles the diag
 usual, then replays realistic Terraform events from the generated `main.tf`. Nothing is
 created anywhere.
 
+Things worth trying in demo mode (v0.5):
+
+- Give a VM a managed identity and draw *reads from* to a storage account, then open
+  **Grants › Access view** to see who can reach what.
+- Turn on **Sign in with Entra ID** on a VM and add a person from the directory picker
+  (a demo directory stands in for Entra).
+- Drag on empty canvas to select several boxes, then drag them into another subnet.
+- Deploy, then **Destroy**: the preview lists what goes, data first, and you confirm
+  with the diagram's name.
+
 To run the backend on its own in demo mode, for the browser build of the UI
 (`cd frontend && npm run dev`):
 
