@@ -49,3 +49,15 @@
 .rx-destroy__data h3{color:var(--danger)}
 .rx-destroy__confirm{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
 .rx-destroy__confirm b{color:var(--text-bright);font-family:var(--mono,monospace)}
+
+/* Top bar: the diagram's environment */
+.rx-env{position:relative;display:inline-flex}
+.rx-env__chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;cursor:pointer;font:inherit;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  --c:var(--text-dim);color:var(--c);background:none;border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.rx-env__chip.test{--c:var(--warn-text)}
+.rx-env__chip.production{--c:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent);font-weight:600}
+.rx-env__chip svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.rx-env__menu{left:0;right:auto;width:290px}
+.rx-env__dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none;background:var(--text-dim)}
+.rx-env__dot.test{background:var(--warn-text)}.rx-env__dot.production{background:var(--danger)}
+.rx-env__note{margin:4px 8px 6px;font-size:11px;color:var(--danger)}

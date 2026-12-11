@@ -1434,3 +1434,19 @@ func TestIdentity_TypeValues(t *testing.T) {
 	d.Resources[3].Properties.IdentityType = "both"
 	assertInvalid(t, d, "identity_type must be system_assigned or blank")
 }
+
+func TestEnvironment(t *testing.T) {
+	for _, e := range []Environment{"", EnvDevelopment, EnvTest, EnvProduction} {
+		d := validDiagram()
+		d.Metadata.Environment = e
+		if err := Validate(&d); err != nil {
+			t.Errorf("%q: %v", e, err)
+		}
+	}
+	d := validDiagram()
+	d.Metadata.Environment = "prod"
+	assertInvalid(t, d, "must be development, test or production")
+	if !(Metadata{Environment: EnvProduction}).IsProduction() || (Metadata{}).IsProduction() {
+		t.Error("IsProduction")
+	}
+}

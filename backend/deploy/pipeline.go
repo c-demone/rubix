@@ -46,6 +46,11 @@ type Request struct {
 	SSHPublicKey string
 }
 
+// ErrProductionDestroy: production diagrams can't be destroyed. Taking one
+// out of production is a deliberate step of its own, with its own Deploy
+// (which removes the Azure delete locks); only then can it be destroyed.
+var ErrProductionDestroy = errors.New("this diagram is production, so Destroy is off: switch it out of production and deploy (that removes its delete locks), then destroy")
+
 // Run is one execution and its event stream.
 type Run struct {
 	ID     string
@@ -102,6 +107,20 @@ func (s *Service) Start(req Request) (*Run, error) {
 	}
 	if k := req.SSHPublicKey; k != "" && !ValidSSHPublicKey(k) {
 		return nil, errors.New("the SSH public key in Settings is not a valid OpenSSH public key (expected \"ssh-ed25519 AAAA… user@host\")")
+	}
+	// A production connection makes every diagram it deploys production.
+	// The run works on its own copy, so the editor's diagram is untouched.
+	if c, err := s.Auth.Get(req.Connection); err == nil && c.Production && !req.Diagram.Metadata.IsProduction() {
+		d := *req.Diagram
+		d.Metadata.Environment = ir.EnvProduction
+		req.Diagram = &d
+	}
+	switch req.Action {
+	case ActionPlan, ActionApply:
+	case ActionDestroyPreview, ActionDestroy:
+		if req.Diagram.Metadata.IsProduction() {
+			return nil, ErrProductionDestroy
+		}
 	}
 	switch req.Action {
 	case ActionPlan, ActionApply, ActionDestroyPreview:

@@ -29,6 +29,8 @@ import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
 import { TargetPicker } from "./components/connections/TargetPicker"
+import { EnvironmentBadge } from "./components/connections/EnvironmentBadge"
+import { environmentOf } from "./lib/target"
 import { useTargetPicker } from "./state/target"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
 import { getBackend, getStatus } from "./lib/api"
@@ -163,6 +165,7 @@ export default function App() {
   // With rubixd up, a run needs a connection in the diagram's tenant (a
   // diagram with no target yet opens the picker instead).
   const canRun = !!diagram && !active && (backend === "down" || !!conn || !diagram.metadata.target?.scope)
+  const production = environmentOf(diagram, conn).env === "production"
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   /** Keyboard route to the menu: open it at the selected box. */
@@ -197,6 +200,7 @@ export default function App() {
             <>
               <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram ? doc.name : "no diagram"}</b>{dirty && diagram && <i className="rx-dirty" title="Unsaved changes" aria-label="unsaved changes" />}</span>
               <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>{diagram?.metadata.provider ?? "azure"}</span>
+              <EnvironmentBadge />
             </>
           )}
           <span className="sp" />
@@ -223,7 +227,8 @@ export default function App() {
               <CostBadge fallbackUsd={costUsd} />
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
               <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>
-              <button className="rx-btn destroy" disabled={!canRun} onClick={() => run(backend === "up" ? "destroy_preview" : "destroy")}>Destroy</button>
+              <button className="rx-btn destroy" disabled={!canRun || production} onClick={() => run(backend === "up" ? "destroy_preview" : "destroy")}
+                title={production ? "Production can't be destroyed. Take it out of production (the environment next to its name) and deploy first." : undefined}>Destroy</button>
             </>
           )}
           <ThemeToggle />

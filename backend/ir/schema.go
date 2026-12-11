@@ -36,10 +36,26 @@ type Metadata struct {
 	Region      string   `json:"region"`
 	// Target pins the diagram to a cloud account. It holds identifiers only,
 	// never secrets, so a diagram is safe to share or commit.
-	Target    *Target   `json:"target,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Target *Target `json:"target,omitempty"`
+	// Environment is development (the default when empty), test or
+	// production. Production diagrams can't be destroyed, get Azure delete
+	// locks on their resource groups and keep their data from Terraform.
+	Environment Environment `json:"environment,omitempty"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
 }
+
+// Environment says how carefully a diagram's deployment is treated.
+type Environment string
+
+const (
+	EnvDevelopment Environment = "development"
+	EnvTest        Environment = "test"
+	EnvProduction  Environment = "production"
+)
+
+// IsProduction reports whether the diagram is production.
+func (m Metadata) IsProduction() bool { return m.Environment == EnvProduction }
 
 // Target identifies where a diagram deploys. Which fields apply depends on the
 // provider: Azure uses Tenant + Scope (subscription), AWS uses Scope (account

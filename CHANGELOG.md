@@ -12,6 +12,16 @@ All notable changes to Rubix are recorded here. The format follows
   subscriptions its identity can see in that tenant. Saved in the `.rbx` file as
   `metadata.target` (tenant, subscription, and its name for display; IDs only), and
   undoable. Plan or Deploy on a diagram without one opens the picker first.
+- **Production environments.** Each diagram is development (default), test or
+  production, shown next to its name in the top bar (production in red, also on the
+  deploy target). A connection can be marked production, making every diagram it deploys
+  production. Taking a diagram out of production means typing its name.
+- **Protection for live systems.** Production diagrams can't be destroyed (button off,
+  and rubixd refuses). Each resource group they create gets an Azure `CanNotDelete`
+  lock, so nothing in it can be deleted from anywhere, and data-holding resources get
+  `prevent_destroy`. Leaving production and deploying removes both. New page:
+  *Production and live systems*.
+- `PATCH /connections/{id}` (`{"production": true}`).
 - `GET /connections/{id}/subscriptions`: the enabled subscriptions a connection's
   identity sees in its tenant, by name. Demo mode adds two made-up ones.
 
