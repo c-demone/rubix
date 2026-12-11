@@ -140,6 +140,16 @@ func (v *validator) checkMetadata() {
 	default:
 		v.metaError("environment", "metadata.environment must be development, test or production, not %q", m.Environment)
 	}
+	if p := m.PromotesTo; p != nil {
+		switch {
+		case p.ID == "":
+			v.metaError("promotes_to", "metadata.promotes_to needs the production diagram's id")
+		case p.ID == m.ID:
+			v.metaError("promotes_to", "a dev copy can't promote into itself")
+		case m.Environment == EnvProduction:
+			v.metaError("promotes_to", "a dev copy can't be production: promote it into its production diagram instead")
+		}
+	}
 	if m.Provider == "" {
 		v.metaError("provider", "metadata.provider is required")
 	} else if !isValidProvider(m.Provider) {

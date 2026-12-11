@@ -68,3 +68,12 @@
 .rx-field-inline{display:flex;align-items:center;gap:10px}
 .rx-field-inline input{width:72px;height:30px;border-radius:8px;border:1px solid var(--glass-border);background:var(--field);color:var(--text-bright);font:inherit;padding:0 8px}
 .rx-downtime{font-size:12px;color:var(--warn-text);border-left:2px solid var(--warn-text);border-radius:0;padding-left:8px}
+
+/* Dev copy: top bar chip and Promote */
+.rx-devcopy{font:inherit;font-size:11px;color:var(--violet-text,var(--azure-text));background:none;cursor:pointer;border:1px dashed color-mix(in srgb,var(--violet-text,var(--azure-text)) 50%,transparent);border-radius:999px;padding:0 10px;height:22px;white-space:nowrap}
+.rx-devcopy:hover{border-style:solid}
+.rx-promote__busy{display:flex;align-items:center;gap:8px}
+.rx-promote__busy i{width:12px;height:12px;border-radius:50%;border:2px solid var(--azure-light);border-right-color:transparent;animation:rx-spin .8s linear infinite}
+@keyframes rx-spin{to{transform:rotate(360deg)}}
+.rx-promote__changes .add h3{color:var(--ok-text,#3fb950)}
+.rx-promote__changes .chg h3{color:var(--warn-text)}

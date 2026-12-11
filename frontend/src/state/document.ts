@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { asNew, blank, fromText, toText } from "../lib/diagramFile"
-import { getStore, type DocRef, type Recovery, type TemplateMeta, type UserTemplate } from "../lib/store"
+import { getStore, type DocRef, type Opened, type Recovery, type TemplateMeta, type UserTemplate } from "../lib/store"
+import { devCopyOf, promoted } from "../lib/promote"
 import type { Diagram } from "../types/ir"
 import { useDeploy } from "./deploy"
 import { useDiagram } from "./diagram"
@@ -42,6 +43,15 @@ interface DocumentState {
   save: () => Promise<boolean>
   saveAs: () => Promise<boolean>
   saveAsTemplate: (meta: TemplateMeta) => Promise<boolean>
+
+  /** Saves a dev copy of this diagram (asks where) and opens it. */
+  makeDevCopy: () => Promise<boolean>
+  /** The production file a dev copy promotes into, looked for in the recent files. */
+  findProduction: (id: string) => Promise<Opened | null>
+  /** Asks for the production file instead. */
+  pickProduction: () => Promise<Opened | null>
+  /** Writes dev's design into the production file. Doesn't open it or deploy. */
+  promoteInto: (prod: Opened, prodDiagram: Diagram) => Promise<boolean>
 
   restore: () => void
   discardRecovery: () => Promise<void>
@@ -188,6 +198,44 @@ export const useDocument = create<DocumentState>()((set, get) => {
       set({ saveTemplateOpen: false })
       await get().refreshLists()
       return true
+    },
+
+    makeDevCopy: async () => {
+      const d = useDiagram.getState().snapshot()
+      if (!d) return false
+      if (d.metadata.promotes_to) {
+        set({ error: "This is already a dev copy. Make dev copies from the production diagram." })
+        return false
+      }
+      // Promote compares with the production file on disk, so save it first.
+      if (!(await get().confirmLeave())) return false
+      const dev = devCopyOf(d)
+      const r = await guard(() => getStore().saveAs(toText(dev), dev.metadata.name))
+      if (!r) return false
+      show(dev, r.name, r.ref)
+      await get().refreshLists()
+      return true
+    },
+
+    findProduction: async (id) => {
+      const s = getStore()
+      for (const r of await s.recent().catch(() => [] as DocRef[])) {
+        try {
+          const f = await s.openRecent(r.ref)
+          if (fromText(f.text, f.name).metadata.id === id) return f
+        } catch { /* moved, deleted or not a diagram: skip it */ }
+      }
+      return null
+    },
+
+    pickProduction: async () => (await guard(() => getStore().open())) ?? null,
+
+    promoteInto: async (prod, prodDiagram) => {
+      const dev = useDiagram.getState().snapshot()
+      if (!dev) return false
+      const r = await guard(() => getStore().save(prod.ref, toText(promoted(prodDiagram, dev))))
+      await get().refreshLists()
+      return !!r
     },
 
     restore: () => {

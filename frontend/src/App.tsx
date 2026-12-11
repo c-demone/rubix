@@ -31,6 +31,7 @@ import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
 import { TargetPicker } from "./components/connections/TargetPicker"
 import { EnvironmentBadge } from "./components/connections/EnvironmentBadge"
+import { DevCopyBar } from "./components/files/PromoteDialog"
 import { environmentOf } from "./lib/target"
 import { useTargetPicker } from "./state/target"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
@@ -205,6 +206,7 @@ export default function App() {
               <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram ? doc.name : "no diagram"}</b>{dirty && diagram && <i className="rx-dirty" title="Unsaved changes" aria-label="unsaved changes" />}</span>
               <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>{diagram?.metadata.provider ?? "azure"}</span>
               <EnvironmentBadge />
+              <DevCopyBar />
             </>
           )}
           <span className="sp" />

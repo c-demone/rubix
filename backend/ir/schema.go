@@ -41,8 +41,18 @@ type Metadata struct {
 	// production. Production diagrams can't be destroyed, get Azure delete
 	// locks on their resource groups and keep their data from Terraform.
 	Environment Environment `json:"environment,omitempty"`
-	CreatedAt   time.Time   `json:"created_at"`
-	UpdatedAt   time.Time   `json:"updated_at"`
+	// PromotesTo marks a dev copy: the production diagram its design is
+	// promoted into once it's been rehearsed. Only the design moves; the
+	// production diagram keeps its own target and environment.
+	PromotesTo *PromotesTo `json:"promotes_to,omitempty"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+}
+
+// PromotesTo names the production diagram a dev copy is promoted into.
+type PromotesTo struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
 }
 
 // Environment says how carefully a diagram's deployment is treated.

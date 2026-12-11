@@ -35,6 +35,12 @@ All notable changes to Rubix are recorded here. The format follows
   **Versions** tab rolls the diagram back to one as an undoable edit, keeping its target
   and environment; Deploy applies it. After a failed Deploy the dock offers **Retry** and
   **Roll back…**. `GET /deployed/{diagram}` and `/deployed/{diagram}/{n}`.
+- **Dev copies and Promote.** *File › Make Dev Copy…* saves `<name> (dev)`: same design,
+  new ID, development, no target, and `metadata.promotes_to` naming its production
+  diagram. Rehearse the change in a dev subscription, then **Dev copy · Promote…** (top
+  bar) finds the production file, refuses any other, lists what changes by resource,
+  and writes the design into it, keeping production's name, target and environment.
+  Promote never deploys: the production diagram is then planned and deployed as usual.
 - **Replacements marked as downtime** in the change window and the delete confirmation.
 - **State backups and a deploy log.** Before every Destroy and deleting Deploy, the
   Terraform state is copied to `state-backups/` in the data folder (newest 20 per

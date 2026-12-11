@@ -117,6 +117,29 @@ history. Version numbers are never reused. Versions are for rolling back the des
 state backups are for recovering Terraform's own records by hand, if it ever comes to
 that.
 
+## Promote: rehearse in dev, then promote
+
+For a change you'd rather try before it touches production, work on a **dev copy**:
+
+1. Open the production diagram and choose **File › Make Dev Copy…**. Rubix saves a new
+   diagram named `<name> (dev)`: same design, a new ID, development, and no target. It
+   remembers which production diagram it belongs to (`metadata.promotes_to`).
+2. In the dev copy, choose a **dev subscription** in the top bar, make the change, and
+   Plan and Deploy it there as often as you need. The top bar shows **Dev copy ·
+   Promote…**.
+3. When it works, click **Dev copy · Promote…**. Rubix finds the production diagram in
+   your recent files (or asks for its file), and refuses any other diagram. It lists
+   what changes by resource (added, changed, removed), lines added or removed, and the
+   region if it changed. Moving boxes isn't a change.
+4. **Promote** writes the dev copy's design (resources, lines, layout, region) into the
+   production file. The production diagram keeps its own name, target and environment.
+   Nothing is deployed.
+5. **Open production diagram**, Plan to check, then Deploy. If the change deletes or
+   replaces anything, a change window opens, as for any production change.
+
+A dev copy can't be production, and can't be made from another dev copy. Keep using
+the same dev copy for later changes, or make a fresh one from production.
+
 ## Deploys that delete or replace, outside production
 
 In development and test there are no locks, but a Deploy whose plan deletes or replaces

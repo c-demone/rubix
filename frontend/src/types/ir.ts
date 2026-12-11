@@ -32,6 +32,8 @@ export interface Metadata {
   target?:     Target
   /** Unset means development. Production: no Destroy, delete locks, data kept from Terraform. */
   environment?: Environment
+  /** A dev copy: the production diagram its design is promoted into. */
+  promotes_to?: { id: string; name?: string }
   created_at:  string   // ISO 8601 - serialised from Go time.Time
   updated_at:  string
 }
