@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
-import { addBastion, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
+import { addBastion, addPrivateEndpoint, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -384,5 +384,30 @@ describe("Azure Bastion and reserved subnets", () => {
     for (let r = sn; r; r = d.resources.find((x) => x.id === r.container_id)!) { p.x += r.canvas.x; p.y += r.canvas.y; if (!r.container_id) break }
     const moved = { ...d, resources: d.resources.map((r) => (r.id === "vm-1" ? { ...r, container_id: undefined, canvas: { ...r.canvas, x: p.x + 10, y: p.y + 60 } } : r)) }
     expect(dropMove(moved, withBastion, ["vm-1"])).toEqual({ error: "AzureBastionSubnet is only for Azure Bastion." })
+  })
+})
+
+describe("private endpoints", () => {
+  const types = [...schema.types,
+    { type: "network.private_endpoint" as ResourceType, label: "Private endpoint", category: "Networking", fields: [], parents: ["network.subnet" as ResourceType], name_prefix: "pe", defaults: { pe_subresource: "blob" as const } },
+    { type: "network.private_dns_zone" as ResourceType, label: "Private DNS zone", category: "Networking", fields: [], parents: ["management.resource_group" as ResourceType], name_prefix: "privatelink", off_canvas: true, defaults: {} }]
+  const s2: EditorSchema = { ...schema, types }
+
+  it("adds the endpoint, its zone and the zone's link in one go", () => {
+    const { diagram: d, id } = addPrivateEndpoint(diagram(), s2, "st", "snet-b", "file")
+    const pe = d.resources.find((r) => r.id === id)!
+    expect(pe).toMatchObject({ name: "pe-st-file", container_id: "snet-b", properties: { pe_subresource: "file" } })
+    const zone = d.resources.find((r) => r.type === "network.private_dns_zone")!
+    expect(zone).toMatchObject({ name: "privatelink.file.core.windows.net", container_id: "rg" })
+    const rels = d.edges.map((e) => `${e.source} ${e.relationship} ${e.target}`)
+    expect(rels).toEqual(expect.arrayContaining([`${id} private_link_to st`, `${id} registers_in ${zone.id}`, `${zone.id} linked_to vnet`]))
+  })
+
+  it("reuses the zone and its link for a second endpoint", () => {
+    const once = addPrivateEndpoint(diagram(), s2, "st", "snet-b", "blob").diagram
+    const twice = addPrivateEndpoint(once, s2, "st", "snet-a", "blob")
+    expect(twice.diagram.resources.filter((r) => r.type === "network.private_dns_zone")).toHaveLength(1)
+    expect(twice.diagram.edges.filter((e) => e.relationship === "linked_to")).toHaveLength(1)
+    expect(twice.diagram.resources.find((r) => r.id === twice.id)!.name).toBe("pe-st-blob-2")
   })
 })

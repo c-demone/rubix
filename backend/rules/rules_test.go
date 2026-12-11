@@ -28,7 +28,7 @@ func TestBuiltinPack(t *testing.T) {
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
 		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached", "secrets.password-in-diagram", "kv.password-vault-closed", "identity.grant-to-user",
-		"vm.entra-login-no-identity", "vm.login-role-without-entra", "vm.entra-login-firewall"} {
+		"vm.entra-login-no-identity", "vm.login-role-without-entra", "vm.entra-login-firewall", "pe.zone-not-linked", "pe.no-zone", "net.private-without-endpoint"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -794,5 +794,47 @@ func TestWritesWithoutIdentity(t *testing.T) {
 	d.Resources[4].Properties.IdentityType = ir.VMIdentitySystemAssigned
 	if _, ok := byRule(e.Check(d))["identity.reads-without-identity@vm"]; ok {
 		t.Error("vm-web has an identity now")
+	}
+}
+
+func TestPrivateEndpointRules(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	for i := range d.Resources {
+		if d.Resources[i].ID == "st" {
+			d.Resources[i].Properties = ir.Properties{StorageNetwork: "private"}
+		}
+	}
+	got := byRule(e.Check(d))
+	if _, ok := got["net.private-without-endpoint@st"]; !ok {
+		t.Error("private account with no endpoint: want net.private-without-endpoint")
+	}
+
+	res := func(id string, t ir.ResourceType, name, container string, p ir.Properties) ir.Resource {
+		return ir.Resource{ID: id, Type: t, Name: name, Provider: ir.ProviderAzure, ContainerID: container, Properties: p}
+	}
+	d.Resources = append(d.Resources,
+		res("pe", ir.TypePrivateEndpoint, "pe-stweb-blob", "snet", ir.Properties{PESubresource: "blob"}),
+		res("zone", ir.TypePrivateDNSZone, ir.PrivateDNSZones["blob"], "rg", ir.Properties{}))
+	d.Edges = append(d.Edges, ir.Edge{ID: "pl", Source: "pe", Target: "st", Relationship: ir.RelPrivateLinkTo})
+	got = byRule(e.Check(d))
+	if _, ok := got["net.private-without-endpoint@st"]; ok {
+		t.Error("has an endpoint now")
+	}
+	if _, ok := got["pe.no-zone@pe"]; !ok {
+		t.Error("want pe.no-zone")
+	}
+
+	d.Edges = append(d.Edges, ir.Edge{ID: "dns", Source: "pe", Target: "zone", Relationship: ir.RelRegistersIn})
+	got = byRule(e.Check(d))
+	if _, ok := got["pe.zone-not-linked@pe"]; !ok {
+		t.Error("zone not linked to vnet-web: want pe.zone-not-linked")
+	}
+	d.Edges = append(d.Edges, ir.Edge{ID: "lk", Source: "zone", Target: "vnet", Relationship: ir.RelLinkedTo})
+	got = byRule(e.Check(d))
+	for _, id := range []string{"pe.zone-not-linked@pe", "pe.no-zone@pe"} {
+		if _, ok := got[id]; ok {
+			t.Errorf("linked zone: %s", id)
+		}
 	}
 }

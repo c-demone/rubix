@@ -324,6 +324,30 @@ back, and Bastion goes in no other subnet. One Bastion per virtual network.
 `AzureBastionSubnet` may have an NSG, but Bastion needs specific rules in it, so Review
 doesn't ask for one.
 
+### Private endpoints
+
+A private endpoint gives a storage account or key vault an address inside your network,
+so VMs reach it without going over the internet, and the service can turn public access
+off. In the storage account's or key vault's inspector, **Private endpoints** › pick the
+subnet (and, for storage, what it reaches: blob, file, dfs, queue, table or web) › **Add**.
+Rubix adds, in one step you can undo:
+
+- the endpoint in that subnet, named `pe-<service>-<part>`;
+- the private DNS zone for that part (`privatelink.blob.core.windows.net`, …), unless the
+  diagram already has it, in the endpoint's resource group;
+- the zone's link to the subnet's virtual network, so VMs there resolve the service's
+  usual name to the private address.
+
+A storage account needs one endpoint per part it's used for: blobs and file shares are
+separate. For a service outside the diagram, drop **Private endpoint** from the toolbox
+into a subnet and give the target's Azure resource ID (advanced), then **DNS** › add the
+zone in the endpoint's inspector. Zones aren't drawn; a virtual network's inspector lists
+the zones linked to it.
+
+Set **Network access** to *Private only* on the account or vault to turn public access
+off. Review warns when a private-only service has no endpoint, and when an endpoint's zone
+isn't linked to its network.
+
 ### Key vaults
 
 A **Key vault** (toolbox › Security) holds secrets, keys and certificates. Rubix creates

@@ -191,6 +191,10 @@ func (c *compiler) genStorageAccount(r ir.Resource) string {
 		fmt.Fprintf(&b, "  allow_nested_items_to_be_public = false\n")
 	}
 
+	if p.StorageNetwork == "private" {
+		b.WriteString("  public_network_access_enabled = false\n")
+	}
+
 	if p.LargeFileShareEnabled {
 		fmt.Fprintf(&b, "  large_file_share_enabled = true\n")
 	}

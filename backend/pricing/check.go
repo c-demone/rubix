@@ -45,6 +45,7 @@ func CheckDiagram(region string) *ir.Diagram {
 		r("bas-basic", ir.TypeBastion, "bas-basic", ir.Properties{BastionSKU: ir.BastionBasic}),
 		r("bas-standard", ir.TypeBastion, "bas-standard", ir.Properties{BastionSKU: ir.BastionStandard}),
 		r("bas-premium", ir.TypeBastion, "bas-premium", ir.Properties{BastionSKU: ir.BastionPremium}),
+		r("pe", ir.TypePrivateEndpoint, "pe", ir.Properties{PESubresource: "blob"}),
 		r("share-premium", ir.TypeFileShare, "share-premium", ir.Properties{FileShareSKU: ir.FileShareSKUPremium, FileShareSizeGB: 100}),
 	}
 	tiers := make([]string, 0, len(ir.LustreTiers))
@@ -120,6 +121,8 @@ func Lookups(r ir.Resource, region string) []Lookup {
 		return []Lookup{{What: "NAT gateway", Filter: fmt.Sprintf("armRegionName eq '%s' and serviceName eq 'NAT Gateway'", NetworkRegion(region)), Keyword: "NAT Gateway"}, ip}
 	case ir.TypeFirewall:
 		return []Lookup{{What: "Azure Firewall", Filter: in + "serviceName eq 'Azure Firewall'", Keyword: "Firewall"}, ip}
+	case ir.TypePrivateEndpoint:
+		return []Lookup{{What: "Private endpoint", Filter: in + "serviceName eq 'Virtual Network' and productName eq 'Virtual Network Private Link'", Keyword: "Endpoint"}}
 	case ir.TypeBastion:
 		return []Lookup{{What: "Azure Bastion", Filter: in + "serviceName eq 'Azure Bastion'", Keyword: "Gateway"}, ip}
 	case ir.TypeFileShare:

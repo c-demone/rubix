@@ -131,6 +131,17 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_firewall_policy", n+"_policy")
 			add("azurerm_firewall", n)
 			add("azurerm_firewall_policy_rule_collection_group", n+"_rules")
+		case ir.TypePrivateEndpoint:
+			add("azurerm_private_endpoint", n)
+		case ir.TypePrivateDNSZone:
+			add("azurerm_private_dns_zone", n)
+			for _, e := range c.edgesFrom(r.ID) {
+				if e.Relationship == ir.RelLinkedTo {
+					if v := c.resourceByID(e.Target); v != nil {
+						add("azurerm_private_dns_zone_virtual_network_link", n+"_"+tfName(v.Name))
+					}
+				}
+			}
 		case ir.TypeBastion:
 			if ir.BastionSKUOf(r) != ir.BastionDeveloper {
 				add("azurerm_public_ip", n+"_pip")

@@ -7,6 +7,18 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Private endpoints and private DNS zones.** A storage account's or key vault's
+  inspector adds a private endpoint in a chosen subnet in one undoable step: the
+  endpoint, the matching `privatelink.*` zone (if the diagram doesn't have it) and the
+  zone's link to the subnet's network. Endpoints to services outside the diagram take the
+  target's resource ID. Zones aren't drawn; virtual networks list the zones linked to
+  them. Validation checks the target, the subresource it offers and the zone's name;
+  priced per endpoint. Storage accounts get **Network access › Private only**, and key
+  vaults' *Private only* now has endpoints to go with it.
+- Review: `net.private-without-endpoint` (private-only service nothing can reach),
+  `pe.zone-not-linked` and `pe.no-zone`.
+
+### Added
 - **Azure Bastion.** Drop it on a virtual network (or use **Add Bastion** in the network's
   inspector) and Rubix adds `AzureBastionSubnet` on the first free /26 with the Bastion in
   it, as one undoable step. SKUs Developer (free, no subnet, in the virtual network),

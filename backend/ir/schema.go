@@ -119,6 +119,14 @@ const (
 	// client) without public IPs on them. Sits alone in AzureBastionSubnet;
 	// the Developer SKU has no subnet and sits in the virtual network.
 	TypeBastion ResourceType = "network.bastion"
+	// A private endpoint: a network card in a subnet that reaches one
+	// service (a storage account's blobs, a key vault) privately. Its target
+	// is in the diagram (private_link_to) or outside it (pe_target_id).
+	TypePrivateEndpoint ResourceType = "network.private_endpoint"
+	// A private DNS zone (privatelink.*) that resolves private endpoints'
+	// names to their private addresses for the virtual networks linked to it.
+	// Not drawn on the canvas; its name is the zone's name.
+	TypePrivateDNSZone ResourceType = "network.private_dns_zone"
 	// An existing virtual network that someone else owns (usually the
 	// organisation's hub): referenced by its Azure ID, never created, changed
 	// or destroyed.
@@ -300,6 +308,13 @@ type Properties struct {
 	BastionSKU       string `json:"bastion_sku,omitempty"`       // developer | basic | standard | premium
 	BastionTunneling bool   `json:"bastion_tunneling,omitempty"` // native client (az network bastion ssh/tunnel); Standard and Premium
 
+	// ── Networking: Private endpoint ───────────────────────────────────────
+	// PESubresource is the part of the target it reaches: blob, file, dfs,
+	// queue, table or web on a storage account, vault on a key vault.
+	PESubresource string `json:"pe_subresource,omitempty"`
+	// PETargetID is the Azure resource ID of a target outside the diagram.
+	PETargetID string `json:"pe_target_id,omitempty"`
+
 	// ── Networking: Load Balancer ──────────────────────────────────────────
 	LBType          LBType `json:"lb_type,omitempty"`
 	Internal        bool   `json:"internal,omitempty"`
@@ -328,10 +343,13 @@ type Properties struct {
 	// StorageClass: abstract tier - compiler maps to provider value.
 	// AccountKind / AccountReplication: Azure-specific.
 	// Versioning / PublicAccess / StaticWebsite: cross-cloud.
-	StorageClass          StorageClass       `json:"storage_class,omitempty"`
-	Versioning            bool               `json:"versioning,omitempty"`
-	PublicAccess          bool               `json:"public_access,omitempty"`
-	AllowBlobPublicAccess bool               `json:"allow_blob_public_access,omitempty"`
+	StorageClass          StorageClass `json:"storage_class,omitempty"`
+	Versioning            bool         `json:"versioning,omitempty"`
+	PublicAccess          bool         `json:"public_access,omitempty"`
+	AllowBlobPublicAccess bool         `json:"allow_blob_public_access,omitempty"`
+	// StorageNetwork: "" (all networks) or "private" (no public access:
+	// reached through private endpoints only).
+	StorageNetwork        string             `json:"storage_network,omitempty"`
 	ObjectReplication     bool               `json:"object_replication,omitempty"`
 	StaticWebsite         bool               `json:"static_website,omitempty"`
 	AccountKind           StorageAccountKind `json:"account_kind,omitempty"`
@@ -724,6 +742,12 @@ const (
 	// system-assigned identity) → the resource it holds a role on. The role's
 	// name is in the edge's properties: {"role": "Storage Blob Data Reader"}.
 	RelHasRole Relationship = "has_role"
+	// Private networking: an endpoint reaches its target privately and
+	// registers its address in a private DNS zone; a zone is linked to the
+	// virtual networks that resolve names through it.
+	RelPrivateLinkTo Relationship = "private_link_to" // private endpoint → storage account or key vault
+	RelRegistersIn   Relationship = "registers_in"    // private endpoint → private DNS zone
+	RelLinkedTo      Relationship = "linked_to"       // private DNS zone → virtual network
 )
 
 // EdgeProps holds optional metadata on an edge.

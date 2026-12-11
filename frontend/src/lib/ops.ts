@@ -590,3 +590,61 @@ export function containerAt(d: Diagram, at: { x: number; y: number }): string | 
   }
   return best?.id
 }
+
+// ---- private endpoints ---------------------------------------------------------
+
+/** The private DNS zone each subresource resolves through (Azure public cloud). */
+export const PRIVATE_DNS_ZONES: Record<string, string> = {
+  blob: "privatelink.blob.core.windows.net", file: "privatelink.file.core.windows.net", dfs: "privatelink.dfs.core.windows.net",
+  queue: "privatelink.queue.core.windows.net", table: "privatelink.table.core.windows.net", web: "privatelink.web.core.windows.net",
+  vault: "privatelink.vaultcore.azure.net",
+}
+
+/** What each target type offers an endpoint, most used first. */
+export const SUBRESOURCES: Partial<Record<Resource["type"], string[]>> = {
+  "storage.object": ["blob", "file", "dfs", "queue", "table", "web"],
+  "security.key_vault": ["vault"],
+}
+
+/**
+ * A private endpoint from `subnetId` to `targetId`'s `sub`, named
+ * pe-<target>-<sub>, registered in the matching privatelink zone (made in the
+ * endpoint's resource group if the diagram has none), and that zone linked
+ * to the subnet's virtual network. One edit, so one undo.
+ */
+export function addPrivateEndpoint(d: Diagram, schema: EditorSchema, targetId: string, subnetId: string, sub: string): { diagram: Diagram; id: string } {
+  const target = byId(d).get(targetId)
+  const made = addResource(d, schema, "network.private_endpoint", subnetId)
+  const names = new Set(d.resources.map((r) => r.name))
+  const base = `pe-${target?.name ?? targetId}-${sub}`
+  const name = names.has(base) ? nextName(names, base) : base
+  let out: Diagram = { ...made.diagram, resources: made.diagram.resources.map((r) => r.id !== made.id ? r
+    : { ...r, name, properties: { ...r.properties, pe_subresource: sub as Resource["properties"]["pe_subresource"] } }) }
+  out = connect(out, made.id, targetId, "private_link_to")
+  return { diagram: ensureZone(out, schema, made.id), id: made.id }
+}
+
+/**
+ * Registers endpoint `peId` in the privatelink zone for its subresource and
+ * links that zone to the endpoint's virtual network, making the zone (in the
+ * endpoint's resource group) when the diagram has none. Leaves what's done.
+ */
+export function ensureZone(d: Diagram, schema: EditorSchema, peId: string): Diagram {
+  const all = byId(d)
+  const pe = all.get(peId)
+  const zoneName = PRIVATE_DNS_ZONES[pe?.properties.pe_subresource ?? ""]
+  if (!pe || !zoneName) return d
+  let out = d
+  let zone = d.resources.find((r) => r.type === "network.private_dns_zone" && r.name === zoneName)
+  if (!zone) {
+    const made = addResource(out, schema, "network.private_dns_zone", resourceGroupOf(out, peId) || undefined)
+    out = { ...made.diagram, resources: made.diagram.resources.map((r) => (r.id === made.id ? { ...r, name: zoneName } : r)) }
+    zone = out.resources.find((r) => r.id === made.id)!
+  }
+  const has = (s: string, t: string, rel: Relationship) => out.edges.some((e) => e.source === s && e.target === t && e.relationship === rel)
+  const z = zone.id
+  if (!out.edges.some((e) => e.source === peId && e.relationship === "registers_in")) out = connect(out, peId, z, "registers_in")
+  const vnet = all.get(all.get(pe.container_id ?? "")?.container_id ?? "")
+  if (vnet?.type === "network.vpc" && !has(z, vnet.id, "linked_to")) out = connect(out, z, vnet.id, "linked_to")
+  return out
+}

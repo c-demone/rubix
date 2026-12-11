@@ -209,6 +209,14 @@ func TestDefaultsValidate(t *testing.T) {
 			r.Properties.CIDRBlock = "10.0.0.0/16"
 			r.Properties.ExistingID = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-connectivity/providers/Microsoft.Network/virtualNetworks/vnet-hub"
 		}
+		// An endpoint needs its target, and a zone its DNS name, which the
+		// editor fills in when it makes them.
+		if ti.Type == TypePrivateEndpoint {
+			r.Properties.PETargetID = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-data/providers/Microsoft.Storage/storageAccounts/stshared"
+		}
+		if ti.Type == TypePrivateDNSZone {
+			r.Name = PrivateDNSZones["blob"]
+		}
 		if ti.Type == TypeEntraPrincipal {
 			r.Properties.EntraObjectID = "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"
 		}

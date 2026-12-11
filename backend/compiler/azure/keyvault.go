@@ -47,7 +47,7 @@ func (c *compiler) genKeyVault(r ir.Resource) string {
 	} else {
 		// Selected networks: the subnets of what uses the vault (those with
 		// the Microsoft.KeyVault endpoint; Review flags the rest) and the
-		// listed addresses. Private only: nothing, until private endpoints.
+		// listed addresses. Private only: nothing; it is reached through private endpoints.
 		var subnets []string
 		if p.KeyVaultNetwork == "selected" {
 			for _, s := range ir.VaultClientSubnets(&c.diagram, r.ID) {
