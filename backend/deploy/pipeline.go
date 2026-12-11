@@ -48,6 +48,9 @@ type Request struct {
 	// addresses the user agreed to lose. Every data-holding delete in it
 	// must be listed, or nothing runs.
 	Release []string
+	// KeepVersions is how many deployed versions to keep for this diagram
+	// (Settings); 0 means DefaultKeepVersions.
+	KeepVersions int
 	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
 	SSHPublicKey string
@@ -86,6 +89,9 @@ type Service struct {
 	TF        Terraform
 	WorkRoot  string
 	Preflight Preflighter // nil skips the step
+	// VersionRoot keeps the design of each successful deploy (a .rbx per
+	// version) for rollback; "" keeps none.
+	VersionRoot string
 	// BackupRoot keeps a copy of the Terraform state from before each
 	// destroy and each deploy that deletes; "" keeps none.
 	BackupRoot string
@@ -350,6 +356,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 					if err != nil {
 						return err
 					}
+					s.keepVersion(run, sess, true, backup)
 					break
 				}
 			}
@@ -362,6 +369,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 			if err != nil {
 				return err
 			}
+			s.keepVersion(run, sess, false, backup)
 		}
 	}
 	h.Step(StepDone, Done, "")
@@ -379,6 +387,22 @@ func (s *Service) backup(run *Run, what string) string {
 		run.Hub.Log("info", "backed up the Terraform state to "+path)
 	}
 	return path
+}
+
+// keepVersion saves the design a successful deploy applied, for rollback.
+// Failing to save it is a warning: the deploy itself succeeded.
+func (s *Service) keepVersion(run *Run, sess *auth.Session, changeWindow bool, backup string) {
+	var who sessionInfo
+	if sess != nil {
+		who = sessionInfo{sess.Identity.Principal, sess.Identity.Tenant, sess.Identity.Scope}
+	}
+	v, err := s.saveVersion(run, who, changeWindow, backup)
+	switch {
+	case err != nil:
+		run.Hub.Log("warn", "couldn't keep this deployed version for rollback: "+err.Error())
+	case v != nil:
+		run.Hub.Log("info", fmt.Sprintf("kept as deployed version %d (%s) for rollback", v.Number, v.File))
+	}
 }
 
 // logRun records a destroy, or a deploy that deleted, in the deploy log.

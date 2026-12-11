@@ -739,3 +739,59 @@ func TestBackupsAreCapped(t *testing.T) {
 		t.Fatalf("%d backups, oldest %s", len(ents), ents[0].Name())
 	}
 }
+
+// Each successful deploy keeps its design as a numbered .rbx for rollback,
+// unless the design didn't change; only the newest KeepVersions stay.
+func TestDeployedVersions(t *testing.T) {
+	svc, conn, d := setup(t)
+	svc.VersionRoot = t.TempDir()
+	at := time.Date(2026, 12, 11, 19, 22, 33, 0, time.UTC)
+	svc.Now = func() time.Time { at = at.Add(time.Minute); return at }
+	d.Metadata.Name = "hpc"
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	deploy := func(keep int) {
+		t.Helper()
+		run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply, KeepVersions: keep})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ev := wait(t, run); ev[len(ev)-1].Status != Done {
+			t.Fatalf("%+v", ev[len(ev)-1])
+		}
+	}
+	deploy(0)
+	deploy(0)                                         // same design: no new version
+	d.Resources[0].Canvas = ir.CanvasPosition{X: 500} // layout only: still the same
+	deploy(0)
+	vs, _ := svc.Versions("d1")
+	if len(vs) != 1 || vs[0].Number != 1 || vs[0].File != "v0001-20261211T192333Z.rbx" || vs[0].Subscription != "sub" || vs[0].DiagramName != "hpc" {
+		t.Fatalf("%+v", vs)
+	}
+	for i := 0; i < 4; i++ {
+		d.Resources[0].Name = fmt.Sprintf("rg%d", i)
+		deploy(3)
+	}
+	vs, _ = svc.Versions("d1")
+	if len(vs) != 3 || vs[0].Number != 5 || vs[2].Number != 3 {
+		t.Fatalf("kept %+v", vs)
+	}
+	files, _ := os.ReadDir(filepath.Join(svc.VersionRoot, "d1"))
+	if len(files) != 4 { // three .rbx and versions.json
+		t.Fatalf("%d files", len(files))
+	}
+	old, err := svc.VersionDiagram("d1", 4)
+	if err != nil || old.Resources[0].Name != "rg2" {
+		t.Fatalf("v4: %v %+v", err, old)
+	}
+	if _, err := svc.VersionDiagram("d1", 1); err == nil {
+		t.Error("v1 was dropped")
+	}
+	// A failed deploy is never a version.
+	svc.TF.Bin = writeScript(t, "#!/bin/sh\n[ \"$1\" = apply ] && exit 1\nexit 0\n")
+	d.Resources[0].Name = "broken"
+	run, _ := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply})
+	wait(t, run)
+	if vs, _ := svc.Versions("d1"); vs[0].Number != 5 {
+		t.Fatal("a failed deploy became a version")
+	}
+}

@@ -63,7 +63,59 @@ flowchart TD
     q -- Yes --> cw["Change window<br/><small>review list, release data, type name</small>"]
     cw --> run["Unlock, apply, relock<br/><small>one run; relock even on failure</small>"]
     run --> log["Logged and backed up<br/><small>who, what, when, state</small>"]
+    run -. fails .-> fix["Retry or Roll back<br/><small>from the dock; locks stay on</small>"]
+    log --> ver["Kept as a deployed version<br/><small>for rollback</small>"]
 ```
+
+### Replacements mean downtime
+
+A replacement deletes the old resource before creating the new one, so it's down in
+between. The change window marks each one. If creating the new one fails, it stays down
+until you fix it, which is what Retry and Roll back are for.
+
+### If a change fails
+
+Terraform has no automatic rollback: what finished stays, the rest doesn't happen, and
+its state records which is which. The locks still go back (they only block deletes, so
+a fix that creates or updates things deploys straight away). The dock then offers:
+
+- **Retry:** deploy again. Many Azure failures are temporary (throttling, timeouts, a
+  dependency not ready yet); the new plan shows only what's left. If it still deletes or
+  replaces something, a change window opens again.
+- **Roll back…:** opens the dock's **Versions** tab (below).
+
+## Deployed versions and rollback
+
+Each successful Deploy that changes the design keeps a copy of the design it applied: a
+normal `.rbx` file you can open in Rubix. A Deploy that changes nothing in the design
+(only the layout, say) doesn't add a version, and a failed Deploy never becomes one.
+
+- **How many:** the newest **10** per diagram by default; *Settings › Deployed versions
+  kept* (1–100). The oldest goes first.
+- **Rolling back:** the dock's **Versions** tab lists them, newest first, with when, who
+  and whether it was a change window. **Roll back to this** makes the diagram match that
+  version as one undoable edit: its resources, lines and region, keeping the diagram's
+  current name, target and environment. Then Plan to check it and Deploy to apply it;
+  a change window opens if the rollback deletes or replaces anything. Nothing is
+  redeployed without that review.
+
+### Where Rubix keeps it
+
+All in the Rubix data folder (`~/Library/Application Support/Rubix` on macOS,
+`%APPDATA%\Rubix` on Windows, `~/.config/Rubix` on Linux, unless rubixd is started with
+`--data-dir`). Files can hold secrets, so they're readable only by you.
+
+| Path | What | Kept |
+|---|---|---|
+| `deployed/<diagram id>/v0007-20261211T192233Z.rbx` | The design version 7 deployed, at that UTC time | newest 10 (Settings) |
+| `deployed/<diagram id>/versions.json` | Each version: number, file, time, identity, connection, subscription, environment, change window, state backup | with the files |
+| `state-backups/<diagram id>/20261211T192233Z-deploy.tfstate` | Terraform state from just before a Destroy or deleting Deploy | newest 20 |
+| `deploy-log.jsonl` | Every Destroy and deleting Deploy, one JSON object per line | all |
+
+Folders are named by the diagram's ID, not its name, so renaming a diagram keeps its
+history. Version numbers are never reused. Versions are for rolling back the design;
+state backups are for recovering Terraform's own records by hand, if it ever comes to
+that.
 
 ## Deploys that delete or replace, outside production
 

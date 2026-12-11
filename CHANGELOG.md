@@ -29,6 +29,13 @@ All notable changes to Rubix are recorded here. The format follows
   removes the delete locks, re-plans (it must match), applies with `prevent_destroy` on
   everything not released, and puts the locks back, even if the change fails or is
   cancelled. The diagram stays production throughout.
+- **Deployed versions and rollback.** Each successful Deploy that changes the design keeps
+  it as a numbered `.rbx` (`deployed/<diagram id>/v0007-<UTC time>.rbx`, with
+  `versions.json`; newest 10, *Settings › Deployed versions kept*). The dock's
+  **Versions** tab rolls the diagram back to one as an undoable edit, keeping its target
+  and environment; Deploy applies it. After a failed Deploy the dock offers **Retry** and
+  **Roll back…**. `GET /deployed/{diagram}` and `/deployed/{diagram}/{n}`.
+- **Replacements marked as downtime** in the change window and the delete confirmation.
 - **State backups and a deploy log.** Before every Destroy and deleting Deploy, the
   Terraform state is copied to `state-backups/` in the data folder (newest 20 per
   diagram, readable only by you), and each one is recorded in `deploy-log.jsonl` (who,

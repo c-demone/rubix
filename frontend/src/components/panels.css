@@ -65,3 +65,6 @@
 .rx-release legend{padding:0 6px;font-size:12px;color:var(--danger)}
 .rx-release label{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;cursor:pointer}
 .rx-release small{display:block;font-size:11px}
+.rx-field-inline{display:flex;align-items:center;gap:10px}
+.rx-field-inline input{width:72px;height:30px;border-radius:8px;border:1px solid var(--glass-border);background:var(--field);color:var(--text-bright);font:inherit;padding:0 8px}
+.rx-downtime{font-size:12px;color:var(--warn-text);border-left:2px solid var(--warn-text);border-radius:0;padding-left:8px}

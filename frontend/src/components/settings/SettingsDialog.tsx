@@ -23,7 +23,7 @@ const CURRENCIES: { id: Currency; label: string }[] = [
 ]
 
 export function SettingsDialog({ onClose, onOpenConnections }: { onClose: () => void; onOpenConnections: () => void }) {
-  const { iconSet, setIconSet, llm, setLlm, currency, setCurrency, lineLabels, setLineLabels } = useSettings()
+  const { iconSet, setIconSet, llm, setLlm, currency, setCurrency, lineLabels, setLineLabels, keepVersions, setKeepVersions } = useSettings()
 
   return (
     <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Settings">
@@ -45,6 +45,14 @@ export function SettingsDialog({ onClose, onOpenConnections }: { onClose: () => 
             </label>
           ))}
           <p className="dim">Prices come from Azure's public price list in this currency. Offline, Rubix falls back to USD list prices converted at {USD_TO_CAD}.</p>
+        </section>
+
+        <section>
+          <h3>Deployed versions kept</h3>
+          <label className="rx-field-inline">
+            <input type="number" min={1} max={100} value={keepVersions} onChange={(e) => setKeepVersions(Number(e.target.value))} aria-label="Deployed versions kept" />
+            <span className="dim">per diagram, for rollback (1–100). Each successful deploy that changes the design adds one; the oldest goes first.</span>
+          </label>
         </section>
 
         <section>

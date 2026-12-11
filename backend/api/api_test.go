@@ -399,3 +399,16 @@ func TestDeployLogEndpoint(t *testing.T) {
 		t.Fatalf("%d %s", resp.StatusCode, b)
 	}
 }
+
+func TestDeployedVersionsEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	if resp, b := do(t, "GET", ts.URL+"/deployed/d1", nil, token); resp.StatusCode != 200 || strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	if resp, _ := do(t, "GET", ts.URL+"/deployed/d1/x", nil, token); resp.StatusCode != 400 {
+		t.Fatalf("bad number: %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, "GET", ts.URL+"/deployed/d1/3", nil, token); resp.StatusCode != 404 {
+		t.Fatalf("missing: %d", resp.StatusCode)
+	}
+}
