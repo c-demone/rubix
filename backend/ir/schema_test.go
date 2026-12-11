@@ -1450,3 +1450,18 @@ func TestEnvironment(t *testing.T) {
 		t.Error("IsProduction")
 	}
 }
+
+func TestPromotesTo(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.PromotesTo = &PromotesTo{ID: "prod-1", Name: "hpc"}
+	if err := Validate(&d); err != nil {
+		t.Fatal(err)
+	}
+	d.Metadata.PromotesTo = &PromotesTo{}
+	assertInvalid(t, d, "needs the production diagram's id")
+	d.Metadata.PromotesTo = &PromotesTo{ID: d.Metadata.ID}
+	assertInvalid(t, d, "can't promote into itself")
+	d.Metadata.PromotesTo = &PromotesTo{ID: "prod-1"}
+	d.Metadata.Environment = EnvProduction
+	assertInvalid(t, d, "can't be production")
+}

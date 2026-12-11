@@ -19,6 +19,7 @@ export function menuAction(a: string) {
     case "open": return void d.open()
     case "save": return void d.save()
     case "saveAs": return void d.saveAs()
+    case "devCopy": return void (useDiagram.getState().diagram && d.makeDevCopy())
     case "saveTemplate": return void (useDiagram.getState().diagram && d.setSaveTemplate(true))
     case "saveAndClose": return void d.save().then((ok) => ok && window.rubix?.files?.closeAfterSave?.())
     case "discard": return void getStore().clearRecovery()
