@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { planCounts, progressNote, runTitle } from "../../lib/runText"
-import { STEPS, useDeploy } from "../../state/deploy"
+import { stepsFor, useDeploy } from "../../state/deploy"
 import type { Target } from "../../types/ir"
 import "./dock.css"
 
@@ -38,7 +38,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel }: Props) {
   const logRef = useRef<HTMLDivElement>(null)
   const elapsed = useElapsed(s.startedAt, s.active)
 
-  const steps = STEPS[s.action]
+  const steps = stepsFor(s.action, s.steps)
   const finished = steps.filter((x) => s.steps[x.id]?.status === "done").length
   const errors = useMemo(() => s.logs.filter((l) => l.level === "error"), [s.logs])
   const pct = s.total > 0 ? Math.round((s.done / s.total) * 100) : 0

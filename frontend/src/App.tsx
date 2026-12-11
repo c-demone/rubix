@@ -99,7 +99,6 @@ export default function App() {
   const closeConfirm = () => setAnswered(previewRun)
   // A deploy that deletes or replaces stops and lists them: ask, once per run.
   const deleteList = useDeploy((s) => (s.action === "apply" && s.ended ? s.deleteList : undefined))
-  const deleteRefused = useDeploy((s) => !!s.error)
   const confirmDeletes = !!deleteList && answered !== previewRun
 
   useEffect(() => {
@@ -145,7 +144,7 @@ export default function App() {
   }, [])
 
   const reviewOpen = useReview((s) => s.open)
-  function run(a: Action, confirmText?: string, expect?: string[]) {
+  function run(a: Action, confirmText?: string, expect?: string[], release?: string[]) {
     // Errors would fail the compile anyway; show them instead of starting a run.
     const errors = useReview.getState().counts.error
     if (a !== "destroy" && a !== "destroy_preview" && errors > 0) {
@@ -158,7 +157,7 @@ export default function App() {
       return
     }
     stopMock.current()
-    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect)
+    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect, release)
     else stopMock.current = playMockRun(a, addrs) // no backend: scripted preview
   }
   const cancel = () => {
@@ -288,10 +287,10 @@ export default function App() {
           onConfirm={() => { closeConfirm(); run("destroy", diagram.metadata.name, destroyList.map((i) => i.addr)) }} />
       )}
       {confirmDeletes && diagram && deleteList && (
-        <ConfirmDeletes items={deleteList} refused={deleteRefused}
+        <ConfirmDeletes items={deleteList} production={production} name={diagram.metadata.name}
           boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
           onCancel={closeConfirm}
-          onConfirm={() => { closeConfirm(); run("apply", undefined, deleteList.map((i) => i.addr)) }} />
+          onConfirm={(release) => { closeConfirm(); run("apply", production ? diagram.metadata.name : undefined, deleteList.map((i) => i.addr), release) }} />
       )}
     </div>
   )

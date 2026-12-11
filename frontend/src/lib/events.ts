@@ -3,7 +3,7 @@
 export type Status = "pending" | "running" | "done" | "failed"
 
 export type StepName =
-  | "validate" | "auth" | "preflight" | "compile" | "init" | "plan" | "apply" | "destroy" | "done"
+  | "validate" | "auth" | "preflight" | "compile" | "init" | "plan" | "apply" | "destroy" | "unlock" | "relock" | "done"
 
 export type EventKind =
   | "step" | "resource" | "log" | "progress" | "summary" | "outputs" | "end" | "destroy_list" | "delete_list"

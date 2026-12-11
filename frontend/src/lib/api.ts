@@ -53,10 +53,12 @@ export interface StartRun {
   diagram: Diagram
   connection: string
   action: Action
-  /** Destroy: the diagram's name, typed by the user. */
+  /** Destroy, and a production change window: the diagram's name, typed by the user. */
   confirm?: string
-  /** Destroy: the addresses the user reviewed in the preview. */
+  /** Destroy: the addresses reviewed in the preview. Deploy: what it deletes or replaces, reviewed. */
   expect?: string[]
+  /** Production change window: data-holding addresses the user agreed to lose. */
+  release?: string[]
   /** From Settings; used for Linux VMs whose diagram has no key of its own. */
   ssh_public_key?: string
 }

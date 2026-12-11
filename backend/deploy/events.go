@@ -19,6 +19,8 @@ const (
 	StepPlan      = "plan"
 	StepApply     = "apply"
 	StepDestroy   = "destroy"
+	StepUnlock    = "unlock" // change window: remove the delete locks
+	StepRelock    = "relock" // change window: put them back
 	StepDone      = "done"
 )
 

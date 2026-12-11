@@ -18,14 +18,17 @@ All notable changes to Rubix are recorded here. The format follows
   production. Taking a diagram out of production means typing its name.
 - **Protection for live systems.** Production diagrams can't be destroyed (button off,
   and rubixd refuses). Each resource group they create gets an Azure `CanNotDelete`
-  lock, so nothing in it can be deleted from anywhere, and data-holding resources get
-  `prevent_destroy`. Leaving production and deploying removes both. New page:
+  lock, so nothing in it can be deleted from anywhere. Editing is never locked. New page:
   *Production and live systems*.
 - **Deploys that delete or replace stop first.** When a Deploy's plan deletes or replaces
   anything (a box removed from the canvas, or a change Azure makes by replacing), it stops
   before applying and lists them, data first; confirming deploys again only if the plan
-  still matches. In production such a Deploy is refused before anything changes, with
-  the way to make the change.
+  still matches.
+- **Change windows for production.** In production that confirmation is a change window:
+  type the diagram's name and release each data-holding resource to lose. One run then
+  removes the delete locks, re-plans (it must match), applies with `prevent_destroy` on
+  everything not released, and puts the locks back, even if the change fails or is
+  cancelled. The diagram stays production throughout.
 - **State backups and a deploy log.** Before every Destroy and deleting Deploy, the
   Terraform state is copied to `state-backups/` in the data folder (newest 20 per
   diagram, readable only by you), and each one is recorded in `deploy-log.jsonl` (who,

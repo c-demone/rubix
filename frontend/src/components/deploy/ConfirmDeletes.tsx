@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { groupDestroy, type DestroyRow } from "../../lib/destroyList"
 import type { DestroyItem } from "../../lib/events"
 import "../panels.css"
@@ -5,40 +6,73 @@ import "../panels.css"
 interface Props {
   items: DestroyItem[]
   boxName: (id: string) => string | undefined
-  /** Production: the deploy was refused; the dialog only explains. */
-  refused?: boolean
-  onConfirm: () => void
+  /** Production: a change window (type the name, release data one by one). */
+  production?: boolean
+  /** The diagram's name, typed to open a change window. */
+  name: string
+  /** release: the data-holding addresses the user agreed to lose (production only). */
+  onConfirm: (release?: string[]) => void
   onCancel: () => void
 }
 
 /**
  * A deploy can delete too: a box removed from the canvas, or a change Azure
- * can only make by replacing. The deploy stops before applying and lists
- * them here (data first); confirming deploys again with exactly this list.
- * In production nothing here can happen: the dialog says why and how.
+ * can only make by replacing. The deploy stops before applying and lists them
+ * here (data first); confirming deploys again with exactly this list.
+ *
+ * Production opens a change window instead: type the diagram's name, and tick
+ * each data-holding resource you agree to lose. One run then removes the
+ * delete locks, applies, and puts the locks back.
  */
-export function ConfirmDeletes({ items, boxName, refused, onConfirm, onCancel }: Props) {
+export function ConfirmDeletes({ items, boxName, production, name, onConfirm, onCancel }: Props) {
+  const [typed, setTyped] = useState("")
+  const [released, setReleased] = useState<Set<string>>(new Set())
   const deleted = items.filter((i) => !i.replace)
   const replaced = items.filter((i) => i.replace)
+  const data = items.filter((i) => i.data)
   const n = items.length
+  const ok = !production || (typed === name && data.every((d) => released.has(d.addr)))
+  const toggle = (addr: string) => setReleased((s) => {
+    const next = new Set(s)
+    if (next.has(addr)) next.delete(addr); else next.add(addr)
+    return next
+  })
+
   return (
-    <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label={refused ? "Deploy refused" : "Confirm deletes"}>
+    <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label={production ? "Change window" : "Confirm deletes"}>
       <div className="rx-modal__card rx-confirm rx-destroy">
-        <header><h2>{refused ? "Production can't delete or replace" : `This deploy removes ${n} resource${n === 1 ? "" : "s"}`}</h2></header>
-        {refused
-          ? <p>This diagram is production: its resource groups are locked against deletion, so nothing was changed. To make this change, take the diagram out of production and deploy (that removes the locks), deploy this change, then put it back in production.</p>
+        <header><h2>{production ? `Change window: ${n} resource${n === 1 ? "" : "s"} removed` : `This deploy removes ${n} resource${n === 1 ? "" : "s"}`}</h2></header>
+        {production
+          ? <p>This diagram is production. Rubix will remove its delete locks, apply this change, and put the locks back, all in this run (even if the change fails). Nothing has been applied yet.</p>
           : <p>Nothing has been applied yet. Check what goes before deploying.</p>}
         <div className="rx-destroy__list">
           {deleted.length > 0 && <Part title="Deleted" items={deleted} boxName={boxName} />}
           {replaced.length > 0 && <Part title="Replaced: deleted, then created again" items={replaced} boxName={boxName} />}
         </div>
+        {production && data.length > 0 && (
+          <fieldset className="rx-release">
+            <legend>Holds data: tick each one you agree to lose</legend>
+            {data.map((d) => (
+              <label key={d.addr}>
+                <input type="checkbox" checked={released.has(d.addr)} onChange={() => toggle(d.addr)} />
+                <span>{(d.node_id && boxName(d.node_id)) || d.addr} <small className="dim">{d.addr}</small></span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {production && (
+          <label className="rx-destroy__confirm">
+            <span>To open the change window, type the diagram's name: <b>{name}</b></span>
+            <input value={typed} spellCheck={false} autoComplete="off" aria-label="Diagram name"
+              onChange={(e) => setTyped(e.target.value)} onPaste={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}
+              onKeyDown={(e) => { if (e.key === "Enter" && ok) onConfirm([...released]) }} />
+          </label>
+        )}
         <footer>
-          {refused
-            ? <button className="rx-btn" autoFocus onClick={onCancel}>Close</button>
-            : <>
-              <button className="rx-btn" autoFocus onClick={onCancel}>Cancel</button>
-              <button className="rx-btn destroy" onClick={onConfirm}>Deploy and remove {n}</button>
-            </>}
+          <button className="rx-btn" autoFocus onClick={onCancel}>Cancel</button>
+          <button className="rx-btn destroy" disabled={!ok} onClick={() => onConfirm(production ? [...released] : undefined)}>
+            {production ? "Unlock, deploy, relock" : `Deploy and remove ${n}`}
+          </button>
         </footer>
       </div>
     </div>

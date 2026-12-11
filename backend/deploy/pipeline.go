@@ -44,6 +44,10 @@ type Request struct {
 	// differs); for apply, what the deploy deletes or replaces (a deploy that
 	// deletes stops before applying until it gets that list back).
 	Expect []string
+	// Release lists, for a production change window, the data-holding
+	// addresses the user agreed to lose. Every data-holding delete in it
+	// must be listed, or nothing runs.
+	Release []string
 	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
 	SSHPublicKey string
@@ -258,12 +262,17 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 
 	var res *compiler.Result
 	env := append([]string{}, sess.Env...)
+	// In production the plan is written without prevent_destroy, so it can
+	// show what a change would delete; rubixd refuses those deletes itself
+	// unless they come through a change window (see changeWindow).
+	prod := d.Metadata.IsProduction()
+	var comp compiler.Compiler
 	if err := step(h, StepCompile, func() error {
-		c, err := compiler.New(d.Metadata.Provider)
-		if err != nil {
+		var err error
+		if comp, err = compiler.New(d.Metadata.Provider); err != nil {
 			return err
 		}
-		if res, err = c.Compile(d); err != nil {
+		if res, err = compiler.CompileWith(comp, d, compiler.Protection{NoPreventDestroy: prod}); err != nil {
 			return err
 		}
 		inputs, notes, err := inputEnv(run.Req, sess.Inputs, res.Inputs)
@@ -321,7 +330,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		if run.Req.Action == ActionApply {
 			// A deploy can delete too: a box removed from the canvas, or a
 			// change Azure can only make by replacing. Those are listed and
-			// confirmed first, and never happen in production.
+			// confirmed first; in production, through a change window.
 			var items []DestroyItem
 			backup := ""
 			if dels := tr.Deletes(); len(dels) > 0 {
@@ -329,16 +338,20 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 				for i := range items {
 					items[i].Replace = tr.Replaces(items[i].Addr)
 				}
-				if d.Metadata.IsProduction() {
+				if why := confirmed(run.Req, d, items); why != "" {
 					h.Emit(Event{Kind: KindDeleteList, Items: items})
-					return ErrProductionDeletes
-				}
-				if added, gone := diffAddrs(run.Req.Expect, dels); len(added)+len(gone) > 0 {
-					h.Emit(Event{Kind: KindDeleteList, Items: items})
-					h.Log("warn", deleteMessage(items))
+					h.Log("warn", deleteMessage(items)+why)
 					return nil // nothing applied; the app asks, then deploys again with the list
 				}
 				backup = s.backup(run, "deploy")
+				if prod {
+					err := s.changeWindow(ctx, run, comp, env, tr, red, res.Index)
+					s.logRun(run, sess, items, backup, err)
+					if err != nil {
+						return err
+					}
+					break
+				}
 			}
 			err := step(h, StepApply, func() error {
 				return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
@@ -372,7 +385,8 @@ func (s *Service) backup(run *Run, what string) string {
 func (s *Service) logRun(run *Run, sess *auth.Session, items []DestroyItem, backup string, runErr error) {
 	d := run.Req.Diagram
 	e := LogEntry{Time: s.clock().UTC(), Action: run.Req.Action, DiagramID: d.Metadata.ID, DiagramName: d.Metadata.Name,
-		Environment: string(d.Metadata.Environment), Connection: run.Req.Connection, Removed: removedLabels(items), Backup: backup, Status: Done}
+		Environment: string(d.Metadata.Environment), Connection: run.Req.Connection, Removed: removedLabels(items), Backup: backup, Status: Done,
+		ChangeWindow: d.Metadata.IsProduction() && run.Req.Action == ActionApply}
 	if sess != nil {
 		e.Principal, e.Tenant, e.Subscription = sess.Identity.Principal, sess.Identity.Tenant, sess.Identity.Scope
 	}

@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,14 +13,120 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/compiler/azure"
+	"github.com/c-demone/rubix/backend/ir"
 )
 
-// ErrProductionDeletes: a production deploy whose plan deletes or replaces
-// something. Its resource groups are locked against deletion, so Azure would
-// refuse partway through; it stops before applying instead.
-var ErrProductionDeletes = errors.New("this diagram is production and this deploy would delete or replace what's listed, " +
-	"which its delete locks don't allow: nothing was changed. To make this change, take the diagram out of production " +
-	"and deploy (that removes the locks), deploy the change, then put it back in production")
+// confirmed says why a deploy that deletes or replaces items can't go ahead
+// yet, as the end of the dock's message ("" when it can): the user hasn't reviewed exactly this list, and, in
+// production, typed the diagram's name and released each data-holding item.
+func confirmed(req Request, d *ir.Diagram, items []DestroyItem) string {
+	addrs := make([]string, len(items))
+	for i, it := range items {
+		addrs[i] = it.Addr
+	}
+	if added, gone := diffAddrs(req.Expect, addrs); len(added)+len(gone) > 0 {
+		return "."
+	}
+	if !d.Metadata.IsProduction() {
+		return ""
+	}
+	if req.Confirm != d.Metadata.Name {
+		return " (production: type the diagram's name to open a change window)."
+	}
+	released := map[string]bool{}
+	for _, a := range req.Release {
+		released[a] = true
+	}
+	for _, it := range items {
+		if it.Data && !released[it.Addr] {
+			return " (production: " + it.Addr + " holds data; release it to delete it)."
+		}
+	}
+	return ""
+}
+
+// relockTimeout bounds putting the locks back. It runs on its own context so
+// cancelling the deploy can't leave a production diagram unlocked.
+const relockTimeout = 10 * time.Minute
+
+// changeWindow applies a reviewed production change that deletes or
+// replaces, in one run: remove Rubix's delete locks, apply the change with
+// prevent_destroy kept on every data-holding resource that wasn't released,
+// then put the locks back, even when the apply fails.
+func (s *Service) changeWindow(ctx context.Context, run *Run, comp compiler.Compiler, env []string, tr *Translator, red *Redactor, index map[string]string) (err error) {
+	h, d := run.Hub, run.Req.Diagram
+	var locks []string
+	for addr := range index {
+		if strings.HasPrefix(addr, azure.LockType+".") {
+			locks = append(locks, addr)
+		}
+	}
+	sort.Strings(locks)
+	targets := func(args ...string) []string {
+		for _, l := range locks {
+			args = append(args, "-target="+l)
+		}
+		return args
+	}
+	h.Log("warn", fmt.Sprintf("change window: removing %d delete lock(s), applying the reviewed change, then locking again", len(locks)))
+
+	defer func() {
+		rctx, cancel := context.WithTimeout(context.Background(), relockTimeout)
+		defer cancel()
+		rerr := step(h, StepRelock, func() error {
+			res, err := compiler.CompileWith(comp, d, compiler.Protection{})
+			if err != nil {
+				return err
+			}
+			if err := writeFiles(run.Dir, res.Files); err != nil {
+				return err
+			}
+			if len(locks) == 0 {
+				return nil
+			}
+			return s.TF.Run(rctx, run.Dir, env, tr, red, targets("apply", "-auto-approve", "-json", "-input=false", "-no-color")...)
+		})
+		if rerr != nil {
+			h.Log("error", "the delete locks may not be back: deploy again to restore them")
+			if err == nil {
+				err = rerr
+			}
+		}
+	}()
+
+	if err := step(h, StepUnlock, func() error {
+		if len(locks) == 0 {
+			return nil
+		}
+		return s.TF.Run(ctx, run.Dir, env, tr, red, targets("apply", "-destroy", "-auto-approve", "-json", "-input=false", "-no-color")...)
+	}); err != nil {
+		return err
+	}
+	release := map[string]bool{}
+	for _, a := range run.Req.Release {
+		release[a] = true
+	}
+	return step(h, StepApply, func() error {
+		res, err := compiler.CompileWith(comp, d, compiler.Protection{NoLocks: true, Release: release})
+		if err != nil {
+			return err
+		}
+		if err := writeFiles(run.Dir, res.Files); err != nil {
+			return err
+		}
+		ctr := NewTranslator(h, res.Index)
+		if err := s.TF.Run(ctx, run.Dir, env, ctr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan"); err != nil {
+			return err
+		}
+		if added, gone := diffAddrs(run.Req.Expect, ctr.Deletes()); len(added)+len(gone) > 0 {
+			return fmt.Errorf("the change differs from what you reviewed (%d new, %d no longer there): nothing was applied; deploy again to review it", len(added), len(gone))
+		}
+		return s.TF.Run(ctx, run.Dir, env, ctr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
+	})
+}
 
 // keepBackups is how many state backups are kept per diagram.
 const keepBackups = 20
@@ -86,9 +193,11 @@ type LogEntry struct {
 	Subscription string    `json:"subscription,omitempty"`
 	// Removed: what was deleted (or replaced, marked "(replaced)").
 	Removed []string `json:"removed"`
-	Backup  string   `json:"backup,omitempty"` // the state backup taken first
-	Status  Status   `json:"status"`
-	Error   string   `json:"error,omitempty"`
+	// ChangeWindow: a production change, applied with its locks removed.
+	ChangeWindow bool   `json:"change_window,omitempty"`
+	Backup       string `json:"backup,omitempty"` // the state backup taken first
+	Status       Status `json:"status"`
+	Error        string `json:"error,omitempty"`
 }
 
 var logMu sync.Mutex

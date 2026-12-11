@@ -124,6 +124,7 @@ func (fakeCompiler) Compile(d *ir.Diagram) (*compiler.Result, error) {
 }
 
 const fakeTF = `#!/bin/sh
+echo "$@" >> calls
 case "$1" in
  init) echo "Terraform has been successfully initialized!" ;;
  plan)
@@ -582,19 +583,122 @@ func TestDeployThatDeletesStopsForConfirmation(t *testing.T) {
 	}
 }
 
-// In production a deploy that deletes or replaces never applies: the delete
-// locks would stop it partway.
-func TestProductionDeployThatDeletesIsRefused(t *testing.T) {
+type lockCompiler struct{ prot []compiler.Protection }
+
+func (l *lockCompiler) Compile(d *ir.Diagram) (*compiler.Result, error) {
+	return l.CompileProtected(d, compiler.Protection{})
+}
+
+func (l *lockCompiler) CompileProtected(d *ir.Diagram, p compiler.Protection) (*compiler.Result, error) {
+	l.prot = append(l.prot, p)
+	return &compiler.Result{Files: map[string]string{"main.tf": "# fake"},
+		Index: map[string]string{"azurerm_resource_group.rg": "rg-1", "azurerm_management_lock.rg_no_delete": "rg-1"}}, nil
+}
+
+// In production a deploy that deletes or replaces needs a change window: the
+// reviewed list, the diagram's name, and each data-holding item released.
+// Then one run unlocks, applies and locks again.
+func TestProductionChangeWindow(t *testing.T) {
 	svc, conn, d := setup(t)
-	d.Metadata.Environment = ir.EnvProduction
+	lc := &lockCompiler{}
+	compiler.Register(ir.ProviderAzure, func() compiler.Compiler { return lc })
+	svc.LogPath = filepath.Join(t.TempDir(), "log.jsonl")
+	d.Metadata.Name, d.Metadata.Environment = "hpc", ir.EnvProduction
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	dir := changes(t, svc, conn, d, "replace:azurerm_linux_virtual_machine.vm", "delete:azurerm_storage_account.st")
+	expect := []string{"azurerm_linux_virtual_machine.vm", "azurerm_storage_account.st"}
+	stops := func(req Request, why string) {
+		t.Helper()
+		run, err := svc.Start(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := wait(t, run)
+		if len(kinds(ev, KindDeleteList)) != 1 || stepStatus(ev, StepApply) != "" || stepStatus(ev, StepUnlock) != "" {
+			t.Fatalf("%s: must stop with the list", why)
+		}
+	}
+	base := Request{Diagram: d, Connection: conn, Action: ActionApply}
+	stops(base, "nothing reviewed")
+	r := base
+	r.Expect = expect
+	stops(r, "no name typed")
+	r.Confirm = "hpc"
+	stops(r, "data not released")
+
+	_ = os.Remove(filepath.Join(dir, "calls"))
+	r.Release = []string{"azurerm_storage_account.st"}
+	run, _ := svc.Start(r)
+	ev := wait(t, run)
+	for _, st := range []string{StepUnlock, StepApply, StepRelock} {
+		if stepStatus(ev, st) != Done {
+			t.Fatalf("%s = %q; end %+v", st, stepStatus(ev, st), ev[len(ev)-1])
+		}
+	}
+	calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+	var tf []string
+	for _, l := range strings.Split(strings.TrimSpace(string(calls)), "\n") {
+		if !strings.HasPrefix(l, "init") {
+			tf = append(tf, strings.Fields(l)[0]+" "+strings.Join(filter(strings.Fields(l), "-destroy", "-target=", "-auto-approve", "tfplan"), " "))
+		}
+	}
+	want := []string{
+		"plan ", // review plan
+		"apply -destroy -auto-approve -target=azurerm_management_lock.rg_no_delete", // unlock
+		"plan ",        // change plan, locks left out
+		"apply tfplan", // the change
+		"apply -auto-approve -target=azurerm_management_lock.rg_no_delete", // relock
+	}
+	if strings.Join(tf, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("terraform calls:\n%s", strings.Join(tf, "\n"))
+	}
+	// Review plan: locks kept, prevent_destroy out; change: locks out, only st released; relock: everything.
+	p := lc.prot[len(lc.prot)-3:]
+	if !p[0].NoPreventDestroy || !p[1].NoLocks || !p[1].Release["azurerm_storage_account.st"] || len(p[1].Release) != 1 || p[2].NoLocks || p[2].NoPreventDestroy {
+		t.Fatalf("protections %+v", p)
+	}
+	if log, _ := svc.Log(0); len(log) != 1 || !log[0].ChangeWindow || log[0].Status != Done {
+		t.Fatalf("log %+v", log)
+	}
+}
+
+// filter keeps the fields that start with one of the prefixes.
+func filter(fs []string, prefixes ...string) []string {
+	var out []string
+	for _, f := range fs {
+		for _, p := range prefixes {
+			if strings.HasPrefix(f, p) {
+				out = append(out, f)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// The locks go back even when the change fails.
+func TestChangeWindowRelocksAfterFailure(t *testing.T) {
+	svc, conn, d := setup(t)
+	compiler.Register(ir.ProviderAzure, func() compiler.Compiler { return &lockCompiler{} })
+	d.Metadata.Name, d.Metadata.Environment = "hpc", ir.EnvProduction
 	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
 	changes(t, svc, conn, d, "replace:azurerm_linux_virtual_machine.vm")
-	run, _ := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply, Expect: []string{"azurerm_linux_virtual_machine.vm"}})
+	// The change plan (second plan) finds something new: the apply must not run.
+	svc.TF.Bin = writeScript(t, strings.Replace(fakeTF, " plan)\n", " plan)\n  n=$(cat plans 2>/dev/null || echo 0); n=$((n+1)); echo $n > plans\n  [ $n = 2 ] && echo vm2 >> changes && sed -i.bak 's/^vm2$/delete:azurerm_virtual_network.vnet/' changes\n", 1))
+	run, _ := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply, Confirm: "hpc", Expect: []string{"azurerm_linux_virtual_machine.vm"}})
 	ev := wait(t, run)
-	if stepStatus(ev, StepApply) != "" || ev[len(ev)-1].Status != Failed || !strings.Contains(ev[len(ev)-1].Message, "production") ||
-		len(kinds(ev, KindDeleteList)) != 1 {
-		t.Fatalf("%+v", ev[len(ev)-1])
+	if ev[len(ev)-1].Status != Failed || stepStatus(ev, StepRelock) != Done || !strings.Contains(ev[len(ev)-1].Message, "differs from what you reviewed") {
+		t.Fatalf("end %+v relock %q", ev[len(ev)-1], stepStatus(ev, StepRelock))
 	}
+}
+
+func writeScript(t *testing.T, body string) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "terraform")
+	if err := os.WriteFile(bin, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return bin
 }
 
 // Destroy backs up the state first and is logged.

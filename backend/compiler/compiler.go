@@ -31,6 +31,35 @@ type Compiler interface {
 	Compile(d *ir.Diagram) (*Result, error)
 }
 
+// Protection says how a production diagram's protections are written for
+// one run. The zero value writes them all: delete locks on resource groups
+// and prevent_destroy on what holds data.
+type Protection struct {
+	// NoPreventDestroy leaves prevent_destroy out everywhere, so a plan can
+	// show what a change would delete instead of failing on it. rubixd then
+	// refuses those deletes itself unless they're reviewed and released.
+	NoPreventDestroy bool
+	// NoLocks leaves the delete locks out (inside a change window).
+	NoLocks bool
+	// Release lists data-holding addresses written without prevent_destroy,
+	// so a change window can delete them; everything else keeps it.
+	Release map[string]bool
+}
+
+// ProtectedCompiler is implemented by compilers that write production
+// protections and can leave some out for one run.
+type ProtectedCompiler interface {
+	CompileProtected(d *ir.Diagram, p Protection) (*Result, error)
+}
+
+// CompileWith compiles with p when the compiler supports it, else as usual.
+func CompileWith(c Compiler, d *ir.Diagram, p Protection) (*Result, error) {
+	if pc, ok := c.(ProtectedCompiler); ok {
+		return pc.CompileProtected(d, p)
+	}
+	return c.Compile(d)
+}
+
 // Checker is implemented by compilers that can find problems ir.Check cannot
 // see, because they depend on what the generated code references (for
 // example dependency loops). POST /validate adds these issues to ir.Check's.

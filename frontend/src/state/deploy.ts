@@ -45,6 +45,20 @@ export const STEPS: Record<Action, { id: string; label: string }[]> = {
   ],
 }
 
+/**
+ * The steps to show for a run. A production change window adds two around
+ * the apply (remove the delete locks, put them back) once they start.
+ */
+export function stepsFor(action: Action, steps: Record<string, StepState>) {
+  const base = STEPS[action]
+  if (action !== "apply" || !(steps.unlock || steps.relock)) return base
+  return base.flatMap((x) => x.id !== "apply" ? [x] : [
+    { id: "unlock", label: "Remove delete locks" },
+    { id: "apply", label: "Applying the change" },
+    { id: "relock", label: "Put delete locks back" },
+  ])
+}
+
 /** Dock height limits (px). The max is also capped at 70% of the window. */
 export const DOCK_MIN = 160
 export const DOCK_DEFAULT = 340
