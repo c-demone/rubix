@@ -14,16 +14,6 @@ func init() {
 	register(ir.TypeVirtualMachine, 60, graph.All(graph.Out(ir.RelProtectedBy), usesIdentity, needsCredentialVault), (*compiler).genVirtualMachine)
 }
 
-// vmSizeMap maps abstract t-shirt sizes to Azure VM SKUs.
-// Power users can override via resource.ProviderOverride["size"].
-var vmSizeMap = map[ir.VMSize]string{
-	ir.VMSizeTiny:   "Standard_B1ls",
-	ir.VMSizeSmall:  "Standard_B1s",
-	ir.VMSizeMedium: "Standard_B2s",
-	ir.VMSizeLarge:  "Standard_B4ms",
-	ir.VMSizeXLarge: "Standard_B8ms",
-}
-
 // osImageMap maps abstract OS names to Azure image references.
 // publisher / offer / sku / version
 type azureImage struct {
@@ -72,14 +62,18 @@ var osImageMap = map[string]azureImage{
 	},
 }
 
-// VMSize is the Azure size a VM is deployed with: provider_override.size if
-// set, else the size its t-shirt size maps to, else Standard_B1s. Cost
-// estimates use it too, so they price what is deployed.
+// VMSize is the Azure size a VM is deployed with: its size, or for a
+// diagram saved before v0.5 provider_override.size if set, else what its
+// t-shirt size maps to, else Standard_B1s. Cost estimates use it too, so
+// they price what is deployed.
 func VMSize(r ir.Resource) string {
 	if override, ok := r.ProviderOverride["size"].(string); ok && override != "" {
 		return override
 	}
-	if s := vmSizeMap[r.Properties.Size]; s != "" {
+	if ir.IsAzureVMSize(string(r.Properties.Size)) {
+		return string(r.Properties.Size)
+	}
+	if s := ir.LegacyVMSizes[r.Properties.Size]; s != "" {
 		return s
 	}
 	return "Standard_B1s" // safe default

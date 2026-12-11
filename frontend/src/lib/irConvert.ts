@@ -5,7 +5,7 @@ import type { Diagram, Resource } from "../types/ir"
 import { grants } from "./grants"
 import { LINE_KIND, portLabel } from "./lines"
 import { onCanvas } from "./offCanvas"
-import { isContainer, layout, LEAF_H, LEAF_W } from "./layout"
+import { isContainer, layout } from "./layout"
 
 /** Relationships that the canvas shows by nesting, not by drawing a line. */
 const STRUCTURAL = new Set(["belongs_to", "deployed_in"])
@@ -126,9 +126,9 @@ function subtitle(r: Resource): string {
     case "management.resource_group": return r.region ?? ""
     case "network.vpc":
     case "network.subnet": return s("cidr_block") ?? ""
-    case "compute.virtual_machine": return (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
+    case "compute.virtual_machine": return s("size") ?? ""
     case "compute.scale_set": {
-      const size = (r.provider_override?.size as string | undefined) ?? s("size") ?? ""
+      const size = s("size") ?? ""
       return `${p.instances ?? 0} × ${size}${p.spot ? " · Spot" : ""}`
     }
     case "storage.block": return `${p.size_gb ?? ""} GB · ${s("disk_type") ?? ""}`
@@ -175,7 +175,9 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
       id: r.id,
       type: container ? "container" : "resource",
       position: box ? { x: box.x, y: box.y } : { x: r.canvas.x, y: r.canvas.y },
-      ...(container ? { style: { width: box?.w ?? r.canvas.width, height: box?.h ?? r.canvas.height } } : { width: LEAF_W, height: LEAF_H }),
+      // A box takes its card's size, so lines meet the card's edge. The
+      // room layout leaves for one (LEAF_W x LEAF_H) is a little bigger.
+      ...(container ? { style: { width: box?.w ?? r.canvas.width, height: box?.h ?? r.canvas.height } } : {}),
       // Not held inside the parent: a box can be dragged into another
       // container (the drop is checked, ops.dropMove). Containers move by
       // their header, so dragging on their body draws a selection box.

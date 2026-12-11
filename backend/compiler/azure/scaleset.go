@@ -174,7 +174,7 @@ func attrs(indent string, kv [][2]string) string {
 const SpotFallbackSize = "Standard_D2s_v5"
 
 // spotSizes: Azure doesn't sell burstable (B-series) sizes as Spot, so a
-// Spot pool on one fails at deploy time. The t-shirt sizes map to B-series.
+// Spot pool on one fails at deploy time.
 func spotSizes(d *ir.Diagram) []ir.Issue {
 	var out []ir.Issue
 	for _, r := range d.Resources {
@@ -185,7 +185,7 @@ func spotSizes(d *ir.Diagram) []ir.Issue {
 		if !strings.HasPrefix(strings.ToLower(size), "standard_b") {
 			continue
 		}
-		out = append(out, ir.Issue{Rule: "compute.spot-burstable", Resource: r.ID, Field: "provider_override.size",
+		out = append(out, ir.Issue{Rule: "compute.spot-burstable", Resource: r.ID, Field: "properties.size",
 			Message: fmt.Sprintf("%s: %s is a burstable (B-series) size, which Azure doesn't offer as Spot", r.Name, size)})
 	}
 	return out

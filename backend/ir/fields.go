@@ -29,6 +29,7 @@ const (
 	KindSSHKey   FieldKind = "sshkey"   // public key, or the connection's key
 	KindLines    FieldKind = "lines"    // several strings, one per line (role permissions)
 	KindRef      FieldKind = "ref"      // the id of another resource in the diagram, of type RefType
+	KindVMSize   FieldKind = "vmsize"   // an Azure VM size, picked from the live list (search, families)
 )
 
 // Option is one choice of an enum (or a suggestion for a list).
@@ -39,7 +40,7 @@ type Option struct {
 
 // Field is one editable value of a resource. Path is where it lives in the
 // resource JSON: "name", "region", "properties.cidr_block" or
-// "provider_override.size". Validation issues use the same paths.
+// "provider_override.<key>". Validation issues use the same paths.
 type Field struct {
 	Path        string    `json:"path"`
 	Label       string    `json:"label"`
@@ -223,10 +224,8 @@ var diskSKUs = opts(
 	"StandardSSD_ZRS", "Standard SSD (ZRS)",
 )
 
-// VM sizes and images, shared by VMs and scale sets.
+// VM images, shared by VMs and scale sets.
 var (
-	vmSizes = opts("tiny", "Tiny · Standard_B1ls", "small", "Small · Standard_B1s", "medium", "Medium · Standard_B2s",
-		"large", "Large · Standard_B4ms", "xlarge", "X-large · Standard_B8ms")
 	vmImages = opts(
 		"ubuntu-22.04", "Ubuntu 22.04 LTS", "ubuntu-20.04", "Ubuntu 20.04 LTS", "debian-12", "Debian 12",
 		"rhel-9", "Red Hat Enterprise Linux 9", "windows-2022", "Windows Server 2022", "windows-2019", "Windows Server 2019")
@@ -316,10 +315,8 @@ var types = []TypeInfo{
 				Help: "Blank probes the TCP port instead of an HTTP path."},
 		}},
 	{Type: TypeVirtualMachine, Label: "Virtual machine", Category: "Compute", Parents: inSubnet, NamePrefix: "vm",
-		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection}, Fields: []Field{
-			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: vmSizes},
-			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3", Live: "vm_size",
-				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
+		Defaults: Properties{Size: "Standard_B1s", OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection}, Fields: []Field{
+			{Path: "properties.size", Label: "Size", Kind: KindVMSize, Required: true, Live: "vm_size"},
 			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
 			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true, OS: "linux",
 				Help: "The connection's key is set on the Connections page."},
@@ -347,14 +344,11 @@ var types = []TypeInfo{
 			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 		}},
 	{Type: TypeScaleSet, Label: "VM scale set", Category: "Compute", Parents: inSubnet, NamePrefix: "vmss",
-		Defaults: Properties{Size: VMSizeSmall, OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection, Instances: 2},
 		// Pools are usually Spot or HPC, and B-series sizes can't run as Spot.
-		OverrideDefaults: map[string]any{"size": "Standard_D2s_v5"}, Fields: []Field{
+		Defaults: Properties{Size: "Standard_D2s_v5", OS: "ubuntu-22.04", SSHKey: SSHKeyFromConnection, Instances: 2}, Fields: []Field{
 			{Path: "properties.instances", Label: "Instances", Kind: KindNumber, Required: true, Min: num(0), Max: num(1000), Placeholder: "2",
 				Help: "How many identical VMs. 0 keeps the pool defined but empty (a scheduler such as Slurm or CycleCloud can grow it)."},
-			{Path: "properties.size", Label: "Size", Kind: KindEnum, Required: true, Options: vmSizes},
-			{Path: "provider_override.size", Label: "Exact Azure size", Kind: KindText, Placeholder: "e.g. Standard_HB120rs_v3", Live: "vm_size",
-				Help: "Overrides Size. Use for HPC and GPU SKUs (HB, HC, ND series)."},
+			{Path: "properties.size", Label: "Size", Kind: KindVMSize, Required: true, Live: "vm_size"},
 			{Path: "properties.os", Label: "Operating system", Kind: KindEnum, Required: true, Options: vmImages},
 			{Path: "properties.ssh_key", Label: "SSH key", Kind: KindSSHKey, Required: true, OS: "linux",
 				Help: "The connection's key is set on the Connections page."},

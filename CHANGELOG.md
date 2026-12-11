@@ -6,6 +6,12 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
+Identity and access: managed identities, role assignments and custom roles, Key Vault,
+Entra principals and sign-in to VMs, the Access view, a safer Destroy and easier canvas
+editing.
+
 ### Changed
 - **Safer Destroy.** Destroy now shows what it will remove before anything happens: a
   `terraform plan -destroy` preview, one row per diagram box with its parts counted,
@@ -26,6 +32,16 @@ All notable changes to Rubix are recorded here. The format follows
   Several selected boxes get a bar with Move to, Duplicate and Delete (one confirmation),
   and ⌘D / Delete work on all of them. Containers move by their header; their body
   draws a selection box.
+- **Connect from anywhere on a box's edge** (or the dot on a container's title), and
+  lines float: they leave each box from the side facing the other end.
+- **Resizing containers**: wider grab strips on every edge and corner, shown on hover;
+  double-click an edge or click ⤡ to fit a container to its contents; dropping a box near
+  a container's edge grows it. Boxes snap to the grid.
+- **One VM size field.** Size and *Exact Azure size* are replaced by one picker with
+  search, family filters (B, D, E, F, H, N), vCPUs, memory, GPUs and price per row, common
+  sizes on top, restricted sizes greyed with the reason, and only Spot-capable sizes when
+  Spot is on. Same picker for scale sets. The diagram stores the exact Azure size; older
+  diagrams open with the size they deploy as, so nothing deployed changes.
 - **Drag a box into another container** to move it there (same check as Move to); an
   invalid drop snaps back and says why.
 - Inspector fields that apply to one OS show only for it: the SSH key for Linux, the admin

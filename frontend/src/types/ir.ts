@@ -295,12 +295,9 @@ export interface Properties {
 // Using string unions (not TS enums) so values serialise cleanly to JSON.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type VMSize =
-  | "tiny"    // Azure: Standard_B1ls  AWS: t3.nano   GCP: e2-micro
-  | "small"   // Azure: Standard_B1s   AWS: t3.micro  GCP: e2-small
-  | "medium"  // Azure: Standard_B2s   AWS: t3.small  GCP: e2-medium
-  | "large"   // Azure: Standard_B4ms  AWS: t3.medium GCP: e2-standard-4
-  | "xlarge"  // Azure: Standard_B8ms  AWS: t3.large  GCP: e2-standard-8
+/** An exact Azure size (Standard_D2s_v5). Diagrams saved before v0.5 may
+ *  hold a t-shirt size (tiny…xlarge); they're rewritten when opened. */
+export type VMSize = string
 
 /** System-assigned identity on or off. User-assigned identities are resources
  *  connected with uses_identity; "user_assigned" is from older diagrams. */

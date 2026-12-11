@@ -46,6 +46,18 @@ type Option struct {
 	MemoryGB float64  `json:"memory_gb,omitempty"`
 	GPUs     int      `json:"gpus,omitempty"`
 	Zones    []string `json:"zones,omitempty"`
+	// NoSpot marks a size Azure doesn't sell as Spot: its LowPriorityCapable
+	// capability is False, or, without that, a burstable (B-series) size.
+	NoSpot bool `json:"no_spot,omitempty"`
+}
+
+// noSpot says whether a size can't run as Spot. capable is the SKU's
+// LowPriorityCapable capability, "" when unknown.
+func noSpot(size, capable string) bool {
+	if capable != "" {
+		return strings.EqualFold(capable, "False")
+	}
+	return strings.HasPrefix(strings.ToLower(size), "standard_b")
 }
 
 // List is the answer to GET /options/{field}.
@@ -145,7 +157,7 @@ func (s *Service) List(ctx context.Context, field, region, conn, currency string
 		case len(prices) > 0:
 			out.Source, out.Updated = SourcePriceList, asOf
 			for size, p := range prices {
-				out.Options = append(out.Options, Option{Value: size, Label: size, Hourly: p})
+				out.Options = append(out.Options, Option{Value: size, Label: size, Hourly: p, NoSpot: noSpot(size, "")})
 			}
 			sortOptions(out.Options)
 		default:
@@ -231,6 +243,7 @@ func vmOptions(skus []SKU, prices map[string]float64) []Option {
 		o.VCPUs, _ = strconv.Atoi(k.Capability("vCPUs"))
 		o.MemoryGB, _ = strconv.ParseFloat(k.Capability("MemoryGB"), 64)
 		o.GPUs, _ = strconv.Atoi(k.Capability("GPUs"))
+		o.NoSpot = noSpot(k.Name, k.Capability("LowPriorityCapable"))
 		o.Label = sizeLabel(o)
 		if r := k.Restricted(); r != "" {
 			o.Disabled, o.Reason = true, r

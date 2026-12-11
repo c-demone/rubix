@@ -19,12 +19,16 @@ inspector is open to change anything.
 
 ## Connect resources
 
-Hover a box to show its connection dots, then drag from it to another box. While you drag,
+Hover a box and its edges light up: drag from anywhere on its edge to another box. For a
+resource group, VNet or subnet, drag from the dot at the end of its title. While you drag,
 the boxes and containers it may connect to glow and the other boxes fade. Release anywhere
 on a glowing box or inside a glowing container: the box under the pointer is the one that's
 connected, so a line dropped inside a subnet goes to the subnet even when a VM's dot is
 close by. Direction doesn't matter: dragging from an NSG to a VM still makes *VM protected
 by NSG*.
+
+Lines float: each leaves a box from the side facing the other end, so moving a box
+re-routes its lines rather than looping them round it.
 
 Lines have arrowheads pointing the way the connection reads (*VM → NSG* for *protected
 by*); peering has one at each end. Like a reference architecture, lines are labelled only
@@ -45,6 +49,13 @@ one to each Azure Firewall its routes use, labelled with the destination ranges.
 follows the routes, so change it in the route table's inspector, not by deleting it.
 
 To remove a connection, click the line and press **Delete**, or use ✕ in the inspector.
+
+## Arrange containers
+
+Boxes snap to the canvas grid as you drag them. Hover a resource group, VNet or subnet to
+show its resize corners; drag any edge or corner to resize it. **Double-click an edge**, or
+select the container and click **⤡** in its title, to fit it to what's in it. Dropping a
+box near a container's right or bottom edge grows the container to hold it.
 
 ## Select and inspect
 
@@ -194,10 +205,10 @@ It takes the same size, image, SSH key and disk settings as a VM, plus:
 
 - **Instances:** how many VMs. `0` keeps the pool defined but empty, for a scheduler
   (Slurm, CycleCloud) that grows it.
-- **Size:** a new scale set starts on **Standard_D2s_v5** (in **Exact Azure size**),
-  because pools are usually Spot and the t-shirt sizes are burstable B-series, which Azure
-  doesn't sell as Spot. A Spot scale set on a B-series size is an error in Review, with a
-  fix that switches it to Standard_D2s_v5.
+- **Size:** a new scale set starts on **Standard_D2s_v5**, because pools are usually Spot
+  and Azure doesn't sell burstable B-series sizes as Spot. With Spot on, the size picker
+  only lists sizes Azure sells as Spot; a Spot scale set on a B-series size is an error in
+  Review, with a fix that switches it to Standard_D2s_v5.
 - **Spot:** Azure's spare capacity at a large discount. Azure can take the VMs back at
   short notice, so use it for jobs that checkpoint or can rerun. Under advanced: whether
   evicted VMs are deleted (the default, nothing left to pay for) or stopped (disks kept
@@ -451,10 +462,16 @@ the top bar chooses:
 
 ### Choices from Azure
 
-**Exact Azure size** (VMs and scale sets), the disk type fields and **Region** offer
-Azure's own choices rather than a fixed list. Start typing a size to search, for example
-`HB` or `D8s`. Each size shows its vCPUs, memory and GPUs, and its Linux pay-as-you-go
-price per hour.
+**Size** (VMs and scale sets), the disk type fields and **Region** offer Azure's own
+choices rather than a fixed list.
+
+**Size** opens a picker: common sizes first, then every size in the region. Type to search
+(`d8s`, `hb120`, `a100`) or filter by family: **B** burstable, **D** general purpose,
+**E** memory, **F** compute, **H** HPC (HB, HC, HX), **N** GPU. Each size shows its vCPUs,
+memory and GPUs and its Linux pay-as-you-go price per hour; sizes your subscription can't
+use are greyed out with the reason. The diagram stores the exact Azure size. Diagrams from
+before v0.5, which had a Small/Medium/Large size and a separate *Exact Azure size*, open
+with the exact size they deploy as.
 
 Where the list comes from depends on the connection chosen in the top bar. A line under
 the field says which source is in use and when the list was last updated.
