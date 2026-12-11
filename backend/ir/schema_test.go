@@ -1465,3 +1465,15 @@ func TestPromotesTo(t *testing.T) {
 	d.Metadata.Environment = EnvProduction
 	assertInvalid(t, d, "can't be production")
 }
+
+func TestBudgetValidation(t *testing.T) {
+	d := validDiagram()
+	d.Metadata.Budget = &Budget{Monthly: 100, Currency: "CAD", Emails: []string{"a@b.ca"}}
+	if err := Validate(&d); err != nil {
+		t.Fatal(err)
+	}
+	d.Metadata.Budget = &Budget{Monthly: 0, Currency: "EUR", Emails: []string{"nope"}}
+	assertInvalid(t, d, "more than 0")
+	assertInvalid(t, d, "CAD or USD")
+	assertInvalid(t, d, "isn't an email address")
+}

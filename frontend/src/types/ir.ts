@@ -34,6 +34,8 @@ export interface Metadata {
   environment?: Environment
   /** A dev copy: the production diagram its design is promoted into. */
   promotes_to?: { id: string; name?: string }
+  /** Monthly budget: warned on in Rubix; an Azure budget with alerts when it has emails. */
+  budget?:     Budget
   created_at:  string   // ISO 8601 - serialised from Go time.Time
   updated_at:  string
 }
@@ -45,6 +47,17 @@ export type Provider = "azure" | "aws" | "gcp"
  * AWS: scope (account id). GCP: scope (project id).
  * `connection` is a local alias each machine resolves to its own credentials.
  */
+export interface Budget {
+  /** Per month, in currency. */
+  monthly:   number
+  /** The subscription's billing currency, ideally (Azure measures budgets in it). */
+  currency:  "CAD" | "USD"
+  /** Azure alerts at 80% and 100% of actual spend go here. None: Rubix only warns. */
+  emails?:   string[]
+  /** Also alert when the month is forecast to go over. */
+  forecast?: boolean
+}
+
 export type Environment = "development" | "test" | "production"
 
 /** Where a diagram deploys: a subscription in a tenant. IDs only; never secrets. */

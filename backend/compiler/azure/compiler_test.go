@@ -26,7 +26,8 @@ func edge(id, src, dst string, r ir.Relationship) ir.Edge {
 func fullDiagram() *ir.Diagram {
 	d := &ir.Diagram{
 		Version:  ir.Version,
-		Metadata: ir.Metadata{ID: "d1", Name: "hpc-dev", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Metadata: ir.Metadata{ID: "d1", Name: "hpc-dev", Provider: ir.ProviderAzure, Region: "canadacentral",
+			Budget: &ir.Budget{Monthly: 750, Currency: "CAD", Emails: []string{"ops@example.com"}, Forecast: true}},
 		Resources: []ir.Resource{
 			res("rg", ir.TypeResourceGroup, "rg-hpc-dev", "", ir.Properties{}),
 			res("vnet", ir.TypeVPC, "vnet-hub", "rg", ir.Properties{CIDRBlock: "10.0.0.0/16", AdditionalCIDRs: []string{"10.1.0.0/16"}}),
@@ -860,8 +861,15 @@ func TestEntraPrincipalGrants(t *testing.T) {
 // Terraform from destroying what holds data; other diagrams get neither.
 func TestProductionLocksAndPreventDestroy(t *testing.T) {
 	dev := compile(t, fullDiagram()).Files["main.tf"]
-	if strings.Contains(dev, "lifecycle") || strings.Contains(dev, "azurerm_management_lock") {
-		t.Fatal("a development diagram must have no locks and no lifecycle blocks (emitters write none of their own)")
+	if strings.Contains(dev, "prevent_destroy") || strings.Contains(dev, "azurerm_management_lock") {
+		t.Fatal("a development diagram must have no locks and no prevent_destroy")
+	}
+	for _, typ := range DataTypes {
+		for _, blk := range strings.Split(dev, `resource "`+typ+`"`)[1:] {
+			if strings.Contains(strings.SplitN(blk, "\n}\n", 2)[0], "lifecycle") {
+				t.Fatalf("%s writes its own lifecycle block; production adds one", typ)
+			}
+		}
 	}
 	d := fullDiagram()
 	d.Metadata.Environment = ir.EnvProduction
@@ -912,5 +920,35 @@ func TestProductionProtectionOptions(t *testing.T) {
 	rv, _ := Compiler{}.CompileProtected(d, base.Protection{NoPreventDestroy: true})
 	if strings.Contains(rv.Files["main.tf"], "prevent_destroy") || !strings.Contains(rv.Files["main.tf"], `resource "azurerm_management_lock"`) {
 		t.Error("review plan: locks yes, prevent_destroy no")
+	}
+}
+
+// A budget with an email becomes an Azure budget: on the only resource
+// group, or on the subscription filtered to the diagram's resource groups.
+// Without an email it stays in Rubix.
+func TestBudget(t *testing.T) {
+	main := compile(t, fullDiagram()).Files["main.tf"]
+	for _, want := range []string{`resource "azurerm_consumption_budget_resource_group" "budget"`, `name              = "rubix-hpc-dev"`,
+		"resource_group_id = azurerm_resource_group.rg_hpc_dev.id", "amount     = 750", `threshold_type = "Forecasted"`,
+		`contact_emails = ["ops@example.com"]`, "ignore_changes = [time_period]"} {
+		if !strings.Contains(main, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if n := strings.Count(main, "notification {"); n != 3 {
+		t.Errorf("%d alerts", n)
+	}
+	d := fullDiagram()
+	d.Resources = append(d.Resources, res("rg2", ir.TypeResourceGroup, "rg-two", "", ir.Properties{}))
+	d.Metadata.Budget.Forecast = false
+	two := compile(t, d).Files["main.tf"]
+	if !strings.Contains(two, `resource "azurerm_consumption_budget_subscription" "budget"`) ||
+		!strings.Contains(two, "values = [azurerm_resource_group.rg_hpc_dev.name, azurerm_resource_group.rg_two.name]") ||
+		strings.Count(two, `data "azurerm_subscription" "current" {}`) != 1 || strings.Count(two, "notification {") != 2 {
+		t.Error("two resource groups: one subscription budget filtered to both")
+	}
+	d.Metadata.Budget.Emails = nil
+	if strings.Contains(compile(t, d).Files["main.tf"], "consumption_budget") {
+		t.Error("no email: no Azure budget")
 	}
 }
