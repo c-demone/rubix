@@ -69,3 +69,6 @@ pasting it is blocked, so it's a deliberate step, and it's different for every d
 Rubix then plans the destroy again and checks it matches what you reviewed. If anything
 changed in between (someone deployed more, or removed something), it stops without
 destroying anything and asks you to review the new list.
+
+Production diagrams can't be destroyed at all: see
+[Production and live systems](production.md).

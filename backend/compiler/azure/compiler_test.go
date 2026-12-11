@@ -855,3 +855,39 @@ func TestEntraPrincipalGrants(t *testing.T) {
 		}
 	}
 }
+
+// Production diagrams lock their resource groups against deletion and keep
+// Terraform from destroying what holds data; other diagrams get neither.
+func TestProductionLocksAndPreventDestroy(t *testing.T) {
+	dev := compile(t, fullDiagram()).Files["main.tf"]
+	if strings.Contains(dev, "lifecycle") || strings.Contains(dev, "azurerm_management_lock") {
+		t.Fatal("a development diagram must have no locks and no lifecycle blocks (emitters write none of their own)")
+	}
+	d := fullDiagram()
+	d.Metadata.Environment = ir.EnvProduction
+	res := compile(t, d)
+	prod := res.Files["main.tf"]
+	golden(t, prod, "testdata/production.main.tf")
+	if n := strings.Count(prod, `resource "azurerm_management_lock"`); n != strings.Count(prod, `resource "azurerm_resource_group"`) || n == 0 {
+		t.Errorf("%d locks for %d resource groups", n, strings.Count(prod, `resource "azurerm_resource_group"`))
+	}
+	for _, typ := range []string{"azurerm_storage_account", "azurerm_managed_disk", "azurerm_key_vault"} {
+		blocks := strings.Split(prod, `resource "`+typ+`"`)[1:]
+		if len(blocks) == 0 {
+			t.Fatalf("full diagram has no %s", typ)
+		}
+		for _, b := range blocks {
+			if !strings.Contains(strings.SplitN(b, "\n}\n", 2)[0], "prevent_destroy = true") {
+				t.Errorf("%s without prevent_destroy", typ)
+			}
+		}
+	}
+	if strings.Contains(strings.SplitN(strings.Split(prod, `resource "azurerm_linux_virtual_machine"`)[1], "\n}\n", 2)[0], "prevent_destroy") {
+		t.Error("VMs hold no data of their own: no prevent_destroy")
+	}
+	for addr, id := range res.Index {
+		if strings.HasPrefix(addr, "azurerm_management_lock.") && id == "" {
+			t.Errorf("%s maps to no box", addr)
+		}
+	}
+}

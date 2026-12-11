@@ -14,7 +14,8 @@ function StatusPill({ s }: { s?: ConnStatus }) {
 }
 
 function ConnectionCard({ c, index }: { c: Connection; index: number }) {
-  const { methods, status, sshKeys, signIn, test, remove, setSshKey } = useConnections()
+  const { methods, status, sshKeys, signIn, test, remove, setSshKey, setProduction } = useConnections()
+  const [prodError, setProdError] = useState<string>()
   const diagramConn = useDiagramConnection()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
@@ -41,6 +42,14 @@ function ConnectionCard({ c, index }: { c: Connection; index: number }) {
       <dl className="rx-conn__facts">
         <dt>Tenant</dt><dd>{c.tenant || "—"}</dd>
         <dt>Default subscription</dt><dd>{c.scope || "—"}</dd>
+        <dt>Production</dt><dd>
+          <label className="rx-conn__prod" title="Every diagram deployed with this connection is treated as production: no Destroy, delete locks, data kept from Terraform">
+            <input type="checkbox" checked={!!c.production} disabled={isDemo}
+              onChange={(e) => { setProdError(undefined); setProduction(c.id, e.target.checked).catch((err) => setProdError(err instanceof Error ? err.message : String(err))) }} />
+            {c.production ? <b>Every diagram it deploys is production</b> : <span className="dim">No: each diagram decides</span>}
+          </label>
+          {prodError && <span className="rx-err">{prodError}</span>}
+        </dd>
         <dt>Acts as</dt><dd>{s?.identity?.principal ?? <span className="dim">{s?.state === "sign_in_required" ? "not signed in" : "run Test to see"}</span>}</dd>
       </dl>
       {s?.state === "ready" && <p className="dim">Everything this method needs is stored. Azure confirms the identity when a run starts.</p>}

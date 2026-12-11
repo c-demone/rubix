@@ -123,6 +123,7 @@ func (c *compiler) addressIndex() map[string]string {
 		switch r.Type {
 		case ir.TypeResourceGroup:
 			add("azurerm_resource_group", n)
+			add("azurerm_management_lock", lockAddr(r))
 		case ir.TypeFirewall:
 			add("azurerm_public_ip", n+"_pip")
 			if firewallTier(r.Properties) == "Basic" && c.firewallMgmtSubnet(r) != nil {
@@ -361,7 +362,8 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 		}
 	}
 	b.WriteString(c.genGrants())
-	return b.String(), nil
+	b.WriteString(c.genLocks())
+	return c.preventDestroy(b.String()), nil
 }
 
 // generateProviders generates providers.tf with azurerm + required_providers.

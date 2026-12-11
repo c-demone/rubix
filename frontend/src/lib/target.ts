@@ -1,5 +1,5 @@
 import type { Connection } from "./api"
-import type { Target } from "../types/ir"
+import type { Diagram, Environment, Target } from "../types/ir"
 
 const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase()
 
@@ -17,3 +17,15 @@ export function pickConnection(list: Connection[], target: Target | undefined, c
 
 /** What the top bar says about a target: its subscription's name, or its ID. */
 export const targetLabel = (t: Target | undefined) => t?.scope_name || t?.scope || ""
+
+/**
+ * How a diagram is treated when it runs: its own environment, or production
+ * when its connection is a production one (byConnection then says so).
+ */
+export function environmentOf(d: Diagram | null | undefined, conn: Connection | undefined): { env: Environment; byConnection: boolean } {
+  const own = d?.metadata.environment ?? "development"
+  if (own !== "production" && conn?.production) return { env: "production", byConnection: true }
+  return { env: own, byConnection: false }
+}
+
+export const ENV_LABEL: Record<Environment, string> = { development: "Development", test: "Test", production: "Production" }

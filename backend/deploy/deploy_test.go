@@ -2,6 +2,8 @@ package deploy
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -462,5 +464,44 @@ func TestPipelinePreflight(t *testing.T) {
 		if c.status == Failed && (stepStatus(ev, StepPreflight) != Failed || stepStatus(ev, StepCompile) != "") {
 			t.Errorf("%s: preflight %q, compile %q", c.name, stepStatus(ev, StepPreflight), stepStatus(ev, StepCompile))
 		}
+	}
+}
+
+// Production can't be destroyed, by the diagram's own setting or because its
+// connection is production; rubixd refuses before anything runs.
+func TestProductionCantBeDestroyed(t *testing.T) {
+	svc, conn, d := setup(t)
+	d.Metadata.Name = "hpc"
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	try := func() error {
+		for _, a := range []Action{ActionDestroyPreview, ActionDestroy} {
+			if _, err := svc.Start(Request{Diagram: d, Connection: conn, Action: a, Confirm: "hpc", Expect: []string{"azurerm_resource_group.rg"}}); !errors.Is(err, ErrProductionDestroy) {
+				return fmt.Errorf("%s: %v", a, err)
+			}
+		}
+		return nil
+	}
+	d.Metadata.Environment = ir.EnvProduction
+	if err := try(); err != nil {
+		t.Fatal(err)
+	}
+	// Plan and Deploy still run.
+	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionPlan})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev := wait(t, run); ev[len(ev)-1].Status != Done {
+		t.Fatalf("plan in production: %+v", ev[len(ev)-1])
+	}
+
+	d.Metadata.Environment = ir.EnvDevelopment
+	if _, err := svc.Auth.SetProduction(conn, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := try(); err != nil {
+		t.Fatalf("production connection: %v", err)
+	}
+	if d.Metadata.Environment != ir.EnvDevelopment {
+		t.Fatal("the caller's diagram was changed")
 	}
 }

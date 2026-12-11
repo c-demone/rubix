@@ -30,6 +30,8 @@ export interface Metadata {
   region:      string
   /** Pins the diagram to a cloud account. Identifiers only, never secrets. */
   target?:     Target
+  /** Unset means development. Production: no Destroy, delete locks, data kept from Terraform. */
+  environment?: Environment
   created_at:  string   // ISO 8601 - serialised from Go time.Time
   updated_at:  string
 }
@@ -41,6 +43,8 @@ export type Provider = "azure" | "aws" | "gcp"
  * AWS: scope (account id). GCP: scope (project id).
  * `connection` is a local alias each machine resolves to its own credentials.
  */
+export type Environment = "development" | "test" | "production"
+
 /** Where a diagram deploys: a subscription in a tenant. IDs only; never secrets. */
 export interface Target {
   /** The connection last used for it; any connection in the same tenant can stand in. */

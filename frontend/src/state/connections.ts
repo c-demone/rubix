@@ -1,7 +1,7 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import {
-  createConnection, deleteConnection, getBackend, getDefaultSshKey, listConnections, listMethods, loginConnection,
+  createConnection, deleteConnection, setConnectionProduction, getBackend, getDefaultSshKey, listConnections, listMethods, loginConnection,
   testConnection, type CheckResult, type Connection, type MethodInfo, type NewConnection,
 } from "../lib/api"
 import { useSettings } from "./settings"
@@ -31,6 +31,8 @@ interface ConnectionsState {
   signIn: (id: string) => Promise<void>
   test: (id: string) => Promise<void>
   setSshKey: (id: string, key: string) => void
+  /** Marks a connection as production (every diagram it deploys is). Throws with the backend's message. */
+  setProduction: (id: string, on: boolean) => Promise<void>
 }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -124,6 +126,11 @@ export const useConnections = create<ConnectionsState>()(
         },
 
         setSshKey: (id, key) => set((st) => ({ sshKeys: { ...st.sshKeys, [id]: key.trim() } })),
+
+        setProduction: async (id, on) => {
+          const c = await setConnectionProduction(await getBackend(), id, on)
+          set((st) => ({ list: st.list.map((x) => (x.id === id ? c : x)) }))
+        },
       }
     },
     {

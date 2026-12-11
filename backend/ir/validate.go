@@ -135,6 +135,11 @@ func (v *validator) checkMetadata() {
 	if m.Name == "" {
 		v.metaError("name", "metadata.name is required")
 	}
+	switch m.Environment {
+	case "", EnvDevelopment, EnvTest, EnvProduction:
+	default:
+		v.metaError("environment", "metadata.environment must be development, test or production, not %q", m.Environment)
+	}
 	if m.Provider == "" {
 		v.metaError("provider", "metadata.provider is required")
 	} else if !isValidProvider(m.Provider) {

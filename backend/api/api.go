@@ -86,6 +86,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /connections", s.listConnections)
 	mux.HandleFunc("POST /connections", s.createConnection)
 	mux.HandleFunc("DELETE /connections/{id}", s.deleteConnection)
+	mux.HandleFunc("PATCH /connections/{id}", s.updateConnection)
 	mux.HandleFunc("POST /connections/{id}/login", s.login)
 	mux.HandleFunc("POST /connections/{id}/test", s.testConnection)
 	mux.HandleFunc("GET /connections/{id}/subscriptions", s.subscriptions)
@@ -133,7 +134,7 @@ func (s *server) cors(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", o)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -398,6 +399,27 @@ func (s *server) deleteConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// updateConnection changes what can change after a connection is made:
+// whether it is production.
+func (s *server) updateConnection(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Production *bool `json:"production"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Production == nil {
+		writeErr(w, http.StatusBadRequest, "nothing to change")
+		return
+	}
+	c, err := s.cfg.Auth.SetProduction(r.PathValue("id"), *in.Production)
+	if err != nil {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	writeJSON(w, 200, c)
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) {

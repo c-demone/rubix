@@ -374,3 +374,20 @@ func TestSubscriptionsEndpoint(t *testing.T) {
 		t.Fatalf("unknown connection: %d", resp.StatusCode)
 	}
 }
+
+func TestMarkConnectionProduction(t *testing.T) {
+	ts, _ := server(t)
+	_, cb := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "mi", Provider: ir.ProviderAzure, Method: "managed-identity", Tenant: "t", Scope: "s"}, token)
+	var c auth.Connection
+	_ = json.Unmarshal(cb, &c)
+	resp, b := do(t, "PATCH", ts.URL+"/connections/"+c.ID, map[string]bool{"production": true}, token)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), `"production":true`) {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+	if _, list := do(t, "GET", ts.URL+"/connections", nil, token); !strings.Contains(string(list), `"production":true`) {
+		t.Fatalf("not saved: %s", list)
+	}
+	if resp, _ := do(t, "PATCH", ts.URL+"/connections/"+c.ID, map[string]string{}, token); resp.StatusCode != 400 {
+		t.Fatalf("empty patch: %d", resp.StatusCode)
+	}
+}
