@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/c-demone/rubix/backend/icons"
 	"log"
 	"net/http"
 	"strings"
@@ -47,6 +48,9 @@ type Config struct {
 	// Directory answers GET /principals. Nil turns the search off (people
 	// type object IDs instead).
 	Directory *directory.Service
+	// Icons keeps the Azure icon pack the user downloaded or imported. Nil
+	// turns the icon endpoints off.
+	Icons *icons.Store
 }
 
 // New builds the HTTP handler.
@@ -69,6 +73,11 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /options/{field}", s.options)
 	mux.HandleFunc("POST /preflight", s.preflight)
 	mux.HandleFunc("GET /principals", s.principals)
+	mux.HandleFunc("GET /icons/azure", s.iconPack)
+	mux.HandleFunc("GET /icons/azure/latest", s.iconLatest)
+	mux.HandleFunc("POST /icons/azure/download", s.iconDownload)
+	mux.HandleFunc("POST /icons/azure/import", s.iconImport)
+	mux.HandleFunc("DELETE /icons/azure", s.iconRemove)
 	mux.HandleFunc("GET /templates", s.listTemplates)
 	mux.HandleFunc("GET /templates/{id}", s.getTemplate)
 	mux.HandleFunc("GET /ssh/default-key", s.defaultSSHKey)

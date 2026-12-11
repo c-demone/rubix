@@ -21,6 +21,13 @@ All notable changes to Rubix are recorded here. The format follows
   them only while either is selected, with the endpoint's subnet outlined. The HPC
   template's dataset account is now private only, through an endpoint in a new
   `snet-endpoints` subnet.
+- **Azure icon pack from Settings.** *Settings › Icons › Download Azure icons* shows
+  Microsoft's terms, then rubixd finds the current pack on Microsoft's icons page (or the
+  last known link), downloads it (honouring `HTTPS_PROXY`), keeps only the SVGs Rubix
+  draws, and the Azure icon set uses them. **Import from file…** for offline machines,
+  **Check for update** and **Remove**. New API: `GET /icons/azure` (pack and SVGs),
+  `GET /icons/azure/latest`, `POST /icons/azure/download`, `POST /icons/azure/import`,
+  `DELETE /icons/azure`. Icon kinds added for Bastion, private endpoints and DNS zones.
 - NSG rules accept service tags (`Internet`, `VirtualNetwork`, `AzureLoadBalancer`,
   `GatewayManager`, `AzureCloud`) as well as address ranges.
 - Review: `bas.nsg-rules` (error) when an NSG on `AzureBastionSubnet` lacks a rule Azure
@@ -40,6 +47,7 @@ All notable changes to Rubix are recorded here. The format follows
   them; Azure Firewall and Bastion can't be moved out to an ordinary subnet either.
 
 ### Changed
+- `frontend/public/azure-icons/` is gone: icons come from the pack rubixd keeps.
 - *Subnet without an NSG* no longer fires on `AzureBastionSubnet`.
 
 ## [0.5.0] - 2026-12-10

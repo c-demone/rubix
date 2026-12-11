@@ -316,3 +316,23 @@ export const testConnection = (b: Backend, id: string) => call<CheckResult>(b, "
 
 /** The first public key in ~/.ssh (ed25519, then ecdsa, then rsa). Rejects when there is none. */
 export const getDefaultSshKey = (b: Backend) => call<{ path: string; key: string }>(b, "GET", "/ssh/default-key")
+
+// ---- Azure icon pack (downloaded or imported by the user, kept by rubixd) ----
+
+export interface IconPack { version: string; files: Record<string, string>; missing: string[]; source?: string }
+export interface IconPackState { installed: IconPack | null; icons: Record<string, string>; terms_url: string }
+
+export const getIconPack = (b: Backend) => call<IconPackState>(b, "GET", "/icons/azure")
+export const latestIconPack = (b: Backend) => call<{ version: string; url: string }>(b, "GET", "/icons/azure/latest")
+export const downloadIconPack = (b: Backend) => call<IconPack>(b, "POST", "/icons/azure/download")
+export const removeIconPack = (b: Backend) => call<void>(b, "DELETE", "/icons/azure")
+
+/** Installs a pack zip the user picked (sent as the raw body). */
+export async function importIconPack(b: Backend, file: Blob): Promise<IconPack> {
+  const res = await fetch(b.baseUrl + "/icons/azure/import", { method: "POST", headers: { Authorization: `Bearer ${b.token}` }, body: file })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }))
+    throw new Error(err.error ?? res.statusText)
+  }
+  return res.json()
+}

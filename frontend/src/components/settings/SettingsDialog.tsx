@@ -1,18 +1,10 @@
-import { useEffect, useState } from "react"
 import { formatMoney, USD_TO_CAD } from "../../lib/money"
 import { useSettings, type Currency, type IconSetId, type LineLabels, type LlmProvider } from "../../state/settings"
 import { GLYPH, type IconKind } from "../canvas/iconKinds"
+import { IconPackSection } from "./IconPackSection"
 import "../panels.css"
 
 const PREVIEW: IconKind[] = ["vm", "vnet", "nsg", "disk", "lb"]
-
-function useAzurePackInstalled() {
-  const [ok, setOk] = useState<boolean>()
-  useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}azure-icons/manifest.json`).then((r) => setOk(r.ok)).catch(() => setOk(false))
-  }, [])
-  return ok
-}
 
 const SETS: { id: IconSetId; label: string; note: string }[] = [
   { id: "generic", label: "Generic (default)", note: "One clean set that works for any cloud." },
@@ -32,7 +24,6 @@ const CURRENCIES: { id: Currency; label: string }[] = [
 
 export function SettingsDialog({ onClose, onOpenConnections }: { onClose: () => void; onOpenConnections: () => void }) {
   const { iconSet, setIconSet, llm, setLlm, currency, setCurrency, lineLabels, setLineLabels } = useSettings()
-  const azure = useAzurePackInstalled()
 
   return (
     <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Settings">
@@ -79,9 +70,7 @@ export function SettingsDialog({ onClose, onOpenConnections }: { onClose: () => 
               )}
             </label>
           ))}
-          {iconSet === "azure" && azure === false && (
-            <p className="rx-warn">Azure icon pack not installed, so generic icons are shown. See public/azure-icons/README.md.</p>
-          )}
+          <IconPackSection />
         </section>
 
         <section>
