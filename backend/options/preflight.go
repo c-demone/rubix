@@ -24,7 +24,7 @@ type Finding struct {
 }
 
 // Preflight checks a diagram's VMs and scale sets against what the
-// connection's subscription can use: sizes offered in each region and zone,
+// diagram's subscription (or, without one, the connection's) can use: sizes offered in each region and zone,
 // and regional vCPU quota. It is read-only. The error is auth.ErrNoToken (or
 // a sign-in error) when the connection can't be used for lookups.
 func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]Finding, error) {
@@ -35,6 +35,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 	if err != nil {
 		return nil, err
 	}
+	sub := subscriptionFor(d, c)
 	type need struct {
 		vcpus    int64
 		resource []string
@@ -58,7 +59,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 	}
 	sort.Strings(regions)
 	for _, reg := range regions {
-		skus, err := s.regionSKUs(ctx, conn, tok, c.Scope, reg)
+		skus, err := s.regionSKUs(ctx, conn, tok, sub, reg)
 		if err != nil {
 			return nil, err
 		}
@@ -110,7 +111,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 		if len(needs) == 0 {
 			continue
 		}
-		usages, err := s.regionUsages(ctx, conn, tok, c.Scope, reg)
+		usages, err := s.regionUsages(ctx, conn, tok, sub, reg)
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +139,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 }
 
 func (s *Service) regionSKUs(ctx context.Context, conn, tok, sub, region string) ([]SKU, error) {
-	key := cacheKey(conn + "|skus|" + region)
+	key := cacheKey(conn + "|" + strings.ToLower(sub) + "|skus|" + region)
 	if hit, ok := s.load(key); ok && s.clock().Sub(hit.Fetched) < s.ttl() {
 		return hit.SKUs, nil
 	}
@@ -155,7 +156,7 @@ func (s *Service) regionSKUs(ctx context.Context, conn, tok, sub, region string)
 const usageTTL = 10 * time.Minute
 
 func (s *Service) regionUsages(ctx context.Context, conn, tok, sub, region string) ([]Usage, error) {
-	key := cacheKey(conn + "|usages|" + region)
+	key := cacheKey(conn + "|" + strings.ToLower(sub) + "|usages|" + region)
 	if hit, ok := s.load(key); ok && s.clock().Sub(hit.Fetched) < usageTTL {
 		return hit.Usages, nil
 	}

@@ -28,7 +28,8 @@ import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
-import { ConnectionPicker } from "./components/connections/ConnectionPicker"
+import { TargetPicker } from "./components/connections/TargetPicker"
+import { useTargetPicker } from "./state/target"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
 import { getBackend, getStatus } from "./lib/api"
 import { useMoney } from "./lib/money"
@@ -38,7 +39,7 @@ import { useEditKeys } from "./lib/useEditKeys"
 import { playMockRun } from "./dev/mockRun"
 import { useDeploy } from "./state/deploy"
 import { useDiagram, useUndoLabels } from "./state/diagram"
-import { useConnections, useSelectedConnection } from "./state/connections"
+import { useConnections, useDiagramConnection } from "./state/connections"
 import { useSchema } from "./state/schema"
 import { useToolbox } from "./state/toolbox"
 import { useSettings } from "./state/settings"
@@ -102,14 +103,16 @@ export default function App() {
         // Loads connections and gives each one an SSH key (from ~/.ssh) if it has none.
         await useConnections.getState().refresh()
         setBackend("up")
-        // Show the real status of the selected connection in the top bar right away.
-        const sel = useConnections.getState().selected
-        if (sel) void useConnections.getState().test(sel)
       })
       .catch(() => setBackend("down"))
   }, [])
 
-  const conn = useSelectedConnection()
+  const conn = useDiagramConnection()
+  // Show the real status of the diagram's connection in the top bar.
+  const connId = conn?.id
+  useEffect(() => {
+    if (connId && backend === "up" && !useConnections.getState().status[connId]) void useConnections.getState().test(connId)
+  }, [connId, backend])
   // Re-check the diagram after every change; the inspector shows the results.
   useEffect(() => { if (diagram && backend === "up") useSchema.getState().validate(diagram) }, [diagram, backend])
   // Re-price it too (debounced; prices come from Azure's list, cached by rubixd).
@@ -142,6 +145,11 @@ export default function App() {
       useReview.getState().setOpen(true, `Fix the ${errors === 1 ? "error" : `${errors} errors`} below before ${a === "plan" ? "Plan" : "Deploy"}. Destroy still works.`)
       return
     }
+    // A real run needs to know where it deploys: ask first.
+    if (backend === "up" && !diagram?.metadata.target?.scope) {
+      useTargetPicker.getState().show("Choose the subscription this diagram deploys to.")
+      return
+    }
     stopMock.current()
     if (backend === "up" && conn) void runAction(a, conn, confirmText, expect)
     else stopMock.current = playMockRun(a, addrs) // no backend: scripted preview
@@ -152,7 +160,9 @@ export default function App() {
     useDeploy.setState({ active: false, ended: true, error: "cancelled" })
   }
 
-  const canRun = !!diagram && !active && (backend === "down" || !!conn)
+  // With rubixd up, a run needs a connection in the diagram's tenant (a
+  // diagram with no target yet opens the picker instead).
+  const canRun = !!diagram && !active && (backend === "down" || !!conn || !diagram.metadata.target?.scope)
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   /** Keyboard route to the menu: open it at the selected box. */
@@ -191,7 +201,7 @@ export default function App() {
           )}
           <span className="sp" />
           {backend === "down" && <span className="rx-status warn" title="Start rubixd (make demo). Runs are scripted previews until then."><i />backend offline · preview mode</span>}
-          {backend === "up" && <ConnectionPicker onManage={() => navigate("connections")} />}
+          {backend === "up" && <TargetPicker onManage={() => navigate("connections")} />}
           {page === "design" && (
             <>
               <button className={"rx-iconbtn rx-addbtn" + (toolboxOpen ? " on" : "")} onClick={toggleToolbox}

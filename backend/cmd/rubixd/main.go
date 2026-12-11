@@ -121,6 +121,7 @@ func main() {
 	} else if *demoMode {
 		opts.ARM = nil
 	}
+	opts.Demo = *demoMode
 	svc.Preflight = opts
 
 	// The Entra principal picker searches Microsoft Graph with the chosen

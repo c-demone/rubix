@@ -205,8 +205,8 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 
 	var sess *auth.Session
 	if err := step(h, StepAuth, func() error {
-		if d.Metadata.Target == nil {
-			return errors.New("this diagram has no target; pin it to a tenant/account before deploying")
+		if t := d.Metadata.Target; t == nil || t.Scope == "" {
+			return errors.New("this diagram doesn't say where it deploys: choose a subscription for it in the top bar first")
 		}
 		var err error
 		sess, err = s.Auth.Open(ctx, run.Req.Connection, *d.Metadata.Target)

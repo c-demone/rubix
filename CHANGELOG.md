@@ -6,6 +6,28 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Each diagram says where it deploys.** The top bar shows the diagram's subscription
+  and the connection that signs in for it; click to pick a connection and one of the
+  subscriptions its identity can see in that tenant. Saved in the `.rbx` file as
+  `metadata.target` (tenant, subscription, and its name for display; IDs only), and
+  undoable. Plan or Deploy on a diagram without one opens the picker first.
+- `GET /connections/{id}/subscriptions`: the enabled subscriptions a connection's
+  identity sees in its tenant, by name. Demo mode adds two made-up ones.
+
+### Changed
+- **A connection is an identity in a tenant; its subscription is only a default.** Runs
+  sign in to the diagram's subscription instead (`az account show --subscription` for
+  browser sign-in, `ARM_SUBSCRIPTION_ID` for every method), and stop unless the live
+  identity lands there. The connection used is one in the diagram's tenant: the one it
+  remembers, else the one last picked, else the first. None in that tenant: a warning in
+  the top bar, and Plan and Deploy stay off.
+- Runs no longer rewrite the diagram's target to the selected connection, so leaving the
+  wrong connection selected can't deploy into its subscription.
+- Live pick lists and the size and quota check ask about the diagram's subscription.
+- The Connections page marks the connection the open diagram uses; *Use for deploys* is
+  gone (the diagram decides).
+
 ## [0.6.0] - 2026-12-11
 
 Private by default: Azure Bastion in its own subnet, private endpoints and private DNS

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { getBackend, getHandoffs, type Handoff } from "../../lib/api"
-import { useSelectedConnection } from "../../state/connections"
+import { useDiagramConnection } from "../../state/connections"
 import type { Diagram, Resource } from "../../types/ir"
 
 /**
@@ -12,7 +12,7 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
   const [got, setGot] = useState<Handoff[] | null>(null)
   const [msg, setMsg] = useState("")
   const [copied, setCopied] = useState(false)
-  const conn = useSelectedConnection()
+  const conn = useDiagramConnection()
   useEffect(() => {
     if (!copied) return
     const t = setTimeout(() => setCopied(false), 2000)
@@ -31,8 +31,8 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
   const copy = async () => {
     setMsg("")
     try {
-      // Until the diagram has been deployed it has no target: the spoke's
-      // subscription is the selected connection's.
+      // A diagram with no target yet: the spoke's subscription is the
+      // connection's default.
       const target = diagram.metadata.target?.scope ? diagram.metadata.target : { ...diagram.metadata.target, scope: conn?.scope }
       const { handoffs } = await getHandoffs(await getBackend(), { ...diagram, metadata: { ...diagram.metadata, target } })
       const mine = handoffs.filter((h) => h.hub === r.id)
@@ -40,7 +40,7 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
       if (!mine.length) return setMsg("Nothing to send: fix the problems above first.")
       await navigator.clipboard.writeText(mine.map((h) => h.markdown).join("\n---\n\n"))
       setCopied(true)
-      setMsg(`Copied ${mine.length === 1 ? "the request" : `${mine.length} requests`} as Markdown.${target.scope ? "" : " Select a connection to fill in your subscription ID."}`)
+      setMsg(`Copied ${mine.length === 1 ? "the request" : `${mine.length} requests`} as Markdown.${target.scope ? "" : " Choose where this diagram deploys (top bar) to fill in your subscription ID."}`)
     } catch (e) {
       setMsg(e instanceof Error && e.message ? `Couldn't copy: ${e.message}` : "Couldn't copy: is rubixd running?")
     }

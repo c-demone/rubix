@@ -83,6 +83,9 @@ type Service struct {
 	Prices   *pricing.Client // nil: no prices on sizes
 	CacheDir string          // "" keeps answers in memory only
 	TTL      time.Duration   // a day by default
+	// Demo answers demo-mode connections with made-up subscriptions. Set only
+	// when rubixd runs with --demo.
+	Demo bool
 
 	mu     sync.Mutex
 	mem    map[string]entry
@@ -134,8 +137,9 @@ func (s *Service) token(ctx context.Context, conn string) (auth.Connection, stri
 var ErrUnknownField = errors.New("no live options for that field")
 
 // List returns the options for a field in a region, live from Azure when the
-// connection allows it.
-func (s *Service) List(ctx context.Context, field, region, conn, currency string) (List, error) {
+// connection allows it. sub is the subscription to ask about (the diagram's);
+// empty means the connection's own.
+func (s *Service) List(ctx context.Context, field, region, conn, sub, currency string) (List, error) {
 	region = cleanRegion(region)
 	out := List{Field: field, Region: region, Source: SourceBuiltIn}
 	switch field {
@@ -143,7 +147,7 @@ func (s *Service) List(ctx context.Context, field, region, conn, currency string
 	default:
 		return out, ErrUnknownField
 	}
-	e, note, stale := s.azure(ctx, conn, region, field == Region)
+	e, note, stale := s.azure(ctx, conn, sub, region, field == Region)
 	out.Note, out.Stale = note, stale
 	if e != nil {
 		out.Source, out.Updated = SourceAzure, e.Fetched
@@ -181,7 +185,7 @@ func (s *Service) List(ctx context.Context, field, region, conn, currency string
 
 // azure returns the cached or fresh SKU (or location) list for a connection,
 // or nil with a note saying why the list isn't live.
-func (s *Service) azure(ctx context.Context, conn, region string, locations bool) (e *entry, note string, stale bool) {
+func (s *Service) azure(ctx context.Context, conn, sub, region string, locations bool) (e *entry, note string, stale bool) {
 	if conn == "" || s.Auth == nil || s.ARM == nil {
 		return nil, "", false
 	}
@@ -189,18 +193,21 @@ func (s *Service) azure(ctx context.Context, conn, region string, locations bool
 	if locations {
 		what = "locations"
 	}
-	key := cacheKey(conn + "|" + what)
+	key := cacheKey(conn + "|" + strings.ToLower(sub) + "|" + what)
 	hit, ok := s.load(key)
 	if ok && s.clock().Sub(hit.Fetched) < s.ttl() {
 		return &hit, "", false
 	}
 	c, tok, err := s.token(ctx, conn)
 	if err == nil {
+		if sub == "" {
+			sub = c.Scope
+		}
 		var fresh entry
 		if locations {
-			fresh.Locations, err = s.ARM.locations(ctx, tok, c.Scope)
+			fresh.Locations, err = s.ARM.locations(ctx, tok, sub)
 		} else {
-			fresh.SKUs, err = s.ARM.skus(ctx, tok, c.Scope, region)
+			fresh.SKUs, err = s.ARM.skus(ctx, tok, sub, region)
 		}
 		if err == nil {
 			fresh.Fetched = s.clock()

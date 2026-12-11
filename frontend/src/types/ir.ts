@@ -41,10 +41,14 @@ export type Provider = "azure" | "aws" | "gcp"
  * AWS: scope (account id). GCP: scope (project id).
  * `connection` is a local alias each machine resolves to its own credentials.
  */
+/** Where a diagram deploys: a subscription in a tenant. IDs only; never secrets. */
 export interface Target {
+  /** The connection last used for it; any connection in the same tenant can stand in. */
   connection?: string
   tenant?:     string
   scope?:      string
+  /** The subscription's display name, for the top bar. */
+  scope_name?: string
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

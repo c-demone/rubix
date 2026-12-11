@@ -32,15 +32,21 @@ type fakeRunner struct {
 func (f *fakeRunner) Run(_ context.Context, env []string, name string, args ...string) ([]byte, error) {
 	key := name + " " + strings.Join(args, " ")
 	f.calls = append(f.calls, key)
-	for prefix, out := range f.answers {
-		if strings.HasPrefix(key, prefix) {
-			if out == "ERR" {
-				return nil, errors.New("simulated failure")
-			}
-			return []byte(out), nil
+	// The longest matching prefix wins, so "az account show --subscription X"
+	// can answer differently from "az account show".
+	best, found := "", false
+	for prefix := range f.answers {
+		if strings.HasPrefix(key, prefix) && len(prefix) >= len(best) {
+			best, found = prefix, true
 		}
 	}
-	return []byte("{}"), nil
+	if !found {
+		return []byte("{}"), nil
+	}
+	if out := f.answers[best]; out != "ERR" {
+		return []byte(out), nil
+	}
+	return nil, errors.New("simulated failure")
 }
 
 func newMgr(t *testing.T, run auth.Runner) (*auth.Manager, *keystore.Memory) {
@@ -131,6 +137,58 @@ func TestAzureInteractiveOpenAndTenantGuard(t *testing.T) {
 	var mm *auth.MismatchError
 	if !errors.As(err, &mm) || mm.Field != "tenant" {
 		t.Fatalf("want tenant mismatch, got %v", err)
+	}
+}
+
+func TestDiagramSubscriptionOverridesConnectionDefault(t *testing.T) {
+	const subC = "cccccccc-0000-0000-0000-000000000003"
+	run := &fakeRunner{answers: map[string]string{
+		"az account show -o json":                `{"id":"` + subA + `","tenantId":"` + tenantA + `","user":{"name":"chris@corp.example"}}`,
+		"az account show --subscription " + subB: `{"id":"` + subB + `","tenantId":"` + tenantA + `","user":{"name":"chris@corp.example"}}`,
+		"az account show --subscription " + subC: "ERR",
+	}}
+	m, _ := newMgr(t, run)
+	c, _ := m.Create(auth.NewConnection{Name: "corp", Provider: ir.ProviderAzure, Method: "interactive", Tenant: tenantA, Scope: subA})
+
+	// Another subscription in the same tenant: signs in there.
+	s, err := m.Open(context.Background(), c.ID, ir.Target{Tenant: tenantA, Scope: subB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if s.Identity.Scope != subB || !strings.Contains(strings.Join(s.Env, "\n"), "ARM_SUBSCRIPTION_ID="+subB) {
+		t.Fatalf("not signed in to the diagram's subscription: %+v", s.Identity)
+	}
+
+	// A subscription the identity can't see: refused.
+	if _, err := m.Open(context.Background(), c.ID, ir.Target{Tenant: tenantA, Scope: subC}); err == nil || !strings.Contains(err.Error(), "can't reach subscription") {
+		t.Fatalf("want unreachable subscription refused, got %v", err)
+	}
+
+	// Methods that declare their identity take the diagram's subscription too.
+	sp, _ := m.Create(auth.NewConnection{Name: "sp", Provider: ir.ProviderAzure, Method: "managed-identity", Tenant: tenantA, Scope: subA})
+	s2, err := m.Open(context.Background(), sp.ID, ir.Target{Tenant: tenantA, Scope: subB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if !strings.Contains(strings.Join(s2.Env, "\n"), "ARM_SUBSCRIPTION_ID="+subB) {
+		t.Fatal("managed identity not pointed at the diagram's subscription")
+	}
+}
+
+func TestLiveIdentityElsewhereIsRefused(t *testing.T) {
+	// The CLI says it switched, but lands in another subscription.
+	run := &fakeRunner{answers: map[string]string{
+		"az account show -o json":                `{"id":"` + subA + `","tenantId":"` + tenantA + `","user":{"name":"u"}}`,
+		"az account show --subscription " + subB: `{"id":"` + subA + `","tenantId":"` + tenantA + `","user":{"name":"u"}}`,
+	}}
+	m, _ := newMgr(t, run)
+	c, _ := m.Create(auth.NewConnection{Name: "corp", Provider: ir.ProviderAzure, Method: "interactive", Tenant: tenantA, Scope: subA})
+	_, err := m.Open(context.Background(), c.ID, ir.Target{Tenant: tenantA, Scope: subB})
+	var mm *auth.MismatchError
+	if !errors.As(err, &mm) || mm.Field != "scope" {
+		t.Fatalf("want scope mismatch, got %v", err)
 	}
 }
 

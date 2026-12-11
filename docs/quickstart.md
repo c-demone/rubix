@@ -18,7 +18,7 @@ in the inspector on the right.
 
 ## 2. Try a simulated deploy
 
-Pick **Demo (simulated)** in the connection picker at the top, then click **Plan**, then
+Click the target at the top, pick **Demo (simulated)** and a demo subscription, **Save**, then click **Plan**, then
 **Deploy**. The deploy dock at the bottom shows each step (validate, sign in, compile,
 init, plan, apply) with live progress. Nothing is created: demo mode replays a scripted run.
 

@@ -9,13 +9,12 @@ let runId: string | undefined
 
 /**
  * Starts a real run on the backend and streams its events into the dock.
- * The diagram is pinned to the chosen connection's tenant/scope here, so the
- * backend can refuse to deploy if the signed-in identity does not match.
+ * The diagram's own target says where it deploys; conn only signs in. The
+ * backend refuses if that identity can't reach the target's subscription.
  */
 export async function runAction(action: Action, conn: Connection, confirm?: string, expect?: string[]) {
   const d = useDiagram.getState().snapshot()
   if (!d) return
-  d.metadata.target = { connection: conn.id, tenant: conn.tenant, scope: conn.scope }
 
   stop()
   useDeploy.getState().begin(action)

@@ -36,7 +36,8 @@ Destroy.
 
 ## Try it without Azure: demo mode
 
-Pick **Demo (simulated)** in the connection picker and click **Plan**, then **Deploy**.
+Click the target in the top bar, pick **Demo (simulated)** and one of its made-up
+subscriptions, then click **Plan**, then **Deploy**.
 Demo runs need no account, no sign-in and no Terraform: rubixd compiles the diagram as
 usual, then replays realistic Terraform events from the generated `main.tf`. Nothing is
 created anywhere.
