@@ -135,6 +135,9 @@ case "$1" in
    exit 0
   fi
   echo '{"type":"planned_change","change":{"resource":{"addr":"azurerm_resource_group.rg"},"action":"create"}}'
+  for c in $(cat changes 2>/dev/null); do
+   echo "{\"type\":\"planned_change\",\"change\":{\"resource\":{\"addr\":\"${c#*:}\"},\"action\":\"${c%%:*}\"}}"
+  done
   echo '{"type":"change_summary","changes":{"add":1,"change":0,"remove":0,"operation":"plan"}}'
   echo plan > tfplan ;;
  apply)
@@ -503,5 +506,132 @@ func TestProductionCantBeDestroyed(t *testing.T) {
 	}
 	if d.Metadata.Environment != ir.EnvDevelopment {
 		t.Fatal("the caller's diagram was changed")
+	}
+}
+
+// changes makes the fake plan also delete or replace these ("delete:addr").
+func changes(t *testing.T, svc *Service, conn string, d *ir.Diagram, cs ...string) string {
+	t.Helper()
+	dir := filepath.Join(svc.WorkRoot, d.Metadata.ID+"-"+conn)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "changes"), []byte(strings.Join(cs, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte(`{"version":4}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func kinds(ev []Event, kind string) []Event {
+	var out []Event
+	for _, e := range ev {
+		if e.Kind == kind {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// A deploy that deletes or replaces stops before applying and lists them;
+// deployed again with that list, it backs up the state, applies and logs it.
+func TestDeployThatDeletesStopsForConfirmation(t *testing.T) {
+	svc, conn, d := setup(t)
+	svc.BackupRoot, svc.LogPath = t.TempDir(), filepath.Join(t.TempDir(), "log.jsonl")
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	changes(t, svc, conn, d, "delete:azurerm_storage_account.st", "replace:azurerm_linux_virtual_machine.vm")
+
+	run, _ := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply})
+	ev := wait(t, run)
+	lists := kinds(ev, KindDeleteList)
+	if len(lists) != 1 || stepStatus(ev, StepApply) != "" || ev[len(ev)-1].Status != Done {
+		t.Fatalf("must stop before apply with the list: %+v", ev[len(ev)-1])
+	}
+	items := lists[0].Items
+	if len(items) != 2 || items[0].Addr != "azurerm_storage_account.st" || !items[0].Data || items[0].Replace || !items[1].Replace {
+		t.Fatalf("items %+v", items)
+	}
+	if got, _ := svc.Log(0); len(got) != 0 {
+		t.Fatal("nothing happened, so nothing is logged")
+	}
+
+	// Confirmed with a different list (the plan changed since): stops again.
+	run, _ = svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply, Expect: []string{"azurerm_storage_account.st"}})
+	if ev := wait(t, run); len(kinds(ev, KindDeleteList)) != 1 || stepStatus(ev, StepApply) != "" {
+		t.Fatal("a stale confirmation must not apply")
+	}
+
+	run, _ = svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply, Expect: []string{"azurerm_storage_account.st", "azurerm_linux_virtual_machine.vm"}})
+	ev = wait(t, run)
+	if stepStatus(ev, StepApply) != Done || len(kinds(ev, KindDeleteList)) != 0 {
+		t.Fatalf("confirmed deploy didn't apply: %+v", ev[len(ev)-1])
+	}
+	backups, _ := os.ReadDir(filepath.Join(svc.BackupRoot, "d1"))
+	if len(backups) != 1 || !strings.HasSuffix(backups[0].Name(), "-deploy.tfstate") {
+		t.Fatalf("backups %v", backups)
+	}
+	if fi, _ := backups[0].Info(); fi.Mode().Perm() != 0o600 {
+		t.Errorf("backup mode %v", fi.Mode())
+	}
+	log, _ := svc.Log(0)
+	if len(log) != 1 || log[0].Action != ActionApply || log[0].Status != Done || log[0].Subscription != "sub" ||
+		strings.Join(log[0].Removed, ",") != "azurerm_storage_account.st,azurerm_linux_virtual_machine.vm (replaced)" || log[0].Backup == "" {
+		t.Fatalf("log %+v", log)
+	}
+}
+
+// In production a deploy that deletes or replaces never applies: the delete
+// locks would stop it partway.
+func TestProductionDeployThatDeletesIsRefused(t *testing.T) {
+	svc, conn, d := setup(t)
+	d.Metadata.Environment = ir.EnvProduction
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	changes(t, svc, conn, d, "replace:azurerm_linux_virtual_machine.vm")
+	run, _ := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply, Expect: []string{"azurerm_linux_virtual_machine.vm"}})
+	ev := wait(t, run)
+	if stepStatus(ev, StepApply) != "" || ev[len(ev)-1].Status != Failed || !strings.Contains(ev[len(ev)-1].Message, "production") ||
+		len(kinds(ev, KindDeleteList)) != 1 {
+		t.Fatalf("%+v", ev[len(ev)-1])
+	}
+}
+
+// Destroy backs up the state first and is logged.
+func TestDestroyIsBackedUpAndLogged(t *testing.T) {
+	svc, conn, d := setup(t)
+	svc.BackupRoot, svc.LogPath = t.TempDir(), filepath.Join(t.TempDir(), "log.jsonl")
+	d.Metadata.Name = "hpc"
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	deployed(t, svc, conn, d, "azurerm_resource_group.rg")
+	changes(t, svc, conn, d) // writes the state file
+	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionDestroy, Confirm: "hpc", Expect: []string{"azurerm_resource_group.rg"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev := wait(t, run); ev[len(ev)-1].Status != Done {
+		t.Fatalf("%+v", ev[len(ev)-1])
+	}
+	log, _ := svc.Log(0)
+	if len(log) != 1 || log[0].Action != ActionDestroy || log[0].DiagramName != "hpc" || !strings.HasSuffix(log[0].Backup, "-destroy.tfstate") {
+		t.Fatalf("log %+v", log)
+	}
+}
+
+func TestBackupsAreCapped(t *testing.T) {
+	svc := &Service{BackupRoot: t.TempDir()}
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte("{}"), 0o600)
+	run := &Run{Dir: dir, Req: Request{Diagram: &ir.Diagram{Metadata: ir.Metadata{ID: "../x"}}}}
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	svc.Now = func() time.Time { at = at.Add(time.Minute); return at }
+	for i := 0; i < keepBackups+3; i++ {
+		if _, err := svc.backupState(run, "deploy"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ents, _ := os.ReadDir(filepath.Join(svc.BackupRoot, "___x"))
+	if len(ents) != keepBackups || ents[0].Name() != "20261201T000400Z-deploy.tfstate" {
+		t.Fatalf("%d backups, oldest %s", len(ents), ents[0].Name())
 	}
 }

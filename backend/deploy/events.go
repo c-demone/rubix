@@ -43,6 +43,9 @@ const (
 	KindEnd      = "end"
 	// KindDestroyList ends a destroy preview: what Destroy would remove.
 	KindDestroyList = "destroy_list"
+	// KindDeleteList: a deploy's plan deletes or replaces these, and it
+	// stopped before applying. Deploy again with them as Expect to go on.
+	KindDeleteList = "delete_list"
 )
 
 // Event is one thing that happened during a run.

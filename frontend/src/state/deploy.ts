@@ -78,6 +78,8 @@ interface DeployState {
   outputs?: Record<string, unknown>
   /** A destroy preview's list, once it has run. */
   destroyList?: DestroyItem[]
+  /** What a deploy would delete or replace; it stopped before applying. */
+  deleteList?: DestroyItem[]
   ended: boolean
   error?: string
   startedAt?: number
@@ -92,7 +94,7 @@ interface DeployState {
 
 const empty = {
   active: false, steps: {}, resources: {}, logs: [], done: 0, total: 0,
-  summary: undefined, outputs: undefined, destroyList: undefined, ended: false, error: undefined, startedAt: undefined,
+  summary: undefined, outputs: undefined, destroyList: undefined, deleteList: undefined, ended: false, error: undefined, startedAt: undefined,
 } satisfies Partial<DeployState>
 
 export const useDeploy = create<DeployState>((set) => ({
@@ -141,6 +143,8 @@ export const useDeploy = create<DeployState>((set) => ({
           return { outputs: e.outputs }
         case "destroy_list":
           return { destroyList: e.items ?? [] }
+        case "delete_list":
+          return { deleteList: e.items ?? [] }
         case "end":
           return { ended: true, active: false, error: e.status === "failed" ? e.message : undefined }
         default:

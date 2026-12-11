@@ -391,3 +391,11 @@ func TestMarkConnectionProduction(t *testing.T) {
 		t.Fatalf("empty patch: %d", resp.StatusCode)
 	}
 }
+
+func TestDeployLogEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	resp, b := do(t, "GET", ts.URL+"/deploy-log", nil, token)
+	if resp.StatusCode != 200 || strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("%d %s", resp.StatusCode, b)
+	}
+}

@@ -21,6 +21,15 @@ All notable changes to Rubix are recorded here. The format follows
   lock, so nothing in it can be deleted from anywhere, and data-holding resources get
   `prevent_destroy`. Leaving production and deploying removes both. New page:
   *Production and live systems*.
+- **Deploys that delete or replace stop first.** When a Deploy's plan deletes or replaces
+  anything (a box removed from the canvas, or a change Azure makes by replacing), it stops
+  before applying and lists them, data first; confirming deploys again only if the plan
+  still matches. In production such a Deploy is refused before anything changes, with
+  the way to make the change.
+- **State backups and a deploy log.** Before every Destroy and deleting Deploy, the
+  Terraform state is copied to `state-backups/` in the data folder (newest 20 per
+  diagram, readable only by you), and each one is recorded in `deploy-log.jsonl` (who,
+  when, diagram, connection, subscription, what was removed). `GET /deploy-log` lists it.
 - `PATCH /connections/{id}` (`{"production": true}`).
 - `GET /connections/{id}/subscriptions`: the enabled subscriptions a connection's
   identity sees in its tenant, by name. Demo mode adds two made-up ones.

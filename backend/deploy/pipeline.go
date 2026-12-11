@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/c-demone/rubix/backend/auth"
 	"github.com/c-demone/rubix/backend/compiler"
@@ -38,8 +39,10 @@ type Request struct {
 	// they're about to wipe, and it differs from one diagram to the next
 	// (unlike the subscription, which every diagram in it shares).
 	Confirm string
-	// Expect is, for destroy, the Terraform addresses the user reviewed in
-	// the preview. Destroy re-plans and stops if what it would remove differs.
+	// Expect is what the user reviewed: for destroy, the Terraform addresses
+	// in the preview (Destroy re-plans and stops if what it would remove
+	// differs); for apply, what the deploy deletes or replaces (a deploy that
+	// deletes stops before applying until it gets that list back).
 	Expect []string
 	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
@@ -79,6 +82,13 @@ type Service struct {
 	TF        Terraform
 	WorkRoot  string
 	Preflight Preflighter // nil skips the step
+	// BackupRoot keeps a copy of the Terraform state from before each
+	// destroy and each deploy that deletes; "" keeps none.
+	BackupRoot string
+	// LogPath is the local log of destroys and deploys that delete
+	// (JSON lines); "" keeps none.
+	LogPath string
+	Now     func() time.Time // tests
 
 	mu   sync.Mutex
 	runs map[string]*Run
@@ -294,9 +304,12 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		if added, gone := diffAddrs(run.Req.Expect, tr.Deletes()); len(added)+len(gone) > 0 {
 			return fmt.Errorf("what Destroy would remove changed since you reviewed it (%d new, %d no longer there): nothing was destroyed; run Destroy again to review the new list", len(added), len(gone))
 		}
-		if err := step(h, StepDestroy, func() error {
+		backup := s.backup(run, "destroy")
+		err := step(h, StepDestroy, func() error {
 			return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
-		}); err != nil {
+		})
+		s.logRun(run, sess, items, backup, err)
+		if err != nil {
 			return err
 		}
 	default:
@@ -306,15 +319,69 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 			return err
 		}
 		if run.Req.Action == ActionApply {
-			if err := step(h, StepApply, func() error {
+			// A deploy can delete too: a box removed from the canvas, or a
+			// change Azure can only make by replacing. Those are listed and
+			// confirmed first, and never happen in production.
+			var items []DestroyItem
+			backup := ""
+			if dels := tr.Deletes(); len(dels) > 0 {
+				items = DestroyList(dels, res.Index)
+				for i := range items {
+					items[i].Replace = tr.Replaces(items[i].Addr)
+				}
+				if d.Metadata.IsProduction() {
+					h.Emit(Event{Kind: KindDeleteList, Items: items})
+					return ErrProductionDeletes
+				}
+				if added, gone := diffAddrs(run.Req.Expect, dels); len(added)+len(gone) > 0 {
+					h.Emit(Event{Kind: KindDeleteList, Items: items})
+					h.Log("warn", deleteMessage(items))
+					return nil // nothing applied; the app asks, then deploys again with the list
+				}
+				backup = s.backup(run, "deploy")
+			}
+			err := step(h, StepApply, func() error {
 				return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
-			}); err != nil {
+			})
+			if len(items) > 0 {
+				s.logRun(run, sess, items, backup, err)
+			}
+			if err != nil {
 				return err
 			}
 		}
 	}
 	h.Step(StepDone, Done, "")
 	return nil
+}
+
+// backup copies the state before something is removed. A failed backup is
+// logged, not fatal: the reviewed list and the confirmation still apply.
+func (s *Service) backup(run *Run, what string) string {
+	path, err := s.backupState(run, what)
+	switch {
+	case err != nil:
+		run.Hub.Log("warn", "couldn't back up the Terraform state first: "+err.Error())
+	case path != "":
+		run.Hub.Log("info", "backed up the Terraform state to "+path)
+	}
+	return path
+}
+
+// logRun records a destroy, or a deploy that deleted, in the deploy log.
+func (s *Service) logRun(run *Run, sess *auth.Session, items []DestroyItem, backup string, runErr error) {
+	d := run.Req.Diagram
+	e := LogEntry{Time: s.clock().UTC(), Action: run.Req.Action, DiagramID: d.Metadata.ID, DiagramName: d.Metadata.Name,
+		Environment: string(d.Metadata.Environment), Connection: run.Req.Connection, Removed: removedLabels(items), Backup: backup, Status: Done}
+	if sess != nil {
+		e.Principal, e.Tenant, e.Subscription = sess.Identity.Principal, sess.Identity.Tenant, sess.Identity.Scope
+	}
+	if runErr != nil {
+		e.Status, e.Error = Failed, runErr.Error()
+	}
+	if err := s.record(e); err != nil {
+		run.Hub.Log("warn", "couldn't write the deploy log: "+err.Error())
+	}
 }
 
 func scopeLabel(i auth.Identity) string {

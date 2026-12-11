@@ -6,7 +6,7 @@ export type StepName =
   | "validate" | "auth" | "preflight" | "compile" | "init" | "plan" | "apply" | "destroy" | "done"
 
 export type EventKind =
-  | "step" | "resource" | "log" | "progress" | "summary" | "outputs" | "end" | "destroy_list"
+  | "step" | "resource" | "log" | "progress" | "summary" | "outputs" | "end" | "destroy_list" | "delete_list"
 
 export interface DeployEvent {
   seq: number
@@ -32,7 +32,7 @@ export interface DeployEvent {
 
   outputs?: Record<string, unknown>
 
-  /** destroy_list: what Destroy would remove, data-holding resources first. */
+  /** destroy_list: what Destroy would remove, data-holding resources first. delete_list: what a deploy deletes or replaces. */
   items?: DestroyItem[]
 }
 
@@ -45,6 +45,8 @@ export interface DestroyItem {
   node_id?: string
   /** It holds data that's gone with it. */
   data?: boolean
+  /** A deploy deletes it and creates it again (never set for Destroy). */
+  replace?: boolean
 }
 
 /** destroy_preview plans a destroy and lists what it would remove; Destroy needs that list back. */

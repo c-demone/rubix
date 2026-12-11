@@ -94,6 +94,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.events)
 	mux.HandleFunc("POST /runs/{id}/cancel", s.cancel)
+	mux.HandleFunc("GET /deploy-log", s.deployLog)
 
 	return s.cors(s.guard(s.logging(mux))), nil
 }
@@ -479,6 +480,19 @@ func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": run.ID})
+}
+
+// deployLog lists destroys and deploys that deleted something, newest first
+// (?limit=, 100 by default).
+func (s *server) deployLog(w http.ResponseWriter, r *http.Request) {
+	limit := 100
+	fmt.Sscanf(r.URL.Query().Get("limit"), "%d", &limit)
+	out, err := s.cfg.Deploy.Log(limit)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, out)
 }
 
 // events streams a run as server-sent events. A reconnecting client sends

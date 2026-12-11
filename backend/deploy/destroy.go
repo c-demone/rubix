@@ -13,6 +13,9 @@ type DestroyItem struct {
 	// Data: it holds data that's gone with it (disks, storage, shares,
 	// Lustre, key vaults and their secrets, databases).
 	Data bool `json:"data,omitempty"`
+	// Replace: a deploy deletes it and creates it again (a change Azure
+	// can't make in place). Never set for Destroy.
+	Replace bool `json:"replace,omitempty"`
 }
 
 // dataTypes are the Terraform types whose deletion loses data.

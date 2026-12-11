@@ -70,7 +70,7 @@ export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "P
  */
 export function watchRun(b: Backend, id: string, onEvent: (e: DeployEvent) => void): () => void {
   const es = new EventSource(`${b.baseUrl}/runs/${id}/events?token=${encodeURIComponent(b.token)}`)
-  const kinds: DeployEvent["kind"][] = ["step", "resource", "log", "progress", "summary", "outputs", "destroy_list", "end"]
+  const kinds: DeployEvent["kind"][] = ["step", "resource", "log", "progress", "summary", "outputs", "destroy_list", "delete_list", "end"]
   for (const k of kinds) {
     es.addEventListener(k, (m) => {
       const e = JSON.parse((m as MessageEvent).data) as DeployEvent
