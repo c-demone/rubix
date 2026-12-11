@@ -21,6 +21,10 @@ All notable changes to Rubix are recorded here. The format follows
   them only while either is selected, with the endpoint's subnet outlined. The HPC
   template's dataset account is now private only, through an endpoint in a new
   `snet-endpoints` subnet.
+- NSG rules accept service tags (`Internet`, `VirtualNetwork`, `AzureLoadBalancer`,
+  `GatewayManager`, `AzureCloud`) as well as address ranges.
+- Review: `bas.nsg-rules` (error) when an NSG on `AzureBastionSubnet` lacks a rule Azure
+  Bastion requires, with a Fix that adds the missing rules.
 - Review: `net.private-without-endpoint` (private-only service nothing can reach),
   `pe.zone-not-linked` and `pe.no-zone`.
 

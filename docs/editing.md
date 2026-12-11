@@ -322,7 +322,11 @@ back, and Bastion goes in no other subnet. One Bastion per virtual network.
   `tunnel` from your own terminal instead of the portal.
 
 `AzureBastionSubnet` may have an NSG, but Bastion needs specific rules in it, so Review
-doesn't ask for one.
+doesn't ask for one. If you attach one, Review checks it has every rule Azure requires
+(`bas.nsg-rules`) and its **Fix** adds the missing ones.
+
+NSG rules take an address range, an IP, `*`, or a service tag: `Internet`,
+`VirtualNetwork`, `AzureLoadBalancer`, `GatewayManager` or `AzureCloud`.
 
 ### Private endpoints
 

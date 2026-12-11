@@ -28,7 +28,7 @@ func TestBuiltinPack(t *testing.T) {
 	for _, want := range []string{"net.ssh-from-internet", "net.rdp-from-internet", "net.public-ip-on-compute",
 		"storage.public-blob-access", "vm.no-nsg", "net.subnet-no-nsg", "naming.caf-prefix", "net.default-outbound", "net.asymmetric-routing", "net.hub-side-pending", "net.appliance-no-forwarding", "storage.lustre-ports", "storage.lustre-subnet-size", "storage.lustre-large",
 		"fw.allow-all", "fw.threat-intel-off", "fw.basic-throughput", "identity.privileged-role", "identity.reads-without-identity", "identity.broad-custom-role", "kv.purge-protection-off", "kv.all-networks", "kv.subnet-no-endpoint", "net.unattached", "secrets.password-in-diagram", "kv.password-vault-closed", "identity.grant-to-user",
-		"vm.entra-login-no-identity", "vm.login-role-without-entra", "vm.entra-login-firewall", "pe.zone-not-linked", "pe.no-zone", "net.private-without-endpoint"} {
+		"vm.entra-login-no-identity", "vm.login-role-without-entra", "vm.entra-login-firewall", "pe.zone-not-linked", "pe.no-zone", "net.private-without-endpoint", "bas.nsg-rules"} {
 		if !ids[want] {
 			t.Errorf("missing built-in rule %s", want)
 		}
@@ -836,5 +836,36 @@ func TestPrivateEndpointRules(t *testing.T) {
 		if _, ok := got[id]; ok {
 			t.Errorf("linked zone: %s", id)
 		}
+	}
+}
+
+func TestBastionNSGRules(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "bassnet", Type: ir.TypeSubnet, Name: ir.BastionSubnetName, Provider: ir.ProviderAzure, ContainerID: "vnet", Properties: ir.Properties{CIDRBlock: "10.30.9.0/26"}},
+		ir.Resource{ID: "bas", Type: ir.TypeBastion, Name: "bas-web", Provider: ir.ProviderAzure, ContainerID: "bassnet"},
+		ir.Resource{ID: "nsgbas", Type: ir.TypeSecurityGroup, Name: "nsg-bastion", Provider: ir.ProviderAzure, ContainerID: "rg",
+			Properties: ir.Properties{SecurityGroupDescription: "bastion", IngressRules: []ir.SecurityRule{{Name: "https", Protocol: "tcp", FromPort: 443, ToPort: 443, CIDR: "Internet"}}}})
+	if _, ok := byRule(e.Check(d))["bas.nsg-rules@bassnet"]; ok {
+		t.Error("no NSG on the subnet: nothing to check")
+	}
+	d.Edges = append(d.Edges, ir.Edge{ID: "p", Source: "bassnet", Target: "nsgbas", Relationship: ir.RelProtectedBy})
+	f, ok := byRule(e.Check(d))["bas.nsg-rules@bassnet"]
+	if !ok || f.Fix == nil || len(f.Fix.Ops) != 2 {
+		t.Fatalf("want bas.nsg-rules with a two-op fix, got %+v", f)
+	}
+	// Apply the fix: nothing left to flag.
+	for i := range d.Resources {
+		if d.Resources[i].ID == "nsgbas" {
+			d.Resources[i].Properties.IngressRules = f.Fix.Ops[0].Value.([]ir.SecurityRule)
+			d.Resources[i].Properties.EgressRules = f.Fix.Ops[1].Value.([]ir.SecurityRule)
+		}
+	}
+	if _, ok := byRule(e.Check(d))["bas.nsg-rules@bassnet"]; ok {
+		t.Error("after the fix: still flagged")
+	}
+	if issues := ir.Check(d); len(issues) != 0 {
+		t.Errorf("fixed NSG should validate (service tags): %v", issues)
 	}
 }

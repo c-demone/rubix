@@ -474,3 +474,18 @@ rules:
     hint: >-
       Add a private endpoint in a subnet of the network that uses it
       (Private endpoints in its inspector), or allow selected networks.
+
+  - id: bas.nsg-rules
+    title: Bastion's subnet NSG is missing rules Bastion needs
+    severity: error
+    pillar: reliability
+    applies_to: [network.subnet]
+    when: >-
+      resource.name == "AzureBastionSubnet" && bastion_nsg_missing(resource).size() > 0
+    message: "{name}'s NSG doesn't allow everything Azure Bastion needs, so Bastion won't deploy or connect"
+    hint: >-
+      With an NSG on AzureBastionSubnet, Azure requires: in, 443 from the
+      Internet, GatewayManager and AzureLoadBalancer, and 8080 and 5701 within
+      the network; out, 22 and 3389 to the network, 443 to AzureCloud, 8080
+      and 5701 within the network, and 80 to the Internet. The Fix adds the
+      missing ones.
