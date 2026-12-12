@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/c-demone/rubix/backend/icons"
+	"github.com/c-demone/rubix/backend/terminal"
 	"log"
 	"net/http"
 	"strings"
@@ -51,6 +52,11 @@ type Config struct {
 	// Icons keeps the Azure icon pack the user downloaded or imported. Nil
 	// turns the icon endpoints off.
 	Icons *icons.Store
+	// Terminal keeps open shells on VMs (through Azure Bastion). Nil turns
+	// the terminal off.
+	Terminal *terminal.Manager
+	// TerminalHosts is the file of VMs' SSH host keys, trusted on first use.
+	TerminalHosts string
 }
 
 // New builds the HTTP handler.
@@ -95,6 +101,11 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /runs/{id}/events", s.events)
 	mux.HandleFunc("POST /runs/{id}/cancel", s.cancel)
 	mux.HandleFunc("GET /deploy-log", s.deployLog)
+	mux.HandleFunc("POST /terminal", s.openTerminal)
+	mux.HandleFunc("GET /terminal/{id}/stream", s.terminalStream)
+	mux.HandleFunc("POST /terminal/{id}/input", s.terminalInput)
+	mux.HandleFunc("POST /terminal/{id}/resize", s.terminalResize)
+	mux.HandleFunc("DELETE /terminal/{id}", s.closeTerminal)
 	mux.HandleFunc("GET /deployed/{diagram}", s.deployedVersions)
 	mux.HandleFunc("GET /deployed/{diagram}/{number}", s.deployedVersion)
 

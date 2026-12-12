@@ -7,6 +7,14 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Terminal through Bastion.** Right-click a deployed Linux VM › *Open terminal*: a
+  shell in the dock's Terminal tab, through the diagram's Azure Bastion (Standard or
+  Premium with Native client), with no public IP on the VM. rubixd opens
+  `az network bastion tunnel` with the connection's own sign-in and speaks SSH with Go's
+  SSH client (SSH agent, then unencrypted keys in `~/.ssh`); host keys trusted on first
+  use and refused if they change; 30-minute idle timeout. Demo mode has a simulated
+  shell. New dependencies: `golang.org/x/crypto/ssh` (already indirect),
+  `@xterm/xterm` and `@xterm/addon-fit`.
 - **Log Analytics workspaces and diagnostic settings.** A workspace in the diagram
   collects the logs and metrics of every storage account (blob reads, writes, deletes),
   file share, key vault (audit), Azure Firewall, Bastion host and NSG, one

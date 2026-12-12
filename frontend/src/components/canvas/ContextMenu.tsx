@@ -3,6 +3,8 @@ import { editBox } from "../../state/edit"
 import { connectOptions, descendants, moveOptions, routeAllOptions, routeAllTo } from "../../lib/ops"
 import { useDiagram } from "../../state/diagram"
 import { useSchema } from "../../state/schema"
+import { useDiagramConnection } from "../../state/connections"
+import { useTerminal } from "../../state/terminal"
 import "./menu.css"
 
 export interface MenuAt { x: number; y: number; id: string }
@@ -105,6 +107,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
     }
   }, [onClose])
 
+  const conn = useDiagramConnection()
   const r = diagram?.resources.find((x) => x.id === at.id)
   if (!diagram || !r) return null
   const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
@@ -120,8 +123,14 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
   const routeAll = routeAllOptions(diagram, r.id)
   const moves = schema ? moveOptions(diagram, r.id, schema) : []
 
+  const vm = r.type === "compute.virtual_machine"
   const items: Item[] = [
     { label: "Edit…", run: () => editBox(r.id) },
+    ...(vm ? [{
+      label: "Open terminal", disabled: !conn || !schema,
+      why: !schema ? noSchema : "Choose where this diagram deploys first",
+      run: () => { if (conn) void useTerminal.getState().open(r.id, conn.id) },
+    }] : []),
     { label: "Duplicate", hint: `${MOD}D`, disabled: container, why: "Containers can't be duplicated yet", run: () => duplicate(r.id) },
     { label: "-" },
     {
