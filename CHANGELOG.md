@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Live-test examples.** `examples/real-test/` has nine small diagrams for proving Rubix on
+  a real subscription (and for demos), with a README listing what each proves, its
+  approximate hourly cost, what to check and how to run the session, including a
+  separate Bastion terminal session. Made by `scripts/real-test/make_examples.py`; CI
+  checks every one validates, compiles and passes Review.
 - **Terminal through Bastion.** Right-click a deployed Linux VM › *Open terminal*: a
   shell in the dock's Terminal tab, through the diagram's Azure Bastion (Standard or
   Premium with Native client), with no public IP on the VM. rubixd opens
