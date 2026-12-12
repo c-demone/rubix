@@ -17,9 +17,8 @@ skip-check:
   - CKV_AZURE_59   # storage account disallows public network access
   - CKV2_AZURE_32  # key vault has a private endpoint
 
-  # Shared key and SAS stay until managed identities and role assignments
-  # (batch C, v1.2): SMB file share mounts use the account key today.
-  - CKV2_AZURE_40  # shared key authorization disabled
+  # SAS tokens are signed with the account key: accounts that keep their keys
+  # (SMB shares, static websites, or asked for) skip CKV2_AZURE_40 inline.
   - CKV2_AZURE_41  # SAS expiration policy
 
   # Design choices left to the diagram, not defaults to force on everyone.
@@ -31,9 +30,9 @@ skip-check:
   - CKV_AZURE_151  # Windows VM encryption at host: needs the subscription feature
                    # registered first; offered per VM in the inspector
 
-  # Storage analytics logging needs a Log Analytics workspace and diagnostic
-  # settings (v0.7, Batch F). Until then the containers Rubix creates for
-  # Lustre Blob integration (v0.5) have no read-request logging.
+  # Blob read logging: a Log Analytics workspace in the diagram logs blob reads
+  # with diagnostic settings (v0.7), but this check only recognises the older
+  # Storage Insights resource, so it can't see them.
   - CKV2_AZURE_21  # Blob service logging for read requests
 
   # Generated admin passwords (v0.5). The secret holds the VM's current

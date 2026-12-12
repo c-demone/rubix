@@ -7,6 +7,24 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Live-test examples.** `examples/real-test/` has nine small diagrams for proving Rubix on
+  a real subscription (and for demos), with a README listing what each proves, its
+  approximate hourly cost, what to check and how to run the session, including a
+  separate Bastion terminal session. Made by `scripts/real-test/make_examples.py`; CI
+  checks every one validates, compiles and passes Review.
+- **Terminal through Bastion.** Right-click a deployed Linux VM › *Open terminal*: a
+  shell in the dock's Terminal tab, through the diagram's Azure Bastion (Standard or
+  Premium with Native client), with no public IP on the VM. rubixd opens
+  `az network bastion tunnel` with the connection's own sign-in and speaks SSH with Go's
+  SSH client (SSH agent, then unencrypted keys in `~/.ssh`); host keys trusted on first
+  use and refused if they change; 30-minute idle timeout. Demo mode has a simulated
+  shell. New dependencies: `golang.org/x/crypto/ssh` (already indirect),
+  `@xterm/xterm` and `@xterm/addon-fit`.
+- **Log Analytics workspaces and diagnostic settings.** A workspace in the diagram
+  collects the logs and metrics of every storage account (blob reads, writes, deletes),
+  file share, key vault (audit), Azure Firewall, Bastion host and NSG, one
+  `azurerm_monitor_diagnostic_setting` each, with no lines on the canvas. Retention
+  30–730 days and an optional daily cap; one collecting workspace per diagram.
 - **Budgets.** A monthly budget per diagram, set in the cost breakdown (amount, currency,
   alert emails, forecast alert). The top-bar amount turns amber at 80% and red over it;
   Review adds `cost.near-budget`, `cost.over-budget` and `cost.budget-no-alerts`; Deploy
@@ -57,6 +75,13 @@ All notable changes to Rubix are recorded here. The format follows
   identity sees in its tenant, by name. Demo mode adds two made-up ones.
 
 ### Changed
+- **Storage access keys off by default (Entra ID only).** Storage accounts get
+  `shared_access_key_enabled = false`: data access goes through Entra ID roles (*reads
+  from* / *writes to*). *Allow access keys* turns them back on per account. Static
+  websites and SMB file shares keep their keys (Review explains: `storage.shared-key-on`,
+  `storage.smb-keeps-key`); NFS shares don't. Terraform uses Entra ID for storage
+  (`storage_use_azuread`). Existing diagrams' blob accounts switch to keys off on their
+  next Deploy: turn *Allow access keys* on first for anything that still uses keys.
 - **azurerm 4.** Generated Terraform now targets the azurerm 4 provider (`~> 4.81`), so V1
   starts on the current provider: `accelerated_networking_enabled` and
   `ip_forwarding_enabled` on NICs, `rbac_authorization_enabled` on key vaults,

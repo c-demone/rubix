@@ -49,6 +49,26 @@ async function call<T>(b: Backend, method: string, path: string, body?: unknown)
   return res.status === 204 ? (undefined as T) : res.json()
 }
 
+/** An open shell on a VM through Azure Bastion. host_key: its SSH fingerprint (trusted on first use). */
+export interface TerminalSession { id: string; vm: string; bastion: string; user: string; host_key?: string }
+
+export const openTerminal = (b: Backend, r: { diagram: Diagram; connection: string; resource: string; cols: number; rows: number }) =>
+  call<TerminalSession>(b, "POST", "/terminal", r)
+export const terminalInput = (b: Backend, id: string, data: string) =>
+  call<void>(b, "POST", `/terminal/${id}/input`, { data: btoa(String.fromCharCode(...new TextEncoder().encode(data))) })
+export const terminalResize = (b: Backend, id: string, cols: number, rows: number) =>
+  call<void>(b, "POST", `/terminal/${id}/resize`, { cols, rows })
+export const closeTerminal = (b: Backend, id: string) => call<void>(b, "DELETE", `/terminal/${id}`)
+
+/** Streams a terminal's output (bytes); onEnd when the shell exits. Returns a stop function. */
+export function streamTerminal(b: Backend, id: string, onData: (bytes: Uint8Array) => void, onEnd: () => void): () => void {
+  const es = new EventSource(`${b.baseUrl}/terminal/${id}/stream?token=${encodeURIComponent(b.token)}`)
+  es.addEventListener("data", (e) => onData(Uint8Array.from(atob((e as MessageEvent).data), (c) => c.charCodeAt(0))))
+  es.addEventListener("end", () => { es.close(); onEnd() })
+  es.onerror = () => { if (es.readyState === EventSource.CLOSED) onEnd() }
+  return () => es.close()
+}
+
 export interface StartRun {
   diagram: Diagram
   connection: string

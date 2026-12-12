@@ -75,6 +75,8 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |
 | `preflight.quota` | warning | the VMs and scale sets need more vCPUs than the subscription's quota has free in the region (family, regional total or Spot) | — |
+| `storage.shared-key-on` | info | a storage account still accepts its access keys | — |
+| `storage.smb-keeps-key` | info | an SMB share's account keeps its key (SMB mounts from Linux use it) | — |
 | `cost.over-budget` | warning | the cost estimate is over the diagram's monthly budget (Deploy asks before going ahead) | — |
 | `cost.near-budget` | info | the cost estimate is 80% or more of the budget | — |
 | `cost.budget-no-alerts` | info | the budget has no email, so Rubix warns but creates no Azure budget | — |

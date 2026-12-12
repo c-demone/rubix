@@ -59,6 +59,7 @@ var Kinds = map[string][]string{
 	"lustre":    {"Azure-Managed-Lustre", "Managed-Lustre"},
 	"sql":       {"SQL-Database"},
 	"keyvault":  {"Key-Vaults"},
+	"log":       {"Log-Analytics-Workspaces"},
 	"aks":       {"Kubernetes-Services"},
 	"appgw":     {"Application-Gateways"},
 	"id":        {"Managed-Identities"},

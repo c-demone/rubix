@@ -55,3 +55,12 @@ resource Rubix can't create yet, or it's a choice that belongs to the diagram (s
 replication, for example), add the check to the skip list in `.checkov.yaml` with a
 comment saying why and which release removes the need for it. When that release lands,
 delete the line and fix the code.
+
+## Live tests on a real subscription
+
+Everything above is free. Deploying for real is done by hand, in short sessions, with the
+small diagrams in
+[`examples/real-test/`](https://github.com/c-demone/rubix/tree/master/examples/real-test):
+its README lists what each file proves, what it costs per hour, what to check in the
+portal and how to run the session (the Bastion terminal has a session of its own). CI
+only checks that the files validate, compile and pass Review.
