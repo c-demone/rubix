@@ -103,6 +103,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /runs", s.runHistory)
 	mux.HandleFunc("GET /runs/{id}/record", s.runRecord)
 	mux.HandleFunc("GET /deploy-log", s.deployLog)
+	mux.HandleFunc("POST /diagnostics", s.diagnostics)
 	mux.HandleFunc("POST /terminal", s.openTerminal)
 	mux.HandleFunc("GET /terminal/{id}/stream", s.terminalStream)
 	mux.HandleFunc("POST /terminal/{id}/input", s.terminalInput)

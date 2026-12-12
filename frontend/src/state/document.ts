@@ -27,6 +27,8 @@ interface DocumentState {
   asking: { name: string; resolve: (a: UnsavedAnswer) => void } | null
   /** Last file error, shown as a toast. */
   error: string | null
+  /** A short confirmation (Diagnostics copied), shown as a toast. */
+  info: string | null
 
   init: () => Promise<void>
   setPicker: (open: boolean) => void
@@ -99,6 +101,7 @@ export const useDocument = create<DocumentState>()((set, get) => {
     saveTemplateOpen: false,
     asking: null,
     error: null,
+    info: null,
 
     init: async () => {
       await get().refreshLists()
@@ -264,6 +267,6 @@ export const useDocument = create<DocumentState>()((set, get) => {
       await getStore().writeRecovery({ text, ref, name, savedAt: new Date().toISOString() }).catch(() => {})
     },
 
-    clearError: () => set({ error: null }),
+    clearError: () => set({ error: null, info: null }),
   }
 })

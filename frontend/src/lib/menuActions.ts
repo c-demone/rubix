@@ -2,6 +2,7 @@ import { useDiagram } from "../state/diagram"
 import { useDocument } from "../state/document"
 import { useToolbox } from "../state/toolbox"
 import { getStore } from "./store"
+import { copyDiagnostics } from "./diagnostics"
 
 /** True when focus is in a text field outside the inspector (it keeps its own undo). */
 const textFieldFocused = () => {
@@ -26,5 +27,6 @@ export function menuAction(a: string) {
     case "undo": return textFieldFocused() ? void document.execCommand("undo") : useDiagram.getState().undo()
     case "redo": return textFieldFocused() ? void document.execCommand("redo") : useDiagram.getState().redo()
     case "toolbox": return useToolbox.getState().toggle()
+    case "diagnostics": return void copyDiagnostics()
   }
 }

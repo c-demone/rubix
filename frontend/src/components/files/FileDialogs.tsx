@@ -104,16 +104,17 @@ function SaveTemplateForm() {
 
 /** File errors (a file that isn't a diagram, a refused write…). */
 export function FileToast() {
-  const { error, clearError } = useDocument()
+  const { error, info, clearError } = useDocument()
+  const text = error ?? info
   useEffect(() => {
-    if (!error) return
+    if (!text) return
     const t = setTimeout(clearError, 8000)
     return () => clearTimeout(t)
-  }, [error, clearError])
-  if (!error) return null
+  }, [text, clearError])
+  if (!text) return null
   return (
-    <div className="rx-toast" role="alert">
-      <span>{error}</span>
+    <div className="rx-toast" role={error ? "alert" : "status"}>
+      <span>{text}</span>
       <button className="rx-x" onClick={clearError} aria-label="Dismiss">✕</button>
     </div>
   )

@@ -1,10 +1,13 @@
-import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron"
+import { Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron"
 
 /** Actions the menu sends to the renderer on "rubix:menu". */
 export type MenuAction =
   | "new" | "open" | "save" | "saveAs" | "saveTemplate" | "devCopy" | "templates"
-  | "undo" | "redo" | "toolbox"
+  | "undo" | "redo" | "toolbox" | "diagnostics"
   | `recent:${string}`
+
+const DOCS_URL = "https://c-demone.github.io/rubix/"
+const ISSUES_URL = "https://github.com/c-demone/rubix/issues/new"
 
 /**
  * The application menu. File and Edit items are handled by the renderer,
@@ -63,6 +66,15 @@ export function buildMenu(win: () => BrowserWindow | null, recent: { ref: string
     ...(mac ? [{ role: "appMenu" } as MenuItemConstructorOptions] : []),
     file, edit, view,
     { role: "windowMenu" },
+    {
+      role: "help",
+      submenu: [
+        { label: "Rubix Documentation", click: () => void shell.openExternal(DOCS_URL) },
+        { label: "Report a Problem…", click: () => void shell.openExternal(ISSUES_URL) },
+        { type: "separator" },
+        { label: "Copy Diagnostics", click: send("diagnostics") },
+      ],
+    },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }

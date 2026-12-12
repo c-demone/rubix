@@ -60,6 +60,7 @@ nav:
       - Cost estimates: costs.md
       - Saving and opening: files.md
       - Azure icons: icons.md
+      - Getting help: help.md
   - Develop:
       - Architecture: architecture.md
       - Design system: design-system.md
