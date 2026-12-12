@@ -394,6 +394,9 @@ type Properties struct {
 	Versioning            bool         `json:"versioning,omitempty"`
 	PublicAccess          bool         `json:"public_access,omitempty"`
 	AllowBlobPublicAccess bool         `json:"allow_blob_public_access,omitempty"`
+	// SharedKeyAccess keeps the account's access keys working. Off by
+	// default: data access then needs Microsoft Entra ID (roles), not keys.
+	SharedKeyAccess bool `json:"shared_key_access,omitempty"`
 	// StorageNetwork: "" (all networks) or "private" (no public access:
 	// reached through private endpoints only).
 	StorageNetwork        string             `json:"storage_network,omitempty"`

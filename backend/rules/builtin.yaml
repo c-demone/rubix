@@ -186,6 +186,32 @@ rules:
       Azure Managed Lustre goes beyond its standard maximum size on request.
       Open a support ticket before deploying, or the deployment is refused.
 
+  - id: storage.shared-key-on
+    title: Access keys still work
+    severity: info
+    pillar: security
+    applies_to: [storage.object]
+    when: >-
+      has(resource.properties.shared_key_access) && resource.properties.shared_key_access &&
+      !(has(resource.properties.static_website) && resource.properties.static_website)
+    message: "{name} still accepts its access keys and SAS tokens"
+    hint: >-
+      Anyone with a key gets full access to the data. Turn Allow access keys off
+      and give VMs and apps access with their identity (reads from / writes to)
+      instead, unless something can only use keys.
+
+  - id: storage.smb-keeps-key
+    title: SMB share keeps its account key
+    severity: info
+    pillar: security
+    applies_to: [storage.fileshare]
+    when: >-
+      !has(resource.properties.file_share_protocol) || resource.properties.file_share_protocol != "NFS"
+    message: "{name}'s storage account keeps its access key, because SMB mounts from Linux use it"
+    hint: >-
+      To drop the key, use identity-based SMB access (Microsoft Entra Kerberos or
+      AD DS) with share-level roles, or move the share to NFS (Premium).
+
   - id: storage.public-blob-access
     title: Anonymous blob access
     severity: warning

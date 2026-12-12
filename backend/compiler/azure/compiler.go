@@ -391,7 +391,7 @@ func (c *compiler) generateProviders() string {
 }
 
 provider "azurerm" {
-  features {}
+  features {}` + c.storageAuth() + `
 }
 ` + c.subscriptionProviders()
 }

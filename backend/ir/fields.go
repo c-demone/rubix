@@ -420,6 +420,8 @@ var types = []TypeInfo{
 				Help:    "Private only turns public access off: the account is reached through its private endpoints."},
 			{Path: "properties.allow_blob_public_access", Label: "Allow anonymous blob access", Kind: KindBool, Advanced: true,
 				Help: "Lets anyone read blobs in public containers. Leave off unless you host public files."},
+			{Path: "properties.shared_key_access", Label: "Allow access keys", Kind: KindBool, Advanced: true,
+				Help: "Off: data access needs Microsoft Entra ID (a role for the VM's identity), not the account's keys. Turn on only for apps that can only use keys or SAS tokens."},
 			{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
 			{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
 				Options: opts("TLS1_2", "TLS 1.2")},

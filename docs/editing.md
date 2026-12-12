@@ -416,6 +416,24 @@ identity's grants are drawn from the boxes that run as it.
 Managed identities are free. On their own they can't do anything: the roles granted to
 them decide what they may access.
 
+### Access keys off: Entra ID only
+
+New storage accounts have their **access keys turned off**: reading or writing data
+needs Microsoft Entra ID, so a VM or app gets in with its identity and a role (draw
+*reads from* or *writes to*; Rubix grants the matching data role), never with a shared
+key that gives full access to anyone holding it.
+
+- **Allow access keys** (storage account inspector, advanced) turns them back on for apps
+  that can only use keys or SAS tokens. Review notes it (`storage.shared-key-on`).
+- **Static websites** keep their keys: Azure publishes them with the account key.
+- **SMB file shares** keep their account key, because SMB mounts from Linux use it. Review
+  says what dropping it takes (`storage.smb-keeps-key`): identity-based SMB (Microsoft
+  Entra Kerberos or AD DS) with share-level roles, or an NFS share. NFS shares don't use
+  keys, so theirs are off.
+
+Terraform creates containers and shares through Azure Resource Manager and uses Entra ID
+for anything else in storage (`storage_use_azuread`), so it doesn't need the keys either.
+
 ### Access and roles
 
 A role assignment gives **who** (a principal) a **role** on **what** (the scope), as

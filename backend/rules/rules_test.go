@@ -869,3 +869,21 @@ func TestBastionNSGRules(t *testing.T) {
 		t.Errorf("fixed NSG should validate (service tags): %v", issues)
 	}
 }
+
+func TestStorageKeyRules(t *testing.T) {
+	d := web()
+	d.Resources = append(d.Resources,
+		ir.Resource{ID: "keys", Type: ir.TypeObjectStorage, Name: "stkeys", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{SharedKeyAccess: true}},
+		ir.Resource{ID: "site", Type: ir.TypeObjectStorage, Name: "stsite", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{SharedKeyAccess: true, StaticWebsite: true}},
+		ir.Resource{ID: "smb", Type: ir.TypeFileShare, Name: "share", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{FileShareProtocol: ir.FileShareProtocolSMB}},
+		ir.Resource{ID: "nfs", Type: ir.TypeFileShare, Name: "nfs", Provider: ir.ProviderAzure, ContainerID: "rg", Properties: ir.Properties{FileShareProtocol: ir.FileShareProtocolNFS, FileShareSKU: ir.FileShareSKUPremium}})
+	got := byRule(builtinEngine(t).Check(d))
+	for key, want := range map[string]bool{
+		"storage.shared-key-on@keys": true, "storage.shared-key-on@site": false, "storage.shared-key-on@st": false,
+		"storage.smb-keeps-key@smb": true, "storage.smb-keeps-key@nfs": false,
+	} {
+		if _, ok := got[key]; ok != want {
+			t.Errorf("%s: %v", key, ok)
+		}
+	}
+}
