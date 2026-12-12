@@ -30,6 +30,11 @@ skip-check:
   - CKV_AZURE_151  # Windows VM encryption at host: needs the subscription feature
                    # registered first; offered per VM in the inspector
 
+  # Blob read logging: a Log Analytics workspace in the diagram logs blob reads
+  # with diagnostic settings (v0.7), but this check only recognises the older
+  # Storage Insights resource, so it can't see them.
+  - CKV2_AZURE_21  # Blob service logging for read requests
+
   # Generated admin passwords (v0.5). The secret holds the VM's current
   # password: an expiry date wouldn't change the password, it would only mark
   # the secret expired while the VM still uses it. Rotation is a later feature.
