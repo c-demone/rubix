@@ -105,6 +105,34 @@ export const getDeployedVersions = (b: Backend, diagramId: string) =>
 export const getDeployedVersion = (b: Backend, diagramId: string, n: number) =>
   call<Diagram>(b, "GET", `/deployed/${encodeURIComponent(diagramId)}/${n}`)
 
+/** One past run, for the Deployments page. Mirror of deploy.RunRecord. */
+export interface RunRecord {
+  id: string
+  started: string
+  ended: string
+  action: Action
+  diagram_id: string
+  diagram_name: string
+  environment?: string
+  connection: string
+  principal?: string
+  subscription?: string
+  status: "done" | "failed" | "cancelled"
+  /** A deploy that stopped to have its deletes reviewed: nothing applied. */
+  waiting?: boolean
+  error?: string
+  add: number
+  change: number
+  remove: number
+  version?: number
+  change_window?: boolean
+  /** Whether the run's logs are still kept (the newest 200 runs). */
+  events: boolean
+}
+export const getRunHistory = (b: Backend, diagram?: string) =>
+  call<RunRecord[]>(b, "GET", `/runs${diagram ? `?diagram=${encodeURIComponent(diagram)}` : ""}`)
+export const getRunRecord = (b: Backend, id: string) => call<DeployEvent[]>(b, "GET", `/runs/${encodeURIComponent(id)}/record`)
+
 export const startRun = (b: Backend, r: StartRun) => call<{ id: string }>(b, "POST", "/runs", r)
 export const cancelRun = (b: Backend, id: string) => call<{ ok: boolean }>(b, "POST", `/runs/${id}/cancel`)
 
