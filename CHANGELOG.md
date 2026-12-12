@@ -7,6 +7,12 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Deployments page.** Every Plan, Deploy and Destroy, newest first and grouped by day,
+  for the open diagram or all of them: what ran, production in red, the outcome (done,
+  failed, cancelled, waiting for review), the plan's `+add ~change −remove`, the version
+  kept and who was signed in. Open a run for its resources and full log. rubixd keeps
+  every run's record (`history/runs.jsonl`) and the full log of the newest 200;
+  `GET /runs` and `GET /runs/{id}/record`.
 - **Live-test examples.** `examples/real-test/` has nine small diagrams for proving Rubix on
   a real subscription (and for demos), with a README listing what each proves, its
   approximate hourly cost, what to check and how to run the session, including a
