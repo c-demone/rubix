@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Help menu and Copy Diagnostics.** Help › Rubix Documentation, Report a Problem… and
+  Copy Diagnostics, which copies versions (Rubix, OS, Terraform, azurerm), connections,
+  the newest 10 runs, the last failure's warnings and errors, and the open diagram for a
+  bug report. Passwords, SSH keys, scripts and secrets are removed; GUIDs keep their last
+  4 characters and emails their domain. Also in Settings › Help. `POST /diagnostics`.
 - **Deployments page.** Every Plan, Deploy and Destroy, newest first and grouped by day,
   for the open diagram or all of them: what ran, production in red, the outcome (done,
   failed, cancelled, waiting for review), the plan's `+add ~change −remove`, the version

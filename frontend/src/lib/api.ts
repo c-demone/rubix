@@ -131,6 +131,9 @@ export interface RunRecord {
 }
 export const getRunHistory = (b: Backend, diagram?: string) =>
   call<RunRecord[]>(b, "GET", `/runs${diagram ? `?diagram=${encodeURIComponent(diagram)}` : ""}`)
+/** Help › Copy Diagnostics: versions, connections, recent runs and the diagram, with secrets removed. */
+export const getDiagnostics = (b: Backend, diagram: Diagram | null) =>
+  call<Record<string, unknown>>(b, "POST", "/diagnostics", diagram ? { diagram } : {})
 export const getRunRecord = (b: Backend, id: string) => call<DeployEvent[]>(b, "GET", `/runs/${encodeURIComponent(id)}/record`)
 
 export const startRun = (b: Backend, r: StartRun) => call<{ id: string }>(b, "POST", "/runs", r)

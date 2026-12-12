@@ -2,6 +2,7 @@ import { formatMoney, USD_TO_CAD } from "../../lib/money"
 import { useSettings, type Currency, type IconSetId, type LineLabels, type LlmProvider } from "../../state/settings"
 import { GLYPH, type IconKind } from "../canvas/iconKinds"
 import { IconPackSection } from "./IconPackSection"
+import { copyDiagnostics } from "../../lib/diagnostics"
 import "../panels.css"
 
 const PREVIEW: IconKind[] = ["vm", "vnet", "nsg", "disk", "lb"]
@@ -104,6 +105,12 @@ export function SettingsDialog({ onClose, onOpenConnections }: { onClose: () => 
               <p className="dim">The API key is stored in your OS keychain by the backend, never in these settings. (Key entry arrives with the assistant backend.)</p>
             </>
           )}
+        </section>
+
+        <section>
+          <h3>Help</h3>
+          <p className="dim">For a bug report: versions, connections, recent runs and this diagram, with secrets removed and IDs and emails masked. Also in Help › Copy Diagnostics.</p>
+          <button className="rx-btn" onClick={() => void copyDiagnostics()}>Copy diagnostics</button>
         </section>
       </div>
     </div>
