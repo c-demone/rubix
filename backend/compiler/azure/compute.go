@@ -260,12 +260,12 @@ resource "azurerm_network_interface" %q {
 `, nicName, r.Name, rgName, c.resolveRegion(r))
 
 	if p.AcceleratedNetworking {
-		fmt.Fprintf(&b, "  enable_accelerated_networking = true\n")
+		fmt.Fprintf(&b, "  accelerated_networking_enabled = true\n")
 	}
 	if p.IPForwarding {
 		// Asked for on purpose: this VM is a firewall or router that routes point at.
 		fmt.Fprintf(&b, "  #checkov:skip=CKV_AZURE_118:IP forwarding is on because this VM forwards traffic (a virtual appliance)\n")
-		fmt.Fprintf(&b, "  enable_ip_forwarding          = true\n")
+		fmt.Fprintf(&b, "  ip_forwarding_enabled = true\n")
 	}
 
 	// IP configuration

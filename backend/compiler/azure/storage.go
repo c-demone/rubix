@@ -278,7 +278,7 @@ func (c *compiler) genFileShare(r ir.Resource) string {
 	fmt.Fprintf(&b, `
 resource "azurerm_storage_share" %q {
   name                 = %q
-  storage_account_name = %s.name
+  storage_account_id   = %s.id
   quota                = %d
   access_tier          = %q
   enabled_protocol     = %q

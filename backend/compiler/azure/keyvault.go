@@ -33,7 +33,7 @@ func (c *compiler) genKeyVault(r ir.Resource) string {
   sku_name                      = %q
   soft_delete_retention_days    = %d
   purge_protection_enabled      = %t
-  enable_rbac_authorization     = true
+  rbac_authorization_enabled    = true
   public_network_access_enabled = %t
 `, tfName(r.Name), r.Name, c.resolveRegion(r), c.resolveResourceGroup(r), sku, days, !p.KeyVaultPurgeProtectionOff, p.KeyVaultNetwork != "private")
 

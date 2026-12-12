@@ -351,7 +351,7 @@ resource "azurerm_network_interface" "vm_login_nic" {
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
   location            = "canadacentral"
   #checkov:skip=CKV_AZURE_118:IP forwarding is on because this VM forwards traffic (a virtual appliance)
-  enable_ip_forwarding          = true
+  ip_forwarding_enabled = true
 
   ip_configuration {
     name                          = "internal"
@@ -562,7 +562,7 @@ resource "azurerm_storage_container" "amlfs_scratch_blob" {
   }
 
   name                  = "lustre"
-  storage_account_name  = azurerm_storage_account.stdatalake.name
+  storage_account_id    = azurerm_storage_account.stdatalake.id
   container_access_type = "private"
 }
 
@@ -573,7 +573,7 @@ resource "azurerm_storage_container" "amlfs_scratch_logs" {
   }
 
   name                  = "lustre-logs"
-  storage_account_name  = azurerm_storage_account.stdatalake.name
+  storage_account_id    = azurerm_storage_account.stdatalake.id
   container_access_type = "private"
 }
 
@@ -597,8 +597,8 @@ resource "azurerm_managed_lustre_file_system" "amlfs_scratch" {
   }
 
   hsm_setting {
-    container_id         = azurerm_storage_container.amlfs_scratch_blob.resource_manager_id
-    logging_container_id = azurerm_storage_container.amlfs_scratch_logs.resource_manager_id
+    container_id         = azurerm_storage_container.amlfs_scratch_blob.id
+    logging_container_id = azurerm_storage_container.amlfs_scratch_logs.id
     import_prefix        = "/"
   }
 
@@ -620,7 +620,7 @@ resource "azurerm_key_vault" "kv_hpc_dev" {
   sku_name                      = "standard"
   soft_delete_retention_days    = 90
   purge_protection_enabled      = true
-  enable_rbac_authorization     = true
+  rbac_authorization_enabled    = true
   public_network_access_enabled = true
 
   network_acls {
@@ -774,7 +774,7 @@ resource "azurerm_storage_share" "share_home" {
   }
 
   name                 = "share-home"
-  storage_account_name = azurerm_storage_account.share_home_sa.name
+  storage_account_id   = azurerm_storage_account.share_home_sa.id
   quota                = 100
   access_tier          = "TransactionOptimized"
   enabled_protocol     = "SMB"
@@ -789,7 +789,7 @@ resource "azurerm_role_assignment" "id_hpc_compute_stdatalake_sbdc" {
 
 # id-hpc-compute → share-home
 resource "azurerm_role_assignment" "id_hpc_compute_share_home_sfdssr" {
-  scope                = azurerm_storage_share.share_home.resource_manager_id
+  scope                = azurerm_storage_share.share_home.id
   role_definition_name = "Storage File Data SMB Share Reader"
   principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
 }

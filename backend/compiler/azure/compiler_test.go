@@ -704,7 +704,7 @@ func TestKeyVault(t *testing.T) {
 	for _, want := range []string{
 		"tenant_id                     = data.azurerm_client_config.current.tenant_id",
 		"purge_protection_enabled      = true",
-		"enable_rbac_authorization     = true",
+		"rbac_authorization_enabled    = true",
 		"default_action             = \"Deny\"",
 		`ip_rules                   = ["203.0.113.0/24"]`,
 		"virtual_network_subnet_ids = [azurerm_subnet.snet_compute.id]",

@@ -71,9 +71,9 @@ func (c *compiler) subscriptionProviders() string {
 		fmt.Fprintf(&b, `
 # Existing networks in subscription %s.
 provider "azurerm" {
-  alias                      = %q
-  subscription_id            = %q
-  skip_provider_registration = true
+  alias                           = %q
+  subscription_id                 = %q
+  resource_provider_registrations = "none"
   features {}
 }
 `, s, providerAlias(s), s)

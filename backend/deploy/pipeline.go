@@ -296,7 +296,14 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 
 	tr := NewTranslator(h, res.Index)
 	if err := step(h, StepInit, func() error {
-		return s.TF.Run(ctx, run.Dir, env, tr, red, "init", "-input=false", "-no-color")
+		args := []string{"init", "-input=false", "-no-color"}
+		// A diagram first deployed with an older provider major keeps it in
+		// its lock file; move it to the one Rubix now writes.
+		if v := lockedMajor(run.Dir, "hashicorp/azurerm"); v != "" && v != ProviderMajor {
+			h.Log("info", "moving this diagram from azurerm "+v+".x to "+ProviderMajor+".x (the provider Rubix now uses)")
+			args = append(args, "-upgrade")
+		}
+		return s.TF.Run(ctx, run.Dir, env, tr, red, args...)
 	}); err != nil {
 		return err
 	}
