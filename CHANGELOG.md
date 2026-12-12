@@ -57,6 +57,13 @@ All notable changes to Rubix are recorded here. The format follows
   identity sees in its tenant, by name. Demo mode adds two made-up ones.
 
 ### Changed
+- **Storage access keys off by default (Entra ID only).** Storage accounts get
+  `shared_access_key_enabled = false`: data access goes through Entra ID roles (*reads
+  from* / *writes to*). *Allow access keys* turns them back on per account. Static
+  websites and SMB file shares keep their keys (Review explains: `storage.shared-key-on`,
+  `storage.smb-keeps-key`); NFS shares don't. Terraform uses Entra ID for storage
+  (`storage_use_azuread`). Existing diagrams' blob accounts switch to keys off on their
+  next Deploy: turn *Allow access keys* on first for anything that still uses keys.
 - **azurerm 4.** Generated Terraform now targets the azurerm 4 provider (`~> 4.81`), so V1
   starts on the current provider: `accelerated_networking_enabled` and
   `ip_forwarding_enabled` on NICs, `rbac_authorization_enabled` on key vaults,

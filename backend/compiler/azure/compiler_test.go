@@ -952,3 +952,25 @@ func TestBudget(t *testing.T) {
 		t.Error("no email: no Azure budget")
 	}
 }
+
+// Access keys are off unless asked for (or a static website); SMB shares keep
+// theirs, NFS shares don't; Terraform then uses Entra ID for storage.
+func TestStorageAccessKeys(t *testing.T) {
+	d := fullDiagram()
+	main := compile(t, d).Files["main.tf"]
+	if !strings.Contains(main, "shared_access_key_enabled = false") || !strings.Contains(main, "#checkov:skip=CKV2_AZURE_40:SMB mounts") {
+		t.Error("blob account keys off, SMB share account keys on")
+	}
+	if !strings.Contains(compile(t, d).Files["providers.tf"], "storage_use_azuread = true") {
+		t.Error("provider must use Entra ID for storage")
+	}
+	for i, r := range d.Resources {
+		if r.Type == ir.TypeObjectStorage {
+			d.Resources[i].Properties.SharedKeyAccess = true
+		}
+	}
+	main = compile(t, d).Files["main.tf"]
+	if strings.Contains(main, "shared_access_key_enabled = false") || !strings.Contains(main, "access keys turned on for this account") {
+		t.Error("keys asked for: on, with the checkov note")
+	}
+}

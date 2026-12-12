@@ -300,6 +300,8 @@ export interface Properties {
   versioning?:              boolean
   public_access?:           boolean
   allow_blob_public_access?: boolean
+  /** Keep the access keys working (off: Entra ID only). */
+  shared_key_access?:       boolean
   storage_network?:          "private"
   object_replication?:      boolean
   static_website?:          boolean

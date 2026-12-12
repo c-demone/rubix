@@ -522,6 +522,7 @@ resource "azurerm_storage_account" "stdatalake" {
   min_tls_version          = "TLS1_2"
   allow_nested_items_to_be_public = false
   public_network_access_enabled = false
+  shared_access_key_enabled = false
 
   tags = local.common_tags
 }
@@ -723,6 +724,8 @@ resource "azurerm_storage_account" "share_home_sa" {
   min_tls_version          = "TLS1_2"
 
   allow_nested_items_to_be_public = false
+  #checkov:skip=CKV2_AZURE_40:SMB mounts from Linux use the account key
+  shared_access_key_enabled       = true
 
   tags = local.common_tags
 }

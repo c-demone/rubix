@@ -195,6 +195,17 @@ func (c *compiler) genStorageAccount(r ir.Resource) string {
 		b.WriteString("  public_network_access_enabled = false\n")
 	}
 
+	// Access keys off unless asked for: data access goes through Entra ID.
+	// A static website is published with the key, so it keeps it.
+	keys := p.SharedKeyAccess || p.StaticWebsite
+	switch {
+	case p.StaticWebsite:
+		b.WriteString("  #checkov:skip=CKV2_AZURE_40:a static website is published with the account key\n")
+	case keys:
+		b.WriteString("  #checkov:skip=CKV2_AZURE_40:access keys turned on for this account in the diagram\n")
+	}
+	fmt.Fprintf(&b, "  shared_access_key_enabled = %t\n", keys)
+
 	if p.LargeFileShareEnabled {
 		fmt.Fprintf(&b, "  large_file_share_enabled = true\n")
 	}
@@ -266,14 +277,14 @@ func (c *compiler) genFileShare(r ir.Resource) string {
   min_tls_version          = "TLS1_2"
 
   allow_nested_items_to_be_public = false
-
+%s
   tags = local.common_tags
 }
 `, name,
 		storageAccountName(r.Name+"sa"),
 		c.resolveResourceGroup(r),
 		c.resolveRegion(r),
-		tier, accountKind)
+		tier, accountKind, shareKeys(p.FileShareProtocol))
 
 	fmt.Fprintf(&b, `
 resource "azurerm_storage_share" %q {
@@ -390,4 +401,26 @@ func (c *compiler) genLustre(r ir.Resource) string {
 %s}
 `, tfName(r.Name), r.Name, c.resolveResourceGroup(r), c.resolveRegion(r), strOrDefault(p.LustreThroughput, "125"),
 		c.resolveSubnetRef(r), p.LustreCapacityTiB, zone, strOrDefault(p.MaintenanceDay, "Saturday"), strOrDefault(p.MaintenanceTimeUTC, "22:00"), hsm, deps)
+}
+
+// shareKeys is the access-key setting of a file share's own account. SMB
+// mounts from Linux use the account key, so SMB shares keep it (Review says
+// what dropping it would take); NFS doesn't use keys at all.
+func shareKeys(proto ir.FileShareProtocol) string {
+	if proto == ir.FileShareProtocolNFS {
+		return "  shared_access_key_enabled       = false\n"
+	}
+	return "  #checkov:skip=CKV2_AZURE_40:SMB mounts from Linux use the account key\n  shared_access_key_enabled       = true\n"
+}
+
+// storageAuth turns on Entra ID for Terraform's own storage data calls when
+// any account in the diagram has its access keys off.
+func (c *compiler) storageAuth() string {
+	for _, r := range c.diagram.Resources {
+		if r.Type == ir.TypeObjectStorage && !r.Properties.SharedKeyAccess && !r.Properties.StaticWebsite ||
+			r.Type == ir.TypeFileShare && r.Properties.FileShareProtocol == ir.FileShareProtocolNFS {
+			return "\n  # Storage accounts with access keys off: Terraform uses Microsoft Entra ID for them.\n  storage_use_azuread = true"
+		}
+	}
+	return ""
 }

@@ -23,4 +23,6 @@ terraform {
 
 provider "azurerm" {
   features {}
+  # Storage accounts with access keys off: Terraform uses Microsoft Entra ID for them.
+  storage_use_azuread = true
 }
