@@ -395,8 +395,8 @@ export type DiskCachingMode = "none" | "read_only" | "read_write"
 export type StorageClass =
   | "standard"    // Azure: Hot    AWS: STANDARD      GCP: STANDARD
   | "infrequent"  // Azure: Cool   AWS: STANDARD_IA   GCP: NEARLINE
-  | "cold"        // Azure: -      AWS: GLACIER_IR    GCP: COLDLINE
-  | "archive"     // Azure: Archive AWS: DEEP_ARCHIVE GCP: ARCHIVE
+  | "cold"        // Azure: Cold   AWS: GLACIER_IR    GCP: COLDLINE
+  | "archive"     // Azure: Cold (no Archive tier for accounts) AWS: DEEP_ARCHIVE GCP: ARCHIVE
 
 export type StorageAccountKind =
   | "StorageV2"
@@ -410,6 +410,7 @@ export type StorageReplication =
   | "ZRS"
   | "GZRS"
   | "RAGRS"
+  | "RAGZRS"
 
 export type FileShareProtocol = "SMB" | "NFS"
 

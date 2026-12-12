@@ -4,6 +4,9 @@ test:            ## run every test
 	cd frontend && npm run lint && npm test && npm run build
 golden:          ## regenerate compiler golden files after an intended change
 	cd backend && go test ./compiler/azure -update
+azure-enums:     ## regenerate the fixed pick lists from the go-azure-sdk packages azurerm uses (ARGS=4.81.0 after a bump)
+	scripts/azure-enums.sh $(ARGS)
+
 price-check:     ## price one of each resource against Azure's live price list (ARGS="-region eastus -currency USD")
 	cd backend && go run ./cmd/pricecheck $(ARGS)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)

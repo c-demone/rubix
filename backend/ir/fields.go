@@ -219,13 +219,7 @@ var commonFields = []Field{
 		Help: "Azure region, e.g. canadacentral. Blank uses the diagram's region."},
 }
 
-var diskSKUs = opts(
-	"Premium_LRS", "Premium SSD (LRS)",
-	"StandardSSD_LRS", "Standard SSD (LRS)",
-	"Standard_LRS", "Standard HDD (LRS)",
-	"Premium_ZRS", "Premium SSD (ZRS)",
-	"StandardSSD_ZRS", "Standard SSD (ZRS)",
-)
+var diskSKUs = azureOptions("disk.sku")
 
 // VM images, shared by VMs and scale sets.
 var (
@@ -295,12 +289,11 @@ var types = []TypeInfo{
 	}},
 	{Type: TypeFirewall, Label: "Azure Firewall", Category: "Networking", Parents: inSubnet, NamePrefix: "afw",
 		Defaults: Properties{FirewallTier: "standard"}, Fields: []Field{
-			{Path: "properties.firewall_tier", Label: "Tier", Kind: KindEnum, Required: true, Options: opts(
-				"basic", "Basic · up to 250 Mbps", "standard", "Standard", "premium", "Premium · TLS inspection, IDPS")},
+			{Path: "properties.firewall_tier", Label: "Tier", Kind: KindEnum, Required: true, Options: azureOptions("firewall.tier")},
 			{Path: "properties.firewall_rules", Label: "Rules", Kind: KindFWRules,
 				Help: "The firewall blocks everything no rule allows. Network rules allow addresses and ports; application rules allow domain names over HTTP(S); DNAT rules forward a public port to a private address."},
 			{Path: "properties.threat_intel_mode", Label: "Threat intelligence", Kind: KindEnum, Advanced: true,
-				Options: opts("Alert", "Alert only", "Deny", "Alert and deny", "Off", "Off"), Placeholder: "Default: alert and deny (alert only on Basic)",
+				Options: azureOptions("firewall.threat_intel_mode"), Placeholder: "Default: alert and deny (alert only on Basic)",
 				Help: "Microsoft's feed of known malicious addresses and domains."},
 		}},
 	{Type: TypePrivateEndpoint, Label: "Private endpoint", Category: "Networking", Parents: inSubnet, NamePrefix: "pe", Defaults: Properties{PESubresource: "blob"}, Fields: []Field{
@@ -317,9 +310,7 @@ var types = []TypeInfo{
 	// network makes that subnet (a free /26) as well.
 	{Type: TypeBastion, Label: "Azure Bastion", Category: "Networking", Parents: []ResourceType{TypeSubnet, TypeVPC}, NamePrefix: "bas",
 		Defaults: Properties{BastionSKU: BastionBasic}, Fields: []Field{
-			{Path: "properties.bastion_sku", Label: "SKU", Kind: KindEnum, Required: true, Options: opts(
-				BastionDeveloper, "Developer · free, this network only", BastionBasic, "Basic", BastionStandard, "Standard · native client, peered networks",
-				BastionPremium, "Premium · session recording"),
+			{Path: "properties.bastion_sku", Label: "SKU", Kind: KindEnum, Required: true, Options: azureOptions("bastion.sku"),
 				Help: "Sign in to VMs over SSH or RDP from the Azure portal, with no public IP on them. Basic and above reach VMs in peered networks too; Developer only its own network."},
 			{Path: "properties.bastion_tunneling", Label: "Native client", Kind: KindBool,
 				Help: "Connect with az network bastion ssh or tunnel from your own terminal (Standard or Premium)."},
@@ -332,7 +323,7 @@ var types = []TypeInfo{
 				Help: "A private address in its subnet instead of a public IP: for traffic between tiers, or in front of firewall VMs."},
 			{Path: "properties.private_ip", Label: "Private IP address", Kind: KindText, Placeholder: "dynamic",
 				Help: "Internal only: a fixed frontend address in the subnet. Routes that point at the load balancer need one."},
-			{Path: "properties.lb_sku", Label: "SKU", Kind: KindEnum, Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
+			{Path: "properties.lb_sku", Label: "SKU", Kind: KindEnum, Options: azureOptions("load_balancer.sku")},
 			{Path: "properties.protocol", Label: "Protocol", Kind: KindEnum, Options: opts("tcp", "TCP", "udp", "UDP")},
 			{Path: "properties.port", Label: "Port", Kind: KindNumber, Min: num(1), Max: num(65535), Placeholder: "80"},
 			{Path: "properties.health_check_path", Label: "Health check path", Kind: KindText, Placeholder: "/healthz",
@@ -350,7 +341,7 @@ var types = []TypeInfo{
 			{Path: "properties.public_ip", Label: "Public IP address", Kind: KindBool,
 				Help: "Reachable from the internet. Prefer a bastion or VPN for admin access."},
 			{Path: "properties.public_ip_sku", Label: "Public IP SKU", Kind: KindEnum, Advanced: true,
-				Options: opts("standard", "Standard", "basic", "Basic (retiring)")},
+				Options: azureOptions("public_ip.sku")},
 			{Path: "properties.availability_zone", Label: "Availability zone", Kind: KindEnum, Advanced: true,
 				Options: opts("1", "Zone 1", "2", "Zone 2", "3", "Zone 3")},
 			{Path: "properties.root_volume_gb", Label: "OS disk size (GB)", Kind: KindNumber, Min: num(30), Max: num(4095), Advanced: true,
@@ -408,12 +399,9 @@ var types = []TypeInfo{
 	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", Parents: inRG, NamePrefix: "st",
 		Defaults: Properties{StorageClass: StorageClassStandard, AccountReplication: "LRS", MinTLSVersion: "TLS1_2"}, Fields: []Field{
 			{Path: "properties.storage_class", Label: "Access tier", Kind: KindEnum,
-				Options: opts("standard", "Hot", "infrequent", "Cool", "archive", "Archive")},
-			{Path: "properties.account_replication", Label: "Redundancy", Kind: KindEnum, Options: opts(
-				"LRS", "Locally redundant (LRS)", "ZRS", "Zone redundant (ZRS)", "GRS", "Geo redundant (GRS)",
-				"RAGRS", "Geo redundant, read access (RA-GRS)", "GZRS", "Geo-zone redundant (GZRS)")},
-			{Path: "properties.account_kind", Label: "Account kind", Kind: KindEnum, Advanced: true, Options: opts(
-				"StorageV2", "General purpose v2", "BlockBlobStorage", "Premium block blobs", "FileStorage", "Premium files")},
+				Options: azureOptions("storage.access_tier")},
+			{Path: "properties.account_replication", Label: "Redundancy", Kind: KindEnum, Options: azureOptions("storage.sku")},
+			{Path: "properties.account_kind", Label: "Account kind", Kind: KindEnum, Advanced: true, Options: azureOptions("storage.kind")},
 			{Path: "properties.versioning", Label: "Blob versioning", Kind: KindBool, Advanced: true},
 			{Path: "properties.storage_network", Label: "Network access", Kind: KindEnum, Placeholder: "All networks",
 				Options: opts("private", "Private only"),
@@ -424,7 +412,7 @@ var types = []TypeInfo{
 				Help: "Off: data access needs Microsoft Entra ID (a role for the VM's identity), not the account's keys. Turn on only for apps that can only use keys or SAS tokens."},
 			{Path: "properties.static_website", Label: "Static website", Kind: KindBool, Advanced: true},
 			{Path: "properties.min_tls_version", Label: "Minimum TLS", Kind: KindEnum, Advanced: true,
-				Options: opts("TLS1_2", "TLS 1.2")},
+				Options: azureOptions("storage.min_tls_version")},
 		}},
 	{Type: TypeLustre, Label: "Azure Managed Lustre", Category: "Storage", Parents: inSubnet, NamePrefix: "amlfs",
 		Defaults: Properties{LustreThroughput: "125", LustreCapacityTiB: 16}, Fields: []Field{
@@ -453,10 +441,9 @@ var types = []TypeInfo{
 		Defaults: Properties{FileShareSizeGB: 100, FileShareProtocol: FileShareProtocolSMB, FileShareSKU: FileShareSKUStandard}, Fields: []Field{
 			{Path: "properties.file_share_size_gb", Label: "Quota (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(102400)},
 			{Path: "properties.file_share_protocol", Label: "Protocol", Kind: KindEnum, Required: true,
-				Options: opts("NFS", "NFS (Linux, needs Premium)", "SMB", "SMB")},
+				Options: azureOptions("file_share.protocol")},
 			{Path: "properties.file_share_sku", Label: "Tier", Kind: KindEnum, Options: opts("premium", "Premium", "standard", "Standard")},
-			{Path: "properties.file_share_access_tier", Label: "Access tier", Kind: KindEnum, Advanced: true, Options: opts(
-				"transaction_optimized", "Transaction optimized", "hot", "Hot", "cool", "Cool", "premium", "Premium")},
+			{Path: "properties.file_share_access_tier", Label: "Access tier", Kind: KindEnum, Advanced: true, Options: azureOptions("file_share.access_tier")},
 		}},
 	// Nothing to set: what it may do comes from the roles granted to it, and
 	// what uses it from uses_identity connections. Not drawn: reference
@@ -480,7 +467,7 @@ var types = []TypeInfo{
 		{Path: "properties.kv_allowed_ips", Label: "Allowed IP ranges", Kind: KindCIDRList, Placeholder: "203.0.113.0/24",
 			Help: "With selected networks: addresses that may reach the vault, such as your office."},
 		{Path: "properties.kv_sku", Label: "Tier", Kind: KindEnum, Advanced: true, Placeholder: "Standard",
-			Options: opts("premium", "Premium (HSM-backed keys)")},
+			Options: azureOptions("key_vault.sku")},
 		{Path: "properties.kv_soft_delete_days", Label: "Recover deleted items for (days)", Kind: KindNumber, Advanced: true, Min: num(7), Max: num(90), Placeholder: "90"},
 		{Path: "properties.kv_purge_protection_off", Label: "Allow purging deleted items early", Kind: KindBool, Advanced: true,
 			Help: "Off by default: with purge protection nobody, including an attacker, can permanently delete secrets before the recovery period ends."},
