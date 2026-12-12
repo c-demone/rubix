@@ -156,6 +156,8 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_bastion_host", n)
 		case ir.TypeManagedIdentity:
 			add("azurerm_user_assigned_identity", n)
+		case ir.TypeLogAnalytics:
+			add("azurerm_log_analytics_workspace", n)
 		case ir.TypeLustre:
 			add("azurerm_managed_lustre_file_system", n)
 			if st := c.lustreBlobAccount(r); st != nil {
@@ -265,6 +267,12 @@ func (c *compiler) addressIndex() map[string]string {
 	for _, g := range c.grants() {
 		idx["azurerm_role_assignment."+g.name] = g.scope.ID
 	}
+	// A diagnostic setting belongs to the box whose logs it sends.
+	if c.logWorkspace() != nil {
+		for _, d := range c.diagnostics() {
+			idx["azurerm_monitor_diagnostic_setting."+d.addr+"_diag"] = d.box
+		}
+	}
 	return idx
 }
 
@@ -370,6 +378,7 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 		}
 	}
 	b.WriteString(c.genGrants())
+	b.WriteString(c.genDiagnostics())
 	b.WriteString(c.genBudget())
 	b.WriteString(c.genLocks())
 	return c.preventDestroy(b.String()), nil

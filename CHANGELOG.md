@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Log Analytics workspaces and diagnostic settings.** A workspace in the diagram
+  collects the logs and metrics of every storage account (blob reads, writes, deletes),
+  file share, key vault (audit), Azure Firewall, Bastion host and NSG, one
+  `azurerm_monitor_diagnostic_setting` each, with no lines on the canvas. Retention
+  30–730 days and an optional daily cap; one collecting workspace per diagram.
 - **Budgets.** A monthly budget per diagram, set in the cost breakdown (amount, currency,
   alert emails, forecast alert). The top-bar amount turns amber at 80% and red over it;
   Review adds `cost.near-budget`, `cost.over-budget` and `cost.budget-no-alerts`; Deploy

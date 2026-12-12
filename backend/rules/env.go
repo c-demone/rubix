@@ -266,6 +266,7 @@ var cafPrefix = map[ir.ResourceType]string{
 	ir.TypeObjectStorage:   "st",
 	ir.TypeFileShare:       "share-",
 	ir.TypeManagedIdentity: "id-",
+	ir.TypeLogAnalytics:    "log-",
 	ir.TypeKeyVault:        "kv-",
 }
 

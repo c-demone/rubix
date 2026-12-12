@@ -30,9 +30,9 @@ skip-check:
   - CKV_AZURE_151  # Windows VM encryption at host: needs the subscription feature
                    # registered first; offered per VM in the inspector
 
-  # Storage analytics logging needs a Log Analytics workspace and diagnostic
-  # settings (v0.7, Batch F). Until then the containers Rubix creates for
-  # Lustre Blob integration (v0.5) have no read-request logging.
+  # Blob read logging: a Log Analytics workspace in the diagram logs blob reads
+  # with diagnostic settings (v0.7), but this check only recognises the older
+  # Storage Insights resource, so it can't see them.
   - CKV2_AZURE_21  # Blob service logging for read requests
 
   # Generated admin passwords (v0.5). The secret holds the VM's current

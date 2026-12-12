@@ -55,6 +55,16 @@ resource "azurerm_subnet" "azurefirewallsubnet" {
   address_prefixes     = ["10.0.2.0/26"]
 }
 
+resource "azurerm_log_analytics_workspace" "log_hpc_dev" {
+  name                = "log-hpc-dev"
+  location            = "canadacentral"
+  resource_group_name = azurerm_resource_group.rg_hpc_dev.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 60
+
+  tags = local.common_tags
+}
+
 resource "azurerm_user_assigned_identity" "id_hpc_compute" {
   name                = "id-hpc-compute"
   resource_group_name = azurerm_resource_group.rg_hpc_dev.name
@@ -802,6 +812,102 @@ resource "azurerm_role_assignment" "id_hpc_compute_kv_hpc_dev_kvsu" {
   scope                = azurerm_key_vault.kv_hpc_dev.id
   role_definition_name = "Key Vault Secrets User"
   principal_id         = azurerm_user_assigned_identity.id_hpc_compute.principal_id
+}
+
+resource "azurerm_monitor_diagnostic_setting" "nsg_compute_diag" {
+  name                       = "to-log-hpc-dev"
+  target_resource_id         = azurerm_network_security_group.nsg_compute.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.log_hpc_dev.id
+
+  enabled_log {
+    category_group = "allLogs"
+  }
+}
+
+resource "azurerm_monitor_diagnostic_setting" "afw_hub_diag" {
+  name                       = "to-log-hpc-dev"
+  target_resource_id         = azurerm_firewall.afw_hub.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.log_hpc_dev.id
+
+  enabled_log {
+    category_group = "allLogs"
+  }
+
+  enabled_metric {
+    category = "AllMetrics"
+  }
+}
+
+resource "azurerm_monitor_diagnostic_setting" "bas_hub_diag" {
+  name                       = "to-log-hpc-dev"
+  target_resource_id         = azurerm_bastion_host.bas_hub.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.log_hpc_dev.id
+
+  enabled_log {
+    category = "BastionAuditLogs"
+  }
+
+  enabled_metric {
+    category = "AllMetrics"
+  }
+}
+
+resource "azurerm_monitor_diagnostic_setting" "stdatalake_blob_diag" {
+  name                       = "to-log-hpc-dev"
+  target_resource_id         = "${azurerm_storage_account.stdatalake.id}/blobServices/default"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.log_hpc_dev.id
+
+  enabled_log {
+    category = "StorageRead"
+  }
+
+  enabled_log {
+    category = "StorageWrite"
+  }
+
+  enabled_log {
+    category = "StorageDelete"
+  }
+
+  enabled_metric {
+    category = "Transaction"
+  }
+}
+
+resource "azurerm_monitor_diagnostic_setting" "share_home_files_diag" {
+  name                       = "to-log-hpc-dev"
+  target_resource_id         = "${azurerm_storage_account.share_home_sa.id}/fileServices/default"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.log_hpc_dev.id
+
+  enabled_log {
+    category = "StorageRead"
+  }
+
+  enabled_log {
+    category = "StorageWrite"
+  }
+
+  enabled_log {
+    category = "StorageDelete"
+  }
+
+  enabled_metric {
+    category = "Transaction"
+  }
+}
+
+resource "azurerm_monitor_diagnostic_setting" "kv_hpc_dev_diag" {
+  name                       = "to-log-hpc-dev"
+  target_resource_id         = azurerm_key_vault.kv_hpc_dev.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.log_hpc_dev.id
+
+  enabled_log {
+    category_group = "audit"
+  }
+
+  enabled_metric {
+    category = "AllMetrics"
+  }
 }
 
 # Monthly budget for hpc-dev, in the subscription's billing currency (CAD in Rubix).
