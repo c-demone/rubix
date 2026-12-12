@@ -18,10 +18,32 @@ test deploys) are described in the roadmap.
 make test          # Go and frontend tests
 make golden        # regenerate golden files after an intended compiler change
 make price-check   # check every price name against Azure's live price list (free, reads only)
+make azure-enums   # regenerate the fixed pick lists (ARGS=4.82.0 after an azurerm bump)
 ```
 
 The price check needs the internet, so it isn't part of CI; run it before a release and
 when an estimate shows *no price*. See [Costs](costs.md#checking-the-price-names).
+
+## Fixed pick lists and Azure's values
+
+Lists like storage redundancy, access tier, Bastion SKU, firewall tier or disk SKU are
+checked against what Azure accepts. `make azure-enums` clones (shallow, sparse) azurerm at
+the pinned version and the go-azure-sdk release it uses, which Microsoft's
+`azure-rest-api-specs` generate, and writes `backend/ir/azure_enums_gen.go`: every allowed
+value, at the API version azurerm deploys with. It needs the internet, so it isn't part of CI.
+
+`backend/ir/azure_enums.go` says, for each Azure value, how the inspector offers it (its
+label, and Rubix's own value when it differs) or why it doesn't (*v2 accounts aren't built
+by Rubix yet*, *azurerm 4.81 accepts only TLS1_2*). `TestAzureEnums` fails when:
+
+- Azure has a value the file doesn't mention: offer it or skip it with a reason;
+- the list offers a value Azure no longer accepts;
+- a skip names a value Azure doesn't have.
+
+Run it after every azurerm bump ([section 12 of the roadmap](roadmap.md)) and decide the
+new values in the same PR. To bind another list, add it to `sources` in
+`backend/cmd/azure-enums/main.go` and to `azureChoices`, then use `azureOptions("key")` in
+`backend/ir/fields.go`.
 
 ## Static checks (tier 3)
 

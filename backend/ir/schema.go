@@ -643,8 +643,8 @@ type StorageClass string
 const (
 	StorageClassStandard   StorageClass = "standard"   // Azure: Hot    AWS: STANDARD      GCP: STANDARD
 	StorageClassInfrequent StorageClass = "infrequent" // Azure: Cool   AWS: STANDARD_IA   GCP: NEARLINE
-	StorageClassCold       StorageClass = "cold"       // Azure: -      AWS: GLACIER_IR    GCP: COLDLINE
-	StorageClassArchive    StorageClass = "archive"    // Azure: Archive AWS: DEEP_ARCHIVE GCP: ARCHIVE
+	StorageClassCold       StorageClass = "cold"       // Azure: Cold   AWS: GLACIER_IR    GCP: COLDLINE
+	StorageClassArchive    StorageClass = "archive"    // Azure: Cold (accounts have no Archive tier; blobs do) AWS: DEEP_ARCHIVE GCP: ARCHIVE
 )
 
 // StorageAccountKind is Azure-specific storage account kind.
@@ -666,6 +666,8 @@ const (
 	StorageReplicationZRS   StorageReplication = "ZRS"
 	StorageReplicationGZRS  StorageReplication = "GZRS"
 	StorageReplicationRAGRS StorageReplication = "RAGRS"
+	// RAGZRS: geo-zone redundant with read access to the secondary.
+	StorageReplicationRAGZRS StorageReplication = "RAGZRS"
 )
 
 // FileShareProtocol is the protocol used to access the file share.

@@ -7,6 +7,13 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Pick lists checked against Azure.** Storage redundancy, access tier, account kind,
+  minimum TLS, file share tier and protocol, Bastion SKU, firewall tier and threat
+  intelligence, load balancer and public IP SKU, disk SKU and key vault tier now come from
+  the values Azure and azurerm accept (`make azure-enums`, read from the go-azure-sdk
+  packages azurerm 4.81 uses). Each Azure value is offered or skipped with a reason; a test
+  fails when an update brings one that isn't. New choices: **Cold** access tier and
+  **RA-GZRS** redundancy.
 - **Help menu and Copy Diagnostics.** Help › Rubix Documentation, Report a Problem… and
   Copy Diagnostics, which copies versions (Rubix, OS, Terraform, azurerm), connections,
   the newest 10 runs, the last failure's warnings and errors, and the open diagram for a
@@ -112,6 +119,11 @@ All notable changes to Rubix are recorded here. The format follows
 - Live pick lists and the size and quota check ask about the diagram's subscription.
 - The Connections page marks the connection the open diagram uses; *Use for deploys* is
   gone (the diagram decides).
+
+### Fixed
+- The storage account access tier *Archive* is gone from the list: accounts have no Archive
+  tier (only blobs do) and Terraform rejected it. Diagrams that chose it deploy as **Cold**.
+  *Cold* also deploys as Cold now, not Cool.
 
 ## [0.6.0] - 2026-12-11
 

@@ -28,8 +28,10 @@ var diskSKUMap = map[ir.DiskType]string{
 var storageClassMap = map[ir.StorageClass]string{
 	ir.StorageClassStandard:   "Hot",
 	ir.StorageClassInfrequent: "Cool",
-	ir.StorageClassCold:       "Cool",
-	ir.StorageClassArchive:    "Archive",
+	ir.StorageClassCold:       "Cold",
+	// A storage account has no Archive access tier (only blobs do), and
+	// azurerm rejects it: diagrams from before 0.7 that chose it get Cold.
+	ir.StorageClassArchive: "Cold",
 }
 
 // DiskSKU is the storage SKU a managed disk is deployed with: disk_sku if

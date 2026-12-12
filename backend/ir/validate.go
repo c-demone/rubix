@@ -1346,7 +1346,8 @@ func isValidStorageReplication(r StorageReplication) bool {
 		StorageReplicationGRS,
 		StorageReplicationZRS,
 		StorageReplicationGZRS,
-		StorageReplicationRAGRS:
+		StorageReplicationRAGRS,
+		StorageReplicationRAGZRS:
 		return true
 	}
 	return false
