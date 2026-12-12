@@ -3,9 +3,11 @@ import { planCounts, progressNote, runTitle } from "../../lib/runText"
 import { stepsFor, useDeploy } from "../../state/deploy"
 import type { Target } from "../../types/ir"
 import { VersionsTab } from "./VersionsTab"
+import { TerminalTab } from "./TerminalTab"
+import { useTerminal } from "../../state/terminal"
 import "./dock.css"
 
-type Tab = "log" | "plan" | "outputs" | "errors" | "versions"
+type Tab = "log" | "plan" | "outputs" | "errors" | "versions" | "terminal"
 
 function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000))
@@ -36,7 +38,9 @@ interface Props {
  */
 export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Props) {
   const s = useDeploy()
-  const [tab, setTab] = useState<Tab>("log")
+  const [tab, setTab] = useState<Tab>(() => (useTerminal.getState().opening ? "terminal" : "log"))
+  // Opening a terminal shows its tab.
+  useEffect(() => useTerminal.subscribe((t, prev) => { if (t.opening && !prev.opening) setTab("terminal") }), [])
   const [follow, setFollow] = useState(true)
   const logRef = useRef<HTMLDivElement>(null)
   const elapsed = useElapsed(s.startedAt, s.active)
@@ -90,7 +94,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
 
       <div className="rx-dock__main">
         <div className="rx-dock__tabs" role="tablist">
-          {(["log", "plan", "outputs", "errors", "versions"] as Tab[]).map((t) => (
+          {(["log", "plan", "outputs", "errors", "versions", "terminal"] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
               {t === "plan" ? "Plan diff" : t[0].toUpperCase() + t.slice(1)}
               {t === "errors" && <span className={errors.length ? "bad" : ""}> {errors.length}</span>}
@@ -163,6 +167,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
         )}
 
         {tab === "versions" && <VersionsTab ended={s.ended} />}
+        {tab === "terminal" && <TerminalTab />}
 
         {tab === "errors" && (
           <div className="rx-log">
