@@ -63,11 +63,17 @@ var ErrProductionDestroy = errors.New("this diagram is production, so Destroy is
 
 // Run is one execution and its event stream.
 type Run struct {
-	ID     string
-	Hub    *Hub
-	Req    Request
-	Dir    string
-	cancel context.CancelFunc
+	ID      string
+	Hub     *Hub
+	Req     Request
+	Dir     string
+	Started time.Time
+	cancel  context.CancelFunc
+	// Version is the deployed version this run kept (0: none);
+	// ChangeWindow: it applied through one. Both for the run history.
+	Version      int
+	ChangeWindow bool
+	identity     sessionInfo
 }
 
 // Cancel stops a running deploy. Terraform is interrupted, not killed.
@@ -95,6 +101,9 @@ type Service struct {
 	// BackupRoot keeps a copy of the Terraform state from before each
 	// destroy and each deploy that deletes; "" keeps none.
 	BackupRoot string
+	// HistoryDir keeps a record of every run (runs.jsonl) and the events of
+	// the newest ones, for the Deployments page; "" keeps none.
+	HistoryDir string
 	// LogPath is the local log of destroys and deploys that delete
 	// (JSON lines); "" keeps none.
 	LogPath string
@@ -158,7 +167,7 @@ func (s *Service) Start(req Request) (*Run, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	run := &Run{ID: hex.EncodeToString(b), Hub: NewHub(), Req: req,
+	run := &Run{ID: hex.EncodeToString(b), Hub: NewHub(), Req: req, Started: s.clock(),
 		Dir: filepath.Join(s.WorkRoot, req.Diagram.Metadata.ID+"-"+req.Connection)}
 	ctx, cancel := context.WithCancel(context.Background())
 	run.cancel = cancel
@@ -181,6 +190,7 @@ func (s *Service) Start(req Request) (*Run, error) {
 			run.Hub.Log("error", err.Error())
 		}
 		run.Hub.Emit(end)
+		s.recordRun(run, end)
 	}()
 	return run, nil
 }
@@ -251,6 +261,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		sess, err = s.Auth.Open(ctx, run.Req.Connection, *d.Metadata.Target)
 		if err == nil {
 			h.Log("info", fmt.Sprintf("signed in as %s (%s)", sess.Identity.Principal, scopeLabel(sess.Identity)))
+			run.identity = sessionInfo{sess.Identity.Principal, sess.Identity.Tenant, sess.Identity.Scope}
 		}
 		return err
 	}); err != nil {
@@ -408,8 +419,10 @@ func (s *Service) keepVersion(run *Run, sess *auth.Session, changeWindow bool, b
 	case err != nil:
 		run.Hub.Log("warn", "couldn't keep this deployed version for rollback: "+err.Error())
 	case v != nil:
+		run.Version = v.Number
 		run.Hub.Log("info", fmt.Sprintf("kept as deployed version %d (%s) for rollback", v.Number, v.File))
 	}
+	run.ChangeWindow = changeWindow
 }
 
 // logRun records a destroy, or a deploy that deleted, in the deploy log.

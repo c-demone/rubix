@@ -100,6 +100,8 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.events)
 	mux.HandleFunc("POST /runs/{id}/cancel", s.cancel)
+	mux.HandleFunc("GET /runs", s.runHistory)
+	mux.HandleFunc("GET /runs/{id}/record", s.runRecord)
 	mux.HandleFunc("GET /deploy-log", s.deployLog)
 	mux.HandleFunc("POST /terminal", s.openTerminal)
 	mux.HandleFunc("GET /terminal/{id}/stream", s.terminalStream)
@@ -509,6 +511,28 @@ func (s *server) deployLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, out)
+}
+
+// runHistory lists past runs, newest first (?diagram= for one, ?limit=, 200 by default).
+func (s *server) runHistory(w http.ResponseWriter, r *http.Request) {
+	limit := 200
+	fmt.Sscanf(r.URL.Query().Get("limit"), "%d", &limit)
+	out, err := s.cfg.Deploy.History(r.URL.Query().Get("diagram"), limit)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, out)
+}
+
+// runRecord returns one run's events (logs, plan changes, summary).
+func (s *server) runRecord(w http.ResponseWriter, r *http.Request) {
+	evs, err := s.cfg.Deploy.RunEvents(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	writeJSON(w, 200, evs)
 }
 
 // deployedVersions lists a diagram's deployed versions, newest first.

@@ -168,7 +168,7 @@ you.
 Each Destroy and each deleting Deploy (change windows marked) is also written to `deploy-log.jsonl` in the same
 folder: when, which diagram and environment, which connection and signed-in identity,
 which subscription, what was removed, the backup taken, and whether it succeeded. The
-Deployments page will show it; until then `GET /deploy-log` returns it, newest first.
+[Deployments](deployments.md) page lists every run; `GET /deploy-log` returns this log, newest first.
 
 ## Taking a diagram out of production
 

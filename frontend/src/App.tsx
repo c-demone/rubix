@@ -4,6 +4,7 @@ import { Canvas } from "./components/canvas/Canvas"
 import { ContextMenu, type MenuAt } from "./components/canvas/ContextMenu"
 import { Toolbox } from "./components/toolbox/Toolbox"
 import { AssistantPanel } from "./components/assistant/AssistantPanel"
+import { DeploymentsPage } from "./pages/DeploymentsPage"
 import { ConfirmDestroy } from "./components/deploy/ConfirmDestroy"
 import { ConfirmDeletes } from "./components/deploy/ConfirmDeletes"
 import { DeployDock } from "./components/deploy/DeployDock"
@@ -25,7 +26,6 @@ import { formatAmount } from "./lib/money"
 import { ReviewPanel } from "./components/review/ReviewPanel"
 import { usePreflight } from "./state/preflight"
 import { useReview } from "./state/review"
-import { ComingSoon } from "./components/shell/ComingSoon"
 import { NavRail, type PageId } from "./components/shell/NavRail"
 import { ThemeToggle } from "./components/shell/ThemeToggle"
 import { CostsPage } from "./pages/CostsPage"
@@ -280,9 +280,7 @@ export default function App() {
             </div>
           )}
           {page === "costs" && <CostsPage diagramName={diagram?.metadata.name} />}
-          {page === "deployments" && (
-            <ComingSoon title="Deployments" text="Every plan, apply and destroy as a board (planned, applying, live, failed), with logs and the Terraform diff for each run." />
-          )}
+          {page === "deployments" && <DeploymentsPage diagramId={diagram?.metadata.id} diagramName={diagram?.metadata.name} />}
           {page === "connections" && <ConnectionsPage />}
         </div>
       </div>
