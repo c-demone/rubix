@@ -434,6 +434,23 @@ key that gives full access to anyone holding it.
 Terraform creates containers and shares through Azure Resource Manager and uses Entra ID
 for anything else in storage (`storage_use_azuread`), so it doesn't need the keys either.
 
+### Logs: Log Analytics
+
+Drop a **Log Analytics workspace** (toolbox › Management) into a resource group and the
+diagram's logs go there: Rubix adds a diagnostic setting to every storage account (blob
+reads, writes and deletes), file share, key vault (audit), Azure Firewall, Bastion host
+and NSG, with their metrics. Nothing is drawn: the workspace is one box, and the
+settings follow from it.
+
+- **Keep logs for** 30 days (included) up to 730.
+- **Daily cap** (advanced) stops collection for the day once reached, as a guard against
+  surprise bills.
+- **Logs from this diagram › Not sent here** keeps a workspace without collecting into it.
+  Only one workspace per diagram can collect.
+
+A workspace has no monthly fee: it's billed per GB of logs collected and for retention
+past 30 days, so the cost breakdown lists it as usage-based.
+
 ### Access and roles
 
 A role assignment gives **who** (a principal) a **role** on **what** (the scope), as

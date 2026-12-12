@@ -282,6 +282,11 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		l.Note = "plus outbound data, billed by use"
 		return l
 
+	case ir.TypeLogAnalytics:
+		l.Kind, l.Detail = "usage", "Log Analytics workspace"
+		l.Note = "billed per GB of logs collected (the first 5 GB a month are free per billing account) and for retention past 30 days"
+		return l
+
 	case ir.TypeKeyVault:
 		l.Kind, l.Detail = "usage", "key vault"
 		l.Note = "billed by operations (and HSM keys on Premium); no monthly fee"

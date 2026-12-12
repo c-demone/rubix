@@ -1477,3 +1477,20 @@ func TestBudgetValidation(t *testing.T) {
 	assertInvalid(t, d, "CAD or USD")
 	assertInvalid(t, d, "isn't an email address")
 }
+
+func TestOneWorkspaceCollects(t *testing.T) {
+	d := validDiagram()
+	ws := func(id string, collect string) Resource {
+		return Resource{ID: id, Type: TypeLogAnalytics, Provider: ProviderAzure, Name: "log-" + id, ContainerID: d.Resources[0].ID,
+			Properties: Properties{LogCollect: collect}}
+	}
+	d.Resources = append(d.Resources, ws("a", ""), ws("b", "none"))
+	if err := Validate(&d); err != nil {
+		t.Fatal(err)
+	}
+	d.Resources = append(d.Resources, ws("c", ""))
+	assertInvalid(t, d, "already collects")
+	d.Resources = d.Resources[:len(d.Resources)-1]
+	d.Resources[len(d.Resources)-1].Properties.LogRetentionDays = 10
+	assertInvalid(t, d, "30 to 730 days")
+}

@@ -115,6 +115,7 @@ export type ResourceType =
   | "identity.entra_principal"   // an existing Entra user, group or app, by object ID; not drawn
   // Security
   | "security.key_vault"
+  | "management.log_analytics"
 
 // Resource type constants - use these instead of raw strings
 export const ResourceTypes = {
@@ -140,6 +141,7 @@ export const ResourceTypes = {
   RoleDefinition: "identity.role_definition" as ResourceType,
   EntraPrincipal: "identity.entra_principal" as ResourceType,
   KeyVault:       "security.key_vault"        as ResourceType,
+  LogAnalytics:   "management.log_analytics"  as ResourceType,
 } as const
 
 // Mirror of Go IsContainer() - drives React Flow node rendering.
@@ -242,6 +244,10 @@ export interface Properties {
   entra_kind?:            EntraKind
 
   // ── Security: Key Vault ─────────────────────────────────────────────────
+  /** Log Analytics workspace: retention (30–730 days), daily cap, "none" to not collect the diagram's logs. */
+  log_retention_days?:      number
+  log_daily_cap_gb?:        number
+  log_collect?:             "none"
   kv_sku?:                  "standard" | "premium"
   /** Days deleted items can be recovered: 7–90, 90 when unset. */
   kv_soft_delete_days?:     number

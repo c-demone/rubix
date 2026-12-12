@@ -202,6 +202,10 @@ const (
 	// Azure Key Vault: secrets, keys and certificates. Access is by Azure
 	// roles only (RBAC), never access policies.
 	TypeKeyVault ResourceType = "security.key_vault"
+
+	// Log Analytics workspace. Unless told not to, every resource in the
+	// diagram that has logs sends them there (diagnostic settings).
+	TypeLogAnalytics ResourceType = "management.log_analytics"
 )
 
 // CanvasPosition holds the x/y coordinates of the node on the React Flow canvas.
@@ -428,6 +432,13 @@ type Properties struct {
 	LustreThroughput string `json:"lustre_throughput,omitempty"`
 
 	// ── Security: Key Vault ────────────────────────────────────────────────
+	// Log Analytics workspace.
+	LogRetentionDays int     `json:"log_retention_days,omitempty"` // 30 (default) to 730
+	LogDailyCapGB    float64 `json:"log_daily_cap_gb,omitempty"`   // 0: no cap
+	// LogCollect "none" stops the diagram's resources sending their logs
+	// here; empty (default) sends them all.
+	LogCollect string `json:"log_collect,omitempty"`
+
 	KeyVaultSKU string `json:"kv_sku,omitempty"` // "standard" (default) or "premium" (HSM-backed keys)
 	// Days a deleted vault or secret can be recovered: 7 to 90, 90 when 0.
 	KeyVaultSoftDeleteDays int `json:"kv_soft_delete_days,omitempty"`

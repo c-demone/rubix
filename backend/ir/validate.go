@@ -98,6 +98,25 @@ func (v *validator) run() {
 	v.checkMetadata()
 	v.checkResources()
 	v.checkEdges()
+	v.checkLogWorkspaces()
+}
+
+// checkLogWorkspaces: one workspace collects the diagram's logs; others are
+// set to not collect them.
+func (v *validator) checkLogWorkspaces() {
+	first := ""
+	for _, r := range v.diagram.Resources {
+		if r.Type != TypeLogAnalytics || r.Properties.LogCollect == "none" {
+			continue
+		}
+		if first == "" {
+			first = r.Name
+			continue
+		}
+		v.errors.Errors = append(v.errors.Errors, r.Name+": "+first+" already collects this diagram's logs")
+		v.errors.Issues = append(v.errors.Issues, Issue{Resource: r.ID, Field: "properties.log_collect",
+			Message: first + " already collects this diagram's logs: set one of them to Not sent here"})
+	}
 }
 
 // addError records a diagram-level problem (metadata, missing ids).
@@ -463,6 +482,19 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		}
 		if p.AccountReplication != "" && !isValidStorageReplication(p.AccountReplication) {
 			fail("account_replication", "properties.account_replication %q is invalid", p.AccountReplication)
+		}
+
+	case TypeLogAnalytics:
+		if d := p.LogRetentionDays; d != 0 && (d < 30 || d > 730) {
+			fail("log_retention_days", "logs are kept for 30 to 730 days, not %d", d)
+		}
+		if p.LogDailyCapGB < 0 {
+			fail("log_daily_cap_gb", "the daily cap can't be negative")
+		}
+		switch p.LogCollect {
+		case "", "none":
+		default:
+			fail("log_collect", "log_collect must be empty (send the diagram's logs here) or none")
 		}
 
 	case TypeKeyVault:
@@ -1272,7 +1304,8 @@ func isValidResourceType(t ResourceType) bool {
 		TypeManagedIdentity,
 		TypeRoleDefinition,
 		TypeEntraPrincipal,
-		TypeKeyVault:
+		TypeKeyVault,
+		TypeLogAnalytics:
 		return true
 	}
 	return false

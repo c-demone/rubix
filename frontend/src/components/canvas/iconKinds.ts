@@ -7,20 +7,20 @@ import type { ResourceType } from "../../types/ir"
  */
 export type IconKind =
   | "rg" | "vnet" | "xvnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "bas" | "pe" | "dns" | "storage" | "fileshare" | "lustre"
-  | "sql" | "keyvault" | "aks" | "appgw" | "id" | "role" | "entra"
+  | "sql" | "keyvault" | "aks" | "appgw" | "id" | "role" | "entra" | "log"
 
 const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
 
 export const KIND_COLOR: Record<IconKind, string> = {
   rg: CMP, vnet: NET, xvnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, afw: NET, bas: NET, pe: NET, dns: NET, appgw: NET,
-  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, lustre: STO, sql: DAT, keyvault: SEC, id: SEC, role: SEC, entra: SEC,
+  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, lustre: STO, sql: DAT, keyvault: SEC, id: SEC, role: SEC, entra: SEC, log: CMP,
 }
 
 export const KIND_LABEL: Record<IconKind, string> = {
   rg: "Resource group", vnet: "Virtual network", xvnet: "Existing virtual network", subnet: "Subnet", nsg: "Network security group",
   vm: "Virtual machine", vmss: "VM scale set", disk: "Managed disk", lb: "Load balancer", nat: "NAT gateway", rt: "Route table", afw: "Azure Firewall", bas: "Azure Bastion", pe: "Private endpoint", dns: "Private DNS zone", storage: "Storage account",
   fileshare: "File share", lustre: "Azure Managed Lustre", sql: "Azure SQL", keyvault: "Key Vault", aks: "AKS cluster", appgw: "Application gateway",
-  id: "Managed identity", role: "Custom role", entra: "Entra user, group or app",
+  id: "Managed identity", role: "Custom role", entra: "Entra user, group or app", log: "Log Analytics workspace",
 }
 
 export const GLYPH: Record<IconKind, string> = {
@@ -44,6 +44,7 @@ export const GLYPH: Record<IconKind, string> = {
   fileshare: '<path d="M3 7h7l2 2h9v10H3z"/>',
   sql: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
   keyvault: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v4M15 12v3"/>',
+  log: '<path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/>',
   aks: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
   appgw: '<path d="M12 3l9 9-9 9-9-9z"/><path d="M8 12h8"/>',
   role: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
@@ -75,4 +76,5 @@ export const KIND_BY_TYPE: Partial<Record<ResourceType, IconKind>> = {
   "identity.role_definition": "role",
   "identity.entra_principal": "entra",
   "security.key_vault": "keyvault",
+  "management.log_analytics": "log",
 }

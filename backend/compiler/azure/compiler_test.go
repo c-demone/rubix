@@ -67,6 +67,7 @@ func fullDiagram() *ir.Diagram {
 			res("zone", ir.TypePrivateDNSZone, ir.PrivateDNSZones["blob"], "rg", ir.Properties{}),
 			res("fs", ir.TypeFileShare, "share-home", "rg", ir.Properties{FileShareSizeGB: 100, FileShareProtocol: ir.FileShareProtocolSMB}),
 			res("id", ir.TypeManagedIdentity, "id-hpc-compute", "rg", ir.Properties{}),
+			res("log", ir.TypeLogAnalytics, "log-hpc-dev", "rg", ir.Properties{LogRetentionDays: 60}),
 			res("kv", ir.TypeKeyVault, "kv-hpc-dev", "rg", ir.Properties{KeyVaultNetwork: "selected", KeyVaultAllowedIPs: []string{"203.0.113.0/24"}}),
 			res("role", ir.TypeRoleDefinition, "HPC job runner", "rg", ir.Properties{SecurityGroupDescription: "Start and stop compute nodes",
 				RoleActions:    []string{"Microsoft.Compute/virtualMachineScaleSets/read", "Microsoft.Compute/virtualMachineScaleSets/start/action"},
@@ -972,5 +973,40 @@ func TestStorageAccessKeys(t *testing.T) {
 	main = compile(t, d).Files["main.tf"]
 	if strings.Contains(main, "shared_access_key_enabled = false") || !strings.Contains(main, "access keys turned on for this account") {
 		t.Error("keys asked for: on, with the checkov note")
+	}
+}
+
+// The workspace collects every resource's logs (one diagnostic setting each,
+// mapped to its box), unless set not to.
+func TestLogAnalytics(t *testing.T) {
+	res := compile(t, fullDiagram())
+	main := res.Files["main.tf"]
+	for _, want := range []string{`resource "azurerm_log_analytics_workspace" "log_hpc_dev"`, "retention_in_days   = 60",
+		`category = "StorageRead"`, `category_group = "audit"`, `category_group = "allLogs"`, `category = "Transaction"`,
+		"log_analytics_workspace_id = azurerm_log_analytics_workspace.log_hpc_dev.id"} {
+		if !strings.Contains(main, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	n := 0
+	for addr, box := range res.Index {
+		if strings.HasPrefix(addr, "azurerm_monitor_diagnostic_setting.") {
+			n++
+			if box == "" || box == "log" {
+				t.Errorf("%s maps to %q", addr, box)
+			}
+		}
+	}
+	if n == 0 || n != strings.Count(main, `resource "azurerm_monitor_diagnostic_setting"`) {
+		t.Errorf("%d settings indexed", n)
+	}
+	d := fullDiagram()
+	for i := range d.Resources {
+		if d.Resources[i].Type == ir.TypeLogAnalytics {
+			d.Resources[i].Properties.LogCollect = "none"
+		}
+	}
+	if strings.Contains(compile(t, d).Files["main.tf"], "azurerm_monitor_diagnostic_setting") {
+		t.Error("not collecting: no diagnostic settings")
 	}
 }

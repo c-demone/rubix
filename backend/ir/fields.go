@@ -463,6 +463,16 @@ var types = []TypeInfo{
 	// architectures don't show identities as boxes, so a badge on what uses
 	// one stands for it, and it's managed from that box's Identity section.
 	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", Parents: inRG, NamePrefix: "id", OffCanvas: true, Fields: []Field{}},
+	{Type: TypeLogAnalytics, Label: "Log Analytics workspace", Category: "Management", Parents: inRG, NamePrefix: "log",
+		Defaults: Properties{LogRetentionDays: 30}, Fields: []Field{
+			{Path: "properties.log_collect", Label: "Logs from this diagram", Kind: KindEnum, Placeholder: "Sent here",
+				Options: opts("none", "Not sent here"),
+				Help:    "Sent here: every storage account, file share, key vault, firewall, Bastion and NSG in the diagram sends its logs and metrics to this workspace (diagnostic settings)."},
+			{Path: "properties.log_retention_days", Label: "Keep logs for (days)", Kind: KindNumber, Min: num(30), Placeholder: "30",
+				Help: "30 days are included; longer retention is charged per GB per month (up to 730 days)."},
+			{Path: "properties.log_daily_cap_gb", Label: "Daily cap (GB)", Kind: KindNumber, Min: num(0), Advanced: true, Placeholder: "No cap",
+				Help: "Stops collecting for the rest of the day once reached: a guard against surprise bills, at the cost of missing logs."},
+		}},
 	{Type: TypeKeyVault, Label: "Key vault", Category: "Security", Parents: inRG, NamePrefix: "kv", Fields: []Field{
 		{Path: "properties.kv_network", Label: "Network access", Kind: KindEnum, Placeholder: "All networks",
 			Options: opts("selected", "Selected networks", "private", "Private only"),
