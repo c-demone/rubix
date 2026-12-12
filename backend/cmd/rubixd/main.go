@@ -80,7 +80,7 @@ func main() {
 	}
 	svc := &deploy.Service{Auth: mgr, WorkRoot: filepath.Join(*data, "work"),
 		BackupRoot: filepath.Join(*data, "state-backups"), LogPath: filepath.Join(*data, "deploy-log.jsonl"),
-		VersionRoot: filepath.Join(*data, "deployed")}
+		VersionRoot: filepath.Join(*data, "deployed"), HistoryDir: filepath.Join(*data, "history")}
 	if *demoMode {
 		exe, err := os.Executable()
 		if err != nil {

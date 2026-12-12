@@ -764,7 +764,7 @@ func TestDeployedVersions(t *testing.T) {
 	d.Resources[0].Canvas = ir.CanvasPosition{X: 500} // layout only: still the same
 	deploy(0)
 	vs, _ := svc.Versions("d1")
-	if len(vs) != 1 || vs[0].Number != 1 || vs[0].File != "v0001-20261211T192333Z.rbx" || vs[0].Subscription != "sub" || vs[0].DiagramName != "hpc" {
+	if len(vs) != 1 || vs[0].Number != 1 || vs[0].File != "v0001-20261211T192433Z.rbx" || vs[0].Subscription != "sub" || vs[0].DiagramName != "hpc" {
 		t.Fatalf("%+v", vs)
 	}
 	for i := 0; i < 4; i++ {
@@ -817,5 +817,43 @@ func TestProviderMajorUpgrade(t *testing.T) {
 		if got := strings.Contains(string(calls), "init -input=false -no-color -upgrade"); got != tc.upgrade {
 			t.Errorf("%s: upgrade %v\n%s", tc.v, got, calls)
 		}
+	}
+}
+
+// Every run is recorded for the Deployments page, newest first, with its
+// plan counts, version and events.
+func TestRunHistory(t *testing.T) {
+	svc, conn, d := setup(t)
+	svc.HistoryDir, svc.VersionRoot = t.TempDir(), t.TempDir()
+	d.Metadata.Name = "hpc"
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	for _, a := range []Action{ActionPlan, ActionApply} {
+		run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: a})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wait(t, run)
+	}
+	var got []RunRecord
+	for i := 0; i < 50 && len(got) < 2; i++ { // recorded just after the end event
+		time.Sleep(10 * time.Millisecond)
+		got, _ = svc.History("", 0)
+	}
+	if len(got) != 2 || got[0].Action != ActionApply || got[1].Action != ActionPlan || got[0].Status != Done ||
+		got[0].Add != 1 || got[0].Version != 1 || got[0].DiagramName != "hpc" || got[0].Subscription != "sub" || !got[0].Events {
+		t.Fatalf("%+v", got)
+	}
+	if other, _ := svc.History("nope", 0); len(other) != 0 {
+		t.Error("filtered by diagram")
+	}
+	svc.mu.Lock()
+	delete(svc.runs, got[0].ID) // as after a restart: from disk
+	svc.mu.Unlock()
+	evs, err := svc.RunEvents(got[0].ID)
+	if err != nil || len(evs) == 0 || evs[len(evs)-1].Kind != KindEnd {
+		t.Fatalf("events: %v %d", err, len(evs))
+	}
+	if _, err := svc.RunEvents("../x"); err == nil {
+		t.Error("unknown run")
 	}
 }
