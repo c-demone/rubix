@@ -142,3 +142,21 @@ File names stay the same, so pages don't need editing; check the new images befo
 committing. The cost breakdown is only taken when Azure's public price list can be
 reached. The script is `scripts/docs-screenshots/shoot.py`: add a shot there when a page
 needs one.
+
+## Demo videos
+
+The demo videos are recorded the same way, from the real app in demo mode:
+
+```sh
+brew install ffmpeg                       # once, on top of the screenshot tools
+make demo-videos                          # every scene
+python3 scripts/demo-videos/record.py review-fix outro   # just these
+```
+
+Each scene becomes a 1080p, 60 fps MP4 in `build/videos/` (not committed). The script
+draws a pointer with click ripples and the captions, so they're burned into the video.
+Scenes that use the app run in real time and are captured with Chromium's screencast, so
+record on a machine with a GPU for smooth motion; the outro (`?showcase=loader`, the
+Rubix loader full screen) is stepped frame by frame and is always smooth. Ports are 9167
+and 5193 (`VIDEO_API_PORT` / `VIDEO_WEB_PORT`). Add a scene to `SCENES` in
+`scripts/demo-videos/record.py`.

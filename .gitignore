@@ -9,3 +9,6 @@ release/
 # Built docs site (mkdocs build)
 /site/
 /tfout/
+
+# Recorded demo videos (make demo-videos)
+/build/
