@@ -29,6 +29,8 @@ interface DocumentState {
   error: string | null
   /** A short confirmation (Diagnostics copied), shown as a toast. */
   info: string | null
+  /** Name of a big diagram being opened: the Rubix loader shows over the canvas. */
+  opening: string | null
 
   init: () => Promise<void>
   setPicker: (open: boolean) => void
@@ -66,6 +68,12 @@ interface DocumentState {
   clearError: () => void
 }
 
+/** Diagrams with at least this many resources open behind the Rubix loader. */
+export const BIG_DIAGRAM = 40
+/** Once shown, the loader stays at least this long so it reads as intended, not a flicker. */
+const LOADER_MIN_MS = 1100
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** The diagram as it would be saved: IR with the canvas layout written in. */
 const currentText = () => {
@@ -81,6 +89,22 @@ export const useDocument = create<DocumentState>()((set, get) => {
     useDeploy.getState().toggle(false)
     set({ ref, name, costUsd, pickerOpen: false })
     void getStore().clearRecovery()
+  }
+
+  /** show(), behind the loader for a big diagram: paint the loader, swap the canvas, let it paint, then fade out. */
+  async function showLoading(d: Diagram, name: string, ref?: string, costUsd?: number) {
+    if (d.resources.length < BIG_DIAGRAM) return show(d, name, ref, costUsd)
+    const t0 = performance.now()
+    set({ opening: name })
+    await frame(); await frame()
+    try {
+      show(d, name, ref, costUsd)
+      await frame(); await frame()
+      const left = LOADER_MIN_MS - (performance.now() - t0)
+      if (left > 0) await new Promise((r) => setTimeout(r, left))
+    } finally {
+      set({ opening: null })
+    }
   }
 
   async function guard<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -102,6 +126,7 @@ export const useDocument = create<DocumentState>()((set, get) => {
     asking: null,
     error: null,
     info: null,
+    opening: null,
 
     init: async () => {
       await get().refreshLists()
@@ -137,7 +162,7 @@ export const useDocument = create<DocumentState>()((set, get) => {
       await guard(async () => {
         const f = await getStore().open()
         if (!f) return
-        show(fromText(f.text, f.name), f.name, f.ref)
+        await showLoading(fromText(f.text, f.name), f.name, f.ref)
         await get().refreshLists()
       })
     },
@@ -147,7 +172,7 @@ export const useDocument = create<DocumentState>()((set, get) => {
       await guard(async () => {
         try {
           const f = await getStore().openRecent(ref)
-          show(fromText(f.text, f.name), f.name, f.ref)
+          await showLoading(fromText(f.text, f.name), f.name, f.ref)
         } finally {
           await get().refreshLists()
         }
@@ -156,14 +181,14 @@ export const useDocument = create<DocumentState>()((set, get) => {
 
     openTemplate: async (d, name, costUsd) => {
       if (!(await get().confirmLeave())) return
-      show(asNew(d, name), name, undefined, costUsd)
+      await showLoading(asNew(d, name), name, undefined, costUsd)
     },
 
     openUserTemplate: async (t) => {
       if (!(await get().confirmLeave())) return
       await guard(async () => {
         const d = fromText(await getStore().readTemplate(t.id), t.name)
-        show(asNew(d, t.name), t.name)
+        await showLoading(asNew(d, t.name), t.name)
       })
     },
 

@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Rubix loader.** Opening a big diagram (40 resources or more) shows the animated Rubix
+  mark over the canvas: the ring's triangles fly in, the cube builds itself, then the
+  colours flow round the ring. It fades in only after 250 ms and respects reduced motion.
+  For recording, `?showcase=loader` shows it full screen on black (`bg`, `size`,
+  `wordmark=0`, `label`, `intro=full|quick|none`; click or R replays it).
 - **Pick lists checked against Azure.** Storage redundancy, access tier, account kind,
   minimum TLS, file share tier and protocol, Bastion SKU, firewall tier and threat
   intelligence, load balancer and public IP SKU, disk SKU and key vault tier now come from

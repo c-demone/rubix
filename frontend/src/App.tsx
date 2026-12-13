@@ -15,6 +15,7 @@ import { TemplatePicker } from "./components/templates/TemplatePicker"
 import { FileToast, RecoveryDialog, SaveTemplateDialog, UnsavedDialog } from "./components/files/FileDialogs"
 import { getStore, hasNativeMenu } from "./lib/store"
 import { FileMenu } from "./components/files/FileMenu"
+import { OpeningOverlay } from "./components/files/OpeningOverlay"
 import { useDocument } from "./state/document"
 import { menuAction } from "./lib/menuActions"
 import { Inspector } from "./components/inspector/Inspector"
@@ -291,6 +292,7 @@ export default function App() {
       <UnsavedDialog />
       <RecoveryDialog />
       <FileToast />
+      <OpeningOverlay />
       {settings && <SettingsDialog onClose={() => setSettings(false)} onOpenConnections={() => { setSettings(false); setPage("connections") }} />}
       {confirm && diagram && destroyList && (
         <ConfirmDestroy name={diagram.metadata.name} items={destroyList}
