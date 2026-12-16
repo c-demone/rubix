@@ -12,6 +12,11 @@ All notable changes to Rubix are recorded here. The format follows
   colours flow round the ring. It fades in only after 250 ms and respects reduced motion.
   For recording, `?showcase=loader` shows it full screen on black (`bg`, `size`,
   `wordmark=0`, `label`, `intro=full|quick|none`; click or R replays it).
+- **Demo video recordings.** `make demo-videos` records the demo scenes from the real app
+  in demo mode, like `make screenshots`, as 1080p 60 fps MP4s in `build/videos/`: a drawn
+  pointer with click ripples and captions in the app's own type. First scenes: Review
+  catching a public IP on the HPC login node and fixing it (`review-fix`), and the
+  loader outro (`outro`).
 - **Pick lists checked against Azure.** Storage redundancy, access tier, account kind,
   minimum TLS, file share tier and protocol, Bastion SKU, firewall tier and threat
   intelligence, load balancer and public IP SKU, disk SKU and key vault tier now come from

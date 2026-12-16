@@ -1,4 +1,4 @@
-.PHONY: test backend frontend dev golden demo app docs docs-build price-check screenshots
+.PHONY: test backend frontend dev golden demo app docs docs-build price-check screenshots demo-videos
 test:            ## run every test
 	cd backend && go vet ./... && go test -race -count=1 ./...
 	cd frontend && npm run lint && npm test && npm run build
@@ -29,3 +29,6 @@ docs-build:      ## build the docs site strictly, as CI does
 
 screenshots: backend ## retake the docs screenshots in demo mode (needs: pip install playwright pillow && python3 -m playwright install chromium)
 	python3 scripts/docs-screenshots/shoot.py
+
+demo-videos: backend ## record the demo video scenes into build/videos/ (needs what screenshots needs, plus ffmpeg)
+	python3 scripts/demo-videos/record.py
