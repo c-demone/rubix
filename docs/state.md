@@ -92,9 +92,23 @@ so everyone who opens the diagram uses the same state.
   and compared, then the local copy is removed. If both places have state, Rubix stops and
   leaves the choice to you.
 
-Set the storage account up with shared keys and public access off, blob versioning and
-soft delete on, and the vault with purge protection. (Templates for both, and a
-platform-team guide for the enterprise layout, come next.)
+### Setting up the storage
+
+Two templates create it:
+
+- **State storage (personal)**: for one person or a small team. A storage account (shared
+  keys off, versioning, 30-day soft delete, zone-redundant) with a `tfstate` container,
+  and a key vault (RBAC only, purge protection) with a `state` key. Rename the account and
+  vault (their names are global), Deploy, then grant whoever deploys from it *Storage Blob
+  Data Contributor* on the container and *Key Vault Crypto User* on the key. Set the
+  diagrams that use it to account, `tfstate` and
+  `https://<vault>.vault.azure.net/keys/state`.
+- **State storage (enterprise)**: production and non-production accounts and vaults, a
+  container and a key per team, and logs of every read and unwrap. See the
+  [platform-team guide](platform-state.md).
+
+A storage account's **Containers** and **Soft delete**, and a key vault's **Keys**, are
+also in the inspector (Advanced) for any diagram.
 
 **Production.** A production diagram on local state gets a Review warning,
 `state.production-local`. Turn on **Settings › State › Production diagrams must use shared

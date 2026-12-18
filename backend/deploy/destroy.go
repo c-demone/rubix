@@ -27,6 +27,7 @@ var dataTypes = map[string]bool{
 	"azurerm_managed_lustre_file_system": true,
 	"azurerm_key_vault":                  true,
 	"azurerm_key_vault_secret":           true,
+	"azurerm_key_vault_key":              true,
 	"azurerm_postgresql_flexible_server": true,
 	"azurerm_netapp_volume":              true,
 	"aws_s3_bucket":                      true,

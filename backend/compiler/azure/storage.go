@@ -212,12 +212,23 @@ func (c *compiler) genStorageAccount(r ir.Resource) string {
 		fmt.Fprintf(&b, "  large_file_share_enabled = true\n")
 	}
 
-	if p.Versioning {
-		fmt.Fprintf(&b, `
-  blob_properties {
-    versioning_enabled = true
-  }
-`)
+	if p.Versioning || p.BlobSoftDeleteDays > 0 {
+		b.WriteString("\n  blob_properties {\n")
+		if p.Versioning {
+			b.WriteString("    versioning_enabled = true\n")
+		}
+		if d := p.BlobSoftDeleteDays; d > 0 {
+			fmt.Fprintf(&b, `
+    delete_retention_policy {
+      days = %d
+    }
+
+    container_delete_retention_policy {
+      days = %d
+    }
+`, d, d)
+		}
+		b.WriteString("  }\n")
 	}
 
 	if p.StaticWebsite {
@@ -232,8 +243,30 @@ func (c *compiler) genStorageAccount(r ir.Resource) string {
 	b.WriteString(c.identityBlock(r, "  "))
 
 	fmt.Fprintf(&b, "\n  tags = local.common_tags\n}\n")
+	b.WriteString(genContainers(r))
 	return b.String()
 }
+
+// genContainers writes the private blob containers an account lists.
+// They're created through Azure Resource Manager (storage_account_id), so
+// they work with shared key access off.
+func genContainers(r ir.Resource) string {
+	var b strings.Builder
+	n := tfName(r.Name)
+	for _, c := range r.Properties.BlobContainers {
+		fmt.Fprintf(&b, `
+resource "azurerm_storage_container" %q {
+  name                  = %q
+  storage_account_id    = azurerm_storage_account.%s.id
+  container_access_type = "private"
+}
+`, containerAddr(n, c), c, n)
+	}
+	return b.String()
+}
+
+// containerAddr is a listed container's Terraform name.
+func containerAddr(account, container string) string { return account + "_" + tfName(container) }
 
 // genFileShare generates an azurerm_storage_share (and its backing
 // azurerm_storage_account if one isn't already referenced).

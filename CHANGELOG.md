@@ -32,6 +32,14 @@ All notable changes to Rubix are recorded here. The format follows
   connection's Entra ID tokens, never storage keys. Saved in the `.rbx` as
   `metadata.state` (names only). Local state moves there on the next run (written, read
   back, then removed locally); state in both places stops the run.
+- **State storage templates.** *State storage (personal)*: a storage account (keys off,
+  versioning, 30-day soft delete, ZRS) with a `tfstate` container and a key vault with a
+  `state` key. *State storage (enterprise)*: production and non-production accounts and
+  vaults, a container and a key per team, logs to a workspace, delete locks. New page:
+  *Platform teams: shared state* (layout, roles per team, onboarding, rotation, recovery).
+- Storage accounts: **Soft delete (days)** and **Containers** (private, created through
+  Azure Resource Manager). Key vaults: **Keys** (RSA 3072, wrap/unwrap only; Rubix grants
+  the deploying account Key Vault Crypto Officer to create them).
 - **Production on local state:** Review warns (`state.production-local`); Settings › State
   › *Production diagrams must use shared state* makes it an error and refuses the Deploy.
 - **Rubix deployer role** template: a custom role to deploy with (Contributor plus role

@@ -1,0 +1,177 @@
+{
+  "id": "state-enterprise",
+  "name": "State storage (enterprise)",
+  "description": "The platform-managed layout: production and non-production each get a storage account and key vault, with a container and a key per team, and one Log Analytics workspace recording who read state and who unwrapped a key. Deployed as production, so delete locks protect it.",
+  "tags": [
+    "state",
+    "security"
+  ],
+  "needs": [
+    "Globally unique storage account and key vault names",
+    "Your team names (one container and one key each)",
+    "Role assignments per team (see the platform-team guide)"
+  ],
+  "approx_monthly_usd": 1,
+  "diagram": {
+    "version": "1.0.0",
+    "metadata": {
+      "id": "tpl-state-enterprise",
+      "name": "State storage (enterprise)",
+      "description": "The platform-managed layout: production and non-production each get a storage account and key vault, with a container and a key per team, and one Log Analytics workspace recording who read state and who unwrapped a key. Deployed as production, so delete locks protect it.",
+      "provider": "azure",
+      "region": "canadacentral",
+      "created_at": "2026-12-18T00:00:00Z",
+      "updated_at": "2026-12-18T00:00:00Z",
+      "environment": "production"
+    },
+    "resources": [
+      {
+        "id": "rg-prod",
+        "type": "management.resource_group",
+        "name": "rg-terraform-state-prod",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral"
+      },
+      {
+        "id": "st-prod",
+        "type": "storage.object",
+        "name": "sttfstateprod",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg-prod",
+        "properties": {
+          "versioning": true,
+          "blob_soft_delete_days": 30,
+          "blob_containers": [
+            "team-hpc",
+            "team-web"
+          ],
+          "account_replication": "ZRS"
+        }
+      },
+      {
+        "id": "kv-prod",
+        "type": "security.key_vault",
+        "name": "kv-tfstate-prod",
+        "provider": "azure",
+        "canvas": {
+          "x": 220,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg-prod",
+        "properties": {
+          "kv_keys": [
+            "team-hpc",
+            "team-web"
+          ]
+        }
+      },
+      {
+        "id": "log-prod",
+        "type": "management.log_analytics",
+        "name": "log-tfstate",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 200
+        },
+        "region": "canadacentral",
+        "container_id": "rg-prod",
+        "properties": {
+          "log_retention_days": 365
+        }
+      },
+      {
+        "id": "rg-nonprod",
+        "type": "management.resource_group",
+        "name": "rg-terraform-state-nonprod",
+        "provider": "azure",
+        "canvas": {
+          "x": 420,
+          "y": 0
+        },
+        "region": "canadacentral"
+      },
+      {
+        "id": "st-nonprod",
+        "type": "storage.object",
+        "name": "sttfstatenonprod",
+        "provider": "azure",
+        "canvas": {
+          "x": 440,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg-nonprod",
+        "properties": {
+          "versioning": true,
+          "blob_soft_delete_days": 30,
+          "blob_containers": [
+            "team-hpc",
+            "team-web"
+          ],
+          "account_replication": "ZRS"
+        }
+      },
+      {
+        "id": "kv-nonprod",
+        "type": "security.key_vault",
+        "name": "kv-tfstate-nonprod",
+        "provider": "azure",
+        "canvas": {
+          "x": 640,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg-nonprod",
+        "properties": {
+          "kv_keys": [
+            "team-hpc",
+            "team-web"
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "st-prod",
+        "target": "rg-prod",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e2",
+        "source": "kv-prod",
+        "target": "rg-prod",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e3",
+        "source": "log-prod",
+        "target": "rg-prod",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e4",
+        "source": "st-nonprod",
+        "target": "rg-nonprod",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e5",
+        "source": "kv-nonprod",
+        "target": "rg-nonprod",
+        "relationship": "belongs_to"
+      }
+    ]
+  }
+}

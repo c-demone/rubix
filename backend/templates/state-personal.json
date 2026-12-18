@@ -1,0 +1,89 @@
+{
+  "id": "state-personal",
+  "name": "State storage (personal)",
+  "description": "Shared state for one person or a small team: a storage account (keys off, versioning, 30-day soft delete) with a tfstate container, and a key vault with purge protection holding the state key.",
+  "tags": [
+    "state",
+    "security"
+  ],
+  "needs": [
+    "Globally unique storage account and key vault names"
+  ],
+  "approx_monthly_usd": 1,
+  "diagram": {
+    "version": "1.0.0",
+    "metadata": {
+      "id": "tpl-state-personal",
+      "name": "State storage (personal)",
+      "description": "Shared state for one person or a small team: a storage account (keys off, versioning, 30-day soft delete) with a tfstate container, and a key vault with purge protection holding the state key.",
+      "provider": "azure",
+      "region": "canadacentral",
+      "created_at": "2026-12-18T00:00:00Z",
+      "updated_at": "2026-12-18T00:00:00Z"
+    },
+    "resources": [
+      {
+        "id": "rg",
+        "type": "management.resource_group",
+        "name": "rg-rubix-state",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral"
+      },
+      {
+        "id": "st",
+        "type": "storage.object",
+        "name": "strubixstate",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "versioning": true,
+          "blob_soft_delete_days": 30,
+          "blob_containers": [
+            "tfstate"
+          ],
+          "account_replication": "ZRS"
+        }
+      },
+      {
+        "id": "kv",
+        "type": "security.key_vault",
+        "name": "kv-rubix-state",
+        "provider": "azure",
+        "canvas": {
+          "x": 240,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "kv_keys": [
+            "state"
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "st",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e2",
+        "source": "kv",
+        "target": "rg",
+        "relationship": "belongs_to"
+      }
+    ]
+  }
+}

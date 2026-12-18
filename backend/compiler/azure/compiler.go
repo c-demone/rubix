@@ -171,9 +171,17 @@ func (c *compiler) addressIndex() map[string]string {
 			}
 		case ir.TypeKeyVault:
 			add("azurerm_key_vault", n)
+			if c.holdsPasswords(r.ID) || len(r.Properties.KeyVaultKeys) > 0 {
+				add("time_sleep", n+"_deployer_role")
+			}
 			if c.holdsPasswords(r.ID) {
 				add("azurerm_role_assignment", n+"_deployer_secrets")
-				add("time_sleep", n+"_deployer_role")
+			}
+			if len(r.Properties.KeyVaultKeys) > 0 {
+				add("azurerm_role_assignment", n+"_deployer_keys")
+				for _, k := range r.Properties.KeyVaultKeys {
+					add("azurerm_key_vault_key", vaultKeyAddr(n, k))
+				}
 			}
 		case ir.TypeRoleDefinition:
 			idx["azurerm_role_definition."+roleDefName(r)] = r.ID
@@ -254,6 +262,9 @@ func (c *compiler) addressIndex() map[string]string {
 			add("azurerm_managed_disk", n)
 		case ir.TypeObjectStorage:
 			add("azurerm_storage_account", n)
+			for _, ct := range r.Properties.BlobContainers {
+				add("azurerm_storage_container", containerAddr(n, ct))
+			}
 		case ir.TypeFileShare:
 			add("azurerm_storage_account", n+"_sa")
 			add("azurerm_storage_share", n)
@@ -417,7 +428,7 @@ func hclHeader(diagramName string) string {
 // extraProviders are the providers only some diagrams need: random and time
 // for generated passwords, time and azuread for Lustre Blob integration.
 func (c *compiler) extraProviders() string {
-	pw, blob := c.generatesPasswords(), c.usesLustreBlob()
+	pw, blob, keys := c.generatesPasswords(), c.usesLustreBlob(), c.createsVaultKeys()
 	var b strings.Builder
 	if pw {
 		b.WriteString(`
@@ -426,7 +437,7 @@ func (c *compiler) extraProviders() string {
       version = "~> 3.6"
     }`)
 	}
-	if pw || blob {
+	if pw || blob || keys {
 		b.WriteString(`
     time = {
       source  = "hashicorp/time"

@@ -264,6 +264,8 @@ export interface Properties {
   kv_soft_delete_days?:     number
   /** Purge protection is on unless this is set. */
   kv_purge_protection_off?: boolean
+  /** RSA keys created in the vault, for wrapping data keys (shared state). */
+  kv_keys?: string[]
   /** Unset: all networks; "selected": the subnets of what uses it, and kv_allowed_ips; "private": no public access. */
   kv_network?:              "selected" | "private"
   kv_allowed_ips?:          string[]
@@ -315,6 +317,10 @@ export interface Properties {
   // ── Storage: Object ──────────────────────────────────────────────────────
   storage_class?:           StorageClass
   versioning?:              boolean
+  /** Deleted blobs and containers recoverable this many days (1-365). */
+  blob_soft_delete_days?:   number
+  /** Private blob containers created in the account. */
+  blob_containers?:         string[]
   public_access?:           boolean
   allow_blob_public_access?: boolean
   /** Keep the access keys working (off: Entra ID only). */
