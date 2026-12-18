@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/c-demone/rubix/backend/auth/keystore"
 	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/state"
 )
 
 type fakeEngine struct {
@@ -69,5 +71,70 @@ func TestLockedMajorReadsBothRegistries(t *testing.T) {
 		if got := lockedMajor(dir, "hashicorp/azurerm"); got != want {
 			t.Errorf("lockedMajor(%q) = %q, want %q", lock, got, want)
 		}
+	}
+}
+
+func TestEncryptedStateBackend(t *testing.T) {
+	svc, conn, d := setup(t)
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	svc.State = &state.Local{Dir: t.TempDir(), Keys: &state.Keychain{Secrets: &keystore.Memory{}}}
+	// Wrap the fake engine: record the backend's address and print its
+	// token, which must not reach the log.
+	wrap := filepath.Join(t.TempDir(), "tofu")
+	script := "#!/bin/sh\necho \"$TF_HTTP_ADDRESS\" >> backend-addr\necho \"token $TF_HTTP_PASSWORD\" >&2\nexec " + svc.TF.Bin + " \"$@\"\n"
+	if err := os.WriteFile(wrap, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc.TF.Bin = wrap
+
+	// State from before encryption, in the run folder.
+	dir := filepath.Join(svc.WorkRoot, d.Metadata.ID+"-"+conn)
+	_ = os.MkdirAll(dir, 0o700)
+	old := `{"version":4,"serial":7,"lineage":"abc","resources":[]}`
+	_ = os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte(old), 0o600)
+
+	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionPlan})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := wait(t, run)
+	if end := ev[len(ev)-1]; end.Status != Done {
+		t.Fatalf("end = %+v", end)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "terraform.tfstate")); !os.IsNotExist(err) {
+		t.Error("plain state left in the run folder")
+	}
+	if got, err := svc.State.Get(filepath.Base(dir)); err != nil || string(got) != old {
+		t.Errorf("imported state = %s, %v", got, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, backendFile)); !strings.Contains(string(b), `backend "http"`) {
+		t.Errorf("backend.tf = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "backend-addr")); !strings.Contains(string(b), "http://127.0.0.1:") {
+		t.Errorf("engine got no backend address: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "calls")); !strings.Contains(string(b), "init -input=false -no-color -reconfigure") {
+		t.Errorf("calls = %q", b)
+	}
+	seen := false
+	for _, e := range ev {
+		if strings.HasPrefix(e.Message, "token ") {
+			seen = true
+			if e.Message != "token ***" {
+				t.Errorf("backend token in the log: %q", e.Message)
+			}
+		}
+	}
+	if !seen {
+		t.Error("the engine's stderr line never reached the log")
+	}
+	// Backups are the encrypted file as stored.
+	svc.BackupRoot = t.TempDir()
+	path, err := svc.backupState(run, "destroy")
+	if err != nil || !strings.HasSuffix(path, state.Ext) {
+		t.Fatalf("backup %q, %v", path, err)
+	}
+	if b, _ := os.ReadFile(path); !strings.Contains(string(b), state.Format) {
+		t.Error("backup isn't encrypted")
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/state"
 )
 
 // confirmed says why a deploy that deletes or replaces items can't go ahead
@@ -139,6 +140,9 @@ func (s *Service) backupState(run *Run, what string) (string, error) {
 	if s.BackupRoot == "" {
 		return "", nil
 	}
+	if s.State != nil {
+		return s.backupEncrypted(run, what)
+	}
 	src, err := os.Open(filepath.Join(run.Dir, "terraform.tfstate"))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil // nothing deployed from here yet
@@ -163,11 +167,35 @@ func (s *Service) backupState(run *Run, what string) (string, error) {
 	if err := dst.Close(); err != nil {
 		return "", err
 	}
-	// Names sort by time; drop the oldest past the limit.
+	pruneBackups(dir)
+	return path, nil
+}
+
+// backupEncrypted copies the encrypted state as it is stored: backups are
+// never decrypted.
+func (s *Service) backupEncrypted(run *Run, what string) (string, error) {
+	raw, err := s.State.Raw(filepath.Base(run.Dir))
+	if err != nil || raw == nil {
+		return "", err // nil: nothing deployed from here yet
+	}
+	dir := filepath.Join(s.BackupRoot, safeName(run.Req.Diagram.Metadata.ID))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, s.clock().UTC().Format("20060102T150405Z")+"-"+what+state.Ext)
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		return "", err
+	}
+	pruneBackups(dir)
+	return path, nil
+}
+
+// pruneBackups keeps the newest keepBackups (names sort by time).
+func pruneBackups(dir string) {
 	ents, _ := os.ReadDir(dir)
 	var names []string
 	for _, e := range ents {
-		if strings.HasSuffix(e.Name(), ".tfstate") {
+		if strings.HasSuffix(e.Name(), ".tfstate") || strings.HasSuffix(e.Name(), state.Ext) {
 			names = append(names, e.Name())
 		}
 	}
@@ -176,7 +204,6 @@ func (s *Service) backupState(run *Run, what string) (string, error) {
 		_ = os.Remove(filepath.Join(dir, names[0]))
 		names = names[1:]
 	}
-	return path, nil
 }
 
 // LogEntry is one destroy, or one deploy that deleted or replaced something,

@@ -101,6 +101,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `directory` | Searches Microsoft Entra ID (Microsoft Graph, read-only) for the users, groups and apps a diagram grants roles to; a made-up directory in demo mode |
 | `engine` | Settings › Engine: OpenTofu (default) or Terraform, found and version-checked (1.11 or later) at start and before every run |
 | `deploy` | Runs the engine for Plan, Deploy and Destroy and streams events |
+| `state` | Encrypted state: the engine's http backend on 127.0.0.1 for each run, AES-256-GCM with the data key wrapped by an OS-keychain key; `rubixd state` for break-glass |
 | `api` | The HTTP endpoints below |
 
 #### API

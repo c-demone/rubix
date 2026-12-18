@@ -16,6 +16,7 @@ import (
 	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/options"
+	"github.com/c-demone/rubix/backend/state"
 )
 
 // Action is what a run does.
@@ -110,6 +111,10 @@ type Service struct {
 	// HistoryDir keeps a record of every run (runs.jsonl) and the events of
 	// the newest ones, for the Deployments page; "" keeps none.
 	HistoryDir string
+	// State keeps each diagram's state encrypted and serves it to the
+	// engine as its http backend; nil leaves state in the run folder in
+	// plain text (tests, demo mode).
+	State *state.Local
 	// LogPath is the local log of destroys and deploys that delete
 	// (JSON lines); "" keeps none.
 	LogPath string
@@ -118,6 +123,13 @@ type Service struct {
 	mu   sync.Mutex
 	runs map[string]*Run
 }
+
+// backendFile holds the engine's backend block when state is encrypted; the
+// addresses and credentials come from the TF_HTTP_* environment.
+const (
+	backendFile = "backend.tf"
+	backendHCL  = "# Written by Rubix: state is kept encrypted by rubixd (see docs/state.md).\nterraform {\n  backend \"http\" {}\n}\n"
+)
 
 // EngineChecker is the engine chosen in Settings › Engine. *engine.Store.
 type EngineChecker interface {
@@ -295,7 +307,28 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		return err
 	}
 	defer sess.Close()
-	red := NewRedactor(sess.Env)
+
+	// State: rubixd is the engine's http backend and keeps it encrypted.
+	// State from before encryption (terraform.tfstate in the run folder) is
+	// encrypted into the store first, and the plain copy removed.
+	var stateEnv []string
+	if s.State != nil {
+		key := filepath.Base(run.Dir)
+		did, err := s.State.Import(key, filepath.Join(run.Dir, "terraform.tfstate"), run.identity.Principal)
+		if err != nil {
+			return fmt.Errorf("encrypting this diagram's state: %w", err)
+		}
+		if did {
+			h.Log("info", "this diagram's state was kept in plain text: it is now encrypted, with its key in your OS keychain, and the plain copy is removed")
+		}
+		ss, err := s.State.Serve(key, run.identity.Principal)
+		if err != nil {
+			return fmt.Errorf("starting the encrypted state backend: %w", err)
+		}
+		defer ss.Close()
+		stateEnv = ss.Env()
+	}
+	red := NewRedactor(append(append([]string{}, sess.Env...), stateEnv...))
 
 	destroying := run.Req.Action == ActionDestroy || run.Req.Action == ActionDestroyPreview
 	if !destroying {
@@ -305,7 +338,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 	}
 
 	var res *compiler.Result
-	env := append([]string{}, sess.Env...)
+	env := append(append([]string{}, sess.Env...), stateEnv...)
 	// In production the plan is written without prevent_destroy, so it can
 	// show what a change would delete; rubixd refuses those deletes itself
 	// unless they come through a change window (see changeWindow).
@@ -327,7 +360,15 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 			h.Log("info", n)
 		}
 		env = append(env, inputs...)
-		return writeFiles(run.Dir, res.Files)
+		files := res.Files
+		if s.State != nil {
+			files = make(map[string]string, len(res.Files)+1)
+			for k, v := range res.Files {
+				files[k] = v
+			}
+			files[backendFile] = backendHCL
+		}
+		return writeFiles(run.Dir, files)
 	}); err != nil {
 		return err
 	}
@@ -335,6 +376,10 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 	tr := NewTranslator(h, res.Index)
 	if err := step(h, StepInit, func() error {
 		args := []string{"init", "-input=false", "-no-color"}
+		if s.State != nil {
+			// The backend's address changes every run (a new port).
+			args = append(args, "-reconfigure")
+		}
 		// A diagram first deployed with an older provider major keeps it in
 		// its lock file; move it to the one Rubix now writes.
 		if v := lockedMajor(run.Dir, "hashicorp/azurerm"); v != "" && v != ProviderMajor {

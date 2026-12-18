@@ -51,6 +51,7 @@ nav:
   - User guide:
       - Connections: connections.md
       - Production and live systems: production.md
+      - Where state lives: state.md
       - Deployments: deployments.md
       - Terminal through Bastion: terminal.md
       - Editing a diagram: editing.md

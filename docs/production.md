@@ -118,7 +118,7 @@ All in the Rubix data folder (`~/Library/Application Support/Rubix` on macOS,
 |---|---|---|
 | `deployed/<diagram id>/v0007-20261211T192233Z.rbx` | The design version 7 deployed, at that UTC time | newest 10 (Settings) |
 | `deployed/<diagram id>/versions.json` | Each version: number, file, time, identity, connection, subscription, environment, change window, state backup | with the files |
-| `state-backups/<diagram id>/20261211T192233Z-deploy.tfstate` | Terraform state from just before a Destroy or deleting Deploy | newest 20 |
+| `state-backups/<diagram id>/20261211T192233Z-deploy.rbxstate` | The state from just before a Destroy or deleting Deploy, [encrypted](state.md) | newest 20 |
 | `deploy-log.jsonl` | Every Destroy and deleting Deploy, one JSON object per line | all |
 
 Folders are named by the diagram's ID, not its name, so renaming a diagram keeps its
@@ -161,9 +161,9 @@ deploys again, and goes ahead only if the plan still removes exactly what you re
 ## State backups and the deploy log
 
 Before every Destroy, and every Deploy that deletes or replaces something, Rubix copies
-the diagram's Terraform state to `state-backups/<diagram id>/` in its data folder (the
-newest 20 per diagram). The state can hold secrets, so the files are readable only by
-you.
+the diagram's state to `state-backups/<diagram id>/` in its data folder (the newest 20 per
+diagram). The state holds secrets, so the backups are the [encrypted](state.md) files,
+readable only by you.
 
 Each Destroy and each deleting Deploy (change windows marked) is also written to `deploy-log.jsonl` in the same
 folder: when, which diagram and environment, which connection and signed-in identity,

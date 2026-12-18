@@ -126,8 +126,9 @@ function StateTab() {
   return (
     <>
       <h3>Where state is kept</h3>
-      <p>On this computer, in Rubix's data folder: one state per diagram and connection, readable only by you.</p>
-      <p className="dim">Encrypted state, with its key in your OS keychain or an Azure Key Vault, and shared state in Azure Storage are being built next and will be set here.</p>
+      <p><b>On this computer, encrypted.</b> One state per diagram and connection in Rubix's data folder, encrypted with AES-256-GCM. The key is in your OS keychain, so only you, on this computer, can read it.</p>
+      <p className="dim">State holds secrets (generated passwords, storage keys), so Rubix never keeps it in plain text, backups included. If this computer's keychain is lost, so is the state: shared state in Azure Storage, with its key in an Azure Key Vault, comes in a later release.</p>
+      <p className="dim">From the command line: <code>rubixd state list</code>, and <code>rubixd state pull &lt;key&gt; --decrypt</code> for break-glass.</p>
     </>
   )
 }
