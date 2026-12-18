@@ -203,10 +203,44 @@ An op either sets a field (`set`, with a path such as `properties.ingress[1].cid
 a value; no value removes the field) or removes a connection (`remove_edge`). Return
 `nil` when there is no safe fix. A fix the user can't predict is worse than none.
 
-## Packs (coming in v1.2)
+## Adding your own packs
 
-Today Rubix loads its built-in pack. From v1.2 you'll be able to add your own packs from
-a folder, a `.zip` or a git repository, choose them per diagram, and lock an institution
-pack so it can't be turned off. The format above is the one those packs use, so rules
-written now will load unchanged. Packaging and installing packs will be documented here
-when it lands.
+**Settings › Rule packs** lists every pack Review runs:
+
+| Pack | Where it comes from | Can you turn it off? |
+|---|---|---|
+| **Rubix** | Built in | No |
+| **Institution** packs | A folder your administrator manages | No |
+| **Your** packs | Added with **Add pack…** | Yes, or remove them |
+
+**Add pack…** takes a `.yaml` file, or a `.zip` with one in it. Rubix checks it before
+keeping it, with the same checks as above, and also refuses a rule id that another pack
+already uses. A pack that loads goes straight into Review, for every diagram. Your packs
+are kept in `packs/` in Rubix's data folder (adding a pack with the same name replaces
+it).
+
+### Institution packs
+
+To give everyone on a machine the same standards, an administrator puts pack files in:
+
+| System | Folder |
+|---|---|
+| macOS | `/Library/Application Support/Rubix/packs` |
+| Windows | `%ProgramData%\Rubix\packs` |
+| Linux | `/etc/rubix/packs` |
+
+or sets `RUBIX_PACKS_DIR` to another folder. Packs there are always on and can't be
+removed or replaced from the app. Distribute them however you manage machines (Intune,
+Jamf, a config-management tool, a synced folder from a git repository). Rubix reads the
+folder when it starts.
+
+A pack that stops loading (a file edited into a mistake) is skipped, and Settings shows it
+with the reason; the other packs keep running.
+
+### Sharing a pack
+
+A pack is one YAML file, so it can live in a git repository and be reviewed like code.
+Bump `version` when you change it: findings show the pack's name, and reports its version.
+
+Coming later: fixes written in a pack (today a fix is Go code, see above), choosing packs
+per diagram, and installing straight from a git repository.

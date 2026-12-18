@@ -40,6 +40,13 @@ All notable changes to Rubix are recorded here. The format follows
 - Storage accounts: **Soft delete (days)** and **Containers** (private, created through
   Azure Resource Manager). Key vaults: **Keys** (RSA 3072, wrap/unwrap only; Rubix grants
   the deploying account Key Vault Crypto Officer to create them).
+- **Rule packs.** Settings › Rule packs lists the built-in pack, **institution** packs
+  (from a folder an administrator manages: `/Library/Application Support/Rubix/packs`,
+  `%ProgramData%\Rubix\packs`, `/etc/rubix/packs` or `RUBIX_PACKS_DIR`; always on) and
+  **your** packs: **Add pack…** takes a `.yaml` or a `.zip` with one, checks it (format,
+  expressions, ids not already used) and adds it to Review for every diagram; yours can be
+  turned off or removed. A pack that stops loading is skipped and shown with the reason.
+  `GET/POST /packs`, `PATCH/DELETE /packs/{slug}`. *Writing rules* documents it.
 - **Production on local state:** Review warns (`state.production-local`); Settings › State
   › *Production diagrams must use shared state* makes it an error and refuses the Deploy.
 - **Rubix deployer role** template: a custom role to deploy with (Contributor plus role

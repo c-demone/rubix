@@ -89,3 +89,6 @@
 .rx-settings__page > h3:first-child{margin-top:4px}
 .rx-engine-notice{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;max-width:min(620px,90%);display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:12px;font-size:12px;color:var(--warn-text);background:var(--glass-strong);border:1px solid color-mix(in srgb,var(--warn-text) 45%,transparent);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
 .rx-engine-notice .rx-btn{flex:none}
+.rx-pack{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid var(--border);padding:2px 0}
+.rx-pack .rx-radio{flex:1;min-width:0}
+.rx-pack .rx-warn{flex-basis:100%;margin:0 0 6px}

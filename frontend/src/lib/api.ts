@@ -444,3 +444,21 @@ export interface EngineStatus {
 }
 export const getEngine = (b: Backend) => call<EngineStatus>(b, "GET", "/engine")
 export const putEngine = (b: Backend, c: EngineConfig) => call<EngineStatus>(b, "PUT", "/engine", c)
+
+/** Settings › Rule packs. Mirror of rules.PackInfo. */
+export interface PackInfo {
+  name: string
+  slug: string
+  version?: string
+  description?: string
+  rules: number
+  source: "builtin" | "user" | "institution"
+  enabled: boolean
+  locked: boolean
+  error?: string
+}
+export const getPacks = (b: Backend) => call<PackInfo[]>(b, "GET", "/packs")
+/** content is the file's bytes, base64-encoded. */
+export const installPack = (b: Backend, filename: string, content: string) => call<PackInfo>(b, "POST", "/packs", { filename, content })
+export const setPackEnabled = (b: Backend, slug: string, enabled: boolean) => call<PackInfo[]>(b, "PATCH", `/packs/${encodeURIComponent(slug)}`, { enabled })
+export const removePack = (b: Backend, slug: string) => call<PackInfo[]>(b, "DELETE", `/packs/${encodeURIComponent(slug)}`)

@@ -58,6 +58,9 @@ type Config struct {
 	Terminal *terminal.Manager
 	// TerminalHosts is the file of VMs' SSH host keys, trusted on first use.
 	TerminalHosts string
+	// Packs are the rule packs added in Settings › Rule packs (GET, POST,
+	// PATCH and DELETE /packs). Nil runs the built-in pack only.
+	Packs *rules.Packs
 	// Engine is the engine chosen in Settings › Engine (GET and PUT
 	// /engine). Nil turns those endpoints off.
 	Engine *engine.Store
@@ -109,6 +112,10 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /deploy-log", s.deployLog)
 	mux.HandleFunc("POST /diagnostics", s.diagnostics)
 	mux.HandleFunc("GET /engine", s.getEngine)
+	mux.HandleFunc("GET /packs", s.listPacks)
+	mux.HandleFunc("POST /packs", s.installPack)
+	mux.HandleFunc("PATCH /packs/{slug}", s.togglePack)
+	mux.HandleFunc("DELETE /packs/{slug}", s.removePack)
 	mux.HandleFunc("PUT /engine", s.putEngine)
 	mux.HandleFunc("POST /terminal", s.openTerminal)
 	mux.HandleFunc("GET /terminal/{id}/stream", s.terminalStream)
@@ -346,7 +353,7 @@ func (s *server) review(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &d) {
 		return
 	}
-	writeJSON(w, 200, review.Run(&d, reviewSources()...))
+	writeJSON(w, 200, review.Run(&d, s.reviewSources()...))
 }
 
 // cost estimates a diagram's monthly cost from Azure's retail price list, in
@@ -374,12 +381,16 @@ func (s *server) cost(w http.ResponseWriter, r *http.Request) {
 }
 
 // reviewSources are the checks Review runs on a valid diagram: the built-in
-// rule pack and the list of what the internet can reach. The built-in pack
-// is tested to compile, so failing here means a broken build; Review then
-// still shows everything else.
-func reviewSources() []review.Source {
+// rule pack (plus the rule packs that are on, when Packs is set) and the list
+// of what the internet can reach. The built-in pack is tested to compile, so
+// failing here means a broken build; Review then still shows everything else.
+func (s *server) reviewSources() []review.Source {
 	out := []review.Source{rules.Exposure}
-	if e, err := rules.Builtin(); err == nil {
+	engine := rules.Builtin
+	if s.cfg.Packs != nil {
+		engine = s.cfg.Packs.Engine
+	}
+	if e, err := engine(); err == nil && e != nil {
 		out = append([]review.Source{e.Source()}, out...)
 	} else {
 		log.Printf("rule engine: %v", err)
@@ -683,4 +694,73 @@ func (s *server) putEngine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.getEngine(w, r)
+}
+
+// listPacks lists the rule packs: built-in, institution and yours.
+func (s *server) listPacks(w http.ResponseWriter, _ *http.Request) {
+	if s.cfg.Packs == nil {
+		writeErr(w, http.StatusNotFound, "rule packs are off")
+		return
+	}
+	list, err := s.cfg.Packs.List()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, list)
+}
+
+// installPack adds a pack: {"filename": "contoso.yaml", "content": "<base64>"}.
+// It's checked first and refused with the reason.
+func (s *server) installPack(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Packs == nil {
+		writeErr(w, http.StatusNotFound, "rule packs are off")
+		return
+	}
+	var in struct {
+		Filename string `json:"filename"`
+		Content  []byte `json:"content"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
+	if !decode(w, r, &in) {
+		return
+	}
+	info, err := s.cfg.Packs.Install(in.Filename, in.Content)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, 200, info)
+}
+
+// togglePack turns one of your packs on or off: {"enabled": false}.
+func (s *server) togglePack(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Packs == nil {
+		writeErr(w, http.StatusNotFound, "rule packs are off")
+		return
+	}
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.cfg.Packs.SetEnabled(r.PathValue("slug"), in.Enabled); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.listPacks(w, r)
+}
+
+// removePack deletes one of your packs.
+func (s *server) removePack(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Packs == nil {
+		writeErr(w, http.StatusNotFound, "rule packs are off")
+		return
+	}
+	if err := s.cfg.Packs.Remove(r.PathValue("slug")); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.listPacks(w, r)
 }
