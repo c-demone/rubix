@@ -36,8 +36,12 @@ func (c *compiler) genResourceGroup(r ir.Resource) string {
 }
 `, name, r.Name, c.resolveRegion(r))
 
-	// Locals block for common tags — generated once alongside the first RG.
-	// All other resources reference local.common_tags.
+	// Locals block for common tags, generated once, with the diagram's first
+	// resource group (a second one used to repeat it, which the engine
+	// rejects). All other resources reference local.common_tags.
+	if !c.firstResourceGroup(r) {
+		return hcl
+	}
 	locals := fmt.Sprintf(`
 locals {
   common_tags = merge(
@@ -56,6 +60,16 @@ variable "extra_tags" {
 `, r.Name)
 
 	return hcl + locals
+}
+
+// firstResourceGroup reports whether r is the diagram's first resource group.
+func (c *compiler) firstResourceGroup(r ir.Resource) bool {
+	for _, x := range c.diagram.Resources {
+		if x.Type == ir.TypeResourceGroup {
+			return x.ID == r.ID
+		}
+	}
+	return false
 }
 
 // genVNet generates an azurerm_virtual_network block.

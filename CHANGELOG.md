@@ -63,6 +63,10 @@ All notable changes to Rubix are recorded here. The format follows
   `registry.terraform.io`), so the azurerm 3 → 4 move still happens after switching
   engines.
 
+### Fixed
+- A diagram with more than one resource group declared `local.common_tags` and
+  `var.extra_tags` once per group, which the engine rejects; they are declared once.
+
 ## [0.7.0] - 2026-12-18
 
 Safe production changes: each diagram carries its own deploy target and environment,

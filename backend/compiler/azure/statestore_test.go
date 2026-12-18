@@ -49,3 +49,19 @@ func TestContainersSoftDeleteAndVaultKeys(t *testing.T) {
 		t.Error("time provider not required")
 	}
 }
+
+// A diagram with two resource groups declares the common tags once.
+func TestTwoResourceGroupsOneTagsBlock(t *testing.T) {
+	d := &ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral"},
+		Resources: []ir.Resource{
+			{ID: "a", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg-a", Region: "canadacentral"},
+			{ID: "b", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg-b", Region: "canadacentral"},
+		}}
+	hcl := compile(t, d).Files["main.tf"]
+	if n := strings.Count(hcl, "common_tags = merge("); n != 1 {
+		t.Fatalf("common_tags declared %d times", n)
+	}
+	if n := strings.Count(hcl, `variable "extra_tags"`); n != 1 {
+		t.Fatalf("extra_tags declared %d times", n)
+	}
+}
