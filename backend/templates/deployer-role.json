@@ -1,0 +1,81 @@
+{
+  "id": "deployer-role",
+  "name": "Rubix deployer role",
+  "description": "The hardened role to deploy with: Contributor plus role assignments and locks, minus storage keys. Deploy once per subscription, as an Owner.",
+  "tags": [
+    "security",
+    "identity",
+    "free"
+  ],
+  "needs": [
+    "Owner or User Access Administrator on the subscription, to create the role"
+  ],
+  "approx_monthly_usd": 0,
+  "diagram": {
+    "version": "1.0.0",
+    "metadata": {
+      "id": "tpl-deployer-role",
+      "name": "Rubix deployer role",
+      "description": "A custom role for the identity Rubix deploys with: everything Contributor can do, plus the role assignments, custom roles and delete locks Rubix makes, but never storage account keys or SAS, so they stay out of state.",
+      "provider": "azure",
+      "region": "canadacentral",
+      "created_at": "2026-12-18T00:00:00Z",
+      "updated_at": "2026-12-18T00:00:00Z"
+    },
+    "resources": [
+      {
+        "id": "rg",
+        "type": "management.resource_group",
+        "name": "rg-rubix-roles",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral"
+      },
+      {
+        "id": "role-deployer",
+        "type": "identity.role_definition",
+        "name": "Rubix Deployer",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "A custom role for the identity Rubix deploys with: everything Contributor can do, plus the role assignments, custom roles and delete locks Rubix makes, but never storage account keys or SAS, so they stay out of state.",
+          "role_actions": [
+            "*"
+          ],
+          "role_not_actions": [
+            "Microsoft.Authorization/elevateAccess/Action",
+            "Microsoft.Authorization/policyAssignments/*",
+            "Microsoft.Authorization/policyDefinitions/*",
+            "Microsoft.Authorization/policySetDefinitions/*",
+            "Microsoft.Authorization/policyExemptions/*",
+            "Microsoft.Blueprint/blueprintAssignments/write",
+            "Microsoft.Blueprint/blueprintAssignments/delete",
+            "Microsoft.Compute/galleries/share/action",
+            "Microsoft.Subscription/cancel/action",
+            "Microsoft.Storage/storageAccounts/listKeys/action",
+            "Microsoft.Storage/storageAccounts/regenerateKey/action",
+            "Microsoft.Storage/storageAccounts/ListAccountSas/action",
+            "Microsoft.Storage/storageAccounts/ListServiceSas/action"
+          ],
+          "role_assignable_at": "subscription"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "role-deployer",
+        "target": "rg",
+        "relationship": "belongs_to"
+      }
+    ]
+  }
+}
