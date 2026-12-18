@@ -6,6 +6,18 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
+Safe production changes: each diagram carries its own deploy target and environment,
+production is locked against deletes and changed through change windows, with deployed
+versions, rollback, dev copies and Promote. Also azurerm 4 with Entra-only storage,
+budgets, Log Analytics, a terminal through Bastion, the Deployments page, Copy
+Diagnostics and the Rubix loader.
+
+This release is tagged as built: it passes the unit, golden and CI checks, but the
+hands-on checks (v0.5 to v0.7, and the live-subscription tests in `examples/real-test/`)
+are deferred to the single full test pass in v0.9, with fixes shipped as v0.9 patches.
+
 ### Added
 - **Rubix loader.** Opening a big diagram (40 resources or more) shows the animated Rubix
   mark over the canvas: the ring's triangles fly in, the cube builds itself, then the
