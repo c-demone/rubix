@@ -178,7 +178,9 @@ func TestProductionNeedsSharedStateWhenAsked(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	req.Action = ActionPlan // planning is still allowed
-	if _, err := svc.Start(req); err == ErrProductionLocalState {
-		t.Fatal("plan refused")
+	run, err := svc.Start(req)
+	if err != nil {
+		t.Fatalf("plan refused: %v", err)
 	}
+	wait(t, run) // let it finish before the next test registers compilers
 }
