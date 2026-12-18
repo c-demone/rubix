@@ -61,6 +61,20 @@ Things worth trying in demo mode (v0.6):
   DNS zone and the zone's link in one step.
 - **Settings › Icons › Download Azure icons** (needs internet) for Microsoft's icons.
 
+Things worth trying in demo mode (v0.7):
+
+- Click the target in the top bar to pick a subscription, then set the diagram to
+  **production**: the Destroy button goes off.
+- Delete a box from a deployed production diagram and **Deploy**: the change window asks
+  for the diagram's name and which data to release.
+- **File › Make Dev Copy…**, change something, then **Dev copy · Promote…** back into the
+  production diagram.
+- Deploy twice with a change in between, then roll back from the dock's **Versions** tab.
+- Set a monthly **budget** in the cost breakdown and watch the top-bar amount.
+- Right-click a deployed Linux VM › **Open terminal** (a simulated shell in demo mode).
+- **Deployments** in the rail lists every run; **Help › Copy Diagnostics** for bug reports.
+- Open a big diagram (40 resources or more) to see the Rubix loader.
+
 To run the backend on its own in demo mode, for the browser build of the UI
 (`cd frontend && npm run dev`):
 
