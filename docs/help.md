@@ -11,7 +11,7 @@ clipboard, ready to paste into an issue as a JSON block. It holds:
 
 | Part | What's in it |
 |---|---|
-| Versions | Rubix, operating system, Go, Terraform (`terraform version`, or *demo*), azurerm major |
+| Versions | Rubix, operating system, Go, the engine (OpenTofu or Terraform and its version, or *demo*), azurerm major |
 | Connections | Name, cloud, sign-in method, tenant and subscription (masked), whether it's production |
 | Runs | The newest 10 Plan, Deploy and Destroy runs: what, when, outcome, error |
 | Last failure | The warnings and errors of the newest failed run (up to 50 lines) |

@@ -13,6 +13,7 @@ import (
 
 	"github.com/c-demone/rubix/backend/auth"
 	"github.com/c-demone/rubix/backend/compiler"
+	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/options"
 )
@@ -74,6 +75,8 @@ type Run struct {
 	Version      int
 	ChangeWindow bool
 	identity     sessionInfo
+	// tf is the engine this run uses, fixed when it starts.
+	tf Terraform
 }
 
 // Cancel stops a running deploy. Terraform is interrupted, not killed.
@@ -91,8 +94,11 @@ type Preflighter interface {
 
 // Service starts and tracks runs.
 type Service struct {
-	Auth      *auth.Manager
+	Auth *auth.Manager
+	// TF runs the engine. With Engine set (and no Prefix, which demo mode
+	// uses), its binary comes from Engine instead, checked before each run.
 	TF        Terraform
+	Engine    EngineChecker
 	WorkRoot  string
 	Preflight Preflighter // nil skips the step
 	// VersionRoot keeps the design of each successful deploy (a .rbx per
@@ -111,6 +117,23 @@ type Service struct {
 
 	mu   sync.Mutex
 	runs map[string]*Run
+}
+
+// EngineChecker is the engine chosen in Settings › Engine. *engine.Store.
+type EngineChecker interface {
+	Bin() string
+	Check(ctx context.Context) engine.Status
+}
+
+// engineFor checks the engine and returns how to run it for one run.
+func (s *Service) engineFor(ctx context.Context) (Terraform, error) {
+	if s.Engine == nil || len(s.TF.Prefix) > 0 {
+		return s.TF, nil
+	}
+	if err := s.Engine.Check(ctx).Err(); err != nil {
+		return Terraform{}, err
+	}
+	return Terraform{Bin: s.Engine.Bin()}, nil
 }
 
 // Get returns a run by id.
@@ -163,11 +186,15 @@ func (s *Service) Start(req Request) (*Run, error) {
 	default:
 		return nil, fmt.Errorf("unknown action %q", req.Action)
 	}
+	tf, err := s.engineFor(context.Background())
+	if err != nil {
+		return nil, err
+	}
 	b := make([]byte, 6)
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	run := &Run{ID: hex.EncodeToString(b), Hub: NewHub(), Req: req, Started: s.clock(),
+	run := &Run{ID: hex.EncodeToString(b), Hub: NewHub(), Req: req, Started: s.clock(), tf: tf,
 		Dir: filepath.Join(s.WorkRoot, req.Diagram.Metadata.ID+"-"+req.Connection)}
 	ctx, cancel := context.WithCancel(context.Background())
 	run.cancel = cancel
@@ -314,7 +341,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 			h.Log("info", "moving this diagram from azurerm "+v+".x to "+ProviderMajor+".x (the provider Rubix now uses)")
 			args = append(args, "-upgrade")
 		}
-		return s.TF.Run(ctx, run.Dir, env, tr, red, args...)
+		return run.tf.Run(ctx, run.Dir, env, tr, red, args...)
 	}); err != nil {
 		return err
 	}
@@ -325,7 +352,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		// Always plan first, so the user sees (and Destroy checks) exactly
 		// what will go.
 		if err := step(h, StepPlan, func() error {
-			return s.TF.Run(ctx, run.Dir, env, tr, red, "plan", "-destroy", "-json", "-input=false", "-no-color", "-out=tfplan")
+			return run.tf.Run(ctx, run.Dir, env, tr, red, "plan", "-destroy", "-json", "-input=false", "-no-color", "-out=tfplan")
 		}); err != nil {
 			return err
 		}
@@ -339,7 +366,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		}
 		backup := s.backup(run, "destroy")
 		err := step(h, StepDestroy, func() error {
-			return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
+			return run.tf.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
 		})
 		s.logRun(run, sess, items, backup, err)
 		if err != nil {
@@ -347,7 +374,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		}
 	default:
 		if err := step(h, StepPlan, func() error {
-			return s.TF.Run(ctx, run.Dir, env, tr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan")
+			return run.tf.Run(ctx, run.Dir, env, tr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan")
 		}); err != nil {
 			return err
 		}
@@ -379,7 +406,7 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 				}
 			}
 			err := step(h, StepApply, func() error {
-				return s.TF.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
+				return run.tf.Run(ctx, run.Dir, env, tr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
 			})
 			if len(items) > 0 {
 				s.logRun(run, sess, items, backup, err)

@@ -6,7 +6,7 @@ import { GLYPH, KIND_COLOR, KIND_LABEL, type IconKind } from "./iconKinds"
 /**
  * The icon in a node corner. The default "generic" set is the built-in glyphs and
  * suits any cloud. The "azure" set uses Microsoft's icons from the pack the user
- * downloaded or imported (Settings › Icons), scaled evenly and otherwise
+ * downloaded or imported (Settings › Appearance), scaled evenly and otherwise
  * untouched, and falls back to the glyph for anything the pack lacks.
  */
 export function ResourceIcon({ kind, size = 26 }: { kind: IconKind; size?: number }) {

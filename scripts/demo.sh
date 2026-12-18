@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # First real deploy through the real backend: signs in, plans, optionally applies.
 #   TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh plan|apply|destroy
-# Needs: go, terraform, az, jq, curl. Creates a resource group, a VNet and a subnet (free).
+# Needs: go, tofu (or terraform 1.11+, picked in Settings › Engine), az, jq, curl. Creates a resource group, a VNet and a subnet (free).
 set -euo pipefail
 : "${TENANT:?set TENANT}"; : "${SUB:?set SUB}"
 ACTION="${1:-plan}"

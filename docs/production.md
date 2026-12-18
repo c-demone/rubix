@@ -99,7 +99,7 @@ normal `.rbx` file you can open in Rubix. A Deploy that changes nothing in the d
 ![The deploy dock Versions tab listing a deployed version](assets/screenshots/versions-tab.png)
 *The dock's Versions tab.*
 
-- **How many:** the newest **10** per diagram by default; *Settings › Deployed versions
+- **How many:** the newest **10** per diagram by default; *Settings › General › Deployed versions
   kept* (1–100). The oldest goes first.
 - **Rolling back:** the dock's **Versions** tab lists them, newest first, with when, who
   and whether it was a change window. **Roll back to this** makes the diagram match that

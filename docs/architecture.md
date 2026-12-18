@@ -26,7 +26,7 @@ flowchart TB
   main -- "starts it with a one-time token" --> api
   main --> files[(".rbx files")]
   auth --> keychain[("OS keychain")]
-  deploy --> tf["Terraform CLI"]
+  deploy --> tf["OpenTofu / Terraform CLI"]
   tf --> azure["Azure<br/><small>Entra ID, Resource Manager</small>"]
   auth -. "sign-in" .-> azure
   core -. "price list, cached a week" .-> prices["Azure Retail Prices API"]
@@ -99,7 +99,8 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `auth` | Connections: sign-in methods per cloud, secrets in the OS keychain, an isolated config folder per connection; short-lived lookup tokens for Resource Manager or Microsoft Graph |
 | `options` | Inspector pick lists (VM sizes, disk types, regions) and preflight, from Resource Manager with the chosen connection |
 | `directory` | Searches Microsoft Entra ID (Microsoft Graph, read-only) for the users, groups and apps a diagram grants roles to; a made-up directory in demo mode |
-| `deploy` | Runs Terraform for Plan, Deploy and Destroy and streams events |
+| `engine` | Settings › Engine: OpenTofu (default) or Terraform, found and version-checked (1.11 or later) at start and before every run |
+| `deploy` | Runs the engine for Plan, Deploy and Destroy and streams events |
 | `api` | The HTTP endpoints below |
 
 #### API
@@ -115,6 +116,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `GET /principals?connection=&q=` | Entra principal picker: users, groups and apps matching a name or object ID |
 | `GET /templates`, `GET /templates/{id}` | Template picker |
 | `GET /auth/methods`, `/connections…` | Connections page: list, create, delete, sign in, test |
+| `GET /engine`, `PUT /engine` | Settings › Engine: the engine chosen, its path and version check |
 | `POST /runs`, `GET /runs/{id}/events`, `POST /runs/{id}/cancel` | Plan, Deploy, Destroy and their live events (server-sent events) |
 
 ## The diagram (IR)

@@ -3,7 +3,7 @@ import { diagnosticsText } from "./diagnostics"
 
 describe("diagnosticsText", () => {
   it("wraps the report and the client details in a json block for an issue", () => {
-    const t = diagnosticsText({ rubix: "0.7.0", terraform: "Terraform v1.9.8" }, { app: "browser" })
+    const t = diagnosticsText({ rubix: "0.7.0", engine: "OpenTofu v1.11.2" }, { app: "browser" })
     expect(t.startsWith("```json\n")).toBe(true)
     expect(t.trimEnd().endsWith("```")).toBe(true)
     const body = JSON.parse(t.slice(8, t.lastIndexOf("```")))

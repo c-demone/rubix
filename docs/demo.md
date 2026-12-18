@@ -8,14 +8,15 @@ itself, start with the [Quickstart](quickstart.md).
 macOS (with [Homebrew](https://brew.sh)):
 
 ```sh
-brew install go node terraform azure-cli jq
+brew install go node opentofu azure-cli jq
 git clone https://github.com/c-demone/rubix && cd rubix
 make backend                      # builds bin/rubixd
 cd frontend && npm ci && cd ..
 ```
 
-On Linux, install the same tools with your package manager. Terraform and the Azure CLI
-are only needed for real plans and deploys; demo mode uses neither.
+On Linux, install the same tools with your package manager. OpenTofu (or Terraform 1.11 or
+later, see [the engine](install.md#the-engine-opentofu-or-terraform)) and the Azure CLI are
+only needed for real plans and deploys; demo mode uses neither.
 
 ## Open the app
 
@@ -38,7 +39,7 @@ Destroy.
 
 Click the target in the top bar, pick **Demo (simulated)** and one of its made-up
 subscriptions, then click **Plan**, then **Deploy**.
-Demo runs need no account, no sign-in and no Terraform: rubixd compiles the diagram as
+Demo runs need no account, no sign-in and no OpenTofu: rubixd compiles the diagram as
 usual, then replays realistic Terraform events from the generated `main.tf`. Nothing is
 created anywhere.
 
@@ -59,7 +60,7 @@ Things worth trying in demo mode (v0.6):
   endpoint icon in `snet-endpoints`; select either end to see the line between them.
 - A storage account's inspector › **Private endpoints** › **Add** makes the endpoint, its
   DNS zone and the zone's link in one step.
-- **Settings › Icons › Download Azure icons** (needs internet) for Microsoft's icons.
+- **Settings › Appearance › Download Azure icons** (needs internet) for Microsoft's icons.
 
 Things worth trying in demo mode (v0.7):
 
@@ -130,13 +131,14 @@ currency.
 
 ### Offline Terraform checks
 
-CI runs `terraform validate` and `terraform test` (with `mock_provider "azurerm"`) on
-every shipped template, see `backend/templates/tftest`. To run it yourself:
+CI runs `validate` and `test` (with `mock_provider "azurerm"`) on every shipped template,
+with both OpenTofu and Terraform 1.11, see `backend/templates/tftest`. To run it yourself
+(`tofu`, or `terraform`):
 
 ```sh
 export TF_VAR_admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"   # templates with Linux VMs need it
 out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run TestEmit)
-for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && terraform init -backend=false && terraform test); done
+for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && tofu init -backend=false && tofu test); done
 ```
 
 ## Docs screenshots
