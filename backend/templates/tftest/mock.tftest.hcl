@@ -7,6 +7,12 @@
 # another, so random strings fail. Each type referenced by ID gets a
 # well-formed fake one. Add a type here when a template starts using it.
 mock_provider "azurerm" {
+  mock_data "azurerm_subscription" {
+    defaults = {
+      id              = "/subscriptions/00000000-0000-0000-0000-000000000000"
+      subscription_id = "00000000-0000-0000-0000-000000000000"
+    }
+  }
   mock_resource "azurerm_resource_group" {
     defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-mock" }
   }

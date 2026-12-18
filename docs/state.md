@@ -34,6 +34,43 @@ State kept by Rubix 0.7 and earlier was plain text in the run folder. The first 
 each diagram after the upgrade encrypts it into the store and deletes the plain copy (the
 dock says so). Plain backups in `state-backups/` are encrypted when Rubix starts.
 
+## Keeping secrets out of state
+
+Encryption protects state; the safest secret is one that never gets there.
+
+**Storage account keys.** The azurerm provider reads every storage account's access keys
+when it refreshes, and keeps them in state, **even with shared key access off**. It skips
+them only when the identity deploying isn't allowed to list keys. So deploy with the
+**Rubix deployer role** rather than Owner or Contributor:
+
+1. Open the **Rubix deployer role** template and deploy it once per subscription, signed in
+   as an Owner (or User Access Administrator). It creates the custom role *Rubix Deployer*,
+   assignable anywhere in the subscription.
+2. Assign *Rubix Deployer* on the subscription to the identity your connection signs in
+   with (a service principal, managed identity, or yourself), and remove its Owner or
+   Contributor assignment.
+
+The role allows everything Contributor does, plus what Rubix needs that Contributor
+lacks: role assignments (managed identity grants, Key Vault access), custom roles, and the
+delete locks on production resource groups. It leaves out listing or regenerating storage
+keys, account and service SAS, policy changes, and elevating access.
+
+Because it can grant roles, treat it like Owner: assign it to deployment identities only,
+and when you assign it, use Azure's **conditions** to limit which roles it may grant (for
+example, everything except Owner, User Access Administrator and Role Based Access Control
+Administrator).
+
+Trade-off: anything that needs a storage key from the deployment can't get one. SMB file
+shares still keep shared key access on, but their keys aren't read into state; mount them
+with keys fetched another way (or use NFS or Entra ID).
+
+**Windows admin passwords.** The password Rubix generates is kept in the diagram's key
+vault, and it's also in state: the VM's `admin_password` has no write-only form in the
+azurerm provider yet, so it is stored with the VM. State encryption protects it. When the
+provider adds one, Rubix will switch to it.
+
+**Log Analytics workspace keys** are read on every refresh and stay in state (encrypted).
+
 ## Limits today
 
 - The key is in **this computer's** keychain, for **your** user. Another computer or

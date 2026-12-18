@@ -24,6 +24,11 @@ All notable changes to Rubix are recorded here. The format follows
   lock, so two runs can't write the same state. State backups are the encrypted files.
   The format is documented (*Where state lives*) and `rubixd state list` / `rubixd state
   pull <key> [--decrypt]` read it without the app. Demo mode keeps no state.
+- **Rubix deployer role** template: a custom role to deploy with (Contributor plus role
+  assignments, custom roles and delete locks; never storage keys or SAS), so the azurerm
+  provider leaves storage account keys out of state. Deploy it once per subscription as an
+  Owner, then assign it to the connection's identity. See *Where state lives › Keeping
+  secrets out of state*.
 - **Settings in tabs:** General (connections, currency, deployed versions kept, line
   labels, assistant), Engine, State (where state is kept today; encryption and shared
   state come next), Appearance (theme, icons) and Help (Copy diagnostics).
