@@ -155,6 +155,7 @@ func (v *validator) edgeError(prefix, id, field, format string, args ...any) {
 var (
 	stateAccount   = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
 	stateContainer = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{1,61})[a-z0-9]$`)
+	vaultKeyName   = regexp.MustCompile(`^[A-Za-z0-9-]{1,127}$`)
 	stateKey       = regexp.MustCompile(`^https://[a-z0-9-]{3,24}\.vault\.(azure\.net|azure\.cn|usgovcloudapi\.net)/keys/[A-Za-z0-9-]{1,127}(/[0-9a-f]{32})?$`)
 )
 
@@ -503,6 +504,19 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		if p.AccountReplication != "" && !isValidStorageReplication(p.AccountReplication) {
 			fail("account_replication", "properties.account_replication %q is invalid", p.AccountReplication)
 		}
+		if d := p.BlobSoftDeleteDays; d < 0 || d > 365 {
+			fail("blob_soft_delete_days", "deleted blobs can be kept for 1 to 365 days (0 turns soft delete off), not %d", d)
+		}
+		seen := map[string]bool{}
+		for _, c := range p.BlobContainers {
+			if !stateContainer.MatchString(c) || strings.Contains(c, "--") {
+				fail("blob_containers", "%q isn't a container name: 3-63 lowercase letters, digits and single dashes", c)
+			}
+			if seen[c] {
+				fail("blob_containers", "the container %s is listed twice", c)
+			}
+			seen[c] = true
+		}
 
 	case TypeLogAnalytics:
 		if d := p.LogRetentionDays; d != 0 && (d < 30 || d > 730) {
@@ -528,6 +542,16 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		}
 		if p.KeyVaultSoftDeleteDays != 0 && (p.KeyVaultSoftDeleteDays < 7 || p.KeyVaultSoftDeleteDays > 90) {
 			fail("kv_soft_delete_days", "deleted items can be recovered for 7 to 90 days")
+		}
+		keys := map[string]bool{}
+		for _, k := range p.KeyVaultKeys {
+			if !vaultKeyName.MatchString(k) {
+				fail("kv_keys", "%q isn't a key name: 1-127 letters, digits and dashes", k)
+			}
+			if keys[strings.ToLower(k)] {
+				fail("kv_keys", "the key %s is listed twice", k)
+			}
+			keys[strings.ToLower(k)] = true
 		}
 		switch p.KeyVaultNetwork {
 		case "", "selected", "private":

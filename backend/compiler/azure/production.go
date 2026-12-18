@@ -18,6 +18,7 @@ var DataTypes = []string{
 	"azurerm_managed_lustre_file_system",
 	"azurerm_key_vault",
 	"azurerm_key_vault_secret",
+	"azurerm_key_vault_key",
 }
 
 // lockName is the delete lock Rubix puts on a production diagram's

@@ -52,8 +52,10 @@ func TestTemplateConnectivity(t *testing.T) {
 			},
 			exposed: []string{"vm-web-1 tcp/80 via lb-web", "vm-web-2 tcp/80 via lb-web"},
 		},
-		"network-starter": {},
-		"deployer-role":   {}, // no network: a custom role only
+		"network-starter":  {},
+		"deployer-role":    {}, // no network: a custom role only
+		"state-personal":   {}, // no network: storage and a key vault
+		"state-enterprise": {},
 	}
 
 	all, _ := templates.All()

@@ -411,10 +411,15 @@ type Properties struct {
 	// StorageClass: abstract tier - compiler maps to provider value.
 	// AccountKind / AccountReplication: Azure-specific.
 	// Versioning / PublicAccess / StaticWebsite: cross-cloud.
-	StorageClass          StorageClass `json:"storage_class,omitempty"`
-	Versioning            bool         `json:"versioning,omitempty"`
-	PublicAccess          bool         `json:"public_access,omitempty"`
-	AllowBlobPublicAccess bool         `json:"allow_blob_public_access,omitempty"`
+	StorageClass StorageClass `json:"storage_class,omitempty"`
+	Versioning   bool         `json:"versioning,omitempty"`
+	// BlobSoftDeleteDays keeps deleted blobs and containers recoverable for
+	// this many days (1-365); 0 is off.
+	BlobSoftDeleteDays int `json:"blob_soft_delete_days,omitempty"`
+	// BlobContainers are private containers created in the account.
+	BlobContainers        []string `json:"blob_containers,omitempty"`
+	PublicAccess          bool     `json:"public_access,omitempty"`
+	AllowBlobPublicAccess bool     `json:"allow_blob_public_access,omitempty"`
 	// SharedKeyAccess keeps the account's access keys working. Off by
 	// default: data access then needs Microsoft Entra ID (roles), not keys.
 	SharedKeyAccess bool `json:"shared_key_access,omitempty"`
@@ -463,6 +468,9 @@ type Properties struct {
 	// soft-delete period ends. Purge protection is on unless this is set; it
 	// can't be turned off again once a vault has it.
 	KeyVaultPurgeProtectionOff bool `json:"kv_purge_protection_off,omitempty"`
+	// KeyVaultKeys are RSA keys created in the vault for wrapping data keys
+	// (shared state); the key never leaves the vault.
+	KeyVaultKeys []string `json:"kv_keys,omitempty"`
 	// KeyVaultNetwork: "" (all networks), "selected" (the subnets of what
 	// reads from it, and KeyVaultAllowedIPs) or "private" (no public access:
 	// needs private endpoints, which come with private networking).
