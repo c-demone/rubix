@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -38,6 +39,7 @@ import (
 	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
+	"github.com/c-demone/rubix/backend/rules"
 	"github.com/c-demone/rubix/backend/state"
 )
 
@@ -173,7 +175,8 @@ func main() {
 	defer terms.CloseAll()
 	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger,
 		Prices: prices, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")},
-		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json"), Engine: eng})
+		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json"), Engine: eng,
+		Packs: &rules.Packs{Dir: filepath.Join(*data, "packs"), Institution: institutionPacks()}})
 	if err != nil {
 		logger.Fatal(err)
 	}
@@ -204,4 +207,24 @@ func defaultDir() string {
 		return filepath.Join(d, "Rubix")
 	}
 	return filepath.Join(os.TempDir(), "rubix")
+}
+
+// institutionPacks is the folder an administrator puts rule packs in for
+// everyone on the machine: RUBIX_PACKS_DIR, else the platform's machine-wide
+// folder. Packs there are always on.
+func institutionPacks() string {
+	if d := os.Getenv("RUBIX_PACKS_DIR"); d != "" {
+		return d
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		return "/Library/Application Support/Rubix/packs"
+	case "windows":
+		if pd := os.Getenv("ProgramData"); pd != "" {
+			return filepath.Join(pd, "Rubix", "packs")
+		}
+		return ""
+	default:
+		return "/etc/rubix/packs"
+	}
 }
