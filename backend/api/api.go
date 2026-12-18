@@ -492,6 +492,8 @@ type runRequest struct {
 	KeepVersions int `json:"keep_versions"`
 	// SSHPublicKey is the connection's key; see deploy.Request.SSHPublicKey.
 	SSHPublicKey string `json:"ssh_public_key"`
+	// SharedStateForProduction: Settings › State.
+	SharedStateForProduction bool `json:"shared_state_for_production"`
 }
 
 func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
@@ -499,7 +501,8 @@ func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm, Expect: in.Expect, Release: in.Release, KeepVersions: in.KeepVersions, SSHPublicKey: in.SSHPublicKey})
+	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm, Expect: in.Expect, Release: in.Release, KeepVersions: in.KeepVersions, SSHPublicKey: in.SSHPublicKey,
+		SharedStateForProduction: in.SharedStateForProduction})
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

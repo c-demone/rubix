@@ -24,6 +24,16 @@ All notable changes to Rubix are recorded here. The format follows
   lock, so two runs can't write the same state. State backups are the encrypted files.
   The format is documented (*Where state lives*) and `rubixd state list` / `rubixd state
   pull <key> [--decrypt]` read it without the app. Demo mode keeps no state.
+- **Shared state in Azure Storage.** Settings › State › *This diagram* keeps its state in
+  an Azure container instead of on this computer: one encrypted blob per diagram, its data
+  key wrapped by a **Key Vault key** (RSA-OAEP-256), so reading it needs both the blob role
+  and Key Vault Crypto User. Runs take a 60 s lease on `<diagram id>.lock`, renewed while
+  they run; a second person is told who holds it. Rubix signs in with the deploying
+  connection's Entra ID tokens, never storage keys. Saved in the `.rbx` as
+  `metadata.state` (names only). Local state moves there on the next run (written, read
+  back, then removed locally); state in both places stops the run.
+- **Production on local state:** Review warns (`state.production-local`); Settings › State
+  › *Production diagrams must use shared state* makes it an error and refuses the Deploy.
 - **Rubix deployer role** template: a custom role to deploy with (Contributor plus role
   assignments, custom roles and delete locks; never storage keys or SAS), so the azurerm
   provider leaves storage account keys out of state. Deploy it once per subscription as an

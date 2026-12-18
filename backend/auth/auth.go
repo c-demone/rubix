@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -470,7 +471,15 @@ const (
 	ResourceARM Resource = "https://management.azure.com/"
 	// ResourceGraph is Microsoft Graph (searching Entra users, groups and apps).
 	ResourceGraph Resource = "https://graph.microsoft.com/"
+	// ResourceStorage is Azure Storage's data plane (shared state in blobs).
+	ResourceStorage Resource = "https://storage.azure.com/"
+	// ResourceKeyVault is Key Vault's data plane (wrapping state keys). Key
+	// Vault's identifier has no trailing slash.
+	ResourceKeyVault Resource = "https://vault.azure.net"
 )
+
+// Scope is the resource as an OAuth 2.0 scope: <resource>/.default.
+func (r Resource) Scope() string { return strings.TrimSuffix(string(r), "/") + "/.default" }
 
 // TokenSource is a Method that can get a short-lived access token for read-only
 // lookups: Resource Manager (live options, preflight) or Microsoft Graph (the

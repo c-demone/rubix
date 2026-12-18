@@ -43,8 +43,9 @@ type Envelope struct {
 
 // KEK wraps and unwraps data keys.
 type KEK interface {
-	ID() string
-	Wrap(dek []byte) ([]byte, error)
+	// Wrap returns the wrapped key and the exact key that wrapped it (a Key
+	// Vault key's versioned ID), which the envelope records.
+	Wrap(dek []byte) (wrapped []byte, id string, err error)
 	Unwrap(wrapped []byte) ([]byte, error)
 }
 
@@ -75,11 +76,11 @@ func Seal(plain []byte, kek KEK, writtenBy string, now time.Time) ([]byte, error
 	if _, err := rand.Read(dek); err != nil {
 		return nil, err
 	}
-	wrapped, err := kek.Wrap(dek)
+	wrapped, kid, err := kek.Wrap(dek)
 	if err != nil {
-		return nil, fmt.Errorf("wrapping the data key with %s: %w", kek.ID(), err)
+		return nil, fmt.Errorf("wrapping the data key: %w", err)
 	}
-	e := &Envelope{Format: Format, KEK: kek.ID(), WrappedDEK: wrapped, Serial: meta.Serial, Lineage: meta.Lineage,
+	e := &Envelope{Format: Format, KEK: kid, WrappedDEK: wrapped, Serial: meta.Serial, Lineage: meta.Lineage,
 		WrittenBy: writtenBy, WrittenAt: now.UTC().Truncate(time.Second)}
 	gcm, err := newGCM(dek)
 	if err != nil {

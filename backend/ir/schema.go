@@ -47,10 +47,27 @@ type Metadata struct {
 	PromotesTo *PromotesTo `json:"promotes_to,omitempty"`
 	// Budget is the diagram's monthly budget: warned on in Rubix, and created
 	// in Azure with email alerts when it has an address to send them to.
-	Budget    *Budget   `json:"budget,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Budget *Budget `json:"budget,omitempty"`
+	// State says where the deployment's state is kept: nil is encrypted on
+	// the deploying computer; Azure shares it with everyone who deploys the
+	// diagram. Names only, never secrets.
+	State     *StateLocation `json:"state,omitempty"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
 }
+
+// StateLocation is shared state in Azure Storage: an encrypted blob per
+// diagram in Container, its data key wrapped by the Key Vault key Key.
+type StateLocation struct {
+	Store     string `json:"store"` // "azure"
+	Account   string `json:"account"`
+	Container string `json:"container"`
+	// Key is the Key Vault key's ID (https://<vault>.vault.azure.net/keys/<name>).
+	Key string `json:"key"`
+}
+
+// StateStoreAzure is the only shared store so far.
+const StateStoreAzure = "azure"
 
 // Budget is a monthly budget for everything a diagram deploys.
 type Budget struct {

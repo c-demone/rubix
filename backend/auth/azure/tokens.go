@@ -35,7 +35,7 @@ import (
 // flow. proof is the client's credential: a secret, or a signed assertion.
 func clientCredentials(ctx context.Context, e auth.Env, res auth.Resource, proof url.Values) (string, error) {
 	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {e.Conn.Params["client_id"]},
-		"scope": {string(res) + ".default"}}
+		"scope": {res.Scope()}}
 	for k, v := range proof {
 		form[k] = v
 	}

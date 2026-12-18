@@ -50,8 +50,31 @@ func (e *ErrLocked) Error() string {
 
 var keyRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$`)
 
+// ValidKey reports whether key can name a state (a file or blob name).
+func ValidKey(key string) bool { return keyRe.MatchString(key) && !strings.Contains(key, "..") }
+
+// Store keeps encrypted state: on this computer (Local) or in Azure Storage
+// (Azure). Every method works on plain state; encryption happens inside.
+type Store interface {
+	// Raw is the stored (encrypted) bytes, nil when there's no state.
+	Raw(key string) ([]byte, error)
+	Get(key string) ([]byte, error)
+	Put(key string, plain []byte, writtenBy string) error
+	Delete(key string) error
+	Lock(key string, info LockInfo) error
+	// Unlock releases the lock if id holds it ("" releases this process's).
+	Unlock(key, id string) error
+	// Held is the lock this process holds on key, if any.
+	Held(key string) (LockInfo, bool)
+	// Where says where the state is, for the log.
+	Where() string
+}
+
+// Where is "on this computer".
+func (l *Local) Where() string { return "encrypted on this computer (key in your OS keychain)" }
+
 func (l *Local) path(key string) (string, error) {
-	if !keyRe.MatchString(key) || strings.Contains(key, "..") {
+	if !ValidKey(key) {
 		return "", fmt.Errorf("invalid state key %q", key)
 	}
 	return filepath.Join(l.Dir, key+Ext), nil

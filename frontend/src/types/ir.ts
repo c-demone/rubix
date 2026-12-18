@@ -36,6 +36,8 @@ export interface Metadata {
   promotes_to?: { id: string; name?: string }
   /** Monthly budget: warned on in Rubix; an Azure budget with alerts when it has emails. */
   budget?:     Budget
+  /** Shared state in Azure Storage. Unset: encrypted on the deploying computer. */
+  state?:      StateLocation
   created_at:  string   // ISO 8601 - serialised from Go time.Time
   updated_at:  string
 }
@@ -47,6 +49,15 @@ export type Provider = "azure" | "aws" | "gcp"
  * AWS: scope (account id). GCP: scope (project id).
  * `connection` is a local alias each machine resolves to its own credentials.
  */
+/** An encrypted blob per diagram in container, its data key wrapped by a Key Vault key. */
+export interface StateLocation {
+  store:     "azure"
+  account:   string
+  container: string
+  /** Key Vault key ID: https://<vault>.vault.azure.net/keys/<name> */
+  key:       string
+}
+
 export interface Budget {
   /** Per month, in currency. */
   monthly:   number

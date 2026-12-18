@@ -83,6 +83,8 @@ export interface StartRun {
   keep_versions?: number
   /** From Settings; used for Linux VMs whose diagram has no key of its own. */
   ssh_public_key?: string
+  /** Settings › State: production Deploys need shared state. */
+  shared_state_for_production?: boolean
 }
 
 /** One successful deploy of a diagram, kept for rollback. Mirror of deploy.Version. */

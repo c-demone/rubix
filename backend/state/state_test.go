@@ -136,7 +136,7 @@ func TestEncryptBackups(t *testing.T) {
 
 func TestServerProtocol(t *testing.T) {
 	l := store(t)
-	s, err := l.Serve("k", "alice")
+	s, err := Serve(l, "k", "alice")
 	if err != nil {
 		t.Fatal(err)
 	}

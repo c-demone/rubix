@@ -36,6 +36,7 @@ import { EnvironmentBadge } from "./components/connections/EnvironmentBadge"
 import { DevCopyBar } from "./components/files/PromoteDialog"
 import { environmentOf } from "./lib/target"
 import { budgetFindings, budgetStatus } from "./lib/budget"
+import { stateFindings } from "./lib/stateFindings"
 import { useTargetPicker } from "./state/target"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
 import { getBackend, getStatus } from "./lib/api"
@@ -131,7 +132,10 @@ export default function App() {
   const estimate = useCost((s) => s.estimate)
   // Budget findings come from the estimate, here rather than from rubixd.
   const budget = diagram?.metadata.budget
-  useEffect(() => { useReview.getState().setBudget(budgetFindings(budget, estimate)) }, [budget, estimate])
+  const metadata = useDiagram((s) => s.diagram?.metadata)
+  const prodSharedState = useSettings((s) => s.prodSharedState)
+  // Findings worked out in the app: the budget's, and production on local state.
+  useEffect(() => { useReview.getState().setBudget([...budgetFindings(budget, estimate), ...stateFindings(metadata, prodSharedState)]) }, [budget, estimate, metadata, prodSharedState])
   const [overBudget, setOverBudget] = useState<string | null>(null)
   useEffect(() => { if (diagram && backend === "up") useCost.getState().update(diagram, currency) }, [diagram, backend, currency])
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])

@@ -152,6 +152,12 @@ func (v *validator) edgeError(prefix, id, field, format string, args ...any) {
 // METADATA
 // ─────────────────────────────────────────────────────────────────────────────
 
+var (
+	stateAccount   = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
+	stateContainer = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{1,61})[a-z0-9]$`)
+	stateKey       = regexp.MustCompile(`^https://[a-z0-9-]{3,24}\.vault\.(azure\.net|azure\.cn|usgovcloudapi\.net)/keys/[A-Za-z0-9-]{1,127}(/[0-9a-f]{32})?$`)
+)
+
 func (v *validator) checkMetadata() {
 	m := v.diagram.Metadata
 	if m.ID == "" {
@@ -171,6 +177,20 @@ func (v *validator) checkMetadata() {
 			if !budgetEmail.MatchString(e) {
 				v.metaError("budget.emails", "%q isn't an email address", e)
 			}
+		}
+	}
+	if s := m.State; s != nil {
+		if s.Store != StateStoreAzure {
+			v.metaError("state.store", "state can be kept in azure (or, with no state setting, on this computer), not %q", s.Store)
+		}
+		if !stateAccount.MatchString(s.Account) {
+			v.metaError("state.account", "%q isn't a storage account name (3-24 lowercase letters and digits)", s.Account)
+		}
+		if !stateContainer.MatchString(s.Container) || strings.Contains(s.Container, "--") {
+			v.metaError("state.container", "%q isn't a container name (3-63 lowercase letters, digits and single dashes)", s.Container)
+		}
+		if !stateKey.MatchString(s.Key) {
+			v.metaError("state.key", "shared state needs a Key Vault key, like https://kv-state.vault.azure.net/keys/team-hpc")
 		}
 	}
 	switch m.Environment {

@@ -29,6 +29,8 @@ interface SettingsState {
   lineLabels: LineLabels
   /** How many deployed versions of each diagram rubixd keeps for rollback. */
   keepVersions: number
+  /** Settings › State: production Deploys need shared state (off: Review warns only). */
+  prodSharedState: boolean
   /**
    * @deprecated SSH keys are per connection now (state/connections.ts). Kept
    * only so an existing key seeds connections that have none; remove in v1.0.
@@ -43,6 +45,7 @@ interface SettingsState {
   setGrantLines: (g: GrantLines) => void
   setLineLabels: (l: LineLabels) => void
   setKeepVersions: (n: number) => void
+  setProdSharedState: (on: boolean) => void
   setSshPublicKey: (k: string) => void
 }
 
@@ -57,6 +60,7 @@ export const useSettings = create<SettingsState>()(
       grantLines: "off",
       lineLabels: "ports",
       keepVersions: 10,
+      prodSharedState: false,
       sshPublicKey: "",
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
@@ -67,6 +71,7 @@ export const useSettings = create<SettingsState>()(
       setGrantLines: (grantLines) => set({ grantLines }),
       setLineLabels: (lineLabels) => set({ lineLabels }),
       setKeepVersions: (n) => set({ keepVersions: Math.min(100, Math.max(1, Math.round(n) || 10)) }),
+      setProdSharedState: (prodSharedState) => set({ prodSharedState }),
       setSshPublicKey: (sshPublicKey) => set({ sshPublicKey: sshPublicKey.trim() }),
     }),
     {

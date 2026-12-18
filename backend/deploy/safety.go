@@ -174,7 +174,11 @@ func (s *Service) backupState(run *Run, what string) (string, error) {
 // backupEncrypted copies the encrypted state as it is stored: backups are
 // never decrypted.
 func (s *Service) backupEncrypted(run *Run, what string) (string, error) {
-	raw, err := s.State.Raw(filepath.Base(run.Dir))
+	st, key := state.Store(s.State), filepath.Base(run.Dir)
+	if run.state != nil {
+		st, key = run.state, run.stateKey
+	}
+	raw, err := st.Raw(key)
 	if err != nil || raw == nil {
 		return "", err // nil: nothing deployed from here yet
 	}
