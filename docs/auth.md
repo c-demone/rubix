@@ -40,4 +40,4 @@ Adding a cloud: implement `auth.Method` in `auth/<cloud>` and register it in `cm
 - Apply re-plans instead of applying the plan the user reviewed. Persisting an encrypted plan is future work.
 - Azure `interactive` and the AWS/GCP CLIs require those CLIs to be installed.
 - AWS/GCP compilers are not implemented; their auth methods are.
-- Terraform state is local per connection. Remote Entra-authenticated state is future work.
+- State is local per diagram and connection, encrypted with a key in the OS keychain (see [Where state lives](state.md)). Shared state in Azure Storage is future work.

@@ -81,6 +81,10 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         if: matrix.engine == 'terraform'
         with: { terraform_version: "~1.11.0", terraform_wrapper: false }
+      - name: Encrypted state backend with the real engine
+        env:
+          TF: ${{ matrix.engine }}
+        run: cd backend && RUBIX_ENGINE="$(command -v $TF)" go test ./state -run TestRealEngine -count=1 -v
       - name: Compile templates and test them with mock_provider
         env:
           TF: ${{ matrix.engine }}

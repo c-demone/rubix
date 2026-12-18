@@ -38,6 +38,7 @@ import (
 	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
+	"github.com/c-demone/rubix/backend/state"
 )
 
 // version is set at build time: go build -ldflags "-X main.version=v1.2.3".
@@ -47,6 +48,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == faketf.Flag {
 		wd, _ := os.Getwd()
 		os.Exit(faketf.Main(os.Args[2:], wd, os.Stdout))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "state" {
+		os.Exit(stateCmd(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	port := flag.Int("port", 9147, "port to listen on (0 picks a free one)")
 	data := flag.String("data-dir", defaultDir(), "where connections and working files live")
@@ -89,6 +93,17 @@ func main() {
 		logger.Fatal(err)
 	}
 	svc.Engine = eng
+	// State is encrypted at rest, its key in the OS keychain (demo mode
+	// keeps nothing real). Backups taken before encryption are encrypted
+	// now.
+	if !*demoMode {
+		svc.State = &state.Local{Dir: filepath.Join(*data, "state"), Keys: &state.Keychain{Secrets: secrets}}
+		if n, err := svc.State.EncryptBackups(svc.BackupRoot); err != nil {
+			logger.Printf("state backups: %v", err)
+		} else if n > 0 {
+			logger.Printf("encrypted %d state backup(s) kept in plain text", n)
+		}
+	}
 	if !*demoMode {
 		if st := eng.Check(context.Background()); st.OK {
 			logger.Printf("engine: %s (%s)", st.Version, st.Bin)

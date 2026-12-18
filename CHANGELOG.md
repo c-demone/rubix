@@ -16,11 +16,23 @@ All notable changes to Rubix are recorded here. The format follows
   what to install) and before every run, which stops with the same message. Demo mode
   needs neither. `GET /engine`, `PUT /engine`; the choice is kept in `engine.json` in
   the data folder.
+- **Encrypted state.** State (which holds secrets: generated passwords, storage and Log
+  Analytics keys) is no longer kept in plain text. rubixd is the engine's `http` backend
+  for each run (127.0.0.1, a new port and token per run) and stores each state encrypted
+  with AES-256-GCM under a fresh data key, wrapped by a key Rubix creates in the OS
+  keychain: `state/<diagram id>-<connection id>.rbxstate` in the data folder. Runs hold a
+  lock, so two runs can't write the same state. State backups are the encrypted files.
+  The format is documented (*Where state lives*) and `rubixd state list` / `rubixd state
+  pull <key> [--decrypt]` read it without the app. Demo mode keeps no state.
 - **Settings in tabs:** General (connections, currency, deployed versions kept, line
   labels, assistant), Engine, State (where state is kept today; encryption and shared
   state come next), Appearance (theme, icons) and Help (Copy diagnostics).
 
 ### Changed
+- **Upgrading:** the first run of each diagram encrypts its plain `terraform.tfstate` into
+  the store and deletes the plain copy (the dock says so); plain backups in
+  `state-backups/` are encrypted when rubixd starts. Encrypted state can only be read with
+  this computer's keychain key, as the same user.
 - CI validates and tests the golden output and every template with both OpenTofu and
   Terraform 1.11 (was Terraform 1.9.8 for the template tests).
 - Copy Diagnostics reports the engine and its version (`engine`, was `terraform`).
