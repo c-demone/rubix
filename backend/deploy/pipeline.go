@@ -53,6 +53,9 @@ type Request struct {
 	// KeepVersions is how many deployed versions to keep for this diagram
 	// (Settings); 0 means DefaultKeepVersions.
 	KeepVersions int
+	// SharedStateForProduction: Settings › State › Production diagrams must
+	// use shared state. A production Deploy on local state is then refused.
+	SharedStateForProduction bool
 	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
 	SSHPublicKey string
@@ -78,6 +81,9 @@ type Run struct {
 	identity     sessionInfo
 	// tf is the engine this run uses, fixed when it starts.
 	tf Terraform
+	// state and stateKey: where this run's state is kept (nil: no store).
+	state    state.Store
+	stateKey string
 }
 
 // Cancel stops a running deploy. Terraform is interrupted, not killed.
@@ -130,6 +136,10 @@ const (
 	backendFile = "backend.tf"
 	backendHCL  = "# Written by Rubix: state is kept encrypted by rubixd (see docs/state.md).\nterraform {\n  backend \"http\" {}\n}\n"
 )
+
+// ErrProductionLocalState refuses a production Deploy on local state when
+// Settings asks for shared state.
+var ErrProductionLocalState = errors.New("this production diagram keeps its state on this computer, and Settings › State requires shared state for production: choose an Azure Storage location for it in Settings › State first")
 
 // EngineChecker is the engine chosen in Settings › Engine. *engine.Store.
 type EngineChecker interface {
@@ -185,6 +195,9 @@ func (s *Service) Start(req Request) (*Run, error) {
 		if req.Diagram.Metadata.IsProduction() {
 			return nil, ErrProductionDestroy
 		}
+	}
+	if req.Action == ActionApply && req.SharedStateForProduction && req.Diagram.Metadata.IsProduction() && req.Diagram.Metadata.State == nil {
+		return nil, ErrProductionLocalState
 	}
 	switch req.Action {
 	case ActionPlan, ActionApply, ActionDestroyPreview:
@@ -321,7 +334,18 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 		if did {
 			h.Log("info", "this diagram's state was kept in plain text: it is now encrypted, with its key in your OS keychain, and the plain copy is removed")
 		}
-		ss, err := s.State.Serve(key, run.identity.Principal)
+		st, skey, err := s.stateStore(run)
+		if err != nil {
+			return err
+		}
+		if st != state.Store(s.State) {
+			if err := moveState(h, s.State, key, st, skey, run.identity.Principal); err != nil {
+				return err
+			}
+		}
+		run.state, run.stateKey = st, skey
+		h.Log("info", "state: "+st.Where())
+		ss, err := state.Serve(st, skey, run.identity.Principal)
 		if err != nil {
 			return fmt.Errorf("starting the encrypted state backend: %w", err)
 		}
@@ -522,4 +546,57 @@ func scopeLabel(i auth.Identity) string {
 		return i.Scope
 	}
 	return i.Tenant
+}
+
+// stateStore is where a diagram's state is kept: on this computer, or the
+// Azure Storage container its metadata names, reached with the run's
+// connection (Entra ID tokens for Storage and Key Vault).
+func (s *Service) stateStore(run *Run) (state.Store, string, error) {
+	loc := run.Req.Diagram.Metadata.State
+	if loc == nil {
+		return s.State, filepath.Base(run.Dir), nil
+	}
+	if loc.Store != ir.StateStoreAzure {
+		return nil, "", fmt.Errorf("unknown state store %q", loc.Store)
+	}
+	conn := run.Req.Connection
+	tok := func(ctx context.Context, res string) (string, error) {
+		_, t, err := s.Auth.Token(ctx, conn, auth.Resource(res))
+		if errors.Is(err, auth.ErrNoToken) {
+			return "", errors.New("this connection's sign-in method can't reach Azure Storage or Key Vault for shared state yet")
+		}
+		return t, err
+	}
+	return &state.Azure{Account: loc.Account, Container: loc.Container, Token: tok,
+		KEK:  &state.VaultKEK{Key: loc.Key, Token: tok},
+		Keys: state.KeyRing{Keychain: s.State.Keys, Token: tok}}, run.Req.Diagram.Metadata.ID, nil
+}
+
+// moveState moves state kept on this computer into a shared store the
+// diagram now names, once: written, read back and compared, then the local
+// copy removed. State in both places is left for a person to sort out.
+func moveState(h *Hub, local *state.Local, lkey string, to state.Store, tkey, who string) error {
+	plain, err := local.Get(lkey)
+	if err != nil || plain == nil {
+		return err
+	}
+	there, err := to.Get(tkey)
+	if err != nil {
+		return fmt.Errorf("reading the shared state: %w", err)
+	}
+	if there != nil {
+		return fmt.Errorf("this diagram has state on this computer and %s: Rubix won't pick one for you. Keep the right one with rubixd state pull, then remove the other", to.Where())
+	}
+	if err := to.Put(tkey, plain, who); err != nil {
+		return fmt.Errorf("moving state to %s: %w", to.Where(), err)
+	}
+	back, err := to.Get(tkey)
+	if err != nil || string(back) != string(plain) {
+		return fmt.Errorf("moving state: reading it back from %s didn't match (%v); the copy on this computer is kept", to.Where(), err)
+	}
+	if err := local.Delete(lkey); err != nil {
+		return err
+	}
+	h.Log("info", "moved this diagram's state from this computer to "+to.Where())
+	return nil
 }

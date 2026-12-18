@@ -5,6 +5,8 @@ import { IconPackSection } from "./IconPackSection"
 import { copyDiagnostics } from "../../lib/diagnostics"
 import { useState } from "react"
 import { EngineTab } from "./EngineTab"
+import { useDiagram } from "../../state/diagram"
+import type { StateLocation } from "../../types/ir"
 import "../panels.css"
 
 const PREVIEW: IconKind[] = ["vm", "vnet", "nsg", "disk", "lb"]
@@ -123,12 +125,66 @@ function GeneralTab({ onOpenConnections }: { onOpenConnections: () => void }) {
 }
 
 function StateTab() {
+  const { prodSharedState, setProdSharedState } = useSettings()
+  const loc = useDiagram((s) => s.diagram?.metadata.state)
+  const hasDiagram = useDiagram((s) => !!s.diagram)
   return (
     <>
-      <h3>Where state is kept</h3>
-      <p><b>On this computer, encrypted.</b> One state per diagram and connection in Rubix's data folder, encrypted with AES-256-GCM. The key is in your OS keychain, so only you, on this computer, can read it.</p>
-      <p className="dim">State holds secrets (generated passwords, storage keys), so Rubix never keeps it in plain text, backups included. If this computer's keychain is lost, so is the state: shared state in Azure Storage, with its key in an Azure Key Vault, comes in a later release.</p>
-      <p className="dim">From the command line: <code>rubixd state list</code>, and <code>rubixd state pull &lt;key&gt; --decrypt</code> for break-glass.</p>
+      <h3>This diagram</h3>
+      {!hasDiagram ? <p className="dim">Open a diagram to choose where its state is kept.</p>
+        : <StateLocationForm key={JSON.stringify(loc ?? null)} loc={loc} />}
+
+      <h3>Production</h3>
+      <label className="rx-radio">
+        <input type="checkbox" checked={prodSharedState} onChange={(e) => setProdSharedState(e.target.checked)} />
+        <span><b>Production diagrams must use shared state</b><small>Off: Review warns when a production diagram keeps its state only on this computer. On: its Deploy is refused until it has an Azure location.</small></span>
+      </label>
+
+      <h3>How it's protected</h3>
+      <p className="dim">State holds secrets, so Rubix never keeps it in plain text, backups included: AES-256-GCM with a fresh key each time it's saved, wrapped by a key in your OS keychain (this computer) or in Azure Key Vault (shared). From the command line: <code>rubixd state list</code>, and <code>rubixd state pull &lt;key&gt; --decrypt</code> for break-glass.</p>
+    </>
+  )
+}
+
+const ACCOUNT = /^[a-z0-9]{3,24}$/
+const CONTAINER = /^[a-z0-9](?!.*--)[a-z0-9-]{1,61}[a-z0-9]$/
+const VAULT_KEY = /^https:\/\/[a-z0-9-]{3,24}\.vault\.(azure\.net|azure\.cn|usgovcloudapi\.net)\/keys\/[A-Za-z0-9-]{1,127}(\/[0-9a-f]{32})?$/
+
+/** Where the open diagram's state is kept: this computer, or an Azure container with a Key Vault key. Saved in the .rbx (names only). */
+function StateLocationForm({ loc }: { loc?: StateLocation }) {
+  const [shared, setShared] = useState(!!loc)
+  const [account, setAccount] = useState(loc?.account ?? "")
+  const [container, setContainer] = useState(loc?.container ?? "")
+  const [key, setKey] = useState(loc?.key ?? "")
+  const errors = shared ? [
+    !ACCOUNT.test(account) && "Storage account: 3–24 lowercase letters and digits.",
+    !CONTAINER.test(container) && "Container: 3–63 lowercase letters, digits and single dashes.",
+    !VAULT_KEY.test(key) && "Key: a Key Vault key ID, like https://kv-state.vault.azure.net/keys/team-hpc.",
+  ].filter(Boolean) as string[] : []
+  const next: StateLocation | undefined = shared ? { store: "azure", account, container, key } : undefined
+  const changed = JSON.stringify(next ?? null) !== JSON.stringify(loc ?? null)
+  const save = () => useDiagram.getState().edit(next ? "Keep state in Azure Storage" : "Keep state on this computer",
+    (d) => ({ ...d, metadata: { ...d.metadata, state: next } }))
+  return (
+    <>
+      <label className="rx-radio">
+        <input type="radio" name="statewhere" checked={!shared} onChange={() => setShared(false)} />
+        <span><b>On this computer</b><small>Encrypted, key in your OS keychain. Only you, here, can deploy this diagram's resources.</small></span>
+      </label>
+      <label className="rx-radio">
+        <input type="radio" name="statewhere" checked={shared} onChange={() => setShared(true)} />
+        <span><b>Shared, in Azure Storage</b><small>One encrypted blob per diagram, locked during runs; anyone with the storage role and the Key Vault key's crypto role can deploy it.</small></span>
+      </label>
+      {shared && (
+        <>
+          <label className="rx-field">Storage account<input value={account} onChange={(e) => setAccount(e.target.value.trim())} placeholder="stteamstate" /></label>
+          <label className="rx-field">Container<input value={container} onChange={(e) => setContainer(e.target.value.trim())} placeholder="team-hpc" /></label>
+          <label className="rx-field">Key Vault key<input value={key} onChange={(e) => setKey(e.target.value.trim())} placeholder="https://kv-state.vault.azure.net/keys/team-hpc" /></label>
+          <p className="dim">The connection deploying needs <b>Storage Blob Data Contributor</b> on the container and <b>Key Vault Crypto User</b> on the key. State already on this computer moves there on the next run.</p>
+        </>
+      )}
+      {errors.map((e) => <p key={e} className="rx-warn">{e}</p>)}
+      <button className="rx-btn" disabled={!changed || errors.length > 0} onClick={save}>Save to diagram</button>
     </>
   )
 }

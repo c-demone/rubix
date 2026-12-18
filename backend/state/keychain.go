@@ -27,16 +27,16 @@ type KeychainKEK struct {
 func (k *KeychainKEK) ID() string { return "keychain:" + k.name }
 
 // Wrap returns nonce || AES-256-GCM(dek).
-func (k *KeychainKEK) Wrap(dek []byte) ([]byte, error) {
+func (k *KeychainKEK) Wrap(dek []byte) ([]byte, string, error) {
 	gcm, err := newGCM(k.key)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	nonce := make([]byte, gcm.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return gcm.Seal(nonce, nonce, dek, []byte(k.ID())), nil
+	return gcm.Seal(nonce, nonce, dek, []byte(k.ID())), k.ID(), nil
 }
 
 // Unwrap reverses Wrap.

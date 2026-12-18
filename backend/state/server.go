@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -18,7 +19,7 @@ import (
 // process gets (through its environment, which rubixd's log redaction
 // masks).
 type Session struct {
-	store *Local
+	store Store
 	key   string
 	who   string
 	token string
@@ -30,9 +31,9 @@ type Session struct {
 const maxState = 256 << 20
 
 // Serve starts a session for key; writes are recorded as written by who.
-func (l *Local) Serve(key, who string) (*Session, error) {
-	if _, err := l.path(key); err != nil {
-		return nil, err
+func Serve(st Store, key, who string) (*Session, error) {
+	if !ValidKey(key) {
+		return nil, fmt.Errorf("invalid state key %q", key)
 	}
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
@@ -42,7 +43,7 @@ func (l *Local) Serve(key, who string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{store: l, key: key, who: who, token: hex.EncodeToString(b),
+	s := &Session{store: st, key: key, who: who, token: hex.EncodeToString(b),
 		url: "http://" + ln.Addr().String() + "/state"}
 	s.srv = &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = s.srv.Serve(ln) }()

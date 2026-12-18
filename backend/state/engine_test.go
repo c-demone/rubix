@@ -34,7 +34,7 @@ resource "terraform_data" "secret" {
 	}
 	run := func(args ...string) string {
 		t.Helper()
-		s, err := l.Serve("real", "ci")
+		s, err := Serve(l, "real", "ci")
 		if err != nil {
 			t.Fatal(err)
 		}

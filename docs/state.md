@@ -71,15 +71,43 @@ provider adds one, Rubix will switch to it.
 
 **Log Analytics workspace keys** are read on every refresh and stay in state (encrypted).
 
+## Shared state in Azure Storage
+
+So a team can deploy one diagram, and so losing a laptop doesn't lose state, keep it in
+Azure: **Settings › State › This diagram › Shared, in Azure Storage**, with a storage
+account, a container and a Key Vault key. It's saved in the diagram's `.rbx` (names only),
+so everyone who opens the diagram uses the same state.
+
+- Each diagram is one blob, `<diagram id>.rbxstate`, encrypted the same way, but its data
+  key is wrapped by the **Key Vault key** (RSA-OAEP-256): the key never leaves the vault,
+  and every unwrap is in the vault's logs.
+- Reading state needs **two separate roles**: *Storage Blob Data Contributor* on the
+  container, and *Key Vault Crypto User* on the key. Someone with only blob access sees
+  ciphertext.
+- Rubix signs in to Storage and Key Vault with the deploying connection (Entra ID tokens;
+  storage account keys are never used).
+- A run holds a 60-second lease on `<diagram id>.lock`, renewed while it runs. Someone else
+  deploying at the same time is told who holds it; a crashed run's lock lapses by itself.
+- State already on this computer **moves** to Azure on the next run: written, read back
+  and compared, then the local copy is removed. If both places have state, Rubix stops and
+  leaves the choice to you.
+
+Set the storage account up with shared keys and public access off, blob versioning and
+soft delete on, and the vault with purge protection. (Templates for both, and a
+platform-team guide for the enterprise layout, come next.)
+
+**Production.** A production diagram on local state gets a Review warning,
+`state.production-local`. Turn on **Settings › State › Production diagrams must use shared
+state** to refuse its Deploy until it has an Azure location.
+
 ## Limits today
 
-- The key is in **this computer's** keychain, for **your** user. Another computer or
-  another user can't read the state, and if the keychain entry is lost (a new laptop, a
-  reset keychain), so is the state. Keep a backup of your keychain, or wait for shared
-  state.
-- **Shared state in Azure Storage**, with the key in an **Azure Key Vault** so a team can
-  work on one deployment, is coming in a later release. Then losing a laptop no longer
-  loses state.
+- State on this computer is readable only with **this computer's** keychain key, for
+  **your** user. If the keychain entry is lost (a new laptop, a reset keychain), so is the
+  state: use shared state for anything that matters.
+- Shared state works with the Azure connection types that can get tokens (all but the
+  AWS and GCP ones). Restoring old versions and forcing a stuck lock open come in a later
+  release; until then use the portal (blob versions, break lease).
 - Demo mode keeps no state.
 
 ## Break-glass: reading state without the app

@@ -138,3 +138,47 @@ func TestEncryptedStateBackend(t *testing.T) {
 		t.Error("backup isn't encrypted")
 	}
 }
+
+func TestMoveStateToSharedStore(t *testing.T) {
+	keys := &state.Keychain{Secrets: &keystore.Memory{}}
+	local := &state.Local{Dir: t.TempDir(), Keys: keys}
+	shared := &state.Local{Dir: t.TempDir(), Keys: keys} // stands in for Azure
+	h := NewHub()
+	old := `{"version":4,"serial":2,"lineage":"L","resources":[]}`
+
+	// Nothing local: nothing to move.
+	if err := moveState(h, local, "d1-c1", shared, "d1", "me"); err != nil {
+		t.Fatal(err)
+	}
+	_ = local.Put("d1-c1", []byte(old), "me")
+	if err := moveState(h, local, "d1-c1", shared, "d1", "me"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := shared.Get("d1"); string(got) != old {
+		t.Fatal("not moved")
+	}
+	if got, _ := local.Get("d1-c1"); got != nil {
+		t.Fatal("local copy left after the move")
+	}
+	// State in both places is refused, and nothing is deleted.
+	_ = local.Put("d1-c1", []byte(old), "me")
+	if err := moveState(h, local, "d1-c1", shared, "d1", "me"); err == nil || !strings.Contains(err.Error(), "won't pick") {
+		t.Fatalf("both: %v", err)
+	}
+	if got, _ := local.Get("d1-c1"); got == nil {
+		t.Fatal("local copy deleted on refusal")
+	}
+}
+
+func TestProductionNeedsSharedStateWhenAsked(t *testing.T) {
+	svc, conn, d := setup(t)
+	d.Metadata.Environment = ir.EnvProduction
+	req := Request{Diagram: d, Connection: conn, Action: ActionApply, SharedStateForProduction: true}
+	if _, err := svc.Start(req); err != ErrProductionLocalState {
+		t.Fatalf("err = %v", err)
+	}
+	req.Action = ActionPlan // planning is still allowed
+	if _, err := svc.Start(req); err == ErrProductionLocalState {
+		t.Fatal("plan refused")
+	}
+}
