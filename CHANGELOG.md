@@ -6,6 +6,28 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **OpenTofu engine.** Rubix now runs **OpenTofu** by default (MPL 2.0, Linux Foundation);
+  **Terraform** stays selectable during the move and will be removed later. Settings ›
+  Engine picks the engine and, optionally, its binary's path; otherwise Rubix looks on
+  PATH and in the usual install folders (`/opt/homebrew/bin`, `/usr/local/bin`,
+  `~/.local/bin`), so an app opened from the Finder finds Homebrew's. Version **1.11 or
+  later** is required for either engine: checked at start (a notice over the canvas says
+  what to install) and before every run, which stops with the same message. Demo mode
+  needs neither. `GET /engine`, `PUT /engine`; the choice is kept in `engine.json` in
+  the data folder.
+- **Settings in tabs:** General (connections, currency, deployed versions kept, line
+  labels, assistant), Engine, State (where state is kept today; encryption and shared
+  state come next), Appearance (theme, icons) and Help (Copy diagnostics).
+
+### Changed
+- CI validates and tests the golden output and every template with both OpenTofu and
+  Terraform 1.11 (was Terraform 1.9.8 for the template tests).
+- Copy Diagnostics reports the engine and its version (`engine`, was `terraform`).
+- The provider lock file is read for both registries (`registry.opentofu.org` and
+  `registry.terraform.io`), so the azurerm 3 → 4 move still happens after switching
+  engines.
+
 ## [0.7.0] - 2026-12-18
 
 Safe production changes: each diagram carries its own deploy target and environment,

@@ -3,7 +3,7 @@ import { downloadIconPack, getBackend, importIconPack, latestIconPack, removeIco
 import { useIcons } from "../../state/icons"
 
 /**
- * Settings › Icons › Azure icon pack: download Microsoft's pack (after its
+ * Settings › Appearance › Azure icon pack: download Microsoft's pack (after its
  * terms), import a zip for offline machines, check for an update, or remove.
  */
 export function IconPackSection() {

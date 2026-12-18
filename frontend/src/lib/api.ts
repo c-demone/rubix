@@ -424,3 +424,21 @@ export async function importIconPack(b: Backend, file: Blob): Promise<IconPack> 
   }
   return res.json()
 }
+
+/** Settings › Engine: OpenTofu (default) or Terraform, and its check. */
+export type EngineKind = "tofu" | "terraform"
+export interface EngineConfig { engine: EngineKind; path?: string }
+export interface EngineStatus {
+  engine: EngineKind
+  label: string
+  path?: string
+  bin?: string
+  version?: string
+  min: string
+  ok: boolean
+  message?: string
+  /** rubixd runs in demo mode, which needs no engine. */
+  demo?: boolean
+}
+export const getEngine = (b: Backend) => call<EngineStatus>(b, "GET", "/engine")
+export const putEngine = (b: Backend, c: EngineConfig) => call<EngineStatus>(b, "PUT", "/engine", c)

@@ -87,7 +87,7 @@ func (s *Service) changeWindow(ctx context.Context, run *Run, comp compiler.Comp
 			if len(locks) == 0 {
 				return nil
 			}
-			return s.TF.Run(rctx, run.Dir, env, tr, red, targets("apply", "-auto-approve", "-json", "-input=false", "-no-color")...)
+			return run.tf.Run(rctx, run.Dir, env, tr, red, targets("apply", "-auto-approve", "-json", "-input=false", "-no-color")...)
 		})
 		if rerr != nil {
 			h.Log("error", "the delete locks may not be back: deploy again to restore them")
@@ -101,7 +101,7 @@ func (s *Service) changeWindow(ctx context.Context, run *Run, comp compiler.Comp
 		if len(locks) == 0 {
 			return nil
 		}
-		return s.TF.Run(ctx, run.Dir, env, tr, red, targets("apply", "-destroy", "-auto-approve", "-json", "-input=false", "-no-color")...)
+		return run.tf.Run(ctx, run.Dir, env, tr, red, targets("apply", "-destroy", "-auto-approve", "-json", "-input=false", "-no-color")...)
 	}); err != nil {
 		return err
 	}
@@ -118,13 +118,13 @@ func (s *Service) changeWindow(ctx context.Context, run *Run, comp compiler.Comp
 			return err
 		}
 		ctr := NewTranslator(h, res.Index)
-		if err := s.TF.Run(ctx, run.Dir, env, ctr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan"); err != nil {
+		if err := run.tf.Run(ctx, run.Dir, env, ctr, red, "plan", "-json", "-input=false", "-no-color", "-out=tfplan"); err != nil {
 			return err
 		}
 		if added, gone := diffAddrs(run.Req.Expect, ctr.Deletes()); len(added)+len(gone) > 0 {
 			return fmt.Errorf("the change differs from what you reviewed (%d new, %d no longer there): nothing was applied; deploy again to review it", len(added), len(gone))
 		}
-		return s.TF.Run(ctx, run.Dir, env, ctr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
+		return run.tf.Run(ctx, run.Dir, env, ctr, red, "apply", "-json", "-input=false", "-no-color", "tfplan")
 	})
 }
 

@@ -10,7 +10,8 @@ import { ConfirmDeletes } from "./components/deploy/ConfirmDeletes"
 import { DeployDock } from "./components/deploy/DeployDock"
 import { DockBar } from "./components/deploy/DockBar"
 import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
-import { SettingsDialog } from "./components/settings/SettingsDialog"
+import { SettingsDialog, type SettingsTab } from "./components/settings/SettingsDialog"
+import { EngineNotice } from "./components/settings/EngineNotice"
 import { TemplatePicker } from "./components/templates/TemplatePicker"
 import { FileToast, RecoveryDialog, SaveTemplateDialog, UnsavedDialog } from "./components/files/FileDialogs"
 import { getStore, hasNativeMenu } from "./lib/store"
@@ -92,7 +93,8 @@ export default function App() {
   /** Template estimate in USD; shown in the currency from Settings. */
   const costUsd = doc.costUsd
   const dirty = useDiagram((s) => s.dirty)
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettingsOpen] = useState<SettingsTab | false>(false)
+  const setSettings = (open: boolean, tab: SettingsTab = "general") => setSettingsOpen(open ? tab : false)
   // Destroy runs a preview first; when it has listed what would go, ask,
   // once per preview run.
   const destroyList = useDeploy((s) => (s.action === "destroy_preview" && s.ended && !s.error ? s.destroyList : undefined))
@@ -260,6 +262,7 @@ export default function App() {
               <div className="rx-center">
                 <main className="rx-canvas glass">
                   {hint && <div className="rx-hint" role="status">{hint}</div>}
+                  <EngineNotice onOpenSettings={() => setSettings(true, "engine")} />
                   <ReactFlowProvider>
                     <Canvas onMenu={setMenu} onCloseMenu={closeMenu}>
                       <FitOnResize layoutKey={layoutKey} />
@@ -293,7 +296,7 @@ export default function App() {
       <RecoveryDialog />
       <FileToast />
       <OpeningOverlay />
-      {settings && <SettingsDialog onClose={() => setSettings(false)} onOpenConnections={() => { setSettings(false); setPage("connections") }} />}
+      {settings && <SettingsDialog initialTab={settings} onClose={() => setSettings(false)} onOpenConnections={() => { setSettings(false); setPage("connections") }} />}
       {confirm && diagram && destroyList && (
         <ConfirmDestroy name={diagram.metadata.name} items={destroyList}
           boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}

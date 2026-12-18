@@ -50,7 +50,7 @@ func TestDiagnosticsEndpoint(t *testing.T) {
 	if r.StatusCode != 200 {
 		t.Fatalf("%d %s", r.StatusCode, b)
 	}
-	for _, want := range []string{`"rubix":"t"`, "4.x\"", `"connections":[]`, `"terraform":`, `"name":"lab"`} {
+	for _, want := range []string{`"rubix":"t"`, "4.x\"", `"connections":[]`, `"engine":`, `"name":"lab"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("missing %s in %s", want, b)
 		}

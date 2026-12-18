@@ -32,37 +32,58 @@ jobs:
   # The real test of a compiler: does Terraform accept what it generates?
   terraform-validate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [tofu, terraform]
+    env:
+      TF: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        if: matrix.engine == 'tofu'
+        with: { tofu_version: "~1.11.0", tofu_wrapper: false }
       - uses: hashicorp/setup-terraform@v3
+        if: matrix.engine == 'terraform'
+        with: { terraform_version: "~1.11.0", terraform_wrapper: false }
       - name: Validate golden output
         run: |
+          $TF version
           d=$(mktemp -d)
           cp backend/compiler/azure/testdata/full.main.tf "$d/main.tf"
           cp backend/compiler/azure/testdata/full.providers.tf "$d/providers.tf"
-          (cd "$d" && terraform init -backend=false && terraform validate)
+          (cd "$d" && $TF init -backend=false && $TF validate)
           # The same diagram as production: delete locks and prevent_destroy.
           p=$(mktemp -d)
           cp backend/compiler/azure/testdata/production.main.tf "$p/main.tf"
           cp backend/compiler/azure/testdata/full.providers.tf "$p/providers.tf"
-          (cd "$p" && terraform init -backend=false && terraform validate)
+          (cd "$p" && $TF init -backend=false && $TF validate)
           # A spoke peered with existing networks: data blocks and a provider per subscription.
           s=$(mktemp -d)
           cp backend/compiler/azure/testdata/spoke.main.tf "$s/main.tf"
           cp backend/compiler/azure/testdata/spoke.providers.tf "$s/providers.tf"
-          cd "$s" && terraform init -backend=false && terraform validate
+          cd "$s" && $TF init -backend=false && $TF validate
 
   # Every shipped template, planned offline against a mocked azurerm provider.
   terraform-templates:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [tofu, terraform]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: backend/go.mod }
+      - uses: opentofu/setup-opentofu@v1
+        if: matrix.engine == 'tofu'
+        with: { tofu_version: "~1.11.0", tofu_wrapper: false }
       - uses: hashicorp/setup-terraform@v3
-        with: { terraform_version: "1.9.8" }
+        if: matrix.engine == 'terraform'
+        with: { terraform_version: "~1.11.0", terraform_wrapper: false }
       - name: Compile templates and test them with mock_provider
         env:
+          TF: ${{ matrix.engine }}
           # Throwaway public key; templates leave ssh_key as a placeholder.
           TF_VAR_admin_ssh_public_key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
         run: |
@@ -72,7 +93,7 @@ jobs:
             echo "== $d"
             ls "$d"
             cp -r backend/templates/tftest "$d/tests"
-            (cd "$d" && terraform init -backend=false && terraform validate && terraform test)
+            (cd "$d" && $TF init -backend=false && $TF validate && $TF test)
           done
 
   # Tier 3: lint and security-scan the Terraform Rubix generates for every

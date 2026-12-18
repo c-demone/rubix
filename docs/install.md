@@ -69,14 +69,33 @@ confirm the first launch.
 
 ## Requirements
 
-Rubix runs Terraform and the Azure CLI on your machine for real plans and deploys. You
-don't need either to try demo mode.
+Rubix runs OpenTofu (or Terraform) and the Azure CLI on your machine for real plans and
+deploys. You don't need either to try demo mode.
 
 | Tool | Needed for | Install |
 |---|---|---|
-| [Terraform](https://developer.hashicorp.com/terraform/install) 1.5 or later | Plan, Deploy, Destroy | `brew install terraform`, `winget install Hashicorp.Terraform`, or your package manager |
+| [OpenTofu](https://opentofu.org/docs/intro/install/) 1.11 or later | Plan, Deploy, Destroy | `brew install opentofu`, `winget install OpenTofu.Tofu`, or your package manager |
 | [Azure CLI](https://aka.ms/installazurecli) | **Sign in with Azure** connections | `brew install azure-cli`, `winget install Microsoft.AzureCLI` |
 | `secret-tool` (Linux only) | Storing connection secrets in the keychain | `sudo apt install libsecret-tools` |
+
+### The engine: OpenTofu or Terraform
+
+Rubix writes standard HCL for the `azurerm` provider and runs it with **OpenTofu**, the
+open-source (MPL 2.0) fork of Terraform run by the Linux Foundation. Both read the same
+configuration and state. **Settings › Engine** picks the engine:
+
+- **OpenTofu** (default). Rubix looks for `tofu` on your PATH and in the usual install
+  folders (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`), or uses the path you set.
+- **Terraform**, 1.11 or later, while you move over. Terraform support will be removed in
+  a later release, announced in advance.
+
+Rubix checks the engine's version when it starts and before every run. If it's missing or
+older than 1.11, the canvas says so and Plan, Deploy and Destroy stop with what to
+install. Version 1.11 brings ephemeral values and write-only arguments, which Rubix will
+use to keep generated passwords out of state.
+
+Switching engines on a diagram that is already deployed keeps its state. Run **Plan**
+first and check that it shows no changes before you deploy.
 
 Connection secrets go to the OS keychain: Keychain on macOS, Credential Manager on
 Windows, Secret Service on Linux. See [Connections](connections.md#where-things-are-kept).

@@ -77,3 +77,15 @@
 @keyframes rx-spin{to{transform:rotate(360deg)}}
 .rx-promote__changes .add h3{color:var(--ok-text,#3fb950)}
 .rx-promote__changes .chg h3{color:var(--warn-text)}
+
+/* Settings: tabs on the left, one page per area */
+.rx-modal__card.rx-settings{width:min(760px,94vw);height:min(620px,86vh);display:flex;flex-direction:column;overflow:hidden}
+.rx-settings__body{flex:1;min-height:0;display:flex;gap:18px}
+.rx-settings__tabs{flex:none;width:130px;display:flex;flex-direction:column;gap:2px;padding-right:12px;border-right:1px solid var(--border)}
+.rx-settings__tabs button{font:inherit;text-align:left;background:none;border:0;border-radius:8px;padding:7px 10px;color:var(--text-dim);cursor:pointer}
+.rx-settings__tabs button:hover{color:var(--text)}
+.rx-settings__tabs button.on{background:var(--field);color:var(--text-bright)}
+.rx-settings__page{flex:1;min-width:0;overflow:auto;padding-right:4px}
+.rx-settings__page > h3:first-child{margin-top:4px}
+.rx-engine-notice{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;max-width:min(620px,90%);display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:12px;font-size:12px;color:var(--warn-text);background:var(--glass-strong);border:1px solid color-mix(in srgb,var(--warn-text) 45%,transparent);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.rx-engine-notice .rx-btn{flex:none}

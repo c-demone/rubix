@@ -35,6 +35,7 @@ import (
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/deploy/faketf"
 	"github.com/c-demone/rubix/backend/directory"
+	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
 )
@@ -81,6 +82,20 @@ func main() {
 	svc := &deploy.Service{Auth: mgr, WorkRoot: filepath.Join(*data, "work"),
 		BackupRoot: filepath.Join(*data, "state-backups"), LogPath: filepath.Join(*data, "deploy-log.jsonl"),
 		VersionRoot: filepath.Join(*data, "deployed"), HistoryDir: filepath.Join(*data, "history")}
+	// Settings › Engine: OpenTofu (default) or Terraform, checked at start and
+	// before every run. Demo mode runs neither.
+	eng, err := engine.Open(filepath.Join(*data, "engine.json"))
+	if err != nil {
+		logger.Fatal(err)
+	}
+	svc.Engine = eng
+	if !*demoMode {
+		if st := eng.Check(context.Background()); st.OK {
+			logger.Printf("engine: %s (%s)", st.Version, st.Bin)
+		} else {
+			logger.Printf("engine: %s", st.Message)
+		}
+	}
 	if *demoMode {
 		exe, err := os.Executable()
 		if err != nil {
@@ -143,7 +158,7 @@ func main() {
 	defer terms.CloseAll()
 	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger,
 		Prices: prices, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")},
-		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json")})
+		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json"), Engine: eng})
 	if err != nil {
 		logger.Fatal(err)
 	}

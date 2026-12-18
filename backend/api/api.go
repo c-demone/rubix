@@ -24,6 +24,7 @@ import (
 	"github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/directory"
+	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
@@ -57,6 +58,9 @@ type Config struct {
 	Terminal *terminal.Manager
 	// TerminalHosts is the file of VMs' SSH host keys, trusted on first use.
 	TerminalHosts string
+	// Engine is the engine chosen in Settings › Engine (GET and PUT
+	// /engine). Nil turns those endpoints off.
+	Engine *engine.Store
 }
 
 // New builds the HTTP handler.
@@ -104,6 +108,8 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /runs/{id}/record", s.runRecord)
 	mux.HandleFunc("GET /deploy-log", s.deployLog)
 	mux.HandleFunc("POST /diagnostics", s.diagnostics)
+	mux.HandleFunc("GET /engine", s.getEngine)
+	mux.HandleFunc("PUT /engine", s.putEngine)
 	mux.HandleFunc("POST /terminal", s.openTerminal)
 	mux.HandleFunc("GET /terminal/{id}/stream", s.terminalStream)
 	mux.HandleFunc("POST /terminal/{id}/input", s.terminalInput)
@@ -640,4 +646,38 @@ func (s *server) getTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, t)
+}
+
+// getEngine checks the engine chosen in Settings › Engine: found, which
+// version, and what to do when it's missing or too old.
+func (s *server) getEngine(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Engine == nil {
+		writeErr(w, http.StatusNotFound, "no engine setting")
+		return
+	}
+	st := s.cfg.Engine.Check(r.Context())
+	if s.cfg.Deploy != nil && len(s.cfg.Deploy.TF.Prefix) > 0 {
+		// Demo mode replays runs itself; the engine is only checked for
+		// Settings, and never stops a run.
+		st.Demo = true
+	}
+	writeJSON(w, 200, st)
+}
+
+// putEngine saves the engine choice ({"engine": "tofu", "path": ""}) and
+// returns its check.
+func (s *server) putEngine(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Engine == nil {
+		writeErr(w, http.StatusNotFound, "no engine setting")
+		return
+	}
+	var c engine.Config
+	if !decode(w, r, &c) {
+		return
+	}
+	if err := s.cfg.Engine.Set(c); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.getEngine(w, r)
 }

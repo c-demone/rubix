@@ -1,14 +1,14 @@
 # Azure icons
 
 Rubix draws its own line glyphs for every resource. To use Microsoft's official Azure
-Architecture Icons instead, get the icon pack once from **Settings › Icons**. Rubix never
+Architecture Icons instead, get the icon pack once from **Settings › Appearance**. Rubix never
 ships the icons: Microsoft's terms allow them in architecture diagrams, training material
 and documentation, not in someone else's installer, so the pack comes from Microsoft to
 your computer, on your request.
 
 ## Download
 
-1. **Settings › Icons › Download Azure icons.**
+1. **Settings › Appearance › Download Azure icons.**
 2. Read the terms note (the link opens Microsoft's icons page) and choose **Continue**.
 3. Rubix finds the current pack's link on Microsoft's icons page, downloads it (through
    your `HTTPS_PROXY` if you have one), keeps only the icons it draws, and switches the

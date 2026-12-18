@@ -1,13 +1,10 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
-	"os/exec"
 	"regexp"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/c-demone/rubix/backend/deploy"
@@ -18,10 +15,11 @@ import (
 // bug report: versions, connections, recent runs and the open diagram, with
 // secrets removed and IDs, emails and keys masked.
 type Diagnostics struct {
-	Rubix       string             `json:"rubix"`
-	OS          string             `json:"os"`
-	Go          string             `json:"go"`
-	Terraform   string             `json:"terraform"`
+	Rubix string `json:"rubix"`
+	OS    string `json:"os"`
+	Go    string `json:"go"`
+	// Engine is the engine chosen in Settings › Engine and its version.
+	Engine      string             `json:"engine"`
 	Provider    string             `json:"provider"`
 	Created     time.Time          `json:"created"`
 	Connections []diagConnection   `json:"connections"`
@@ -60,7 +58,7 @@ func (s *server) diagnostics(w http.ResponseWriter, r *http.Request) {
 		Connections: []diagConnection{}, Runs: []deploy.RunRecord{},
 	}
 	if s.cfg.Deploy != nil {
-		d.Terraform = terraformVersion(r.Context(), s.cfg.Deploy.TF)
+		d.Engine = s.engineVersion(r)
 		runs, _ := s.cfg.Deploy.History("", diagnosticsRuns)
 		for _, run := range runs {
 			run.Principal = Redact(run.Principal)
@@ -101,22 +99,18 @@ func (s *server) diagnostics(w http.ResponseWriter, r *http.Request) {
 
 // terraformVersion is `terraform version`'s first line, "demo" in demo mode
 // (where terraform is rubixd itself), or why it couldn't be run.
-func terraformVersion(ctx context.Context, tf deploy.Terraform) string {
-	if len(tf.Prefix) > 0 {
+func (s *server) engineVersion(r *http.Request) string {
+	if s.cfg.Deploy != nil && len(s.cfg.Deploy.TF.Prefix) > 0 {
 		return "demo (simulated)"
 	}
-	bin := tf.Bin
-	if bin == "" {
-		bin = "terraform"
+	if s.cfg.Engine == nil {
+		return "unknown"
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "version").Output()
-	if err != nil {
-		return "not found: " + err.Error()
+	st := s.cfg.Engine.Check(r.Context())
+	if !st.OK {
+		return st.Label + ": " + st.Message
 	}
-	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	return line
+	return st.Version
 }
 
 // secretKeys are diagram properties left out of the report entirely.

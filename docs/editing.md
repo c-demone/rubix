@@ -45,7 +45,7 @@ with the port they carry and coloured by kind:
 | Grey | everything else: *mounts*, *egress via* | none |
 
 Hover a line to see what it is ("vm-web-1 reads from stwebassets (443)"). **Settings ›
-Line labels** switches to connection names (handy while building) or no labels at all.
+General › Line labels** switches to connection names (handy while building) or no labels at all.
 
 When a subnet is selected, a dotted amber line shows where its route table sends traffic:
 one to each Azure Firewall its routes use, labelled with the destination ranges. The line

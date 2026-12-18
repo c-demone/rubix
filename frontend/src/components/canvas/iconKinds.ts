@@ -2,7 +2,7 @@ import type { ResourceType } from "../../types/ir"
 
 /**
  * Icon kinds Rubix draws. Each one maps to an official Azure Architecture Icon
- * when the user has downloaded or imported the pack (Settings › Icons),
+ * when the user has downloaded or imported the pack (Settings › Appearance),
  * and to a simple stand-in glyph otherwise.
  */
 export type IconKind =
