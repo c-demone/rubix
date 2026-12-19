@@ -6,6 +6,8 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
 ### Added
 - **In-app updates.** Rubix checks GitHub Releases on start and every few hours (Settings › General ›
   Updates, with Check now). On Windows and the Linux AppImage the new version downloads in the
