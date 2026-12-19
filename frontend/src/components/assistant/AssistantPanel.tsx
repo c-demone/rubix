@@ -3,6 +3,8 @@ import { TOOL_LABEL, miniMarkdown, tokens } from "../../lib/assistant"
 import { RubixThinking } from "../brand/RubixThinking"
 import { useAgents } from "../../state/agents"
 import { useAssistant } from "../../state/assistant"
+import { useDesignDoc } from "../../state/designDoc"
+import { useDiagram } from "../../state/diagram"
 import { useEngine } from "../../state/engine"
 import { useSettings } from "../../state/settings"
 import "../panels.css"
@@ -31,13 +33,21 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
   const { items, busy, usage, send, stop, clear } = useAssistant()
   const pending = useAgents((s) => s.proposals)
   const [text, setText] = useState("")
+  const openDoc = useDesignDoc((s) => s.setOpen)
+  const hasDiagram = useDiagram((s) => !!s.diagram && s.diagram.resources.length > 0)
   const log = useRef<HTMLDivElement>(null)
 
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [items.length, busy])
 
   const ready = demo || llm.provider !== "none"
   const who = demo ? "Demo assistant" : `${PROVIDER_NAME[llm.provider] ?? ""}${llm.model ? ` · ${llm.model}` : ""}`
-  const submit = () => { if (text.trim() && !busy) { void send(text); setText("") } }
+  // "Write the design doc" opens the writer rather than going to the chat.
+  const ask = (q: string) => {
+    if (!q.trim() || busy) return
+    if (/\b(write|make|generate|create)\b.*\bdesign doc/i.test(q) && hasDiagram) openDoc(true)
+    else void send(q)
+  }
+  const submit = () => { ask(text); setText("") }
 
   return (
     <aside className="rx-assist" aria-label="Assistant">
@@ -45,6 +55,7 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
         <b>Assistant</b>
         {ready && <button className="rx-assist__model" onClick={onOpenSettings} title="Change the model in Settings › Assistant">{who}</button>}
         <span className="sp" />
+        {ready && hasDiagram && <button className="rx-link" onClick={() => openDoc(true)} title="Write a design document for the open diagram">Design doc</button>}
         {items.length > 0 && <button className="rx-link" onClick={clear} disabled={busy}>New chat</button>}
         <button className="rx-x" onClick={() => toggle(false)} aria-label="Close assistant">✕</button>
       </header>
@@ -60,7 +71,8 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
             {!items.length && (
               <div className="rx-assist__start">
                 <p className="dim">Ask for an architecture or about the open diagram. Changes come back as proposals on the canvas for you to accept.</p>
-                {EXAMPLES.map((e) => <button key={e} className="rx-assist__example" onClick={() => void send(e)}>{e}</button>)}
+                {EXAMPLES.map((e) => <button key={e} className="rx-assist__example" onClick={() => ask(e)}>{e}</button>)}
+                {hasDiagram && <button className="rx-assist__example" onClick={() => ask("Write the design doc for the open diagram")}>Write the design doc for the open diagram</button>}
               </div>
             )}
             {items.map((it, i) => {

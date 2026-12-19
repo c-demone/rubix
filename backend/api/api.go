@@ -95,6 +95,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /connectivity", s.connectivity)
 	s.agentRoutes(mux)
 	s.assistantRoutes(mux)
+	s.docRoutes(mux)
 	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /options/{field}", s.options)

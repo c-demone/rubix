@@ -96,6 +96,19 @@ type chatRequest struct {
 	} `json:"messages"`
 }
 
+// provider is the model a request asked for, with its key from the
+// keychain; tests and demo mode set one for every request.
+func (s *server) provider(id, model, baseURL string) (assistant.Provider, error) {
+	if s.cfg.AssistantProvider != nil {
+		return s.cfg.AssistantProvider, nil
+	}
+	key := ""
+	if s.cfg.Secrets != nil {
+		key, _ = s.cfg.Secrets.Get(keyNamespace, id)
+	}
+	return assistant.New(assistant.Config{Provider: id, Model: model, BaseURL: baseURL, Key: key})
+}
+
 // maxHistory is how many earlier messages go back to the model.
 const maxHistory = 40
 
@@ -110,20 +123,10 @@ func (s *server) assistantChat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "the last message must be the person's")
 		return
 	}
-	key := ""
-	if s.cfg.Secrets != nil {
-		key, _ = s.cfg.Secrets.Get(keyNamespace, q.Provider)
-	}
-	var prov assistant.Provider
-	if s.cfg.AssistantProvider != nil { // tests and demo mode
-		prov = s.cfg.AssistantProvider
-	} else {
-		p, err := assistant.New(assistant.Config{Provider: q.Provider, Model: q.Model, BaseURL: q.BaseURL, Key: key})
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		prov = p
+	prov, err := s.provider(q.Provider, q.Model, q.BaseURL)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	if len(q.Messages) > maxHistory {
 		q.Messages = q.Messages[len(q.Messages)-maxHistory:]

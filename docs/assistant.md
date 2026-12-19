@@ -64,6 +64,30 @@ says what it means for this design, why the rule exists and the smallest fix, an
 
 ![Explain on a Review finding](assets/screenshots/review-explain.png)
 
+### Write the design doc
+
+**File › Write Design Doc…** (or **Design doc** at the top of the chat, or just ask for it) writes a
+design document for the diagram that's open, however it got there: drawn by hand, opened from a
+file, or built by the assistant. It has:
+
+- **Overview**, with the diagram's picture (drawn as File › Export draws it)
+- **Architecture**, with every resource, where it sits and its main settings
+- **Network flows**: networks and subnets with their address ranges, NSGs and outbound path; what the
+  internet reaches and through which rule (from Rubix's network model); traffic between resources; every NSG rule
+- **Security posture**: exposure, public IPs, NSG coverage, Bastion, private endpoints, identities,
+  Key Vault and storage settings, and Review's findings
+- **Cost**: the estimate from Azure's price list, line by line, against the budget
+- **Deploy and operate**: how it's deployed, where state is kept, production protections, budget,
+  logs, required tags, and the inputs to fill in
+
+**Rubix computes every fact and number; the model only writes the prose around them.** Before the
+document is shown, Rubix removes any sentence with a number that didn't come from its own facts. Preview
+it in the window, then download it as **Word** (.docx), **PDF**, or **Markdown** (a .zip with the
+`.md` and the picture beside it, so it works in Git hosts and wikis). In demo mode a demo writer
+writes plain prose from the facts.
+
+![The design doc for the small-business web app, written in demo mode](assets/screenshots/design-doc.png)
+
 The footer counts the tokens the chat has used, which is what your provider bills you for.
 
 **What it sends.** Your messages and the open diagram's design (names, sizes, address ranges, rules)
@@ -131,6 +155,19 @@ in-process for the assistant, and over `POST /agent/cost`, `GET /agent/options/{
 In **demo mode** a scripted assistant answers without a model or key (`assistant.Demo`): it runs
 Review, explains a finding from the rule's text, and for a build request runs `assistant.Scripted`,
 which drafts from a template with deliberate mistakes, fixes what Rubix sends back and proposes.
+
+### Design doc
+
+`backend/docgen`: `Gather` computes the facts (resources, networks, NSG rules, `netmodel` exposure,
+edges that carry traffic, Review, the price estimate, compile inputs, state and production settings;
+never subscription ids). `Write` sends them to the model once, with no tools, asking for JSON prose per
+section; `CheckNumbers` drops every sentence with a number not found in the facts. `Doc.Blocks` lays the
+document out once, and the Markdown, Word (hand-written OOXML, no dependency) and HTML renderers walk it.
+The app prints the HTML to PDF in a hidden, script-less Electron window (`electron/pdf.ts`); in a plain
+browser it opens the print dialog.
+
+- `POST /assistant/doc` `{"provider", "model", "base_url", "currency", "diagram"}` → `{"facts", "prose", "dropped", "writer"}`
+- `POST /docs/render` `{"format": "md" | "docx" | "html", "name", "doc", "image"}` (image: the diagram as base64 PNG) → the file
 
 ### Eval set
 

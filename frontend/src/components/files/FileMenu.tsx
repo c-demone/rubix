@@ -63,6 +63,7 @@ export function FileMenu() {
           {item("Make Dev Copy…", "devCopy", undefined, !hasDiagram)}
           <hr />
           {item("Export…", "export", `⇧${MOD}E`, !hasDiagram)}
+          {item("Write Design Doc…", "designDoc", undefined, !hasDiagram)}
         </div>,
         document.body,
       )}

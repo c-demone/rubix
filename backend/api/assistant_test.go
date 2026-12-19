@@ -149,3 +149,38 @@ func TestAssistantDemoBuildAndExplain(t *testing.T) {
 		t.Fatalf("explain:\n%s", got)
 	}
 }
+
+// The design document: facts and the demo writer's prose, then each format.
+func TestDesignDoc(t *testing.T) {
+	h, err := api.New(api.Config{Token: token, Version: "t", Agents: &agent.Hub{}, AssistantProvider: assistant.Demo{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+	tp, _ := templates.Get("small-business-web-app")
+	r, b := do(t, "POST", ts.URL+"/assistant/doc", map[string]any{"provider": "anthropic", "diagram": tp.Diagram, "currency": "USD"}, token)
+	if r.StatusCode != 200 {
+		t.Fatalf("doc: %d %s", r.StatusCode, b)
+	}
+	var doc map[string]any
+	_ = json.Unmarshal(b, &doc)
+	if doc["writer"] != "demo" || doc["prose"].(map[string]any)["overview"] == "" || doc["facts"].(map[string]any)["name"] != tp.Diagram.Metadata.Name {
+		t.Fatalf("doc: %s", b)
+	}
+	for format, want := range map[string]string{"md": "application/zip", "docx": "application/vnd.openxmlformats", "html": "text/html"} {
+		r, b := do(t, "POST", ts.URL+"/docs/render", map[string]any{"format": format, "name": "Shop / web", "doc": doc}, token)
+		if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), want) || len(b) < 200 {
+			t.Fatalf("%s: %d %s", format, r.StatusCode, r.Header.Get("Content-Type"))
+		}
+		if !strings.Contains(r.Header.Get("Content-Disposition"), `"Shop  web.`) {
+			t.Errorf("%s name: %s", format, r.Header.Get("Content-Disposition"))
+		}
+	}
+	if r, _ := do(t, "POST", ts.URL+"/docs/render", map[string]any{"format": "docx", "doc": doc, "image": "bm90IGEgcG5n"}, token); r.StatusCode != 400 {
+		t.Fatalf("bad picture: %d", r.StatusCode)
+	}
+	if r, _ := do(t, "POST", ts.URL+"/assistant/doc", map[string]any{"diagram": map[string]any{}}, token); r.StatusCode != 400 {
+		t.Fatalf("empty diagram: %d", r.StatusCode)
+	}
+}

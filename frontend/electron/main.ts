@@ -5,6 +5,7 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { allowPath, recentFiles, registerFileHandlers, type DocState } from "./files"
 import { buildMenu } from "./menu"
+import { registerPDF } from "./pdf"
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL // set by `npm run app:dev`
 const READY_TIMEOUT_MS = 20_000
@@ -174,6 +175,7 @@ app.whenReady().then(async () => {
     pendingOpen.splice(0).forEach(openFromOS)
   })
   registerFileHandlers(() => main, doc, rebuildMenu)
+  registerPDF()
   ipcMain.on("files:closeAfterSave", () => { closeConfirmed = true; main?.close() })
   rebuildMenu()
   if (process.platform === "darwin" && existsSync(APP_ICON)) app.dock?.setIcon(APP_ICON)

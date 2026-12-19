@@ -1,0 +1,6 @@
+.rx-docdlg{width:min(560px,94vw)}
+.rx-docdlg.wide{width:min(980px,94vw)}
+.rx-docdlg p{margin:0 0 10px;line-height:1.5}
+.rx-docdlg__working{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 8px;text-align:center}
+.rx-docdlg__preview{width:100%;height:min(62vh,640px);border:1px solid var(--border);border-radius:8px;background:#fff;margin-bottom:8px}
+.rx-docdlg footer{display:flex;align-items:center;gap:8px}
