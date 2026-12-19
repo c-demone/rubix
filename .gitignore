@@ -12,3 +12,5 @@ release/
 
 # Recorded demo videos (make demo-videos)
 /build/
+__pycache__/
+*.pyc
