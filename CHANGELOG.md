@@ -13,7 +13,8 @@ All notable changes to Rubix are recorded here. The format follows
   Review without a key.
 - **Assistant chat.** The chat beside the canvas streams answers, shows each step it takes (Ran Review,
   Checked connectivity, Proposed a change), counts tokens, and can be stopped; its changes are
-  proposals on the canvas. New **Settings › Assistant** tab picks the provider and model and saves
+  proposals on the canvas. While the model thinks, a small Rubix mark turns, with a wave running
+  round its ring in the logo's colours. New **Settings › Assistant** tab picks the provider and model and saves
   keys to the OS keychain.
 - **Entra sign-in for scale sets** (optional, off by default): the same Sign-in section as VMs
   adds the sign-in extension to every instance and turns on the scale set's identity; the three

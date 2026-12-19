@@ -1,0 +1,15 @@
+/* A wave of light and size runs round the ring (1.2 s a lap) while the
+   ring turns once every 6 s: busy, not frantic. */
+.rx-think{display:block;overflow:visible}
+.rx-think__ring{transform-origin:100px 100px;animation:rx-think-turn 6s linear infinite}
+.rx-think__t{animation:rx-think-wave 1.2s ease-in-out infinite;opacity:.6}
+@keyframes rx-think-turn{to{transform:rotate(360deg)}}
+@keyframes rx-think-wave{
+  0%,100%{opacity:.55;transform:scale(.82)}
+  18%{opacity:1;transform:scale(1.12)}
+  40%{opacity:.75;transform:scale(.94)}
+}
+@media (prefers-reduced-motion:reduce){
+  .rx-think__ring{animation:none}
+  .rx-think__t{animation:none;opacity:.9}
+}

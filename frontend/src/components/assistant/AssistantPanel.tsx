@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { TOOL_LABEL, tokens } from "../../lib/assistant"
+import { RubixThinking } from "../brand/RubixThinking"
 import { useAgents } from "../../state/agents"
 import { useAssistant } from "../../state/assistant"
 import { useEngine } from "../../state/engine"
@@ -75,7 +76,11 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
               if (it.kind === "error") return <p key={i} className="rx-err" role="alert">{it.text}</p>
               return <div key={i} className={`rx-msg ${it.kind}`}>{it.text}</div>
             })}
-            {busy && <div className="rx-step working"><i aria-hidden className="rx-spin" />Working…</div>}
+            {busy && (
+              <div className="rx-step working" role="status">
+                <span className="rx-assist__thinking" aria-hidden><RubixThinking size={26} /></span>Thinking…
+              </div>
+            )}
           </div>
           <form className="rx-assist__in" onSubmit={(e) => { e.preventDefault(); submit() }}>
             <textarea value={text} rows={3} placeholder="Ask Rubix…" aria-label="Message"
