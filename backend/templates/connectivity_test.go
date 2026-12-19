@@ -54,6 +54,17 @@ func TestTemplateConnectivity(t *testing.T) {
 				{"vm-sched", "vmss", 6818, "tcp", true, "AllowVnetInBound"},
 			},
 		},
+		"small-business-web-app": {
+			flows: []flow{
+				// Customers reach the site on 443 through the load balancer only.
+				{netmodel.Internet, "lb", 443, "tcp", true, "reached through lb-shop"},
+				{netmodel.Internet, "lb", 80, "tcp", false, "only forwards tcp/443"},
+				{netmodel.Internet, "vm-web1", 22, "tcp", false, "only forwards tcp/443"},
+				// Servers go out through the NAT gateway's fixed address.
+				{"vm-web1", netmodel.Internet, 443, "tcp", true, "nat-shop's fixed public IP"},
+			},
+			exposed: []string{"vm-shop-web-1 tcp/443 via lb-shop", "vm-shop-web-2 tcp/443 via lb-shop"},
+		},
 		"web-tier": {
 			flows: []flow{
 				{netmodel.Internet, "lb", 80, "tcp", true, "reached through lb-web"},

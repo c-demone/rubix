@@ -448,7 +448,28 @@ def secure_hpc():
     d.write()
 
 
-DIAGRAMS = [architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state, secure_hpc]
+def small_business():
+    d = D("small-business", 980, 400, "Small-business web app")
+    d.box("cust", 20, 150, 150, 60, "Customers", "HTTPS 443", "you")
+    d.group(210, 30, 750, 350, "rg-shop  ·  vnet-shop  ·  10.40.0.0/16", "app")
+    d.box("lb", 240, 150, 160, 60, "Load balancer", "public · 443 only", "azure")
+    d.box("w1", 450, 80, 170, 60, "Web server 1", "zone 1 · no public IP", "app")
+    d.box("w2", 450, 220, 170, 60, "Web server 2", "zone 2 · no public IP", "app")
+    d.box("nat", 450, 315, 170, 50, "NAT gateway", "fixed outbound IP", "go")
+    d.store("kv", 680, 60, 130, 72, "Key Vault", "private", "store")
+    d.store("st", 680, 170, 130, 72, "Storage", "private · ZRS", "store")
+    d.store("law", 830, 60, 110, 72, "Logs", "Log Analytics", "store")
+    d.box("bud", 830, 170, 110, 72, "Budget", "$200 / month", "warn")
+    d.arrow("cust", "lb")
+    d.arrow("lb", "w1", side=("r", "l"))
+    d.arrow("lb", "w2", side=("r", "l"))
+    d.arrow("w1", "kv", "identity", side=("r", "l"), dashed=True)
+    d.arrow("w2", "st", "identity", side=("r", "l"), dashed=True)
+    d.arrow("w2", "nat", side=("b", "t"))
+    d.write()
+
+
+DIAGRAMS = [architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state, secure_hpc, small_business]
 
 if __name__ == "__main__":
     for f in DIAGRAMS:

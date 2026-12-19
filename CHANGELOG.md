@@ -7,6 +7,9 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Small-business web app template.** Public load balancer (443 only) to two web servers in two
+  availability zones, NAT egress, private Key Vault and zone-redundant storage read by a managed
+  identity, Log Analytics and a USD 200 budget. Connectivity-tested.
 - **Secure HPC landing zone template.** Hub (Azure Firewall with a domain allow-list, Bastion,
   Log Analytics) and an HPC spoke (login, Slurm controller, compute scale set, private storage
   and Key Vault) with no public IPs. Connectivity-tested; new *Templates* page.
