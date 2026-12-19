@@ -24,6 +24,7 @@ import (
 	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/netmodel"
+	"github.com/c-demone/rubix/backend/versions"
 )
 
 func init() {
@@ -400,13 +401,9 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 // as ARM_* environment variables so they never touch the filesystem.
 func (c *compiler) generateProviders() string {
 	return `terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= ` + versions.EngineMin + `"
 
-  required_providers {
-    azurerm = {
-      source  = "hashicorp/azurerm"
-      version = "~> 4.81"
-    }` + c.extraProviders() + `
+  required_providers {` + providerBlock("azurerm") + c.extraProviders() + `
   }
 }
 
@@ -431,25 +428,19 @@ func (c *compiler) extraProviders() string {
 	pw, blob, keys := c.generatesPasswords(), c.usesLustreBlob(), c.createsVaultKeys()
 	var b strings.Builder
 	if pw {
-		b.WriteString(`
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
-    }`)
+		b.WriteString(providerBlock("random"))
 	}
 	if pw || blob || keys {
-		b.WriteString(`
-    time = {
-      source  = "hashicorp/time"
-      version = "~> 0.11"
-    }`)
+		b.WriteString(providerBlock("time"))
 	}
 	if blob {
-		b.WriteString(`
-    azuread = {
-      source  = "hashicorp/azuread"
-      version = "~> 2.47"
-    }`)
+		b.WriteString(providerBlock("azuread"))
 	}
 	return b.String()
+}
+
+// providerBlock is one required_providers entry, from the versions package.
+func providerBlock(name string) string {
+	p := versions.Get(name)
+	return "\n    " + p.Name + " = {\n      source  = \"" + p.Source + "\"\n      version = \"" + p.Constraint + "\"\n    }"
 }

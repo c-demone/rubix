@@ -44,6 +44,12 @@ All notable changes to Rubix are recorded here. The format follows
   built-in one and prints its findings on each diagram; exits 1 on a load error or an
   error-level finding, for a pack repository's CI.
 - Rule messages can use `{region}`.
+- **One versions file and shipped lock files.** `backend/versions/versions.go` sets the
+  engine minimum (1.11) and every provider constraint; the compiler writes
+  `required_providers` from it (and now `required_version = ">= 1.11.0"`). Lock files per
+  engine (`backend/versions/locks/`, hashes for macOS, Linux and Windows) are copied into
+  each run, so init installs the same builds everywhere. `make lockfiles` (or the
+  *lockfiles* workflow) regenerates them; CI checks they match.
 - **Restore state and force unlock.** Settings › State › *State now* lists the open
   diagram's kept states (the last 20 on this computer; every blob version in Azure) and
   who holds its lock. **Restore…** makes an earlier one current (next serial, lineage

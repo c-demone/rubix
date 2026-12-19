@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/c-demone/rubix/backend/versions"
 )
 
 // Kind is an engine.
@@ -29,7 +31,7 @@ const (
 )
 
 // Min is the oldest version Rubix runs, for either engine.
-const Min = "1.11.0"
+const Min = versions.EngineMin
 
 // Label is the engine's product name.
 func (k Kind) Label() string {

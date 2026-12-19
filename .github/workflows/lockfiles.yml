@@ -1,0 +1,30 @@
+# Generates the provider lock files with both engines and uploads them, for
+# when you'd rather not install both locally. Run it from Actions › lockfiles
+# › Run workflow, download the artifact into backend/versions/locks/ and
+# commit. It also runs on pull requests that change the versions, so the
+# new files can be taken from there. Nothing here pushes.
+name: lockfiles
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [backend/versions/**, scripts/lockfiles.sh]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - uses: opentofu/setup-opentofu@v1
+        with: { tofu_version: "~1.11.0", tofu_wrapper: false }
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "~1.11.0", terraform_wrapper: false }
+      - run: scripts/lockfiles.sh
+      - name: Print them (to copy from the log as well)
+        run: for f in backend/versions/locks/*.hcl; do echo "=== $f"; cat "$f"; echo "=== end"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lockfiles
+          path: backend/versions/locks/*.hcl
