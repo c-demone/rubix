@@ -1,10 +1,14 @@
 import { useEffect } from "react"
 import type { Finding, Severity } from "../../lib/api"
+import { explainMessage } from "../../lib/assistant"
 import { applyFix } from "../../lib/fix"
 import { pillarName, reviewMarkdown } from "../../lib/reviewReport"
 import { slug } from "../../lib/diagramFile"
+import { useAssistant } from "../../state/assistant"
 import { useDiagram } from "../../state/diagram"
+import { useEngine } from "../../state/engine"
 import { useReview } from "../../state/review"
+import { useSettings } from "../../state/settings"
 import "./review.css"
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`
@@ -23,6 +27,12 @@ const SECTIONS: { sev: Severity; title: string }[] = [
 export function ReviewPanel() {
   const { findings, counts, notice, setOpen, focusOn } = useReview()
   const { diagram, select, edit } = useDiagram()
+  const toggleAssistant = useSettings((s) => s.toggleAssistant)
+  const hasModel = useSettings((s) => s.llm.provider !== "none")
+  const demo = useEngine((s) => !!s.status?.demo)
+  const assistantReady = hasModel || demo
+  const sendToAssistant = useAssistant((s) => s.send)
+  const assistantBusy = useAssistant((s) => s.busy)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,6 +58,11 @@ export function ReviewPanel() {
     focusOn(f.resource)
   }
   const fix = (f: Finding) => f.fix && edit(f.fix.label, (d) => applyFix(d, f.fix!))
+  // Opens the Assistant with the finding; without a model set up, the panel offers setup.
+  const explain = (f: Finding) => {
+    toggleAssistant(true)
+    if (assistantReady) void sendToAssistant(explainMessage(f, name(f.resource)))
+  }
 
   const exportReport = () => {
     const md = reviewMarkdown(diagram, findings ?? [])
@@ -109,6 +124,7 @@ export function ReviewPanel() {
                         <div className="meta">
                           <code>{f.rule}</code><span>{f.source}</span>
                           <span className="sp" />
+                          <button className="link" onClick={() => explain(f)} disabled={assistantBusy} title="Ask the Assistant what this means for your design and how to fix it">Explain</button>
                           {f.resource && <button className="link" onClick={() => openInInspector(f)}>Edit</button>}
                           {f.fix && <button className="rx-btn small" onClick={() => fix(f)} title={f.fix.label}>Fix</button>}
                         </div>

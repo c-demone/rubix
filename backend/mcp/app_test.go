@@ -94,7 +94,7 @@ func TestProposeAndAnswer(t *testing.T) {
 	}
 	// An invalid proposal comes back with its problems and isn't shown.
 	bad := map[string]any{"metadata": d["metadata"], "resources": []any{map[string]any{"id": "x", "type": "nope"}}, "edges": []any{}}
-	if _, msg := s.tool("propose_change", map[string]any{"summary": "bad", "diagram": bad}); !strings.Contains(msg, "isn't valid") {
+	if _, msg := s.tool("propose_change", map[string]any{"summary": "bad", "diagram": bad}); !strings.Contains(msg, "draft not shown") || !strings.Contains(msg, `"kind":"invalid"`) {
 		t.Fatalf("invalid proposal: %q", msg)
 	}
 	out, msg = s.tool("propose_change", map[string]any{"summary": "Rename the login node", "diagram": d})

@@ -7,6 +7,21 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Assistant builds from a statement.** Describe what you need and it drafts the whole design;
+  before you see it, Rubix validates it, runs Review and checks connectivity for the flows it says must
+  work or stay blocked, and sends problems back until the draft is clean. The chat shows each draft
+  sent back. Warnings stay only with a reason you'll read; after four drafts you see the last one with
+  what's left. The assistant follows a design playbook (NSG per subnet, no public IPs, Bastion, NAT,
+  private endpoints, managed identities, zones, reference-architecture layout).
+- **Explain** on every Review finding opens the Assistant with it: what it means for this design, why
+  it matters and the smallest fix.
+- **New tools for the assistant and AI agents:** `check_design`, `estimate_cost` (Rubix's price
+  estimate), `live_options` (sizes, disks and regions the diagram's subscription can use) and
+  `last_plan` (what the last Plan would change). `propose_change` now takes the flows to check and
+  warnings to keep, and runs the same checks.
+- **Assistant eval set**, run in CI against a scripted model, plus `go run ./cmd/assistanteval` to run
+  it against a real provider. The demo assistant explains findings and builds a few designs through
+  the real checks.
 - **Assistant, backend.** Providers for Anthropic Claude, OpenAI GPT, Google Gemini, GitHub Copilot
   (GitHub Models) and local models (Ollama or OpenAI-compatible); keys in the OS keychain; an agent
   loop that uses the MCP server's tools in-process and streams the chat. A demo-mode assistant runs

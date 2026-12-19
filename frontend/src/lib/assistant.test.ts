@@ -31,3 +31,30 @@ describe("readEvents", () => {
     expect([tokens(950), tokens(1234), tokens(45678)]).toEqual(["950", "1.2k", "46k"])
   })
 })
+
+describe("assistant text helpers", () => {
+  it("reads a step's detail: a proposal or a draft sent back", async () => {
+    const { stepDetail } = await import("./assistant")
+    expect(stepDetail("p1")).toEqual({ proposal: "p1" })
+    expect(stepDetail("draft:3")).toEqual({ draftProblems: 3 })
+    expect(stepDetail()).toEqual({})
+  })
+
+  it("writes an Explain message the demo assistant can read the rule from", async () => {
+    const { explainMessage } = await import("./assistant")
+    const m = explainMessage({ rule: "net.ssh-from-internet", message: "vm accepts SSH", resource: "vm-1", severity: "error" }, "vm-login")
+    expect(m.startsWith("Explain this finding")).toBe(true)
+    expect(m).toContain("rule `net.ssh-from-internet` on `vm-1` (vm-login)")
+  })
+
+  it("turns the Markdown models write into paragraphs, list items, bold and code, and nothing else", async () => {
+    const { miniMarkdown } = await import("./assistant")
+    const b = miniMarkdown("## Title\n**Bold** and `code`\n\n- one\n2. two\n<script>x</script>")
+    expect(b).toEqual([
+      { kind: "p", parts: [{ t: "text", s: "Title\n" }, { t: "b", s: "Bold" }, { t: "text", s: " and " }, { t: "code", s: "code" }] },
+      { kind: "li", parts: [{ t: "text", s: "one" }] },
+      { kind: "li", parts: [{ t: "text", s: "two" }] },
+      { kind: "p", parts: [{ t: "text", s: "<script>x</script>" }] },
+    ])
+  })
+})

@@ -18,6 +18,7 @@ func (s *server) agentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /agent/diagram", s.agentDiagram)
 	mux.HandleFunc("POST /agent/proposals", s.agentPropose)
 	mux.HandleFunc("GET /agent/proposals/{id}", s.agentProposal)
+	s.agentLiveRoutes(mux)
 
 	mux.HandleFunc("PUT /agent/app/open", s.appOpen)
 	mux.HandleFunc("DELETE /agent/app/open", s.appClose)

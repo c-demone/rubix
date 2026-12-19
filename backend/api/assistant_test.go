@@ -94,3 +94,58 @@ func TestAssistantChat(t *testing.T) {
 		t.Fatalf("hub: %+v sessions=%v", st.Proposals, st.Sessions)
 	}
 }
+
+// chat sends one message and returns the stream's data lines.
+func chat(t *testing.T, url, msg string) []string {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"provider": "anthropic", "messages": []map[string]string{{"role": "user", "text": msg}}})
+	req, _ := http.NewRequest("POST", url+"/assistant/chat", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var data []string
+	sc := bufio.NewScanner(res.Body)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		if l := sc.Text(); strings.HasPrefix(l, "data: ") {
+			data = append(data, strings.TrimPrefix(l, "data: "))
+		}
+	}
+	return data
+}
+
+// The demo assistant builds through Rubix's real checks: its flawed first
+// draft is sent back, the fixed one reaches the canvas; and it explains a
+// Review finding.
+func TestAssistantDemoBuildAndExplain(t *testing.T) {
+	hub := &agent.Hub{}
+	h, err := api.New(api.Config{Token: token, Version: "t", Agents: hub, AgentToken: "agent-token-0123456789", AssistantProvider: assistant.Demo{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+
+	blank := templates.Template{}.Diagram
+	blank.Version, blank.Metadata.ID, blank.Metadata.Name, blank.Metadata.Provider, blank.Metadata.Region = "1.0.0", "d1", "Untitled diagram", "azure", "canadacentral"
+	hub.SetOpen("Untitled", &blank)
+	got := strings.Join(chat(t, ts.URL, "Build a small web app for my shop behind a load balancer"), "\n")
+	if !strings.Contains(got, `"tool":"propose_change","failed":true,"detail":"draft:`) || !strings.Contains(got, "checks are clean") {
+		t.Fatalf("build:\n%s", got)
+	}
+	st := hub.Snapshot()
+	if len(st.Proposals) != 1 || st.Proposals[0].Counts["error"] != 0 {
+		t.Fatalf("proposals: %+v", st.Proposals)
+	}
+
+	tp, _ := templates.Get("hpc-cluster")
+	tp.Diagram.Resources[0].Name = "x" // naming finding on the resource group
+	hub.SetOpen("HPC", &tp.Diagram)
+	got = strings.Join(chat(t, ts.URL, "Explain this finding: rule `naming.caf-prefix` on `"+tp.Diagram.Resources[0].ID+"`"), "\n")
+	if !strings.Contains(got, "naming.caf-prefix") || strings.Contains(got, "no longer reports") {
+		t.Fatalf("explain:\n%s", got)
+	}
+}

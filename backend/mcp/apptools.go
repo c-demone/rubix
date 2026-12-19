@@ -66,20 +66,26 @@ var appTools = []tool{
 	},
 	{
 		info: toolInfo{Name: "propose_change", Title: "Propose a change",
-			Description: "Suggest a new version of the open diagram: send the whole diagram (from open_diagram, edited) and a one- or two-sentence summary. " +
-				"Rubix validates it first: an invalid one comes back with its problems and isn't shown. A valid one appears in the app with Review's findings, " +
+			Description: "Suggest a new version of the open diagram: send the whole diagram (from open_diagram, edited), a one- or two-sentence summary, " +
+				"the flows it must allow or block, and any Review warnings you keep on purpose (accept, with a reason). " +
+				"Rubix checks the draft first, as check_design does: validation, Review errors and new warnings, and your flows. A draft with problems comes back " +
+				"with them and isn't shown; fix them and propose again. A clean one appears in the app with Review's findings, " +
 				"and the person accepts or rejects it; accepting applies it as one undoable edit. Nothing is deployed. Give new resources canvas positions " +
 				"inside their container. A newer proposal replaces your pending one. Check the answer with proposal_status.",
 			InputSchema: map[string]any{"type": "object", "additionalProperties": false, "required": []string{"summary", "diagram"},
 				"properties": map[string]any{
 					"summary": map[string]any{"type": "string", "description": "What the change does and why, for the person deciding."},
 					"diagram": map[string]any{"type": "object", "description": "The whole proposed diagram, same metadata.id as the open one."},
+					"flows":   flowsSchema,
+					"accept":  acceptSchema,
 				}},
 			Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}},
 		run: func(s *Server, raw json.RawMessage) (any, error) {
 			a, err := args[struct {
 				Summary string     `json:"summary"`
 				Diagram ir.Diagram `json:"diagram"`
+				Flows   []Flow     `json:"flows"`
+				Accept  []Accept   `json:"accept"`
 			}](raw)
 			if err != nil {
 				return nil, err
@@ -87,10 +93,15 @@ var appTools = []tool{
 			if s.App == nil {
 				return nil, ErrNoApp
 			}
-			out, err := s.App.Propose(a.Summary, a.Diagram)
+			summary, rep, err := s.gate(a.Summary, &a.Diagram, a.Flows, a.Accept)
 			if err != nil {
 				return nil, err
 			}
+			out, err := s.App.Propose(summary, a.Diagram)
+			if err != nil {
+				return nil, err
+			}
+			out["checks"] = rep
 			out["next"] = "Shown in Rubix for the person to accept or reject; call proposal_status with this id to see their answer."
 			return out, nil
 		},

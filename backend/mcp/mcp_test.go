@@ -86,7 +86,7 @@ func TestProtocol(t *testing.T) {
 			t.Errorf("%s isn't marked read-only", tl["name"])
 		}
 	}
-	if got := strings.Join(names, ","); got != "describe_ir,list_templates,read_diagram,validate,review,compile,check_connectivity,open_diagram,propose_change,proposal_status" {
+	if got := strings.Join(names, ","); got != "describe_ir,list_templates,read_diagram,validate,review,compile,check_connectivity,open_diagram,propose_change,proposal_status,check_design,estimate_cost,live_options,last_plan" {
 		t.Fatalf("tools: %s", got)
 	}
 	if r := s.call("nope", nil); r["error"].(map[string]any)["code"].(float64) != -32601 {
