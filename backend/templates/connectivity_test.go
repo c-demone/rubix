@@ -40,6 +40,15 @@ func TestTemplateConnectivity(t *testing.T) {
 				{"vm-login", netmodel.Internet, 443, "tcp", true, "through nat-hpc's fixed public IP"},
 			},
 		},
+		"cyclecloud": {
+			flows: []flow{
+				// The server's web UI and SSH are reached through Bastion only.
+				{netmodel.Internet, "vm-cc", 443, "tcp", false, "no public IP"},
+				{netmodel.Internet, "vm-cc", 22, "tcp", false, "no public IP"},
+				// It reaches Azure and package mirrors through the NAT gateway.
+				{"vm-cc", netmodel.Internet, 443, "tcp", true, "nat-cyclecloud's fixed public IP"},
+			},
+		},
 		"secure-hpc-landing-zone": {
 			flows: []flow{
 				// Nothing public: SSH comes in through Bastion only.

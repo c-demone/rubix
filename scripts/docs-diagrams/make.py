@@ -469,7 +469,27 @@ def small_business():
     d.write()
 
 
-DIAGRAMS = [architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state, secure_hpc, small_business]
+def cyclecloud():
+    d = D("cyclecloud", 980, 430, "Azure CycleCloud environment")
+    d.box("you", 20, 70, 150, 60, "You", "browser · SSH", "you")
+    d.group(210, 30, 750, 380, "rg-cyclecloud  ·  vnet-cyclecloud  ·  10.50.0.0/16", "app")
+    d.box("bas", 240, 70, 160, 60, "Azure Bastion", "tunnel 443 · SSH", "azure")
+    d.box("cc", 470, 70, 200, 60, "CycleCloud server", "no public IP", "app")
+    d.box("id", 750, 70, 190, 60, "id-cyclecloud", "Orchestrator role", "warn")
+    d.box("nodes", 470, 200, 200, 60, "Cluster nodes", "created by CycleCloud", "go")
+    d.store("lock", 750, 190, 190, 76, "Locker storage", "private endpoint", "store")
+    d.box("nat", 470, 320, 200, 56, "NAT gateway", "fixed outbound IP", "go")
+    d.box("law", 240, 320, 170, 56, "Log Analytics", "", "muted")
+    d.arrow("you", "bas")
+    d.arrow("bas", "cc", "443 / 22")
+    d.arrow("cc", "id", "runs as", dashed=True)
+    d.arrow("cc", "nodes", "creates", side=("b", "t"))
+    d.arrow("nodes", "lock", "locker", side=("r", "l"))
+    d.arrow("nodes", "nat", side=("b", "t"))
+    d.write()
+
+
+DIAGRAMS = [architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state, secure_hpc, small_business, cyclecloud]
 
 if __name__ == "__main__":
     for f in DIAGRAMS:

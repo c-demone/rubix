@@ -11,6 +11,7 @@ through. The costs shown are rough list prices in USD per month.
 | **Web tier** | A load balancer in front of two web servers, with a storage account for assets. | $115 |
 | **HPC cluster (Slurm)** | Login node, Slurm controller and four compute nodes, with shared storage and NAT egress. | $940 |
 | **Small-business web app** | A website or shop behind a load balancer: two servers in two zones, private Key Vault and storage, logs and a budget. | $140 |
+| **Azure CycleCloud** | The environment CycleCloud runs in: server from its Marketplace image, Orchestrator role, private locker, Bastion. [Its own page](cyclecloud.md). | $430 |
 | **Secure HPC landing zone** | Hub and spoke with a firewall, Bastion and private endpoints. Nothing on the internet. | $1,850 |
 | **State storage** (personal, enterprise) | Where shared state lives. See [Where state lives](state.md). | $5+ |
 | **Rubix deployer role** | The custom role to deploy with. | free |
