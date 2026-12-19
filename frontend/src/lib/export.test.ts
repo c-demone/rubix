@@ -23,6 +23,18 @@ describe("export", () => {
     expect(svg).toContain("Security and identity")
     expect(toSVG(nodes, edges, { theme: "dark", legend: false, colours: true })).not.toContain("COLOURS")
   })
+  it("draws each box's icon as the canvas does: the glyph, or the Azure pack's SVG", () => {
+    const glyphs = toSVG(nodes, edges, { theme: "light", legend: false, colours: true })
+    expect(glyphs.match(/<g transform="translate/g)).toHaveLength(4) // two boxes, two container labels
+    expect(toSVG(nodes, edges, { theme: "light", legend: false, colours: true, icons: false })).not.toContain("<g transform")
+    const pack = toSVG(nodes, edges, { theme: "light", legend: false, colours: true, pack: { vm: '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>' } })
+    expect(pack).toContain('href="data:image/svg+xml;charset=utf-8,%3Csvg')
+    expect(pack.match(/<g transform="translate/g)).toHaveLength(3) // the kinds the pack lacks keep the glyph
+  })
+  it("keeps long names clear of the icon", () => {
+    const long = [{ id: "a", type: "resource", position: { x: 0, y: 0 }, data: { kind: "vm", name: "vm-a-very-long-name-for-a-login-node" } }] as unknown as Node<Record<string, unknown>>[]
+    expect(toSVG(long, [], { theme: "light", legend: false, colours: true })).toMatch(/>vm-a-very-lon…</)
+  })
   it("writes draw.io with containers as groups and relative positions", () => {
     const x = toDrawio(nodes, edges, "HPC")
     expect(x).toContain('container=1')

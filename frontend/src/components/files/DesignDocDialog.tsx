@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { RubixThinking } from "../brand/RubixThinking"
 import { blobToBase64, renderDesignDoc, toPDF, writeDesignDoc, type DesignDoc, type DocFormat } from "../../lib/designDoc"
-import { download, exportName, toPNG, toSVG } from "../../lib/export"
+import { download, exportName, exportPack, toPNG, toSVG } from "../../lib/export"
 import { useDesignDoc } from "../../state/designDoc"
 import { useDiagram } from "../../state/diagram"
 import { useDocument } from "../../state/document"
@@ -38,8 +38,8 @@ function DesignDocForm() {
     setStage({ kind: "writing" })
     abort.current = new AbortController()
     try {
-      // The picture: the canvas as laid out, light, as in File › Export.
-      const image = await blobToBase64(await toPNG(toSVG(nodes, edges, { theme: "light", legend: colours, colours })))
+      // The picture: the canvas as laid out, light, with its icons, as in File › Export.
+      const image = await blobToBase64(await toPNG(toSVG(nodes, edges, { theme: "light", legend: colours, colours, icons: true, pack: await exportPack() })))
       const doc = await writeDesignDoc(diagram, { provider: llm.provider === "none" ? "local" : llm.provider, model: llm.model, baseUrl: llm.baseUrl }, currency, abort.current.signal)
       const html = await (await renderDesignDoc(doc, "html", name, image)).text()
       setStage({ kind: "done", doc, html, image })
