@@ -1,0 +1,27 @@
+name: Feature request
+description: An idea for Rubix.
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The job, not the solution — what's hard or missing today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you imagine it working. A sketch or a screenshot of something similar is welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Canvas and editing, Review and rules, Costs, Deploying, State, Templates, Export, Docs, Something else]
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else

@@ -44,6 +44,11 @@ All notable changes to Rubix are recorded here. The format follows
   built-in one and prints its findings on each diagram; exits 1 on a load error or an
   error-level finding, for a pack repository's CI.
 - Rule messages can use `{region}`.
+- **Support basics.** Issue forms for bugs (with a Diagnostics box), feature requests and
+  new Azure services (blank issues off; security reports go to private advisories); a PR
+  template; `SECURITY.md`, `SUPPORT.md`, `CONTRIBUTING.md`; labels kept in
+  `.github/labels.yml` and synced by a workflow; Dependabot weekly and grouped (Go, npm,
+  Actions; docs monthly). Help › Report a Problem… opens the bug form.
 - **Tags and required tags.** Settings › Tags sets the diagram's tags (on everything it
   deploys) and its required tags (with allowed values, `Environment: dev, test, prod`).
   Every taggable resource has **Tags** in the inspector (Advanced); a resource group's go

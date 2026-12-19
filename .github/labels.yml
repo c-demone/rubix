@@ -1,0 +1,12 @@
+# Synced to GitHub by .github/workflows/labels.yml. The v0.9 triage uses them.
+- { name: bug, color: d73a4a, description: Something doesn't work }
+- { name: enhancement, color: a2eeef, description: A new feature or a better one }
+- { name: azure-service, color: 0078d4, description: An Azure resource to add }
+- { name: question, color: d876e3, description: Asking how something works }
+- { name: docs, color: 0075ca, description: Documentation }
+- { name: dependencies, color: 0366d6, description: Dependency updates }
+- { name: needs-triage, color: fbca04, description: Not looked at yet }
+- { name: needs-info, color: fef2c0, description: Waiting for details from the reporter }
+- { name: duplicate, color: cfd3d7, description: Already reported }
+- { name: security, color: b60205, description: Security-related (report vulnerabilities privately) }
+- { name: good first issue, color: 7057ff, description: A small, well-defined change }

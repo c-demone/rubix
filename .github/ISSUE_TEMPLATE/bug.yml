@@ -1,0 +1,54 @@
+name: Bug
+description: Something in Rubix doesn't work as it should.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. **Help › Copy Diagnostics** in Rubix copies versions, connections (masked),
+        recent runs and the open diagram (secrets removed) — paste it below; it answers most of our questions.
+        Don't paste passwords, keys or state files.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead.
+      placeholder: |
+        1. Opened the HPC template
+        2. Clicked Deploy
+        3. The dock said … but I expected …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options: [Canvas and editing, Inspector, Review, Costs, Plan / Deploy / Destroy, Connections and sign-in, State, Production and change windows, Terminal, Settings, Docs, Something else]
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rubix version
+      description: Help › About, or the top of the diagnostics.
+      placeholder: "0.8.0"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Paste from Help › Copy Diagnostics.
+      render: json
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, the .rbx file (if you can share it), how often it happens.

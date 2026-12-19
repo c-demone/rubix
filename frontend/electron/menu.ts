@@ -7,7 +7,7 @@ export type MenuAction =
   | `recent:${string}`
 
 const DOCS_URL = "https://c-demone.github.io/rubix/"
-const ISSUES_URL = "https://github.com/c-demone/rubix/issues/new"
+const ISSUES_URL = "https://github.com/c-demone/rubix/issues/new?template=bug.yml"
 
 /**
  * The application menu. File and Edit items are handled by the renderer,
