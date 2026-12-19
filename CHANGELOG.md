@@ -7,6 +7,8 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Export.** File › Export… saves the diagram as a PNG or SVG picture (light or dark, with the
+  colour legend if you ask for it) or as a draw.io file, with containers as groups.
 - **OpenTofu engine.** Rubix now runs **OpenTofu** by default (MPL 2.0, Linux Foundation);
   **Terraform** stays selectable during the move and will be removed later. Settings ›
   Engine picks the engine and, optionally, its binary's path; otherwise Rubix looks on
