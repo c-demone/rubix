@@ -425,7 +425,30 @@ def state():
     d.write()
 
 
-DIAGRAMS = [architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state]
+def secure_hpc():
+    d = D("secure-hpc", 980, 430, "Secure HPC landing zone")
+    d.box("you", 20, 60, 150, 60, "You", "Rubix terminal", "you")
+    d.box("net", 20, 300, 150, 60, "Internet", "allowed domains only", "muted")
+    d.group(210, 30, 300, 380, "Hub  ·  rg-hpc-hub  ·  10.100.0.0/22", "azure")
+    d.box("bas", 240, 70, 240, 62, "Azure Bastion", "Standard · native client", "azure")
+    d.box("afw", 240, 180, 240, 62, "Azure Firewall", "allow-list · threat intel: Deny", "warn")
+    d.store("law", 240, 300, 240, 72, "Log Analytics", "every resource's logs", "store")
+    d.group(570, 30, 390, 380, "Spoke  ·  rg-hpc-spoke  ·  10.101.0.0/16", "app")
+    d.box("login", 600, 70, 160, 62, "Login + Slurm", "snet-login", "app")
+    d.box("vmss", 780, 70, 160, 62, "Compute pool", "scale set", "app")
+    d.box("rt", 600, 180, 340, 56, "Route 0.0.0.0/0 → firewall", "both subnets", "go")
+    d.store("st", 600, 300, 160, 72, "Storage", "private endpoint", "store")
+    d.store("kv", 780, 300, 160, 72, "Key Vault", "private endpoint", "store")
+    d.arrow("you", "bas", "SSH")
+    d.arrow("bas", "login", "22 · peered", side=("r", "l"))
+    d.arrow("rt", "afw", "egress", side=("l", "r"))
+    d.arrow("afw", "net", "443", side=("l", "r"), via=[(200, 211), (200, 330)])
+    d.arrow("login", "rt", side=("b", "t"), dashed=True)
+    d.arrow("vmss", "rt", side=("b", "t"), dashed=True)
+    d.write()
+
+
+DIAGRAMS = [architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state, secure_hpc]
 
 if __name__ == "__main__":
     for f in DIAGRAMS:

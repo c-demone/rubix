@@ -7,6 +7,9 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Secure HPC landing zone template.** Hub (Azure Firewall with a domain allow-list, Bastion,
+  Log Analytics) and an HPC spoke (login, Slurm controller, compute scale set, private storage
+  and Key Vault) with no public IPs. Connectivity-tested; new *Templates* page.
 - **MCP server.** `rubixd mcp` lets an AI agent (Claude Code, Claude Desktop, VS Code, Cursor)
   read diagrams and templates and run Rubix's checks: describe the format, read, validate,
   review (with your rule packs), compile and check connectivity. With the app open, agents work on
