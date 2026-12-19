@@ -24,7 +24,7 @@ func mcpCmd(args []string, in io.Reader, out, errOut io.Writer) int {
 		return 2
 	}
 	packs := &rules.Packs{Dir: filepath.Join(*data, "packs"), Institution: institutionPacks()}
-	s := &mcp.Server{Version: version, Reviewer: func(d *ir.Diagram) review.Report {
+	s := &mcp.Server{Version: version, App: &mcp.App{DataDir: *data}, Reviewer: func(d *ir.Diagram) review.Report {
 		sources := []review.Source{rules.Exposure, rules.RequiredTags}
 		if e, err := packs.Engine(); err == nil && e != nil {
 			sources = append([]review.Source{e.Source()}, sources...)

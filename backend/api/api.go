@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/c-demone/rubix/backend/agent"
 	"github.com/c-demone/rubix/backend/icons"
 	"github.com/c-demone/rubix/backend/terminal"
 	"log"
@@ -61,6 +62,10 @@ type Config struct {
 	// Packs are the rule packs added in Settings › Rule packs (GET, POST,
 	// PATCH and DELETE /packs). Nil runs the built-in pack only.
 	Packs *rules.Packs
+	// Agents links `rubixd mcp` to the app. AgentToken is the token it uses:
+	// it opens /agent/ routes only, never the rest of the API or /agent/app/.
+	Agents     *agent.Hub
+	AgentToken string
 	// Engine is the engine chosen in Settings › Engine (GET and PUT
 	// /engine). Nil turns those endpoints off.
 	Engine *engine.Store
@@ -82,6 +87,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /validate", s.validate)
 	mux.HandleFunc("POST /review", s.review)
 	mux.HandleFunc("POST /connectivity", s.connectivity)
+	s.agentRoutes(mux)
 	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /options/{field}", s.options)
@@ -144,6 +150,12 @@ func (s *server) guard(next http.Handler) http.Handler {
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if got == "" {
 			got = r.URL.Query().Get("token") // EventSource cannot set headers
+		}
+		agentRoute := strings.HasPrefix(r.URL.Path, "/agent/") && !strings.HasPrefix(r.URL.Path, "/agent/app/")
+		if agentRoute && s.cfg.AgentToken != "" && subtle.ConstantTimeCompare([]byte(got), []byte(s.cfg.AgentToken)) == 1 {
+			r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+			next.ServeHTTP(w, r)
+			return
 		}
 		if subtle.ConstantTimeCompare([]byte(got), want) != 1 {
 			writeErr(w, http.StatusUnauthorized, "missing or invalid token")

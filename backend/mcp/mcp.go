@@ -25,6 +25,9 @@ type Server struct {
 	Version string
 	// Reviewer runs Review on a diagram (built-in rules plus installed packs).
 	Reviewer Reviewer
+	// App reaches the running app for open_diagram and proposals; nil
+	// leaves those tools answering that Rubix isn't open.
+	App *App
 
 	mu  sync.Mutex
 	out *json.Encoder
@@ -84,6 +87,9 @@ func (s *Server) Serve(r io.Reader, w io.Writer) error {
 		}
 		s.send(response{JSONRPC: "2.0", ID: q.ID, Result: res, Error: rerr})
 	}
+	if s.App != nil {
+		s.App.Close() // the app stops showing this agent
+	}
 	return sc.Err()
 }
 
@@ -96,13 +102,24 @@ func (s *Server) send(r response) {
 func (s *Server) handle(q request) (any, *rpcError) {
 	switch q.Method {
 	case "initialize":
+		var p struct {
+			ClientInfo struct {
+				Name  string `json:"name"`
+				Title string `json:"title"`
+			} `json:"clientInfo"`
+		}
+		_ = json.Unmarshal(q.Params, &p)
+		if s.App != nil {
+			s.App.Client = clientName(p.ClientInfo.Title, p.ClientInfo.Name)
+		}
 		return map[string]any{
 			"protocolVersion": ProtocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "rubix", "title": "Rubix", "version": s.Version},
 			"instructions": "Rubix designs Azure infrastructure as a diagram (.rbx, JSON). " +
 				"Call describe_ir first to learn the resource types, fields and relationships. " +
-				"Every tool is read-only: it reads the .rbx you name (or a shipped template) and never changes, deploys or sends anything.",
+				"Tools read the diagram open in the Rubix app (when no path or template is given), a .rbx file, or a shipped template. " +
+				"Only propose_change suggests anything, and it only shows the change in the app: the person accepts or rejects it. Nothing is ever deployed.",
 		}, nil
 	case "notifications/initialized", "notifications/cancelled":
 		return nil, nil
@@ -149,4 +166,17 @@ type toolResult struct {
 	Content    []content `json:"content"`
 	Structured any       `json:"structuredContent,omitempty"`
 	IsError    bool      `json:"isError,omitempty"`
+}
+
+// clientName turns MCP clientInfo into what the app shows: "Claude Code",
+// not "claude-code".
+func clientName(title, name string) string {
+	if title != "" {
+		return title
+	}
+	known := map[string]string{"claude-code": "Claude Code", "claude-ai": "Claude", "Visual Studio Code": "VS Code", "cursor-vscode": "Cursor"}
+	if k, ok := known[name]; ok {
+		return k
+	}
+	return name
 }

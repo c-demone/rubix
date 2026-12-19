@@ -9,8 +9,10 @@ All notable changes to Rubix are recorded here. The format follows
 ### Added
 - **MCP server.** `rubixd mcp` lets an AI agent (Claude Code, Claude Desktop, VS Code, Cursor)
   read diagrams and templates and run Rubix's checks: describe the format, read, validate,
-  review (with your rule packs), compile and check connectivity. Read-only. See *Using Rubix with
-  your AI agent*.
+  review (with your rule packs), compile and check connectivity. With the app open, agents work on
+  the open diagram and **propose changes** you accept or reject on the canvas (one undoable edit);
+  a chip shows when an agent is connected. A skill file teaches agents the format. See *Using
+  Rubix with your AI agent*.
 - **Check connectivity.** Right-click a machine or load balancer › Check connectivity… asks the
   network model whether traffic gets between two boxes (or the internet) on a port, says why, and
   draws the path on the canvas. Checks again as you edit. Also `POST /connectivity`.
