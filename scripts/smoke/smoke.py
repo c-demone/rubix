@@ -89,6 +89,7 @@ async def run(base: str) -> None:
         for t in TEMPLATES:
             await step(f"open template: {t}", open_template(page, t))
         await step("Review panel", page.locator(".rx-review-badge").click())
+        await step("Assistant: Review the open diagram", assistant(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()
