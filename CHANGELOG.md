@@ -161,7 +161,8 @@ All notable changes to Rubix are recorded here. The format follows
 - **Requests with PUT were blocked** by the API's CORS rules: sharing the open diagram with agents
   and saving the engine path in Settings › Engine never reached rubixd.
 - New **smoke test** in CI (`make smoke`) opens the real app in Chrome and fails on any page error,
-  plus a test that flags store selectors that build new arrays.
+  plus a test that flags store selectors that build new arrays. It also opens the Assistant and asks
+  it to review the open diagram.
 - A diagram with more than one resource group declared `local.common_tags` and
   `var.extra_tags` once per group, which the engine rejects; they are declared once.
 
