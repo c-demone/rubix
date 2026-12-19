@@ -1,4 +1,6 @@
 import { formatMoney, USD_TO_CAD } from "../../lib/money"
+import { useUpdates } from "../../state/updates"
+import { statusText } from "../../lib/updates"
 import { useSettings, type Theme, type Currency, type IconSetId, type LineLabels } from "../../state/settings"
 import { GLYPH, type IconKind } from "../canvas/iconKinds"
 import { IconPackSection } from "./IconPackSection"
@@ -77,10 +79,34 @@ export function SettingsDialog({ onClose, onOpenConnections, initialTab = "gener
   )
 }
 
+function Updates() {
+  const auto = useSettings((s) => s.autoUpdate)
+  const setAuto = useSettings((s) => s.setAutoUpdate)
+  const status = useUpdates((s) => s.status)
+  const u = window.rubix?.updates
+  if (!u) return <><h3>Updates</h3><p className="dim">Updates come with the desktop app.</p></>
+  const busy = status?.state === "checking" || status?.state === "downloading"
+  return (
+    <>
+      <h3>Updates</h3>
+      <label className="rx-radio"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Check for updates automatically</label>
+      <div className="rx-field-inline">
+        <button className="rx-btn" disabled={busy || status?.mode === "off"} onClick={() => void u.check().then(useUpdates.getState().set)}>Check now</button>
+        {status && <span className="dim" role="status">{statusText(status)}</span>}
+      </div>
+      <p className="dim">{status?.mode === "install"
+        ? "New versions download in the background and install when you restart Rubix. Your settings, connections and diagrams stay."
+        : "Rubix tells you when a new version is out and opens its download page; install it over this one and your settings, connections and diagrams stay."}</p>
+    </>
+  )
+}
+
 function GeneralTab({ onOpenConnections }: { onOpenConnections: () => void }) {
   const { currency, setCurrency, lineLabels, setLineLabels, keepVersions, setKeepVersions } = useSettings()
   return (
     <>
+      <Updates />
+
       <h3>Deploy</h3>
       <p className="dim">Sign-in, subscriptions and SSH keys are set per connection.</p>
       <button className="rx-btn" onClick={onOpenConnections}>Open Connections</button>

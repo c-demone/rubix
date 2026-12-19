@@ -67,6 +67,23 @@ confirm the first launch.
     ```
     Or install the `.deb`: `sudo apt install ./Rubix-*-linux-amd64.deb`.
 
+## Updates
+
+Rubix checks GitHub for a new version when it starts and every few hours (turn this off, or
+**Check now**, in **Settings › General › Updates**). What happens next depends on how you installed it:
+
+| Installed with | When a new version is out |
+| --- | --- |
+| Windows installer | It downloads in the background; **Restart to update** installs it. |
+| Linux AppImage | The same: downloaded, then installed on restart. |
+| macOS (.dmg) | **Download** opens the release page; install it over the old app. |
+| Linux .deb | **Download** opens the release page; install the new `.deb`. |
+
+Rubix isn't code-signed yet, which is why macOS can't update in place; signing comes after v1.0.
+Your settings, connections, keys and diagrams live outside the app, so updating keeps them. Pre-release
+builds (`-rc`) are offered newer pre-releases too; releases only releases. Versions before this one
+don't check: install the next version by hand once.
+
 ## Requirements
 
 Rubix runs OpenTofu (or Terraform) and the Azure CLI on your machine for real plans and

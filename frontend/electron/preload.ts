@@ -29,6 +29,19 @@ contextBridge.exposeInMainWorld("rubix", {
     setDocument: (s: unknown) => ipcRenderer.send("files:setDocument", s),
     closeAfterSave: () => ipcRenderer.send("files:closeAfterSave"),
   },
+  /** In-app updates (electron/updates.ts). */
+  updates: {
+    status: () => ipcRenderer.invoke("update:status"),
+    check: () => ipcRenderer.invoke("update:check"),
+    configure: (auto: boolean) => ipcRenderer.invoke("update:configure", auto),
+    install: () => ipcRenderer.invoke("update:install"),
+    open: () => ipcRenderer.invoke("update:open"),
+    onStatus: (cb: (s: unknown) => void) => {
+      const h = (_e: unknown, s: unknown) => cb(s)
+      ipcRenderer.on("update:status", h)
+      return () => ipcRenderer.removeListener("update:status", h)
+    },
+  },
   /** Prints a design document's HTML to PDF bytes (electron/pdf.ts). */
   printPDF: (html: string) => ipcRenderer.invoke("rubix:printPDF", html) as Promise<Uint8Array>,
   /** Tells the main process the page is listening, so files the OS asked to open can follow. */

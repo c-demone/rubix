@@ -18,6 +18,15 @@ declare global {
       }
       /** File and Edit menu actions. */
       onMenu?: (cb: (action: string) => void) => () => void
+      /** In-app updates (desktop only). */
+      updates?: {
+        status: () => Promise<import("./updates").UpdateStatus>
+        check: () => Promise<import("./updates").UpdateStatus>
+        configure: (auto: boolean) => Promise<import("./updates").UpdateStatus>
+        install: () => Promise<void>
+        open: () => Promise<void>
+        onStatus: (cb: (s: import("./updates").UpdateStatus) => void) => () => void
+      }
       /** Prints a design document's HTML to PDF (desktop only). */
       printPDF?: (html: string) => Promise<Uint8Array>
       /** Call once onMenu is subscribed: files opened from the OS are sent after it. */
