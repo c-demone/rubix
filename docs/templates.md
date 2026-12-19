@@ -10,9 +10,43 @@ through. The costs shown are rough list prices in USD per month.
 | **Network starter** | A resource group, a virtual network and a subnet. | free |
 | **Web tier** | A load balancer in front of two web servers, with a storage account for assets. | $115 |
 | **HPC cluster (Slurm)** | Login node, Slurm controller and four compute nodes, with shared storage and NAT egress. | $940 |
+| **Small-business web app** | A website or shop behind a load balancer: two servers in two zones, private Key Vault and storage, logs and a budget. | $140 |
 | **Secure HPC landing zone** | Hub and spoke with a firewall, Bastion and private endpoints. Nothing on the internet. | $1,850 |
 | **State storage** (personal, enterprise) | Where shared state lives. See [Where state lives](state.md). | $5+ |
 | **Rubix deployer role** | The custom role to deploy with. | free |
+
+## Small-business web app
+
+A website or online shop that is secure by default and costs little to run.
+
+![Small-business web app](assets/diagrams/small-business-light.svg#only-light)
+![Small-business web app](assets/diagrams/small-business-dark.svg#only-dark)
+
+- A **public load balancer** forwards **HTTPS (443) only** to two web servers (B2s, Ubuntu)
+  in **availability zones 1 and 2**, so the site stays up if one zone has trouble. The servers
+  have no public IPs, and their NSG lets in 443 and nothing else from outside.
+- A **NAT gateway** gives the servers one fixed outbound address, for updates and for payment or
+  email providers that allow-list your IP.
+- **Key Vault** (for secrets such as API keys and the TLS certificate) and **storage** (for
+  uploads and assets, zone-redundant) are both **private only**, behind private endpoints. The
+  servers read them with a **managed identity**, so no keys or connection strings live on disk.
+- **Log Analytics** collects every resource's logs.
+- A **USD 200 monthly budget** warns in Rubix as the estimate nears it. Add an email in
+  Settings › Budget to also get Azure's alerts at 80% and 100% of actual spend.
+
+**What the connectivity tests guarantee:** the internet reaches the site on 443 through the
+load balancer, and nothing else (port 80 and SSH are refused). The servers reach out through the
+NAT gateway's fixed address. Review notes the two servers as reachable on 443. That's the point
+of the template, and it's listed so you can see exactly what's exposed.
+
+**Before deploying**
+
+- Set your SSH public key on the connection.
+- Install your site and its TLS certificate on the servers (or keep the certificate in Key Vault
+  and have the site read it with the identity). The load balancer passes HTTPS straight through.
+- Change `stshopassets` and `kv-shop`: both names must be unique across Azure.
+- To manage the servers, add Azure Bastion (Standard for [Terminal through Bastion](terminal.md)).
+  The template leaves it out to keep the cost down.
 
 ## Secure HPC landing zone
 

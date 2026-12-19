@@ -1,0 +1,512 @@
+{
+  "id": "small-business-web-app",
+  "name": "Small-business web app",
+  "description": "A small business's website or online shop, secure by default and cheap to run. A public load balancer sends HTTPS to two web servers in different availability zones; they have no public IPs and reach out through a NAT gateway. Secrets live in Key Vault and files in storage, both private, read by the servers' managed identity without keys. Logs go to Log Analytics, and a monthly budget warns before costs creep up.",
+  "tags": [
+    "web",
+    "small business",
+    "starter",
+    "secure"
+  ],
+  "needs": [
+    "SSH public key (set on the connection)",
+    "Your TLS certificate on the web servers (or in Key Vault)"
+  ],
+  "approx_monthly_usd": 140,
+  "diagram": {
+    "version": "1.0.0",
+    "metadata": {
+      "id": "tpl-small-business",
+      "name": "Small-business web app",
+      "description": "A small business's website or online shop, secure by default and cheap to run. A public load balancer sends HTTPS to two web servers in different availability zones; they have no public IPs and reach out through a NAT gateway. Secrets live in Key Vault and files in storage, both private, read by the servers' managed identity without keys. Logs go to Log Analytics, and a monthly budget warns before costs creep up.",
+      "provider": "azure",
+      "region": "canadacentral",
+      "budget": {
+        "monthly": 200,
+        "currency": "USD"
+      },
+      "created_at": "2026-12-19T00:00:00Z",
+      "updated_at": "2026-12-19T00:00:00Z"
+    },
+    "resources": [
+      {
+        "id": "rg",
+        "type": "management.resource_group",
+        "name": "rg-shop",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral"
+      },
+      {
+        "id": "vnet",
+        "type": "network.vpc",
+        "name": "vnet-shop",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "cidr_block": "10.40.0.0/16"
+        }
+      },
+      {
+        "id": "snet-web",
+        "type": "network.subnet",
+        "name": "snet-web",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.40.1.0/24"
+        }
+      },
+      {
+        "id": "snet-pe",
+        "type": "network.subnet",
+        "name": "snet-endpoints",
+        "provider": "azure",
+        "canvas": {
+          "x": 340,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.40.2.0/24"
+        }
+      },
+      {
+        "id": "nsg-web",
+        "type": "network.security_group",
+        "name": "nsg-shop-web",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "HTTPS from the internet to the web servers; nothing else from outside.",
+          "ingress": [
+            {
+              "name": "https",
+              "protocol": "tcp",
+              "from_port": 443,
+              "to_port": 443,
+              "cidr": "0.0.0.0/0",
+              "action": "allow",
+              "description": "Customers"
+            }
+          ]
+        }
+      },
+      {
+        "id": "nsg-pe",
+        "type": "network.security_group",
+        "name": "nsg-shop-endpoints",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Private endpoints: reached from inside the virtual network only."
+        }
+      },
+      {
+        "id": "nat",
+        "type": "network.nat_gateway",
+        "name": "nat-shop",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Fixed outbound address for updates and payment or email APIs that allow-list your IP."
+        }
+      },
+      {
+        "id": "lb",
+        "type": "network.load_balancer",
+        "name": "lb-shop",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "snet-web",
+        "properties": {
+          "lb_type": "application",
+          "port": 443,
+          "protocol": "tcp",
+          "health_check_path": "/"
+        }
+      },
+      {
+        "id": "vm-web1",
+        "type": "compute.virtual_machine",
+        "name": "vm-shop-web-1",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 150
+        },
+        "region": "canadacentral",
+        "container_id": "snet-web",
+        "properties": {
+          "size": "Standard_B2s",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "availability_zone": "1"
+        }
+      },
+      {
+        "id": "vm-web2",
+        "type": "compute.virtual_machine",
+        "name": "vm-shop-web-2",
+        "provider": "azure",
+        "canvas": {
+          "x": 170,
+          "y": 150
+        },
+        "region": "canadacentral",
+        "container_id": "snet-web",
+        "properties": {
+          "size": "Standard_B2s",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "availability_zone": "2"
+        }
+      },
+      {
+        "id": "id-web",
+        "type": "identity.managed_identity",
+        "name": "id-shop-web",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg"
+      },
+      {
+        "id": "st",
+        "type": "storage.object",
+        "name": "stshopassets",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "storage_class": "standard",
+          "account_replication": "ZRS",
+          "storage_network": "private"
+        }
+      },
+      {
+        "id": "kv",
+        "type": "security.key_vault",
+        "name": "kv-shop",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "kv_network": "private"
+        }
+      },
+      {
+        "id": "pe-st",
+        "type": "network.private_endpoint",
+        "name": "pe-stshopassets-blob",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "container_id": "snet-pe",
+        "properties": {
+          "pe_subresource": "blob"
+        }
+      },
+      {
+        "id": "pe-kv",
+        "type": "network.private_endpoint",
+        "name": "pe-kv-shop",
+        "provider": "azure",
+        "canvas": {
+          "x": 170,
+          "y": 40
+        },
+        "container_id": "snet-pe",
+        "properties": {
+          "pe_subresource": "vault"
+        }
+      },
+      {
+        "id": "zone-blob",
+        "type": "network.private_dns_zone",
+        "name": "privatelink.blob.core.windows.net",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "container_id": "rg"
+      },
+      {
+        "id": "zone-kv",
+        "type": "network.private_dns_zone",
+        "name": "privatelink.vaultcore.azure.net",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "container_id": "rg"
+      },
+      {
+        "id": "law",
+        "type": "management.log_analytics",
+        "name": "log-shop",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "vnet",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e2",
+        "source": "snet-web",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e3",
+        "source": "snet-pe",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e4",
+        "source": "nsg-web",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e5",
+        "source": "snet-web",
+        "target": "nsg-web",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e6",
+        "source": "nsg-pe",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e7",
+        "source": "snet-pe",
+        "target": "nsg-pe",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e8",
+        "source": "nat",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e9",
+        "source": "snet-web",
+        "target": "nat",
+        "relationship": "egress_via"
+      },
+      {
+        "id": "e10",
+        "source": "lb",
+        "target": "snet-web",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e11",
+        "source": "vm-web1",
+        "target": "snet-web",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e12",
+        "source": "lb",
+        "target": "vm-web1",
+        "relationship": "routes_to"
+      },
+      {
+        "id": "e13",
+        "source": "vm-web1",
+        "target": "id-web",
+        "relationship": "uses_identity"
+      },
+      {
+        "id": "e14",
+        "source": "vm-web1",
+        "target": "st",
+        "relationship": "reads_from"
+      },
+      {
+        "id": "e15",
+        "source": "vm-web1",
+        "target": "kv",
+        "relationship": "reads_from"
+      },
+      {
+        "id": "e16",
+        "source": "vm-web2",
+        "target": "snet-web",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e17",
+        "source": "lb",
+        "target": "vm-web2",
+        "relationship": "routes_to"
+      },
+      {
+        "id": "e18",
+        "source": "vm-web2",
+        "target": "id-web",
+        "relationship": "uses_identity"
+      },
+      {
+        "id": "e19",
+        "source": "vm-web2",
+        "target": "st",
+        "relationship": "reads_from"
+      },
+      {
+        "id": "e20",
+        "source": "vm-web2",
+        "target": "kv",
+        "relationship": "reads_from"
+      },
+      {
+        "id": "e21",
+        "source": "id-web",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e22",
+        "source": "st",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e23",
+        "source": "kv",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e24",
+        "source": "pe-st",
+        "target": "snet-pe",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e25",
+        "source": "pe-st",
+        "target": "st",
+        "relationship": "private_link_to"
+      },
+      {
+        "id": "e26",
+        "source": "pe-st",
+        "target": "zone-blob",
+        "relationship": "registers_in"
+      },
+      {
+        "id": "e27",
+        "source": "pe-kv",
+        "target": "snet-pe",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e28",
+        "source": "pe-kv",
+        "target": "kv",
+        "relationship": "private_link_to"
+      },
+      {
+        "id": "e29",
+        "source": "pe-kv",
+        "target": "zone-kv",
+        "relationship": "registers_in"
+      },
+      {
+        "id": "e30",
+        "source": "zone-blob",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e31",
+        "source": "zone-blob",
+        "target": "vnet",
+        "relationship": "linked_to"
+      },
+      {
+        "id": "e32",
+        "source": "zone-kv",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e33",
+        "source": "zone-kv",
+        "target": "vnet",
+        "relationship": "linked_to"
+      },
+      {
+        "id": "e34",
+        "source": "law",
+        "target": "rg",
+        "relationship": "belongs_to"
+      }
+    ]
+  }
+}
