@@ -288,7 +288,7 @@ export default function App() {
                 ))}
               </div>
               {reviewOpen ? <ReviewPanel /> : <Inspector />}
-              {assistantOpen && <AssistantPanel onOpenSettings={() => setSettings(true)} />}
+              {assistantOpen && <AssistantPanel onOpenSettings={() => setSettings(true, "assistant")} />}
             </div>
           )}
           {page === "costs" && <CostsPage diagramName={diagram?.metadata.name} />}

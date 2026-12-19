@@ -1,11 +1,12 @@
 import { formatMoney, USD_TO_CAD } from "../../lib/money"
-import { useSettings, type Theme, type Currency, type IconSetId, type LineLabels, type LlmProvider } from "../../state/settings"
+import { useSettings, type Theme, type Currency, type IconSetId, type LineLabels } from "../../state/settings"
 import { GLYPH, type IconKind } from "../canvas/iconKinds"
 import { IconPackSection } from "./IconPackSection"
 import { copyDiagnostics } from "../../lib/diagnostics"
 import { useState } from "react"
 import { EngineTab } from "./EngineTab"
 import { PacksTab } from "./PacksTab"
+import { AssistantTab } from "./AssistantTab"
 import { TagsTab } from "./TagsTab"
 import { StateNow } from "./StateNow"
 import { useDiagram } from "../../state/diagram"
@@ -30,7 +31,7 @@ const CURRENCIES: { id: Currency; label: string }[] = [
   { id: "USD", label: "US dollar (USD)" },
 ]
 
-export type SettingsTab = "general" | "engine" | "state" | "tags" | "packs" | "appearance" | "help"
+export type SettingsTab = "general" | "engine" | "state" | "tags" | "packs" | "assistant" | "appearance" | "help"
 
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
@@ -38,6 +39,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: "state", label: "State" },
   { id: "tags", label: "Tags" },
   { id: "packs", label: "Rule packs" },
+  { id: "assistant", label: "Assistant" },
   { id: "appearance", label: "Appearance" },
   { id: "help", label: "Help" },
 ]
@@ -65,6 +67,7 @@ export function SettingsDialog({ onClose, onOpenConnections, initialTab = "gener
             {tab === "state" && <StateTab />}
             {tab === "tags" && <TagsTab />}
             {tab === "packs" && <PacksTab />}
+            {tab === "assistant" && <AssistantTab />}
             {tab === "appearance" && <AppearanceTab />}
             {tab === "help" && <HelpTab />}
           </div>
@@ -75,7 +78,7 @@ export function SettingsDialog({ onClose, onOpenConnections, initialTab = "gener
 }
 
 function GeneralTab({ onOpenConnections }: { onOpenConnections: () => void }) {
-  const { llm, setLlm, currency, setCurrency, lineLabels, setLineLabels, keepVersions, setKeepVersions } = useSettings()
+  const { currency, setCurrency, lineLabels, setLineLabels, keepVersions, setKeepVersions } = useSettings()
   return (
     <>
       <h3>Deploy</h3>
@@ -105,28 +108,6 @@ function GeneralTab({ onOpenConnections }: { onOpenConnections: () => void }) {
         </label>
       ))}
 
-      <h3>Assistant (LLM)</h3>
-      <label className="rx-field">Provider
-        <select value={llm.provider} onChange={(e) => setLlm({ provider: e.target.value as LlmProvider })}>
-          <option value="none">Off</option>
-          <option value="anthropic">Anthropic (Claude)</option>
-          <option value="openai-compatible">OpenAI-compatible endpoint</option>
-          <option value="ollama">Ollama (local)</option>
-        </select>
-      </label>
-      {llm.provider !== "none" && (
-        <>
-          <label className="rx-field">Model
-            <input value={llm.model} onChange={(e) => setLlm({ model: e.target.value })} placeholder="model id" />
-          </label>
-          {llm.provider !== "anthropic" && (
-            <label className="rx-field">Base URL
-              <input value={llm.baseUrl} onChange={(e) => setLlm({ baseUrl: e.target.value })} placeholder="http://localhost:11434" />
-            </label>
-          )}
-          <p className="dim">The API key is stored in your OS keychain by the backend, never in these settings. (Key entry arrives with the assistant backend.)</p>
-        </>
-      )}
     </>
   )
 }
