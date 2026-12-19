@@ -38,7 +38,7 @@ var readOnly = map[string]any{"readOnlyHint": true, "destructiveHint": false, "i
 
 // The diagram a tool works on: a .rbx file, or a shipped template by id.
 var diagramProps = map[string]any{
-	"path":     map[string]any{"type": "string", "description": "Path to a Rubix diagram (.rbx)."},
+	"path":     map[string]any{"type": "string", "description": "Path to a Rubix diagram (.rbx). Leave out, with template, for the diagram open in the app."},
 	"template": map[string]any{"type": "string", "description": "Or the id of a shipped template (see list_templates)."},
 }
 
@@ -62,9 +62,16 @@ type diagramArgs struct {
 	Template string `json:"template"`
 }
 
-// load reads the diagram named by a call's arguments.
-func (a diagramArgs) load() (*ir.Diagram, error) {
+// load reads the diagram named by a call's arguments: a file, a template,
+// or with neither the diagram open in the app.
+func (a diagramArgs) load(s *Server) (*ir.Diagram, error) {
 	switch {
+	case a.Path == "" && a.Template == "":
+		o, err := s.open()
+		if err != nil {
+			return nil, err
+		}
+		return &o.Diagram, nil
 	case a.Path != "" && a.Template != "":
 		return nil, errors.New("give path or template, not both")
 	case a.Template != "":
@@ -74,8 +81,6 @@ func (a diagramArgs) load() (*ir.Diagram, error) {
 		}
 		d := t.Diagram
 		return &d, nil
-	case a.Path == "":
-		return nil, errors.New("give path (a .rbx file) or template")
 	}
 	if !strings.EqualFold(filepath.Ext(a.Path), ".rbx") {
 		return nil, fmt.Errorf("%s isn't a Rubix diagram (.rbx)", a.Path)
@@ -108,7 +113,7 @@ func withDiagram(f func(s *Server, d *ir.Diagram) (any, error)) func(*Server, js
 		if err != nil {
 			return nil, err
 		}
-		d, err := a.load()
+		d, err := a.load(s)
 		if err != nil {
 			return nil, err
 		}
@@ -208,8 +213,8 @@ var tools = []tool{
 		}),
 	},
 	{
-		info: toolInfo{Name: "compile", Title: "Compile to Terraform",
-			Description: "The Terraform (OpenTofu) files Rubix would write for this diagram, by file name. A diagram with validation problems doesn't compile; validate says why.",
+		info: toolInfo{Name: "compile", Title: "Compile to OpenTofu/Terraform",
+			Description: "The HCL files Rubix would write for this diagram, by file name. OpenTofu (Rubix's default engine) and Terraform both run the same files. A diagram with validation problems doesn't compile; validate says why.",
 			InputSchema: schema(nil), Annotations: readOnly},
 		run: withDiagram(func(_ *Server, d *ir.Diagram) (any, error) {
 			c, err := compiler.New(d.Metadata.Provider)
@@ -225,7 +230,8 @@ var tools = []tool{
 				names = append(names, n)
 			}
 			sort.Strings(names)
-			return map[string]any{"files": res.Files, "order": names, "inputs": res.Inputs}, nil
+			return map[string]any{"files": res.Files, "order": names, "inputs": res.Inputs,
+				"engines": "OpenTofu and Terraform (1.11 or later) both run these files; Rubix adds the lock file for the engine chosen in Settings › Engine."}, nil
 		}),
 	},
 	{
@@ -237,12 +243,12 @@ var tools = []tool{
 				"port":     map[string]any{"type": "integer", "minimum": 0, "maximum": 65535, "description": "0 is any port."},
 				"protocol": map[string]any{"type": "string", "enum": []string{"tcp", "udp", "icmp", "*"}, "default": "tcp"},
 			}, "source", "target", "port"), Annotations: readOnly},
-		run: func(_ *Server, raw json.RawMessage) (any, error) {
+		run: func(s *Server, raw json.RawMessage) (any, error) {
 			a, err := args[connectivityArgs](raw)
 			if err != nil {
 				return nil, err
 			}
-			d, err := a.load()
+			d, err := a.load(s)
 			if err != nil {
 				return nil, err
 			}

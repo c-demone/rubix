@@ -8,11 +8,16 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/c-demone/rubix/backend/agent"
 	"github.com/c-demone/rubix/backend/icons"
+	"github.com/c-demone/rubix/backend/mcp"
 	"github.com/c-demone/rubix/backend/terminal"
 	"log"
 	"net"
@@ -177,12 +182,14 @@ func main() {
 		dir.Demo = directory.DemoDirectory()
 	}
 
+	agentToken := randomToken()
 	terms := terminal.NewManager()
 	defer terms.CloseAll()
 	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger,
 		Prices: prices, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")},
 		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json"), Engine: eng,
-		Packs: &rules.Packs{Dir: filepath.Join(*data, "packs"), Institution: institutionPacks()}})
+		Packs:  &rules.Packs{Dir: filepath.Join(*data, "packs"), Institution: institutionPacks()},
+		Agents: &agent.Hub{}, AgentToken: agentToken})
 	if err != nil {
 		logger.Fatal(err)
 	}
@@ -199,6 +206,11 @@ func main() {
 	}()
 	// Electron parses exactly this line. Do not change it without updating main.ts.
 	fmt.Printf("RUBIX_READY:%d\n", ln.Addr().(*net.TCPAddr).Port)
+	// `rubixd mcp` finds the app through this file (this user only).
+	if err := mcp.WriteDiscovery(*data, ln.Addr().(*net.TCPAddr).Port, agentToken); err != nil {
+		logger.Printf("agents: %v", err)
+	}
+	defer mcp.RemoveDiscovery(*data, agentToken)
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
@@ -233,4 +245,10 @@ func institutionPacks() string {
 	default:
 		return "/etc/rubix/packs"
 	}
+}
+
+func randomToken() string {
+	b := make([]byte, 24)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }

@@ -13,6 +13,7 @@ import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
 import { SettingsDialog, type SettingsTab } from "./components/settings/SettingsDialog"
 import { EngineNotice } from "./components/settings/EngineNotice"
 import { TemplatePicker } from "./components/templates/TemplatePicker"
+import { startAgents } from "./state/agents"
 import { ExportDialog } from "./components/files/ExportDialog"
 import { FileToast, RecoveryDialog, SaveTemplateDialog, UnsavedDialog } from "./components/files/FileDialogs"
 import { getStore, hasNativeMenu } from "./lib/store"
@@ -150,6 +151,8 @@ export default function App() {
     const t = setInterval(() => void useDocument.getState().autosave(), 5000)
     return () => clearInterval(t)
   }, [])
+  // Share the open diagram with connected agents and watch for their proposals.
+  useEffect(() => startAgents(), [])
   // File and Edit menu (desktop app).
   useEffect(() => {
     const off = window.rubix?.onMenu?.((a) => menuAction(a))

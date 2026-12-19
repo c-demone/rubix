@@ -22,11 +22,13 @@ type session struct {
 	id  int
 }
 
-func start(t *testing.T) *session {
+func start(t *testing.T) *session { return startWith(t, &mcp.Server{Version: "test"}) }
+
+func startWith(t *testing.T, srv *mcp.Server) *session {
 	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
-	go func() { _ = (&mcp.Server{Version: "test"}).Serve(inR, outW); outW.Close() }()
+	go func() { _ = srv.Serve(inR, outW); outW.Close() }()
 	t.Cleanup(func() { inW.Close() })
 	sc := bufio.NewScanner(outR)
 	sc.Buffer(make([]byte, 1<<20), 32<<20)
@@ -80,11 +82,11 @@ func TestProtocol(t *testing.T) {
 	for _, x := range list {
 		tl := x.(map[string]any)
 		names = append(names, tl["name"].(string))
-		if tl["annotations"].(map[string]any)["readOnlyHint"] != true {
+		if tl["annotations"].(map[string]any)["readOnlyHint"] != (tl["name"] != "propose_change") {
 			t.Errorf("%s isn't marked read-only", tl["name"])
 		}
 	}
-	if got := strings.Join(names, ","); got != "describe_ir,list_templates,read_diagram,validate,review,compile,check_connectivity" {
+	if got := strings.Join(names, ","); got != "describe_ir,list_templates,read_diagram,validate,review,compile,check_connectivity,open_diagram,propose_change,proposal_status" {
 		t.Fatalf("tools: %s", got)
 	}
 	if r := s.call("nope", nil); r["error"].(map[string]any)["code"].(float64) != -32601 {
@@ -129,7 +131,7 @@ func TestTools(t *testing.T) {
 		"isn't a Rubix diagram": {"path": "/etc/passwd"},
 		"no template":           {"template": "nope"},
 		"bad arguments":         {"path": path, "extra": 1},
-		"give path":             {},
+		"Rubix isn't open":      {},
 	} {
 		if _, msg := s.tool("read_diagram", want); !strings.Contains(msg, args) {
 			t.Errorf("%v: %q", want, msg)

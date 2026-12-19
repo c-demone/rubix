@@ -5,10 +5,10 @@ Copilot or Cursor can read your diagrams and answer questions about them with Ru
 Your agent can ask what's in a diagram, whether it's valid, what Review finds, what Terraform it
 compiles to, and whether traffic gets from one box to another.
 
-**Every tool is read-only.** Each one reads the `.rbx` file you name (or a template that ships with
-Rubix) when it's called. Nothing is changed, deployed or sent to Azure, and no Azure sign-in is
-used. Having the agent propose changes for you to accept or reject in the app is coming in the
-next release.
+With Rubix open, the agent works on **the diagram you have open**, including unsaved edits, and
+can **propose changes**. A proposal appears on the canvas for you to accept or reject. Accepting
+applies it as one edit, so **Undo** takes it back. Every other tool only reads. Nothing is ever
+deployed or sent to Azure, and the agent never gets your Azure sign-in.
 
 ## Set it up
 
@@ -59,6 +59,31 @@ The AppImage has no fixed path: copy `rubixd` out of it first (`./Rubix.AppImage
 Review uses the same rule packs as the app: the ones installed in Settings › Rule packs and your
 organisation's folder. `--data-dir` points it at another Rubix data folder.
 
+## Agents in the app
+
+While an agent is connected, a small chip at the canvas's top-right says so, for example
+*Claude Code connected*. When it proposes a change, a card appears at the top of the canvas with:
+
+- its summary, in the agent's words
+- what it adds (**+**), removes (**−**) and changes (**~**), and how many connections change
+- what Review finds in the proposed version
+
+**Accept** applies it. **Reject…** lets you say why (optional); the agent reads your note and can
+try again. Rubix checks every proposal before you see it, so an invalid diagram is sent back to
+the agent and never shown. A proposal goes stale if you open another diagram, and an agent's newer
+proposal replaces its older one.
+
+`rubixd mcp` finds the running app through `agent.json` in Rubix's data folder. That file is
+readable only by you, and its token opens the agent routes only, not the rest of rubixd. If Rubix
+isn't open, the tools still work on files and templates.
+
+## Teach your agent Rubix (optional)
+
+[`examples/agent/rubix/SKILL.md`](https://github.com/c-demone/rubix/blob/master/examples/agent/rubix/SKILL.md)
+is a skill that explains the diagram format and how to work with these tools. For Claude Code,
+copy the `rubix` folder to `~/.claude/skills/`. Other agents can take the same text as
+instructions.
+
 ## Tools
 
 | Tool | What it answers |
@@ -68,15 +93,20 @@ organisation's folder. `--data-dir` points it at another Rubix data folder.
 | `read_diagram` | A diagram's name, region, environment, resources (id, type, name, container) and connections. |
 | `validate` | Problems that stop it compiling, each on a resource or edge field. |
 | `review` | What the Review panel shows: findings from the built-in rules and your packs, with severity, resource and hint. |
-| `compile` | The Terraform (OpenTofu) files Rubix would write, by file name. |
+| `compile` | The HCL files Rubix would write, by file name. OpenTofu and Terraform run the same files. |
 | `check_connectivity` | Whether traffic gets from `source` to `target` on a `port`, why, the NSG rule that decided it, and the path. The same as *Check connectivity* on the canvas. |
+| `open_diagram` | The whole diagram open in Rubix, as JSON. Tools above use it when given no `path` or `template`. |
+| `propose_change` | A new version of the open diagram plus a summary, checked and shown in the app for you to accept or reject. |
+| `proposal_status` | Pending, accepted, rejected (with your note) or stale. |
 
 ## Things to ask
 
 - *"Review ~/Rubix/hpc.rbx and explain the errors in plain words."*
 - *"Can the compute nodes in hpc.rbx reach the login node on port 22? What decides it?"*
 - *"Show me the Terraform for the Key Vault in web.rbx."*
-- *"Which templates would suit a small web app, and what does each one cost to change?"*
+- *"Which templates would suit a small web app?"*
+- *"Add a second login node to the open diagram, behind the same NSG."* (You'll see the proposal.)
+- *"Review the open diagram and propose fixes for the tag errors."*
 
 ## How it works
 

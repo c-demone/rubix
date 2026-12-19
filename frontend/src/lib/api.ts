@@ -493,3 +493,23 @@ export interface ConnectivityResult {
 }
 export const checkConnectivity = (b: Backend, d: Diagram, q: ConnectivityQuery) =>
   call<ConnectivityResult>(b, "POST", "/connectivity", { diagram: d, ...q })
+
+/** Agents connected through `rubixd mcp`, and the changes they propose. */
+export interface AgentSession { id: string; client: string; started: string; last_seen: string }
+export interface AgentChange { kind: "added" | "removed" | "changed"; id: string; name: string; type: string }
+export interface AgentProposal {
+  id: string
+  client: string
+  summary: string
+  diagram: Diagram
+  changes: AgentChange[] | null
+  edges_changed: number
+  counts: Record<string, number> | null
+  created: string
+}
+export interface AgentState { sessions: AgentSession[]; proposals: AgentProposal[] }
+export const agentOpen = (b: Backend, name: string, diagram: Diagram) => call<void>(b, "PUT", "/agent/app/open", { name, diagram })
+export const agentClose = (b: Backend) => call<void>(b, "DELETE", "/agent/app/open")
+export const agentState = (b: Backend) => call<AgentState>(b, "GET", "/agent/app/state")
+export const agentAnswer = (b: Backend, id: string, accept: boolean, note = "") =>
+  call<unknown>(b, "POST", `/agent/app/proposals/${id}/answer`, { accept, note })
