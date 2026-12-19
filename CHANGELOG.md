@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **In-app updates.** Rubix checks GitHub Releases on start and every few hours (Settings › General ›
+  Updates, with Check now). On Windows and the Linux AppImage the new version downloads in the
+  background and installs on restart; on macOS and the .deb, Rubix tells you it's out and opens its
+  download page (in-place updates there need code signing, which comes after v1.0). Releases now
+  carry the update feed (`latest*.yml`).
 - **Design doc.** File › Write Design Doc… (or *Design doc* in the Assistant) writes a design document
   for the open diagram, whether drawn, opened from a file or built by the assistant: overview with
   the diagram's picture, resources, network flows (from the network model), every NSG rule, security

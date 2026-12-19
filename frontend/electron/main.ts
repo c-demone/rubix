@@ -6,6 +6,7 @@ import path from "node:path"
 import { allowPath, recentFiles, registerFileHandlers, type DocState } from "./files"
 import { buildMenu } from "./menu"
 import { registerPDF } from "./pdf"
+import { registerUpdates } from "./updates"
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL // set by `npm run app:dev`
 const READY_TIMEOUT_MS = 20_000
@@ -176,6 +177,7 @@ app.whenReady().then(async () => {
   })
   registerFileHandlers(() => main, doc, rebuildMenu)
   registerPDF()
+  registerUpdates(() => main)
   ipcMain.on("files:closeAfterSave", () => { closeConfirmed = true; main?.close() })
   rebuildMenu()
   if (process.platform === "darwin" && existsSync(APP_ICON)) app.dock?.setIcon(APP_ICON)

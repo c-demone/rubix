@@ -50,6 +50,9 @@ interface SettingsState {
   setKeepVersions: (n: number) => void
   setProdSharedState: (on: boolean) => void
   setSshPublicKey: (k: string) => void
+  /** Check for a new Rubix on start and every few hours (desktop app). */
+  autoUpdate: boolean
+  setAutoUpdate: (on: boolean) => void
 }
 
 export const useSettings = create<SettingsState>()(
@@ -66,6 +69,8 @@ export const useSettings = create<SettingsState>()(
       keepVersions: 10,
       prodSharedState: false,
       sshPublicKey: "",
+      autoUpdate: true,
+      setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
       setIconSet: (iconSet) => set({ iconSet }),

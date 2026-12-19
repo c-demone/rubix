@@ -16,6 +16,7 @@ import { TemplatePicker } from "./components/templates/TemplatePicker"
 import { startAgents } from "./state/agents"
 import { ExportDialog } from "./components/files/ExportDialog"
 import { DesignDocDialog } from "./components/files/DesignDocDialog"
+import { UpdateBanner } from "./components/UpdateBanner"
 import { FileToast, RecoveryDialog, SaveTemplateDialog, UnsavedDialog } from "./components/files/FileDialogs"
 import { getStore, hasNativeMenu } from "./lib/store"
 import { FileMenu } from "./components/files/FileMenu"
@@ -303,6 +304,7 @@ export default function App() {
       <SaveTemplateDialog />
       <ExportDialog />
       <DesignDocDialog />
+      <UpdateBanner />
       <UnsavedDialog />
       <RecoveryDialog />
       <FileToast />
