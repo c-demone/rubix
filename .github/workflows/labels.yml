@@ -1,0 +1,25 @@
+# Creates or updates the labels in .github/labels.yml (never deletes others).
+name: labels
+on:
+  push:
+    branches: [master]
+    paths: [.github/labels.yml]
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          for line in open(".github/labels.yml"):
+              m = re.match(r"- \{ name: (.+?), color: (\w+), description: (.+) \}", line.strip())
+              if m:
+                  name, color, desc = m.groups()
+                  subprocess.run(["gh", "label", "create", name, "--color", color, "--description", desc, "--force"], check=True)
+          PY

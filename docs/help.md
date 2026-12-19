@@ -2,7 +2,7 @@
 
 ## Report a problem
 
-**Help › Report a Problem…** opens a new GitHub issue. Paste the diagnostics into it.
+**Help › Report a Problem…** opens the bug report form on GitHub. Paste the diagnostics into it. There are also forms for [feature requests](https://github.com/c-demone/rubix/issues/new?template=feature.yml) and [new Azure services](https://github.com/c-demone/rubix/issues/new?template=azure-service.yml); security problems go privately, as [SECURITY.md](https://github.com/c-demone/rubix/blob/master/SECURITY.md) explains.
 
 ## Copy diagnostics
 

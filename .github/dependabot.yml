@@ -1,0 +1,26 @@
+# Weekly, grouped, so updates arrive as a few PRs rather than many.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    groups:
+      go: { patterns: ["*"] }
+    labels: [dependencies]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly, day: monday }
+    groups:
+      npm-dev: { dependency-type: development, patterns: ["*"] }
+      npm: { dependency-type: production, patterns: ["*"] }
+    labels: [dependencies]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
+    labels: [dependencies]
+  - package-ecosystem: pip
+    directory: /docs
+    schedule: { interval: monthly }
+    labels: [dependencies, docs]

@@ -1,0 +1,29 @@
+name: New Azure service
+description: Ask for an Azure resource Rubix doesn't draw yet.
+labels: [azure-service, needs-triage]
+body:
+  - type: input
+    id: service
+    attributes:
+      label: Service
+      placeholder: Azure Database for PostgreSQL flexible server
+    validations:
+      required: true
+  - type: input
+    id: resource
+    attributes:
+      label: azurerm resource
+      description: The Terraform/OpenTofu resource, if you know it.
+      placeholder: azurerm_postgresql_flexible_server
+  - type: textarea
+    id: use
+    attributes:
+      label: How you'd use it
+      description: The architecture it's part of, and the settings that matter to you (SKU, networking, identity…).
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Checks you'd want
+      description: Anything Review should warn about for it (public access, backups, encryption…).
