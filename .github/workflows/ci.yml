@@ -164,3 +164,19 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Opens the real app in Chrome (demo mode) and fails on any page error:
+  # every template, the Review panel, Settings, the assistant. Catches what
+  # unit tests can't, such as a React update loop that blanks the app.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: cd frontend && npm ci
+      - run: pip install playwright pillow
+      - run: make backend
+      - run: python3 scripts/smoke/smoke.py
