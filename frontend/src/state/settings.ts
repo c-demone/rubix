@@ -4,7 +4,7 @@ import type { LineLabels } from "../lib/lines"
 
 export type IconSetId = "generic" | "azure"
 export type Theme = "dark" | "light"
-export type LlmProvider = "none" | "anthropic" | "openai-compatible" | "ollama"
+export type LlmProvider = "none" | "anthropic" | "openai" | "gemini" | "copilot" | "local"
 export type Currency = "CAD" | "USD"
 /** What connection lines are labelled with: ports (default), relationship names, or nothing. */
 export type { LineLabels }
@@ -81,7 +81,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "rubix.settings",
-      version: 6,
+      version: 7,
       // v1 had no theme, v2 no currency or SSH key, v3 no grant lines; keep everything else the user set.
       migrate: (old, from) => ({
         ...(from < 2 ? { theme: "dark" } : {}),
@@ -89,7 +89,16 @@ export const useSettings = create<SettingsState>()(
         ...(from < 5 ? { grantLines: "off" } : {}),
         ...(from < 6 ? { lineLabels: "ports" } : {}),
         ...(old as object),
+        // v7: the assistant's providers came with its backend; the old
+        // OpenAI-compatible and Ollama choices are both a local model now.
+        ...(from < 7 ? { llm: migrateLlm((old as Partial<SettingsState>).llm) } : {}),
       }) as SettingsState,
     },
   ),
 )
+
+function migrateLlm(llm?: { provider?: string; model?: string; baseUrl?: string }): SettingsState["llm"] {
+  const p = llm?.provider
+  const provider: LlmProvider = p === "anthropic" ? "anthropic" : p === "ollama" || p === "openai-compatible" ? "local" : "none"
+  return { provider, model: llm?.model ?? "", baseUrl: llm?.baseUrl ?? "" }
+}

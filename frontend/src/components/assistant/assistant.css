@@ -1,0 +1,11 @@
+.rx-assist__model{background:none;border:1px solid var(--border);border-radius:999px;padding:1px 8px;font:11px var(--font-ui,inherit);color:var(--text-dim);cursor:pointer;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-assist__model:hover{color:var(--text)}
+.rx-assist__start{display:flex;flex-direction:column;gap:8px}
+.rx-assist__example{text-align:left;background:var(--field);border:1px solid var(--border);border-radius:8px;padding:7px 9px;color:var(--text);font:inherit;cursor:pointer}
+.rx-assist__example:hover{border-color:var(--azure-light)}
+.rx-step{display:flex;align-items:center;gap:7px;color:var(--text-dim);font-size:11.5px}
+.rx-step i{font-style:normal;width:14px;text-align:center;color:var(--ok,#3ecf8e)}
+.rx-step.failed i{color:var(--ir,#ffd54f)}
+.rx-spin{width:10px;height:10px;border:2px solid var(--border);border-top-color:var(--azure-light);border-radius:50%;animation:rx-spin 1s linear infinite}
+@keyframes rx-spin{to{transform:rotate(360deg)}}
+.rx-assist__usage{padding:0 14px 8px;font-size:11px;text-align:right}

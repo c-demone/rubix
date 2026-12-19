@@ -513,3 +513,18 @@ export const agentClose = (b: Backend) => call<void>(b, "DELETE", "/agent/app/op
 export const agentState = (b: Backend) => call<AgentState>(b, "GET", "/agent/app/state")
 export const agentAnswer = (b: Backend, id: string, accept: boolean, note = "") =>
   call<unknown>(b, "POST", `/agent/app/proposals/${id}/answer`, { accept, note })
+
+/** Settings › Assistant. Mirror of the backend's provider list; keys are never sent back. */
+export interface AssistantProviderInfo {
+  id: string
+  name: string
+  default_model: string
+  needs_key: boolean
+  key_help: string
+  base_url: string
+  base_url_editable: boolean
+  has_key: boolean
+}
+export const getAssistantProviders = (b: Backend) => call<AssistantProviderInfo[]>(b, "GET", "/assistant/providers")
+export const setAssistantKey = (b: Backend, provider: string, key: string) => call<void>(b, "PUT", `/assistant/keys/${provider}`, { key })
+export const deleteAssistantKey = (b: Backend, provider: string) => call<void>(b, "DELETE", `/assistant/keys/${provider}`)

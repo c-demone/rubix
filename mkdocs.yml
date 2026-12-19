@@ -74,7 +74,7 @@ nav:
       - Resource graph: resource-graph.md
       - Testing: testing.md
       - Network model: network-model.md
-      - Assistant design: assistant.md
+      - Assistant: assistant.md
 
 markdown_extensions:
   - admonition
