@@ -1,0 +1,152 @@
+// Package mcp serves Rubix to AI agents over the Model Context Protocol:
+// JSON-RPC 2.0, one message per line on stdin and stdout (`rubixd mcp`).
+//
+// Every tool is read-only. Each reads a diagram (.rbx) or a shipped template
+// fresh on every call and answers from it: what's in it, whether it's valid,
+// what Review finds, the Terraform it compiles to, and whether traffic gets
+// from one box to another. Nothing is written, deployed or sent to Azure.
+package mcp
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"sync"
+)
+
+// ProtocolVersion is the MCP revision this server speaks. A client asking
+// for another gets this one back, as the spec allows; it decides whether to
+// carry on.
+const ProtocolVersion = "2025-06-18"
+
+// Server answers MCP requests. Tools are listed in tools.go.
+type Server struct {
+	Version string
+	// Reviewer runs Review on a diagram (built-in rules plus installed packs).
+	Reviewer Reviewer
+
+	mu  sync.Mutex
+	out *json.Encoder
+}
+
+type request struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+type response struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+// JSON-RPC error codes.
+const (
+	codeParse          = -32700
+	codeInvalidRequest = -32600
+	codeMethodNotFound = -32601
+	codeInvalidParams  = -32602
+)
+
+// Serve reads requests from r until it closes and writes answers to w.
+func (s *Server) Serve(r io.Reader, w io.Writer) error {
+	s.out = json.NewEncoder(w)
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64*1024), 32<<20) // a big diagram can be sent inline
+	for sc.Scan() {
+		line := sc.Bytes()
+		if len(line) == 0 {
+			continue
+		}
+		var q request
+		if err := json.Unmarshal(line, &q); err != nil {
+			s.send(response{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{codeParse, "not JSON: " + err.Error()}})
+			continue
+		}
+		if q.JSONRPC != "2.0" || q.Method == "" {
+			if q.ID != nil {
+				s.send(response{JSONRPC: "2.0", ID: q.ID, Error: &rpcError{codeInvalidRequest, "expected a JSON-RPC 2.0 request"}})
+			}
+			continue
+		}
+		res, rerr := s.handle(q)
+		if q.ID == nil { // a notification: no answer
+			continue
+		}
+		s.send(response{JSONRPC: "2.0", ID: q.ID, Result: res, Error: rerr})
+	}
+	return sc.Err()
+}
+
+func (s *Server) send(r response) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.out.Encode(r)
+}
+
+func (s *Server) handle(q request) (any, *rpcError) {
+	switch q.Method {
+	case "initialize":
+		return map[string]any{
+			"protocolVersion": ProtocolVersion,
+			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"serverInfo":      map[string]any{"name": "rubix", "title": "Rubix", "version": s.Version},
+			"instructions": "Rubix designs Azure infrastructure as a diagram (.rbx, JSON). " +
+				"Call describe_ir first to learn the resource types, fields and relationships. " +
+				"Every tool is read-only: it reads the .rbx you name (or a shipped template) and never changes, deploys or sends anything.",
+		}, nil
+	case "notifications/initialized", "notifications/cancelled":
+		return nil, nil
+	case "ping":
+		return map[string]any{}, nil
+	case "tools/list":
+		list := make([]toolInfo, 0, len(tools))
+		for _, t := range tools {
+			list = append(list, t.info)
+		}
+		return map[string]any{"tools": list}, nil
+	case "tools/call":
+		var p struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(q.Params, &p); err != nil {
+			return nil, &rpcError{codeInvalidParams, err.Error()}
+		}
+		t, ok := byName[p.Name]
+		if !ok {
+			return nil, &rpcError{codeInvalidParams, fmt.Sprintf("no tool %q", p.Name)}
+		}
+		if len(p.Arguments) == 0 {
+			p.Arguments = json.RawMessage("{}")
+		}
+		v, err := t.run(s, p.Arguments)
+		if err != nil {
+			// A tool's own failure is an answer the agent can read and act on.
+			return toolResult{Content: []content{{Type: "text", Text: err.Error()}}, IsError: true}, nil
+		}
+		b, _ := json.MarshalIndent(v, "", "  ")
+		return toolResult{Content: []content{{Type: "text", Text: string(b)}}, Structured: v}, nil
+	}
+	return nil, &rpcError{codeMethodNotFound, "no method " + q.Method}
+}
+
+type content struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type toolResult struct {
+	Content    []content `json:"content"`
+	Structured any       `json:"structuredContent,omitempty"`
+	IsError    bool      `json:"isError,omitempty"`
+}
