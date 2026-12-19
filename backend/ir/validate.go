@@ -335,6 +335,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		if p.OS == "" {
 			fail("os", "%s requires properties.os", r.Type)
 		}
+		validateImage(p, fail)
 		if !IsWindowsOS(p.OS) && p.SSHKey == "" && p.AdminPassword == "" {
 			fail("ssh_key", "%s requires either properties.ssh_key or properties.admin_password", r.Type)
 		}

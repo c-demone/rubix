@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Your own VM images.** VMs and scale sets can boot a managed image or Compute Gallery image by
+  resource ID, or any Marketplace image by URN, with its purchase plan and (optionally) accepting
+  its terms. Preflight checks it exists, is in or replicated to the region, and that the terms are
+  accepted (`preflight.image`).
 - **Small-business web app template.** Public load balancer (443 only) to two web servers in two
   availability zones, NAT egress, private Key Vault and zone-redundant storage read by a managed
   identity, Log Analytics and a USD 200 budget. Connectivity-tested.

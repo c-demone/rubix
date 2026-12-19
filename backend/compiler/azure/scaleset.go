@@ -23,10 +23,6 @@ func init() {
 func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 	p := r.Properties
 	name := tfName(r.Name)
-	image, ok := osImageMap[p.OS]
-	if !ok {
-		image = osImageMap["ubuntu-22.04"]
-	}
 	windows := IsWindows(r)
 	kind := "azurerm_linux_virtual_machine_scale_set"
 	if windows {
@@ -93,14 +89,9 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 	}
 
 	diskSKU, diskGB := OSDisk(r)
+	imageBody, imageExtra := c.imageHCL(r)
+	b.WriteString(imageBody)
 	fmt.Fprintf(&b, `
-  source_image_reference {
-    publisher = %q
-    offer     = %q
-    sku       = %q
-    version   = %q
-  }
-
   os_disk {
     caching              = "ReadWrite"
     storage_account_type = %q
@@ -108,7 +99,7 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
   }
 
   network_interface {
-`, image.Publisher, image.Offer, image.SKU, image.Version, diskSKU, diskGB)
+`, diskSKU, diskGB)
 	nic := [][2]string{{"name", `"nic"`}, {"primary", "true"}}
 	for _, e := range c.edgesFrom(r.ID) {
 		if nsg := c.resourceByID(e.Target); e.Relationship == ir.RelProtectedBy && nsg != nil && nsg.Type == ir.TypeSecurityGroup {
@@ -140,6 +131,7 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 	b.WriteString(c.identityBlock(r, "  "))
 	b.WriteString("\n  tags = local.common_tags\n}\n")
 	b.WriteString(passwordBlocks)
+	b.WriteString(imageExtra)
 	return b.String(), nil
 }
 
