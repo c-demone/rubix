@@ -1,19 +1,19 @@
 module github.com/c-demone/rubix/backend
 
-go 1.24
+go 1.26.0
 
 require (
 	github.com/google/cel-go v0.30.0
-	go.yaml.in/yaml/v3 v3.0.4
-	golang.org/x/crypto v0.38.0
-	software.sslmate.com/src/go-pkcs12 v0.7.4
+	go.yaml.in/yaml/v3 v3.0.6
+	golang.org/x/crypto v0.62.0
+	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
 
 require (
 	cel.dev/expr v0.25.1 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	golang.org/x/exp v0.0.0-20240823005443-9b4947da3948 // indirect
-	golang.org/x/sys v0.33.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20240826202546-f6391c0de4c7 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240826202546-f6391c0de4c7 // indirect
 	google.golang.org/protobuf v1.36.10 // indirect
