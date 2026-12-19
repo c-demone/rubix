@@ -151,6 +151,12 @@ All notable changes to Rubix are recorded here. The format follows
   engines.
 
 ### Fixed
+- **The app went blank when a diagram opened** (since the category colours): the legend chip's store
+  selector built a new list each time, and React stopped with "Maximum update depth exceeded".
+- **Requests with PUT were blocked** by the API's CORS rules: sharing the open diagram with agents
+  and saving the engine path in Settings › Engine never reached rubixd.
+- New **smoke test** in CI (`make smoke`) opens the real app in Chrome and fails on any page error,
+  plus a test that flags store selectors that build new arrays.
 - A diagram with more than one resource group declared `local.common_tags` and
   `var.extra_tags` once per group, which the engine rejects; they are declared once.
 

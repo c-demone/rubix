@@ -96,6 +96,21 @@ func TestCORSOnlyAllowedOrigins(t *testing.T) {
 	}
 }
 
+// The app calls every method the API routes use, and a browser asks first.
+func TestCORSPreflightAllowsEveryMethodTheAPIUses(t *testing.T) {
+	ts, _ := server(t)
+	req, _ := http.NewRequest("OPTIONS", ts.URL+"/agent/app/open", nil)
+	req.Header.Set("Origin", "http://localhost:5173")
+	req.Header.Set("Access-Control-Request-Method", "PUT")
+	resp, _ := http.DefaultClient.Do(req)
+	allowed := resp.Header.Get("Access-Control-Allow-Methods")
+	for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
+		if !strings.Contains(allowed, m) {
+			t.Errorf("preflight doesn't allow %s: %q", m, allowed)
+		}
+	}
+}
+
 func TestConnectionResponsesNeverContainSecrets(t *testing.T) {
 	ts, ks := server(t)
 	resp, body := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: "p", Provider: ir.ProviderAzure, Method: "sp-secret",

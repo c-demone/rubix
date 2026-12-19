@@ -1,4 +1,4 @@
-.PHONY: test backend frontend dev golden demo app docs docs-build price-check screenshots demo-videos
+.PHONY: test backend frontend dev golden demo app docs docs-build price-check screenshots demo-videos smoke
 test:            ## run every test
 	cd backend && go vet ./... && go test -race -count=1 ./...
 	cd frontend && npm run lint && npm test && npm run build
@@ -32,6 +32,9 @@ lockfiles:       ## regenerate the shipped provider lock files (needs network; t
 
 diagrams:        ## redraw the docs' SVG diagrams (light and dark) from scripts/docs-diagrams/make.py
 	python3 scripts/docs-diagrams/make.py
+
+smoke: backend ## open the app in Chrome (demo mode) and fail on any page error (needs: pip install playwright)
+	python3 scripts/smoke/smoke.py
 
 screenshots: backend ## retake the docs screenshots in demo mode (needs: pip install playwright pillow && python3 -m playwright install chromium)
 	python3 scripts/docs-screenshots/shoot.py

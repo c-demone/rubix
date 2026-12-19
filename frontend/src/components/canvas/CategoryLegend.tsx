@@ -10,7 +10,10 @@ import { CATEGORY_COLOR, CATEGORY_LABEL, KIND_BY_TYPE, KIND_CATEGORY, type Categ
  */
 export function CategoryLegend() {
   const on = useSettings((s) => s.categoryColours)
-  const types = useDiagram((s) => s.diagram?.resources.map((r) => r.type))
+  // Select the list itself: a selector that builds a new array each time
+  // never settles, and React stops with "Maximum update depth exceeded".
+  const resources = useDiagram((s) => s.diagram?.resources)
+  const types = resources?.map((r) => r.type)
   const [open, setOpen] = useState(false)
   if (!on || !types?.length) return null
   const used = new Set<Category>()
