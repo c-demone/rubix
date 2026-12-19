@@ -14,17 +14,17 @@ jobs:
   generate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: backend/go.mod }
-      - uses: opentofu/setup-opentofu@v1
+      - uses: opentofu/setup-opentofu@v2
         with: { tofu_version: "~1.11.0", tofu_wrapper: false }
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with: { terraform_version: "~1.11.0", terraform_wrapper: false }
       - run: scripts/lockfiles.sh
       - name: Print them (to copy from the log as well)
         run: for f in backend/versions/locks/*.hcl; do echo "=== $f"; cat "$f"; echo "=== end"; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lockfiles
           path: backend/versions/locks/*.hcl
