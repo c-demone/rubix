@@ -1,4 +1,5 @@
 import { CategoryLegend } from "./CategoryLegend"
+import { ConnectivityPanel, ConnectivityPath } from "./Connectivity"
 import { Background, BackgroundVariant, ConnectionMode, Controls, ReactFlow, SelectionMode, useReactFlow, type Connection, type IsValidConnection, type OnConnectEnd } from "@xyflow/react"
 import { useCallback, useMemo, type DragEvent, type ReactNode } from "react"
 import { useSettings } from "../../state/settings"
@@ -146,6 +147,8 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
       <Controls showInteractive={false} />
       <CategoryLegend />
+      <ConnectivityPath />
+      <ConnectivityPanel />
       <SelectionBar />
       {participants && participants.size === 0 && (
         <div className="rx-access-empty" role="status">

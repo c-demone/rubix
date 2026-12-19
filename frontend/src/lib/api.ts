@@ -478,3 +478,18 @@ export const restoreState = (b: Backend, diagram: Diagram, connection: string, v
   call<{ serial: number }>(b, "POST", "/state/restore", { diagram, connection, version, confirm })
 export const unlockState = (b: Backend, diagram: Diagram, connection: string, confirm: string) =>
   call<void>(b, "POST", "/state/unlock", { diagram, connection, confirm })
+
+/** One question for the network model: can traffic get from source to target? */
+export interface ConnectivityQuery { source: string; target: string; port: number; protocol: "tcp" | "udp" | "icmp" | "*" }
+export interface ConnectivityStep { id: string; name: string; note?: string }
+export interface ConnectivityResult {
+  allowed: boolean
+  reason: string
+  path: ConnectivityStep[]
+  rule?: string
+  rule_nsg?: string
+  firewall?: string
+  dnat?: string
+}
+export const checkConnectivity = (b: Backend, d: Diagram, q: ConnectivityQuery) =>
+  call<ConnectivityResult>(b, "POST", "/connectivity", { diagram: d, ...q })
