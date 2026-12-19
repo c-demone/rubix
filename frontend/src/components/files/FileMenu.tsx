@@ -61,6 +61,8 @@ export function FileMenu() {
           {item("Save As…", "saveAs", `⇧${MOD}S`, !hasDiagram)}
           {item("Save as Template…", "saveTemplate", undefined, !hasDiagram)}
           {item("Make Dev Copy…", "devCopy", undefined, !hasDiagram)}
+          <hr />
+          {item("Export…", "export", `⇧${MOD}E`, !hasDiagram)}
         </div>,
         document.body,
       )}

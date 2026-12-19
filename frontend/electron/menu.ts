@@ -2,7 +2,7 @@ import { Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from
 
 /** Actions the menu sends to the renderer on "rubix:menu". */
 export type MenuAction =
-  | "new" | "open" | "save" | "saveAs" | "saveTemplate" | "devCopy" | "templates"
+  | "new" | "open" | "save" | "saveAs" | "saveTemplate" | "devCopy" | "export" | "templates"
   | "undo" | "redo" | "toolbox" | "diagnostics"
   | `recent:${string}`
 
@@ -36,6 +36,8 @@ export function buildMenu(win: () => BrowserWindow | null, recent: { ref: string
       { label: "Save As…", accelerator: "CmdOrCtrl+Shift+S", click: send("saveAs") },
       { label: "Save as Template…", click: send("saveTemplate") },
       { label: "Make Dev Copy…", click: send("devCopy") },
+      { type: "separator" },
+      { label: "Export…", accelerator: "CmdOrCtrl+Shift+E", click: send("export") },
       ...(mac ? [] : [{ type: "separator" } as MenuItemConstructorOptions, { role: "quit" } as MenuItemConstructorOptions]),
     ],
   }

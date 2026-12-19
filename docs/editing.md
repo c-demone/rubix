@@ -651,6 +651,24 @@ inspector's Access and Roles lists (see [Access and roles](#access-and-roles)).
 *Deployed in* and *belongs to* aren't drawn as lines; they come from where a box sits, so
 use **Move to** to change them.
 
+## Export a picture
+
+**File › Export…** (++shift+ctrl+e++, ++shift+cmd+e++ on a Mac) saves the whole diagram, as it's
+laid out, in one of three formats:
+
+| Format | Good for |
+|---|---|
+| **PNG** | Slides, wiki pages and tickets. Drawn at twice screen size so it stays sharp. |
+| **SVG** | Docs sites and print: sharp at any size, and small. |
+| **draw.io** | Carrying on in draw.io (or Visio, through draw.io). Containers become groups holding their boxes, so moving a VNet moves what's in it. |
+
+For pictures you pick **Light** or **Dark** (it starts with the app's look), and whether to add
+the colour legend under the diagram. The legend is off unless you tick it, and it's only offered
+while boxes are coloured by category. Selection, Review marks and the canvas grid are never drawn.
+
+The export is drawn from the diagram itself rather than captured from the screen, so it looks the
+same on every computer, whatever you've zoomed or scrolled to.
+
 ## Undo and redo
 
 Every change is one step you can undo: adding from the toolbox, connecting, a field edit,

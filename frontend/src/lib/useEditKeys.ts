@@ -52,7 +52,7 @@ export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
       // In the desktop app the native menu owns these shortcuts (File, Edit);
       // handling them here too would run each one twice.
       if (mod && !e.altKey && !hasNativeMenu()) {
-        const file = k === "s" ? (e.shiftKey ? "saveAs" : "save") : k === "o" && !e.shiftKey ? "open" : k === "n" && !e.shiftKey ? "new" : null
+        const file = k === "s" ? (e.shiftKey ? "saveAs" : "save") : k === "e" && e.shiftKey ? "export" : k === "o" && !e.shiftKey ? "open" : k === "n" && !e.shiftKey ? "new" : null
         if (file) { e.preventDefault(); menuAction(file); return }
         if (!typing(e.target)) {
           if (k === "z" && !e.shiftKey) { e.preventDefault(); d.undo(); return }

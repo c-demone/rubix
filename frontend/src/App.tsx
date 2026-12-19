@@ -13,6 +13,7 @@ import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
 import { SettingsDialog, type SettingsTab } from "./components/settings/SettingsDialog"
 import { EngineNotice } from "./components/settings/EngineNotice"
 import { TemplatePicker } from "./components/templates/TemplatePicker"
+import { ExportDialog } from "./components/files/ExportDialog"
 import { FileToast, RecoveryDialog, SaveTemplateDialog, UnsavedDialog } from "./components/files/FileDialogs"
 import { getStore, hasNativeMenu } from "./lib/store"
 import { FileMenu } from "./components/files/FileMenu"
@@ -296,6 +297,7 @@ export default function App() {
       {menu && <ContextMenu at={menu} onClose={closeMenu} />}
       {picker && <TemplatePicker canClose={!!diagram} />}
       <SaveTemplateDialog />
+      <ExportDialog />
       <UnsavedDialog />
       <RecoveryDialog />
       <FileToast />
