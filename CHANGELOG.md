@@ -44,6 +44,12 @@ All notable changes to Rubix are recorded here. The format follows
   built-in one and prints its findings on each diagram; exits 1 on a load error or an
   error-level finding, for a pack repository's CI.
 - Rule messages can use `{region}`.
+- **Tags and required tags.** Settings › Tags sets the diagram's tags (on everything it
+  deploys) and its required tags (with allowed values, `Environment: dev, test, prod`).
+  Every taggable resource has **Tags** in the inspector (Advanced); a resource group's go
+  on everything in it, and a resource's own win. Review: `tags.required` (a group lacks a
+  required tag; Fix adds the first allowed value) and `tags.value` (a value that isn't
+  allowed), both errors.
 - **One versions file and shipped lock files.** `backend/versions/versions.go` sets the
   engine minimum (1.11) and every provider constraint; the compiler writes
   `required_providers` from it (and now `required_version = ">= 1.11.0"`). Lock files per

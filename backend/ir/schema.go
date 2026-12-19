@@ -48,12 +48,34 @@ type Metadata struct {
 	// Budget is the diagram's monthly budget: warned on in Rubix, and created
 	// in Azure with email alerts when it has an address to send them to.
 	Budget *Budget `json:"budget,omitempty"`
+	// Tags go on every resource the diagram deploys that takes tags (with
+	// ManagedBy and Diagram). A resource group's tags also go on everything
+	// in it; a resource's own tags win.
+	Tags map[string]string `json:"tags,omitempty"`
+	// RequiredTags are tags every deployed resource must carry; Review
+	// (tags.required, tags.value) checks them.
+	RequiredTags []RequiredTag `json:"required_tags,omitempty"`
 	// State says where the deployment's state is kept: nil is encrypted on
 	// the deploying computer; Azure shares it with everyone who deploys the
 	// diagram. Names only, never secrets.
 	State     *StateLocation `json:"state,omitempty"`
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
+}
+
+// RequiredTag is a tag every resource must carry, with the values allowed
+// (any, when empty). The first allowed value is what Review's Fix sets.
+type RequiredTag struct {
+	Name   string   `json:"name"`
+	Values []string `json:"values,omitempty"`
+}
+
+// TaggableTypes are the resource types the compiler writes tags on.
+var TaggableTypes = map[ResourceType]bool{
+	TypeScaleSet: true, TypeVirtualMachine: true, TypeManagedIdentity: true, TypeLogAnalytics: true,
+	TypeResourceGroup: true, TypeBastion: true, TypeFirewall: true, TypeLoadBalancer: true, TypeNATGateway: true,
+	TypePrivateDNSZone: true, TypePrivateEndpoint: true, TypeRouteTable: true, TypeSecurityGroup: true, TypeVPC: true,
+	TypeKeyVault: true, TypeBlockStorage: true, TypeFileShare: true, TypeLustre: true, TypeObjectStorage: true,
 }
 
 // StateLocation is shared state in Azure Storage: an encrypted blob per

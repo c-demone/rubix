@@ -2,6 +2,8 @@ package azure
 
 import (
 	"fmt"
+	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/c-demone/rubix/backend/graph"
@@ -48,7 +50,7 @@ locals {
     {
       ManagedBy = "Rubix"
       Diagram   = %q
-    },
+    },%s
     var.extra_tags,
   )
 }
@@ -57,7 +59,7 @@ variable "extra_tags" {
   type    = map(string)
   default = {}
 }
-`, r.Name)
+`, r.Name, diagramTags(c.diagram.Metadata.Tags))
 
 	return hcl + locals
 }
@@ -804,4 +806,69 @@ resource "azurerm_bastion_host" %q {
 }
 `, c.resolveSubnetRef(r), n)
 	return b.String()
+}
+
+// diagramTags writes the diagram's own tags as a map literal for
+// local.common_tags, or nothing.
+func diagramTags(tags map[string]string) string {
+	if len(tags) == 0 {
+		return ""
+	}
+	return "\n    " + tagMap(tags, "    ") + ","
+}
+
+// tagMap is an HCL object of tags, keys quoted and sorted.
+func tagMap(tags map[string]string, indent string) string {
+	keys := make([]string, 0, len(tags))
+	for k := range tags {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	b.WriteString("{\n")
+	for _, k := range keys {
+		fmt.Fprintf(&b, "%s  %q = %q\n", indent, k, tags[k])
+	}
+	b.WriteString(indent + "}")
+	return b.String()
+}
+
+var tagsLine = regexp.MustCompile(`(?m)^[ \t]*tags = local\.common_tags$`)
+
+// withTags adds a resource's own tags, and those of the resource group it
+// sits in, to the tags lines of its blocks.
+func (c *compiler) withTags(r ir.Resource, hcl string) string {
+	extra := map[string]string{}
+	if rg := c.resourceGroupOf(r); rg != nil && rg.ID != r.ID {
+		for k, v := range rg.Properties.Tags {
+			extra[k] = v
+		}
+	}
+	for k, v := range r.Properties.Tags {
+		extra[k] = v
+	}
+	if len(extra) == 0 {
+		return hcl
+	}
+	return tagsLine.ReplaceAllStringFunc(hcl, func(line string) string {
+		indent := line[:strings.Index(line, "tags")]
+		return indent + "tags = merge(local.common_tags, " + tagMap(extra, indent) + ")"
+	})
+}
+
+// resourceGroupOf is the resource group r sits in (r itself for a group).
+func (c *compiler) resourceGroupOf(r ir.Resource) *ir.Resource {
+	seen := map[string]bool{}
+	cur := &r
+	for cur != nil && !seen[cur.ID] {
+		if cur.Type == ir.TypeResourceGroup {
+			return cur
+		}
+		seen[cur.ID] = true
+		if cur.ContainerID == "" {
+			return nil
+		}
+		cur = c.resourceByID(cur.ContainerID)
+	}
+	return nil
 }

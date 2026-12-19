@@ -374,7 +374,7 @@ func (c *compiler) generateMain(order []ir.Resource) (string, error) {
 		if hcl == "" {
 			continue // nothing of its own to write (an Entra principal)
 		}
-		b.WriteString(hcl)
+		b.WriteString(c.withTags(resource, hcl))
 		b.WriteString("\n")
 	}
 	for _, p := range c.peerings() {
