@@ -46,6 +46,10 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         if: matrix.engine == 'terraform'
         with: { terraform_version: "~1.11.0", terraform_wrapper: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod }
+      - name: Shipped lock file matches backend/versions
+        run: scripts/lockfiles.sh --check
       - name: Validate golden output
         run: |
           $TF version

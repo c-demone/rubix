@@ -17,6 +17,7 @@ import (
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/state"
+	"github.com/c-demone/rubix/backend/versions"
 )
 
 // Action is what a run does.
@@ -79,8 +80,10 @@ type Run struct {
 	Version      int
 	ChangeWindow bool
 	identity     sessionInfo
-	// tf is the engine this run uses, fixed when it starts.
-	tf Terraform
+	// tf is the engine this run uses, fixed when it starts; engine is
+	// its kind ("tofu", "terraform"; "" in tests and demo mode).
+	tf     Terraform
+	engine string
 	// state and stateKey: where this run's state is kept (nil: no store).
 	state    state.Store
 	stateKey string
@@ -132,6 +135,9 @@ type Service struct {
 	runs map[string]*Run
 }
 
+// lockFile is the shipped provider lock file for an engine (tests replace it).
+var lockFile = versions.LockFile
+
 // backendFile holds the engine's backend block when state is encrypted; the
 // addresses and credentials come from the TF_HTTP_* environment.
 const (
@@ -150,14 +156,15 @@ type EngineChecker interface {
 }
 
 // engineFor checks the engine and returns how to run it for one run.
-func (s *Service) engineFor(ctx context.Context) (Terraform, error) {
+func (s *Service) engineFor(ctx context.Context) (Terraform, string, error) {
 	if s.Engine == nil || len(s.TF.Prefix) > 0 {
-		return s.TF, nil
+		return s.TF, "", nil
 	}
-	if err := s.Engine.Check(ctx).Err(); err != nil {
-		return Terraform{}, err
+	st := s.Engine.Check(ctx)
+	if err := st.Err(); err != nil {
+		return Terraform{}, "", err
 	}
-	return Terraform{Bin: s.Engine.Bin()}, nil
+	return Terraform{Bin: s.Engine.Bin()}, string(st.Engine), nil
 }
 
 // Get returns a run by id.
@@ -213,7 +220,7 @@ func (s *Service) Start(req Request) (*Run, error) {
 	default:
 		return nil, fmt.Errorf("unknown action %q", req.Action)
 	}
-	tf, err := s.engineFor(context.Background())
+	tf, kind, err := s.engineFor(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +228,7 @@ func (s *Service) Start(req Request) (*Run, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	run := &Run{ID: hex.EncodeToString(b), Hub: NewHub(), Req: req, Started: s.clock(), tf: tf,
+	run := &Run{ID: hex.EncodeToString(b), Hub: NewHub(), Req: req, Started: s.clock(), tf: tf, engine: kind,
 		Dir: filepath.Join(s.WorkRoot, req.Diagram.Metadata.ID+"-"+req.Connection)}
 	ctx, cancel := context.WithCancel(context.Background())
 	run.cancel = cancel
@@ -422,9 +429,18 @@ func (s *Service) execute(ctx context.Context, run *Run) error {
 			// The backend's address changes every run (a new port).
 			args = append(args, "-reconfigure")
 		}
-		// A diagram first deployed with an older provider major keeps it in
-		// its lock file; move it to the one Rubix now writes.
-		if v := lockedMajor(run.Dir, "hashicorp/azurerm"); v != "" && v != ProviderMajor {
+		// The shipped lock file pins the exact provider builds; with it, init
+		// installs those and nothing newer. Without one (not shipped yet), a
+		// diagram first deployed with an older provider major moves to the one
+		// Rubix now writes.
+		if lock := lockFile(run.engine); lock != nil {
+			if v := lockedMajor(run.Dir, "hashicorp/azurerm"); v != "" && v != ProviderMajor {
+				h.Log("info", "moving this diagram from azurerm "+v+".x to "+ProviderMajor+".x (the provider Rubix now uses)")
+			}
+			if err := os.WriteFile(filepath.Join(run.Dir, ".terraform.lock.hcl"), lock, 0o600); err != nil {
+				return err
+			}
+		} else if v := lockedMajor(run.Dir, "hashicorp/azurerm"); v != "" && v != ProviderMajor {
 			h.Log("info", "moving this diagram from azurerm "+v+".x to "+ProviderMajor+".x (the provider Rubix now uses)")
 			args = append(args, "-upgrade")
 		}

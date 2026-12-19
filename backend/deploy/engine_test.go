@@ -47,7 +47,7 @@ func TestStartRunsTheChosenEngine(t *testing.T) {
 
 func TestDemoModeSkipsTheEngineCheck(t *testing.T) {
 	svc := &Service{TF: Terraform{Bin: "rubixd", Prefix: []string{"--fake"}}, Engine: fakeEngine{}}
-	tf, err := svc.engineFor(context.Background())
+	tf, _, err := svc.engineFor(context.Background())
 	if err != nil || tf.Bin != "rubixd" {
 		t.Fatalf("tf = %+v, err %v", tf, err)
 	}
@@ -214,5 +214,33 @@ func TestStateChecksStopOnlyProductionDeploys(t *testing.T) {
 		if !strings.Contains(log, "deploys as Owner") || !strings.Contains(log, "(Turn it off.)") {
 			t.Errorf("log lacks the warnings:\n%s", log)
 		}
+	}
+}
+
+func TestShippedLockFileIsUsed(t *testing.T) {
+	svc, conn, d := setup(t)
+	d.Resources = []ir.Resource{{ID: "rg-1", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg", Region: "canadacentral"}}
+	svc.Engine = fakeEngine{bin: svc.TF.Bin, st: engine.Status{OK: true, Engine: engine.OpenTofu}}
+	old := lockFile
+	defer func() { lockFile = old }()
+	lockFile = func(kind string) []byte {
+		if kind != "tofu" {
+			t.Errorf("asked for the %q lock file", kind)
+		}
+		return []byte("# shipped lock\n")
+	}
+	dir := filepath.Join(svc.WorkRoot, d.Metadata.ID+"-"+conn)
+	_ = os.MkdirAll(dir, 0o700)
+	_ = os.WriteFile(filepath.Join(dir, ".terraform.lock.hcl"), []byte(`provider "registry.opentofu.org/hashicorp/azurerm" {`+"\n  version = \"3.117.0\"\n}\n"), 0o600)
+	run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionPlan})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait(t, run)
+	if b, _ := os.ReadFile(filepath.Join(dir, ".terraform.lock.hcl")); string(b) != "# shipped lock\n" {
+		t.Errorf("lock file = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "calls")); strings.Contains(string(b), "-upgrade") {
+		t.Errorf("init upgraded despite the lock file: %s", b)
 	}
 }

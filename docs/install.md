@@ -94,6 +94,21 @@ older than 1.11, the canvas says so and Plan, Deploy and Destroy stop with what 
 install. Version 1.11 brings ephemeral values and write-only arguments, which Rubix will
 use to keep generated passwords out of state.
 
+**Supported versions.** One file, `backend/versions/versions.go`, sets them; the compiler,
+the engine check, CI and these docs follow it:
+
+| | Version |
+|---|---|
+| OpenTofu or Terraform | 1.11 or later |
+| `hashicorp/azurerm` | 4.81 and later 4.x |
+| `hashicorp/random` | 3.6 and later 3.x (generated passwords) |
+| `hashicorp/time` | 0.11 and later 0.x (waits for role assignments) |
+| `hashicorp/azuread` | 2.47 and later 2.x (Lustre Blob integration) |
+
+Rubix also ships a **lock file** per engine with the exact provider builds and their
+hashes, for macOS, Linux and Windows, and copies it into every run, so every run on every
+computer installs the same providers and a tampered download is refused.
+
 Switching engines on a diagram that is already deployed keeps its state. Run **Plan**
 first and check that it shows no changes before you deploy.
 

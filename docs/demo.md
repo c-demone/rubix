@@ -141,6 +141,20 @@ out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run Te
 for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && tofu init -backend=false && tofu test); done
 ```
 
+## Provider versions and lock files
+
+Engine and provider versions live in `backend/versions/versions.go`. After changing one:
+
+```sh
+make lockfiles   # needs network, with tofu and terraform installed (a missing one is skipped)
+make golden
+```
+
+`make lockfiles` writes `backend/versions/locks/{tofu,terraform}.terraform.lock.hcl` with
+hashes for every platform; CI checks each engine inits read-only against its lock file.
+Without both engines locally, run the **lockfiles** workflow from GitHub Actions and
+commit the files from its artifact.
+
 ## Docs diagrams
 
 The diagrams in these docs are SVGs drawn by `scripts/docs-diagrams/make.py` (plain

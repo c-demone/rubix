@@ -27,6 +27,9 @@ docs:            ## preview the docs site at http://127.0.0.1:8000 (pip install 
 docs-build:      ## build the docs site strictly, as CI does
 	mkdocs build --strict
 
+lockfiles:       ## regenerate the shipped provider lock files (needs network; tofu and/or terraform installed)
+	scripts/lockfiles.sh
+
 diagrams:        ## redraw the docs' SVG diagrams (light and dark) from scripts/docs-diagrams/make.py
 	python3 scripts/docs-diagrams/make.py
 
