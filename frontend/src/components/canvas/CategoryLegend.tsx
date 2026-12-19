@@ -1,0 +1,35 @@
+import { useState } from "react"
+import { useDiagram } from "../../state/diagram"
+import { useSettings } from "../../state/settings"
+import { CATEGORY_COLOR, CATEGORY_LABEL, KIND_BY_TYPE, KIND_CATEGORY, type Category } from "./iconKinds"
+
+/**
+ * The legend for category colours: a small "Colours" chip in the canvas's
+ * corner that opens the list of categories this diagram uses. Out of the
+ * way by default, and gone when colours are off.
+ */
+export function CategoryLegend() {
+  const on = useSettings((s) => s.categoryColours)
+  const types = useDiagram((s) => s.diagram?.resources.map((r) => r.type))
+  const [open, setOpen] = useState(false)
+  if (!on || !types?.length) return null
+  const used = new Set<Category>()
+  for (const t of types) {
+    const k = KIND_BY_TYPE[t]
+    if (k) used.add(KIND_CATEGORY[k])
+  }
+  const order = (Object.keys(CATEGORY_LABEL) as Category[]).filter((c) => used.has(c))
+  return (
+    <div className="rx-legend nodrag nopan">
+      {open && (
+        <ul className="rx-legend__list" aria-label="Box colours">
+          {order.map((c) => <li key={c}><i style={{ background: CATEGORY_COLOR[c] }} />{CATEGORY_LABEL[c]}</li>)}
+        </ul>
+      )}
+      <button className="rx-legend__chip" aria-expanded={open} onClick={() => setOpen(!open)} title="What the box colours mean">
+        <span className="rx-legend__dots">{order.slice(0, 4).map((c) => <i key={c} style={{ background: CATEGORY_COLOR[c] }} />)}</span>
+        Colours
+      </button>
+    </div>
+  )
+}

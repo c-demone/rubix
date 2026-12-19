@@ -8,8 +8,9 @@ import { useDeploy } from "../../state/deploy"
 import { useDiagram } from "../../state/diagram"
 import { useSchema } from "../../state/schema"
 import { useToolbox } from "../../state/toolbox"
+import { useSettings } from "../../state/settings"
 import type { ResourceType } from "../../types/ir"
-import { KIND_COLOR, type IconKind } from "./iconKinds"
+import { boxColour, type IconKind } from "./iconKinds"
 import { ResourceIcon } from "./ResourceIcon"
 import { ReviewMark } from "../review/ReviewMark"
 import type { MouseEvent } from "react"
@@ -92,10 +93,11 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
   const st = useNodeStatus(id)
   const fit = useConnectFit(id)
   const badges = boxBadges(data.attached, data.identity ? { note: data.identity, open: data.identityId } : undefined, data.private)
+  const tint = useSettings((s) => s.categoryColours)
   return (
     <div
-      className={`rx-node ${badges.length ? "has-tray" : ""} ${data.kind === "xvnet" ? "is-existing" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
-      style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
+      className={`rx-node ${tint ? "tint" : ""} ${badges.length ? "has-tray" : ""} ${data.kind === "xvnet" ? "is-existing" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
+      style={{ ["--c" as string]: boxColour(data.kind, tint) }}
     >
       <ReviewMark id={id} />
       {/* The badge tray: what's attached to the box (its own NSG, its identity), under its icon. */}
@@ -142,6 +144,7 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
   // hold the boxes it might be aimed at.
   const fit = useConnectFit(id)
   const fitContainer = useDiagram((s) => s.fitContainer)
+  const tint = useSettings((s) => s.categoryColours)
   const onDoubleClick = (e: MouseEvent) => {
     if (!(e.target as Element).closest(".react-flow__resize-control")) return
     e.stopPropagation()
@@ -150,7 +153,7 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
   return (
     <div onDoubleClickCapture={onDoubleClick}
       className={`rx-container ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${dropOk ? "drop-ok" : ""} ${fit === "ok" ? "connect-ok" : ""}`}
-      style={{ ["--c" as string]: KIND_COLOR[data.kind] }}
+      style={{ ["--c" as string]: boxColour(data.kind, tint) }}
     >
       {/* Always there, shown on hover: wide grab strips on every edge and corner.
           Double-clicking an edge fits the container to what's in it. */}

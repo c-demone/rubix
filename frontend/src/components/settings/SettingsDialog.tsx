@@ -198,7 +198,7 @@ function StateLocationForm({ loc }: { loc?: StateLocation }) {
 }
 
 function AppearanceTab() {
-  const { iconSet, setIconSet, theme, setTheme } = useSettings()
+  const { iconSet, setIconSet, theme, setTheme, categoryColours, setCategoryColours } = useSettings()
   return (
     <>
       <h3>Theme</h3>
@@ -208,6 +208,12 @@ function AppearanceTab() {
           <span><b>{t.label}</b></span>
         </label>
       ))}
+
+      <h3>Box colours</h3>
+      <label className="rx-radio">
+        <input type="checkbox" checked={categoryColours} onChange={(e) => setCategoryColours(e.target.checked)} />
+        <span><b>Colour boxes by category</b><small>Networking, compute, storage, data, security and management each get a thin edge and a faint tint. The <i>Colours</i> chip in the canvas corner explains them.</small></span>
+      </label>
 
       <h3>Icons</h3>
       {SETS.map((s) => (

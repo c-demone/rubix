@@ -9,12 +9,34 @@ export type IconKind =
   | "rg" | "vnet" | "xvnet" | "subnet" | "nsg" | "vm" | "vmss" | "disk" | "lb" | "nat" | "rt" | "afw" | "bas" | "pe" | "dns" | "storage" | "fileshare" | "lustre"
   | "sql" | "keyvault" | "aks" | "appgw" | "id" | "role" | "entra" | "log"
 
-const NET = "var(--go)", CMP = "var(--azure-light)", STO = "var(--infracost)", DAT = "var(--terraform)", SEC = "var(--ir)"
+/** The categories boxes are coloured by (Settings › Appearance), with the canvas legend's labels. */
+export type Category = "networking" | "compute" | "storage" | "data" | "security" | "management"
 
-export const KIND_COLOR: Record<IconKind, string> = {
-  rg: CMP, vnet: NET, xvnet: NET, subnet: NET, nsg: NET, lb: NET, nat: NET, rt: NET, afw: NET, bas: NET, pe: NET, dns: NET, appgw: NET,
-  vm: CMP, vmss: CMP, aks: CMP, disk: STO, storage: STO, fileshare: STO, lustre: STO, sql: DAT, keyvault: SEC, id: SEC, role: SEC, entra: SEC, log: CMP,
+export const CATEGORY_COLOR: Record<Category, string> = {
+  networking: "var(--go)", compute: "var(--azure-light)", storage: "var(--infracost)", data: "var(--terraform)",
+  security: "var(--ir)", management: "var(--text-dim)",
 }
+
+export const CATEGORY_LABEL: Record<Category, string> = {
+  networking: "Networking", compute: "Compute", storage: "Storage", data: "Data", security: "Security and identity", management: "Management",
+}
+
+export const KIND_CATEGORY: Record<IconKind, Category> = {
+  vnet: "networking", xvnet: "networking", subnet: "networking", nsg: "networking", lb: "networking", nat: "networking", rt: "networking",
+  afw: "networking", bas: "networking", pe: "networking", dns: "networking", appgw: "networking",
+  vm: "compute", vmss: "compute", aks: "compute",
+  disk: "storage", storage: "storage", fileshare: "storage", lustre: "storage",
+  sql: "data",
+  keyvault: "security", id: "security", role: "security", entra: "security",
+  rg: "management", log: "management",
+}
+
+export const KIND_COLOR = Object.fromEntries(
+  Object.entries(KIND_CATEGORY).map(([k, c]) => [k, CATEGORY_COLOR[c]]),
+) as Record<IconKind, string>
+
+/** A box's colour: its category's, or a neutral grey with category colours off. */
+export const boxColour = (kind: IconKind, on: boolean) => (on ? KIND_COLOR[kind] : "var(--text-dim)")
 
 export const KIND_LABEL: Record<IconKind, string> = {
   rg: "Resource group", vnet: "Virtual network", xvnet: "Existing virtual network", subnet: "Subnet", nsg: "Network security group",

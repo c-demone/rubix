@@ -132,3 +132,19 @@ button.rx-tray__cell:focus-visible{outline:1px solid var(--azure-light);outline-
 .rx-container__label:hover .react-flow__handle.rx-container__connect,.react-flow__node.selected .rx-container__connect{opacity:1}
 .rx-container__fit{border:0;background:none;color:var(--text-dim);cursor:pointer;padding:0 2px;font-size:13px}
 .rx-container__fit:hover{color:var(--text)}
+
+/* Category colours (Settings › Appearance): a thin left edge and a faint tint; no labels on the box. */
+.rx-node.tint{background:color-mix(in srgb,var(--c) 7%,var(--node));border-left:3px solid color-mix(in srgb,var(--c) 85%,transparent)}
+.rx-node.tint::before{display:none}
+.rx-node:not(.tint)::before{opacity:.35}
+
+/* The legend: a chip in the canvas corner; the list opens above it. */
+.rx-legend{position:absolute;right:12px;bottom:12px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.rx-legend__chip{display:flex;align-items:center;gap:7px;font:11px var(--font-ui,inherit);color:var(--text-dim);cursor:pointer;
+  background:var(--glass);border:1px solid var(--glass-border);border-radius:999px;padding:3px 10px;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.rx-legend__chip:hover{color:var(--text)}
+.rx-legend__dots{display:flex;gap:2px}
+.rx-legend__dots i,.rx-legend__list i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.rx-legend__list{list-style:none;margin:0;padding:8px 12px;font-size:11.5px;line-height:1.9;color:var(--text);
+  background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:10px;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.rx-legend__list i{margin-right:7px;vertical-align:-1px}

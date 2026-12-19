@@ -21,6 +21,8 @@ export type GrantLines = "selected" | "all" | "access" | "off"
 interface SettingsState {
   theme: Theme
   iconSet: IconSetId
+  /** Boxes tinted by category, with a legend on the canvas (Settings › Appearance). */
+  categoryColours: boolean
   llm: { provider: LlmProvider; model: string; baseUrl: string }
   assistantOpen: boolean
   /** Every cost in the app is shown in this currency. */
@@ -39,6 +41,7 @@ interface SettingsState {
   setTheme: (t: Theme) => void
   toggleTheme: () => void
   setIconSet: (id: IconSetId) => void
+  setCategoryColours: (on: boolean) => void
   setLlm: (v: Partial<SettingsState["llm"]>) => void
   toggleAssistant: (open?: boolean) => void
   setCurrency: (c: Currency) => void
@@ -54,6 +57,7 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       theme: "dark",
       iconSet: "generic",
+      categoryColours: true,
       llm: { provider: "none", model: "", baseUrl: "" },
       assistantOpen: false,
       currency: "CAD",
@@ -65,6 +69,7 @@ export const useSettings = create<SettingsState>()(
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
       setIconSet: (iconSet) => set({ iconSet }),
+      setCategoryColours: (categoryColours) => set({ categoryColours }),
       setLlm: (v) => set((s) => ({ llm: { ...s.llm, ...v } })),
       toggleAssistant: (open) => set((s) => ({ assistantOpen: open ?? !s.assistantOpen })),
       setCurrency: (currency) => set({ currency }),
