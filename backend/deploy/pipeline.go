@@ -97,6 +97,8 @@ func (r *Run) Cancel() {
 // sizes offered, vCPU quota) before any Terraform runs. *options.Service.
 type Preflighter interface {
 	Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]options.Finding, error)
+	CheckState(ctx context.Context, d *ir.Diagram, conn string) ([]options.Finding, error)
+	CheckDeployerRole(ctx context.Context, d *ir.Diagram, conn string) ([]options.Finding, error)
 }
 
 // Service starts and tracks runs.
@@ -263,6 +265,22 @@ func (s *Service) preflight(ctx context.Context, run *Run) error {
 	case err != nil:
 		run.Hub.Log("warn", "couldn't check sizes and quota: "+err.Error())
 		return nil
+	}
+	// Shared state's set-up stops a production Deploy (design: preflight
+	// failures warn, and stop production runs); the deployer role only warns.
+	if more, err := s.Preflight.CheckState(ctx, run.Req.Diagram, run.Req.Connection); err != nil {
+		run.Hub.Log("warn", "couldn't check the state storage: "+err.Error())
+	} else {
+		for _, f := range more {
+			f.Error = f.Error && run.Req.Diagram.Metadata.IsProduction()
+			if f.Hint != "" {
+				f.Message += " (" + f.Hint + ")"
+			}
+			fs = append(fs, f)
+		}
+	}
+	if role, err := s.Preflight.CheckDeployerRole(ctx, run.Req.Diagram, run.Req.Connection); err == nil {
+		fs = append(fs, role...)
 	}
 	var blocking []string
 	for _, f := range fs {

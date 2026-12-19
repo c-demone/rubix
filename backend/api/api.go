@@ -308,6 +308,11 @@ func (s *server) preflight(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 		return
 	}
+	// Shared state's set-up and the role the connection deploys with: also
+	// warnings here; a production Deploy stops on the state errors.
+	more, _ := s.cfg.Options.CheckState(ctx, &d, conn)
+	role, _ := s.cfg.Options.CheckDeployerRole(ctx, &d, conn)
+	fs = append(append(fs, more...), role...)
 	for _, f := range fs {
 		out.Findings = append(out.Findings, preflightFinding(f))
 	}
@@ -320,6 +325,13 @@ func (s *server) preflight(w http.ResponseWriter, r *http.Request) {
 func preflightFinding(f options.Finding) review.Finding {
 	rf := review.Finding{Rule: "preflight.size", Severity: review.Warning, Pillar: review.Reliability,
 		Source: "Your subscription", Resource: f.Resource, Field: "provider_override.size", Message: f.Message}
+	if f.Rule != "" {
+		rf.Rule, rf.Field, rf.Pillar, rf.Hint = f.Rule, "", review.Security, f.Hint
+		if f.Error {
+			rf.Message += ". A production Deploy stops on this."
+		}
+		return rf
+	}
 	if f.Quota {
 		rf.Rule, rf.Field = "preflight.quota", ""
 		rf.Hint = "Request more vCPU quota for this family and region (Azure portal › Quotas), pick a size from a family with room, or use fewer instances."

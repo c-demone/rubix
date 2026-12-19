@@ -10,6 +10,7 @@ import (
 	"github.com/c-demone/rubix/backend/auth/keystore"
 	"github.com/c-demone/rubix/backend/engine"
 	"github.com/c-demone/rubix/backend/ir"
+	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/state"
 )
 
@@ -183,4 +184,35 @@ func TestProductionNeedsSharedStateWhenAsked(t *testing.T) {
 		t.Fatalf("plan refused: %v", err)
 	}
 	wait(t, run) // let it finish before the next test registers compilers
+}
+
+func TestStateChecksStopOnlyProductionDeploys(t *testing.T) {
+	bad := []options.Finding{{Rule: options.RuleStateStorage, Error: true, Message: "stx accepts storage account keys", Hint: "Turn it off."}}
+	role := []options.Finding{{Rule: options.RuleDeployerRole, Message: "deploys as Owner"}}
+	for _, prod := range []bool{false, true} {
+		svc, conn, d := setup(t)
+		svc.Preflight = fakePreflight{state: bad, role: role}
+		if prod {
+			d.Metadata.Environment = ir.EnvProduction
+		}
+		run, err := svc.Start(Request{Diagram: d, Connection: conn, Action: ActionApply})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := wait(t, run)
+		end := ev[len(ev)-1]
+		log := ""
+		for _, e := range ev {
+			log += e.Message + "\n"
+		}
+		if prod && (end.Status != Failed || !strings.Contains(end.Message, "accepts storage account keys")) {
+			t.Errorf("production: %+v", end)
+		}
+		if !prod && end.Status != Done {
+			t.Errorf("development: %+v", end)
+		}
+		if !strings.Contains(log, "deploys as Owner") || !strings.Contains(log, "(Turn it off.)") {
+			t.Errorf("log lacks the warnings:\n%s", log)
+		}
+	}
 }
