@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Azure CycleCloud template.** The CycleCloud server from its Marketplace image (plan and
+  terms), Microsoft's Orchestrator role on the resource group through a managed identity, a
+  private locker with a reader identity for nodes, server and node subnets with NAT egress, Bastion
+  and Log Analytics. Connectivity-tested; new *Azure CycleCloud* page.
 - **Your own VM images.** VMs and scale sets can boot a managed image or Compute Gallery image by
   resource ID, or any Marketplace image by URN, with its purchase plan and (optionally) accepting
   its terms. Preflight checks it exists, is in or replicated to the region, and that the terms are

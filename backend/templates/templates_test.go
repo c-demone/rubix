@@ -128,7 +128,7 @@ func writeMockTest(dir string, d *ir.Diagram, index map[string]string) error {
 // Templates with Linux VMs and placeholder keys must ask the deploy for the
 // SSH key from the connection, so a real deploy gets TF_VAR_admin_ssh_public_key.
 func TestLinuxTemplatesRequestSSHKey(t *testing.T) {
-	for _, id := range []string{"hpc-cluster", "web-tier", "secure-hpc-landing-zone", "small-business-web-app"} {
+	for _, id := range []string{"hpc-cluster", "web-tier", "secure-hpc-landing-zone", "small-business-web-app", "cyclecloud"} {
 		tp, _ := templates.Get(id)
 		d := tp.Diagram
 		c, _ := compiler.New(d.Metadata.Provider)

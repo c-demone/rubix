@@ -15,6 +15,7 @@ When Rubix opens, choose a template:
 | **Network starter** | A resource group, a virtual network and a subnet. Free to deploy: the safest first real run. |
 | **Web tier** | A load balancer in front of two web servers, with a storage account for assets. |
 | **HPC cluster (Slurm)** | Login node, Slurm controller and four compute nodes on a private network, with shared storage. |
+| **Azure CycleCloud** | The CycleCloud server (Marketplace image), its identity and role, a private locker and subnets for its clusters. See [Azure CycleCloud](cyclecloud.md). |
 | **Small-business web app** | Two web servers in two zones behind a load balancer (443 only), private Key Vault and storage, logs and a budget. See [Templates](templates.md#small-business-web-app). |
 | **Secure HPC landing zone** | Hub and spoke: firewall allow-list, Bastion only, private storage and Key Vault, no public IPs. See [Templates](templates.md#secure-hpc-landing-zone). |
 | **State storage (personal)** / **(enterprise)** | Storage and Key Vault keys for [shared state](state.md#shared-state-in-azure-storage): one account and key, or per team for a platform team ([guide](platform-state.md)). |

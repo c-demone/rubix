@@ -1,0 +1,565 @@
+{
+  "id": "cyclecloud",
+  "name": "Azure CycleCloud",
+  "description": "The environment Azure CycleCloud runs in, ready for its clusters. The CycleCloud server boots from Microsoft's Marketplace image with no public IP; you reach its web UI and SSH through Azure Bastion. It runs as a managed identity with Microsoft's CycleCloud Orchestrator role on this resource group, keeps its locker in a private storage account, and creates cluster nodes in snet-compute, which reach out through a NAT gateway. CycleCloud creates and removes the nodes itself, so they aren't in the diagram.",
+  "tags": [
+    "HPC",
+    "CycleCloud",
+    "Slurm"
+  ],
+  "needs": [
+    "SSH public key (set on the connection)",
+    "Marketplace terms (accepted on first deploy; turn off if already accepted)"
+  ],
+  "approx_monthly_usd": 430,
+  "diagram": {
+    "version": "1.0.0",
+    "metadata": {
+      "id": "tpl-cyclecloud",
+      "name": "Azure CycleCloud",
+      "description": "The environment Azure CycleCloud runs in, ready for its clusters. The CycleCloud server boots from Microsoft's Marketplace image with no public IP; you reach its web UI and SSH through Azure Bastion. It runs as a managed identity with Microsoft's CycleCloud Orchestrator role on this resource group, keeps its locker in a private storage account, and creates cluster nodes in snet-compute, which reach out through a NAT gateway. CycleCloud creates and removes the nodes itself, so they aren't in the diagram.",
+      "provider": "azure",
+      "region": "canadacentral",
+      "created_at": "2026-12-19T00:00:00Z",
+      "updated_at": "2026-12-19T00:00:00Z"
+    },
+    "resources": [
+      {
+        "id": "rg",
+        "type": "management.resource_group",
+        "name": "rg-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral"
+      },
+      {
+        "id": "vnet",
+        "type": "network.vpc",
+        "name": "vnet-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "cidr_block": "10.50.0.0/16"
+        }
+      },
+      {
+        "id": "snet-cc",
+        "type": "network.subnet",
+        "name": "snet-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.50.0.0/24"
+        }
+      },
+      {
+        "id": "snet-compute",
+        "type": "network.subnet",
+        "name": "snet-compute",
+        "provider": "azure",
+        "canvas": {
+          "x": 300,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.50.4.0/22"
+        }
+      },
+      {
+        "id": "snet-bas",
+        "type": "network.subnet",
+        "name": "AzureBastionSubnet",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 220
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.50.1.0/26"
+        }
+      },
+      {
+        "id": "snet-pe",
+        "type": "network.subnet",
+        "name": "snet-endpoints",
+        "provider": "azure",
+        "canvas": {
+          "x": 300,
+          "y": 220
+        },
+        "region": "canadacentral",
+        "container_id": "vnet",
+        "properties": {
+          "cidr_block": "10.50.2.0/24"
+        }
+      },
+      {
+        "id": "nsg-cc",
+        "type": "network.security_group",
+        "name": "nsg-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "The CycleCloud server: its web UI (443) and SSH only from Azure Bastion. Cluster nodes reach it inside the network (Azure's default rules).",
+          "ingress": [
+            {
+              "name": "https-from-bastion",
+              "protocol": "tcp",
+              "from_port": 443,
+              "to_port": 443,
+              "cidr": "10.50.1.0/26",
+              "action": "allow",
+              "description": "Web UI through a Bastion tunnel"
+            },
+            {
+              "name": "ssh-from-bastion",
+              "protocol": "tcp",
+              "from_port": 22,
+              "to_port": 22,
+              "cidr": "10.50.1.0/26",
+              "action": "allow",
+              "description": "Admin through Bastion"
+            }
+          ]
+        }
+      },
+      {
+        "id": "nsg-compute",
+        "type": "network.security_group",
+        "name": "nsg-cyclecloud-compute",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Cluster nodes CycleCloud creates: traffic inside the virtual network only (Azure's default rules)."
+        }
+      },
+      {
+        "id": "nsg-pe",
+        "type": "network.security_group",
+        "name": "nsg-cyclecloud-endpoints",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Private endpoints: reached from inside the virtual network only."
+        }
+      },
+      {
+        "id": "nat",
+        "type": "network.nat_gateway",
+        "name": "nat-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Outbound for the server and nodes: CycleCloud's package downloads and Azure APIs, from one fixed address."
+        }
+      },
+      {
+        "id": "bastion",
+        "type": "network.bastion",
+        "name": "bas-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "snet-bas",
+        "properties": {
+          "bastion_sku": "standard",
+          "bastion_tunneling": true
+        }
+      },
+      {
+        "id": "role",
+        "type": "identity.role_definition",
+        "name": "CycleCloud Orchestrator",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "description": "Microsoft's documented CycleCloud Orchestrator role for one resource group (clusters live in rg-cyclecloud, so no resource group create or delete), without role assignment rights: add Microsoft.Authorization/roleAssignments/* and roleDefinitions/* only if CycleCloud should give cluster VMs managed identities.",
+          "role_actions": [
+            "Microsoft.Authorization/*/read",
+            "Microsoft.Commerce/RateCard/read",
+            "Microsoft.Compute/*/read",
+            "Microsoft.Compute/availabilitySets/*",
+            "Microsoft.Compute/disks/*",
+            "Microsoft.Compute/images/read",
+            "Microsoft.Compute/locations/usages/read",
+            "Microsoft.Compute/register/action",
+            "Microsoft.Compute/skus/read",
+            "Microsoft.Compute/virtualMachines/*",
+            "Microsoft.Compute/virtualMachineScaleSets/*",
+            "Microsoft.Compute/virtualMachineScaleSets/virtualMachines/*",
+            "Microsoft.ManagedIdentity/userAssignedIdentities/*/read",
+            "Microsoft.ManagedIdentity/userAssignedIdentities/*/assign/action",
+            "Microsoft.MarketplaceOrdering/offertypes/publishers/offers/plans/agreements/read",
+            "Microsoft.MarketplaceOrdering/offertypes/publishers/offers/plans/agreements/write",
+            "Microsoft.Network/*/read",
+            "Microsoft.Network/locations/*/read",
+            "Microsoft.Network/networkInterfaces/read",
+            "Microsoft.Network/networkInterfaces/write",
+            "Microsoft.Network/networkInterfaces/delete",
+            "Microsoft.Network/networkInterfaces/join/action",
+            "Microsoft.Network/networkSecurityGroups/read",
+            "Microsoft.Network/networkSecurityGroups/write",
+            "Microsoft.Network/networkSecurityGroups/delete",
+            "Microsoft.Network/networkSecurityGroups/join/action",
+            "Microsoft.Network/publicIPAddresses/read",
+            "Microsoft.Network/publicIPAddresses/write",
+            "Microsoft.Network/publicIPAddresses/delete",
+            "Microsoft.Network/publicIPAddresses/join/action",
+            "Microsoft.Network/register/action",
+            "Microsoft.Network/virtualNetworks/read",
+            "Microsoft.Network/virtualNetworks/subnets/read",
+            "Microsoft.Network/virtualNetworks/subnets/join/action",
+            "Microsoft.Resources/deployments/read",
+            "Microsoft.Resources/subscriptions/resourceGroups/read",
+            "Microsoft.Resources/subscriptions/resourceGroups/resources/read",
+            "Microsoft.Resources/subscriptions/operationresults/read",
+            "Microsoft.Storage/*/read",
+            "Microsoft.Storage/checknameavailability/read",
+            "Microsoft.Storage/register/action",
+            "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+            "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+            "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+            "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action",
+            "Microsoft.Storage/storageAccounts/read",
+            "Microsoft.Storage/storageAccounts/listKeys/action",
+            "Microsoft.Storage/storageAccounts/write"
+          ],
+          "role_data_actions": [
+            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
+            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action"
+          ]
+        }
+      },
+      {
+        "id": "id-cc",
+        "type": "identity.managed_identity",
+        "name": "id-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg"
+      },
+      {
+        "id": "id-locker",
+        "type": "identity.managed_identity",
+        "name": "id-cyclecloud-locker",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg"
+      },
+      {
+        "id": "vm-cc",
+        "type": "compute.virtual_machine",
+        "name": "vm-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "region": "canadacentral",
+        "container_id": "snet-cc",
+        "properties": {
+          "size": "Standard_D4s_v5",
+          "os": "ubuntu-22.04",
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "image_urn": "azurecyclecloud:azure-cyclecloud:cyclecloud8-gen2:latest",
+          "image_plan": true,
+          "image_accept_terms": true,
+          "root_volume_gb": 128
+        }
+      },
+      {
+        "id": "st",
+        "type": "storage.object",
+        "name": "stcyclecloudlocker",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg",
+        "properties": {
+          "storage_class": "standard",
+          "account_replication": "LRS",
+          "storage_network": "private",
+          "shared_key_access": true
+        }
+      },
+      {
+        "id": "pe-st",
+        "type": "network.private_endpoint",
+        "name": "pe-stcyclecloudlocker-blob",
+        "provider": "azure",
+        "canvas": {
+          "x": 20,
+          "y": 40
+        },
+        "container_id": "snet-pe",
+        "properties": {
+          "pe_subresource": "blob"
+        }
+      },
+      {
+        "id": "zone-blob",
+        "type": "network.private_dns_zone",
+        "name": "privatelink.blob.core.windows.net",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "container_id": "rg"
+      },
+      {
+        "id": "law",
+        "type": "management.log_analytics",
+        "name": "log-cyclecloud",
+        "provider": "azure",
+        "canvas": {
+          "x": 0,
+          "y": 0
+        },
+        "region": "canadacentral",
+        "container_id": "rg"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "vnet",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e2",
+        "source": "snet-cc",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e3",
+        "source": "snet-compute",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e4",
+        "source": "snet-bas",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e5",
+        "source": "snet-pe",
+        "target": "vnet",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e6",
+        "source": "nsg-cc",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e7",
+        "source": "nsg-compute",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e8",
+        "source": "nsg-pe",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e9",
+        "source": "snet-cc",
+        "target": "nsg-cc",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e10",
+        "source": "snet-compute",
+        "target": "nsg-compute",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e11",
+        "source": "snet-pe",
+        "target": "nsg-pe",
+        "relationship": "protected_by"
+      },
+      {
+        "id": "e12",
+        "source": "nat",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e13",
+        "source": "snet-cc",
+        "target": "nat",
+        "relationship": "egress_via"
+      },
+      {
+        "id": "e14",
+        "source": "snet-compute",
+        "target": "nat",
+        "relationship": "egress_via"
+      },
+      {
+        "id": "e15",
+        "source": "bastion",
+        "target": "snet-bas",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e16",
+        "source": "role",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e17",
+        "source": "id-cc",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e18",
+        "source": "id-cc",
+        "target": "rg",
+        "relationship": "has_role",
+        "properties": {
+          "role_definition": "role"
+        }
+      },
+      {
+        "id": "e19",
+        "source": "id-locker",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e20",
+        "source": "id-locker",
+        "target": "st",
+        "relationship": "has_role",
+        "properties": {
+          "role": "Storage Blob Data Reader"
+        }
+      },
+      {
+        "id": "e21",
+        "source": "vm-cc",
+        "target": "snet-cc",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e22",
+        "source": "vm-cc",
+        "target": "id-cc",
+        "relationship": "uses_identity"
+      },
+      {
+        "id": "e23",
+        "source": "st",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e24",
+        "source": "pe-st",
+        "target": "snet-pe",
+        "relationship": "deployed_in"
+      },
+      {
+        "id": "e25",
+        "source": "pe-st",
+        "target": "st",
+        "relationship": "private_link_to"
+      },
+      {
+        "id": "e26",
+        "source": "pe-st",
+        "target": "zone-blob",
+        "relationship": "registers_in"
+      },
+      {
+        "id": "e27",
+        "source": "zone-blob",
+        "target": "rg",
+        "relationship": "belongs_to"
+      },
+      {
+        "id": "e28",
+        "source": "zone-blob",
+        "target": "vnet",
+        "relationship": "linked_to"
+      },
+      {
+        "id": "e29",
+        "source": "law",
+        "target": "rg",
+        "relationship": "belongs_to"
+      }
+    ]
+  }
+}
