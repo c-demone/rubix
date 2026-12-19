@@ -15,6 +15,7 @@ import { EngineNotice } from "./components/settings/EngineNotice"
 import { TemplatePicker } from "./components/templates/TemplatePicker"
 import { startAgents } from "./state/agents"
 import { ExportDialog } from "./components/files/ExportDialog"
+import { DesignDocDialog } from "./components/files/DesignDocDialog"
 import { FileToast, RecoveryDialog, SaveTemplateDialog, UnsavedDialog } from "./components/files/FileDialogs"
 import { getStore, hasNativeMenu } from "./lib/store"
 import { FileMenu } from "./components/files/FileMenu"
@@ -301,6 +302,7 @@ export default function App() {
       {picker && <TemplatePicker canClose={!!diagram} />}
       <SaveTemplateDialog />
       <ExportDialog />
+      <DesignDocDialog />
       <UnsavedDialog />
       <RecoveryDialog />
       <FileToast />

@@ -4,6 +4,7 @@ import { useToolbox } from "../state/toolbox"
 import { getStore } from "./store"
 import { copyDiagnostics } from "./diagnostics"
 import { useExport } from "../state/export"
+import { useDesignDoc } from "../state/designDoc"
 
 /** True when focus is in a text field outside the inspector (it keeps its own undo). */
 const textFieldFocused = () => {
@@ -24,6 +25,7 @@ export function menuAction(a: string) {
     case "devCopy": return void (useDiagram.getState().diagram && d.makeDevCopy())
     case "saveTemplate": return void (useDiagram.getState().diagram && d.setSaveTemplate(true))
     case "export": return void (useDiagram.getState().diagram && useExport.getState().setOpen(true))
+    case "designDoc": return void (useDiagram.getState().diagram && useDesignDoc.getState().setOpen(true))
     case "saveAndClose": return void d.save().then((ok) => ok && window.rubix?.files?.closeAfterSave?.())
     case "discard": return void getStore().clearRecovery()
     case "undo": return textFieldFocused() ? void document.execCommand("undo") : useDiagram.getState().undo()

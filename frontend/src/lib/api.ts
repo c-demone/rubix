@@ -18,6 +18,8 @@ declare global {
       }
       /** File and Edit menu actions. */
       onMenu?: (cb: (action: string) => void) => () => void
+      /** Prints a design document's HTML to PDF (desktop only). */
+      printPDF?: (html: string) => Promise<Uint8Array>
       /** Call once onMenu is subscribed: files opened from the OS are sent after it. */
       ready?: () => void
     }

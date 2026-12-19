@@ -8,6 +8,8 @@ import { getBackend, getIconPack, type IconPack } from "../lib/api"
 interface IconsState {
   pack: IconPack | null
   urls: Record<string, string>
+  /** The same icons as SVG text, for exports. */
+  svgs: Record<string, string>
   termsUrl: string
   loaded: boolean
   load: () => Promise<void>
@@ -16,6 +18,7 @@ interface IconsState {
 export const useIcons = create<IconsState>((set, get) => ({
   pack: null,
   urls: {},
+  svgs: {},
   termsUrl: "https://learn.microsoft.com/en-us/azure/architecture/icons/",
   loaded: false,
   load: async () => {
@@ -24,7 +27,7 @@ export const useIcons = create<IconsState>((set, get) => ({
       for (const u of Object.values(get().urls)) URL.revokeObjectURL(u)
       const urls: Record<string, string> = {}
       for (const [kind, svg] of Object.entries(st.icons)) urls[kind] = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }))
-      set({ pack: st.installed, urls, termsUrl: st.terms_url || get().termsUrl, loaded: true })
+      set({ pack: st.installed, urls, svgs: { ...st.icons }, termsUrl: st.terms_url || get().termsUrl, loaded: true })
     } catch {
       set({ loaded: true })
     }

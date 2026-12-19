@@ -78,6 +78,14 @@ async def assistant_build(page) -> None:
     await page.get_by_text("sent it back").first.wait_for(timeout=5_000)
 
 
+async def design_doc(page) -> None:
+    await page.get_by_role("button", name="File").click()
+    await page.get_by_role("menuitem", name="Write Design Doc…").click()
+    await page.get_by_role("button", name="Write it").click()
+    await page.locator(".rx-docdlg__preview").wait_for(timeout=30_000)
+    await page.locator(".rx-docdlg").get_by_role("button", name="Close", exact=True).click()
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -99,6 +107,7 @@ async def run(base: str) -> None:
         await step("Review panel", page.locator(".rx-review-badge").click())
         await step("Assistant: Review the open diagram", assistant(page))
         await step("Assistant: build from a statement", assistant_build(page))
+        await step("Design doc", design_doc(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()

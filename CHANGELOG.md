@@ -7,6 +7,15 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Design doc.** File › Write Design Doc… (or *Design doc* in the Assistant) writes a design document
+  for the open diagram, whether drawn, opened from a file or built by the assistant: overview with
+  the diagram's picture, resources, network flows (from the network model), every NSG rule, security
+  posture and Review's findings, cost line by line, and how to deploy and run it. Rubix computes every
+  number; the model writes the prose, and any sentence with a number Rubix didn't compute is left out.
+  Download as Word, PDF or Markdown (zipped with the picture).
+- **Icons in exported pictures.** File › Export (PNG, SVG) and the design doc's picture draw each
+  box's icon as the canvas does: the Azure pack's icons when that set is on, otherwise Rubix's glyphs.
+  Private endpoints show their icon instead of an empty circle, and long names stop short of the icon.
 - **Assistant builds from a statement.** Describe what you need and it drafts the whole design;
   before you see it, Rubix validates it, runs Review and checks connectivity for the flows it says must
   work or stay blocked, and sends problems back until the draft is clean. The chat shows each draft

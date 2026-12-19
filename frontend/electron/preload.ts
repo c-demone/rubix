@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld("rubix", {
     setDocument: (s: unknown) => ipcRenderer.send("files:setDocument", s),
     closeAfterSave: () => ipcRenderer.send("files:closeAfterSave"),
   },
+  /** Prints a design document's HTML to PDF bytes (electron/pdf.ts). */
+  printPDF: (html: string) => ipcRenderer.invoke("rubix:printPDF", html) as Promise<Uint8Array>,
   /** Tells the main process the page is listening, so files the OS asked to open can follow. */
   ready: () => ipcRenderer.send("rubix:rendererReady"),
   /** File and Edit menu actions; returns an unsubscribe function. */

@@ -3,7 +3,7 @@ import { useDiagram } from "../../state/diagram"
 import { useDocument } from "../../state/document"
 import { useExport } from "../../state/export"
 import { useSettings } from "../../state/settings"
-import { download, exportName, toDrawio, toPNG, toSVG, type ExportTheme } from "../../lib/export"
+import { download, exportPack, exportName, toDrawio, toPNG, toSVG, type ExportTheme } from "../../lib/export"
 
 type Format = "png" | "svg" | "drawio"
 
@@ -21,6 +21,7 @@ function ExportForm() {
   const [format, setFormat] = useState<Format>("png")
   const [theme, setTheme] = useState<ExportTheme>(appTheme === "light" ? "light" : "dark")
   const [legend, setLegend] = useState(false)
+  const [icons, setIcons] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const close = () => setOpen(false)
@@ -32,7 +33,7 @@ function ExportForm() {
     try {
       if (format === "drawio") download(toDrawio(nodes, edges, name, colours), exportName(name, "drawio"), "application/xml")
       else {
-        const svg = toSVG(nodes, edges, { theme, legend, colours })
+        const svg = toSVG(nodes, edges, { theme, legend, colours, icons, pack: icons ? await exportPack() : undefined })
         if (format === "svg") download(svg, exportName(name, "svg"), "image/svg+xml")
         else download(await toPNG(svg), exportName(name, "png"))
       }
@@ -60,6 +61,7 @@ function ExportForm() {
             <legend>Look</legend>
             <label className="rx-radio"><input type="radio" name="theme" checked={theme === "light"} onChange={() => setTheme("light")} /> Light</label>
             <label className="rx-radio"><input type="radio" name="theme" checked={theme === "dark"} onChange={() => setTheme("dark")} /> Dark</label>
+            <label className="rx-radio"><input type="checkbox" checked={icons} onChange={(e) => setIcons(e.target.checked)} /> Include the icons</label>
             <label className="rx-radio"><input type="checkbox" checked={legend && colours} disabled={!colours} onChange={(e) => setLegend(e.target.checked)} /> Include the colour legend</label>
           </fieldset>
         )}

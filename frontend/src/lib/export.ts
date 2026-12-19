@@ -1,5 +1,7 @@
 import type { Edge, Node } from "@xyflow/react"
-import { CATEGORY_LABEL, KIND_CATEGORY, type Category, type IconKind } from "../components/canvas/iconKinds"
+import { useIcons } from "../state/icons"
+import { useSettings } from "../state/settings"
+import { CATEGORY_LABEL, GLYPH, KIND_CATEGORY, type Category, type IconKind } from "../components/canvas/iconKinds"
 
 /**
  * Exports the canvas as it's laid out: SVG and PNG pictures (light or dark,
@@ -10,7 +12,13 @@ import { CATEGORY_LABEL, KIND_CATEGORY, type Category, type IconKind } from "../
  */
 
 export type ExportTheme = "light" | "dark"
-export interface ExportOptions { theme: ExportTheme; legend: boolean; colours: boolean }
+export interface ExportOptions {
+  theme: ExportTheme; legend: boolean; colours: boolean
+  /** Draw each box's icon, as the canvas does (default on). */
+  icons?: boolean
+  /** The Azure pack's SVGs by kind, when that icon set is on; missing kinds use the built-in glyph. */
+  pack?: Partial<Record<IconKind, string>>
+}
 
 interface NodeData { kind: IconKind; name: string; subtitle?: string }
 type AnyNode = Node<Record<string, unknown>>
@@ -71,6 +79,24 @@ function edgePoint(b: Box, tx: number, ty: number): [number, number] {
   return [cx + dx * s, cy + dy * s]
 }
 
+/** Fits text into a width, ending it with an ellipsis (about 6.6 px a character at 12 px). */
+function fit(text: string, width: number, perChar = 6.6): string {
+  const n = Math.max(1, Math.floor(width / perChar))
+  return text.length <= n ? text : text.slice(0, Math.max(1, n - 1)) + "…"
+}
+
+/** A box's icon at (x, y), size px: the pack's SVG as an image, or the glyph on a tinted tile, as on the canvas. */
+function icon(kind: IconKind, x: number, y: number, size: number, colour: string, o: ExportOptions): string {
+  const svg = o.pack?.[kind]
+  if (svg) {
+    const inset = 3
+    return `<image x="${x + inset}" y="${y + inset}" width="${size - 2 * inset}" height="${size - 2 * inset}" href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" preserveAspectRatio="xMidYMid meet"/>`
+  }
+  const g = size * 0.62, k = g / 24
+  return `<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" rx="6" fill="${colour}" fill-opacity=".18" stroke="${colour}" stroke-opacity=".55"/>` +
+    `<g transform="translate(${x + (size - g) / 2} ${y + (size - g) / 2}) scale(${k})" fill="none" stroke="${colour}" stroke-width="${1.7}" stroke-linecap="round" stroke-linejoin="round">${GLYPH[kind] ?? ""}</g>`
+}
+
 const labelOf = (e: Edge) => (typeof e.label === "string" ? e.label : "")
 
 /** The canvas as an SVG document. */
@@ -84,6 +110,7 @@ export function toSVG(nodes: AnyNode[], edges: Edge[], o: ExportOptions): string
   const bb = bounds(boxes)
   const H = bb.h + (legendH ? legendH + 12 : 0)
   const byId = new Map(boxes.map((b) => [b.id, b]))
+  const icons = o.icons !== false
   const out: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${bb.x} ${bb.y} ${bb.w} ${H}" width="${Math.round(bb.w)}" height="${Math.round(H)}" font-family="Inter, -apple-system, 'Segoe UI', system-ui, sans-serif">`,
     `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="${t.edge}"/></marker></defs>`,
@@ -92,10 +119,15 @@ export function toSVG(nodes: AnyNode[], edges: Edge[], o: ExportOptions): string
   for (const b of boxes.filter((x) => x.container)) {
     const c = colour(b.kind)
     out.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="16" fill="${c}" fill-opacity=".06" stroke="${c}" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="6 4"/>`)
-    const label = b.name + (b.subtitle ? `  ${b.subtitle}` : "")
-    const w = label.length * 6.6 + 18
-    out.push(`<rect x="${b.x + 12}" y="${b.y - 10}" width="${w}" height="20" rx="10" fill="${t.bg}" stroke="${t.line}"/>`,
-      `<text x="${b.x + 21}" y="${b.y + 4}" font-size="11" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" fill="${c}">${esc(b.name)}<tspan fill="${t.sub}">${b.subtitle ? "  " + esc(b.subtitle) : ""}</tspan></text>`)
+    const ic = icons ? 18 : 0
+    const room = b.w - 24 - 18 - ic
+    const name = fit(b.name, room)
+    const sub = b.subtitle && name === b.name ? fit(b.subtitle, room - (b.name.length + 2) * 6.6) : ""
+    const label = name + (sub ? `  ${sub}` : "")
+    const w = label.length * 6.6 + 18 + ic
+    out.push(`<rect x="${b.x + 12}" y="${b.y - 10}" width="${w}" height="20" rx="10" fill="${t.bg}" stroke="${t.line}"/>`)
+    if (icons) out.push(icon(b.kind, b.x + 17, b.y - 7, 14, c, o))
+    out.push(`<text x="${b.x + 21 + ic}" y="${b.y + 4}" font-size="11" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" fill="${c}">${esc(name)}<tspan fill="${t.sub}">${sub ? "  " + esc(sub) : ""}</tspan></text>`)
   }
   for (const e of edges) {
     const a = byId.get(e.source), z = byId.get(e.target)
@@ -113,14 +145,18 @@ export function toSVG(nodes: AnyNode[], edges: Edge[], o: ExportOptions): string
   for (const b of boxes.filter((x) => !x.container)) {
     const c = colour(b.kind)
     if (b.endpoint) {
-      out.push(`<circle cx="${b.x + b.w / 2}" cy="${b.y + b.h / 2}" r="${b.w / 2}" fill="${t.card}" stroke="${c}" stroke-width="1.5"/>`)
+      if (icons) out.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" fill="${t.card}"/>`, icon(b.kind, b.x, b.y, Math.min(b.w, b.h), c, o))
+      else out.push(`<circle cx="${b.x + b.w / 2}" cy="${b.y + b.h / 2}" r="${b.w / 2}" fill="${t.card}" stroke="${c}" stroke-width="1.5"/>`)
       continue
     }
     out.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12" fill="${t.card}" stroke="${t.line}"/>`)
     if (o.colours) out.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12" fill="${c}" fill-opacity=".07"/>`,
       `<rect x="${b.x}" y="${b.y + 8}" width="3" height="${b.h - 16}" rx="1.5" fill="${c}"/>`)
-    out.push(`<text x="${b.x + 12}" y="${b.y + b.h / 2 - 2}" font-size="12" font-weight="600" fill="${t.text}">${esc(b.name)}</text>`)
-    if (b.subtitle) out.push(`<text x="${b.x + 12}" y="${b.y + b.h / 2 + 13}" font-size="10" fill="${t.sub}">${esc(b.subtitle)}</text>`)
+    // Text stops short of the icon in the top-right corner, as on the canvas.
+    const room = b.w - 12 - (icons ? 40 : 12)
+    if (icons) out.push(icon(b.kind, b.x + b.w - 33, b.y + 7, 26, c, o))
+    out.push(`<text x="${b.x + 12}" y="${b.y + b.h / 2 - 2}" font-size="12" font-weight="600" fill="${t.text}">${esc(fit(b.name, room, 7))}</text>`)
+    if (b.subtitle) out.push(`<text x="${b.x + 12}" y="${b.y + b.h / 2 + 13}" font-size="10" fill="${t.sub}">${esc(fit(b.subtitle, room, 5.6))}</text>`)
   }
   if (legendH) {
     const x = bb.x + 28, y = bb.y + bb.h + 4
@@ -130,6 +166,13 @@ export function toSVG(nodes: AnyNode[], edges: Edge[], o: ExportOptions): string
   }
   out.push("</svg>")
   return out.join("\n")
+}
+
+/** The icons to export with: the Azure pack's SVGs when that set is on in Settings, else none (the built-in glyphs). */
+export async function exportPack(): Promise<Partial<Record<IconKind, string>> | undefined> {
+  if (useSettings.getState().iconSet !== "azure") return undefined
+  if (!useIcons.getState().loaded) await useIcons.getState().load()
+  return useIcons.getState().svgs as Partial<Record<IconKind, string>>
 }
 
 /** The SVG rendered to PNG at scale × (2 by default, for sharp slides). */
