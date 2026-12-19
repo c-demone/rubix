@@ -51,7 +51,7 @@ type Rule struct {
 	AppliesTo []ir.ResourceType `yaml:"applies_to,omitempty"`
 	// When is the CEL expression. The rule fires when it is true.
 	When string `yaml:"when"`
-	// Message is the finding text. {name}, {type} and {id} are replaced with
+	// Message is the finding text. {name}, {type}, {id} and {region} are replaced with
 	// the resource's values.
 	Message string `yaml:"message"`
 	// Hint says how to fix it.
@@ -117,7 +117,7 @@ func Parse(data []byte) (*Pack, error) {
 	return &p, nil
 }
 
-// message fills in {name}, {type} and {id}.
+// message fills in {name}, {type}, {id} and {region}.
 func message(tmpl string, r ir.Resource) string {
-	return strings.NewReplacer("{name}", r.Name, "{type}", string(r.Type), "{id}", r.ID).Replace(tmpl)
+	return strings.NewReplacer("{name}", r.Name, "{type}", string(r.Type), "{id}", r.ID, "{region}", r.Region).Replace(tmpl)
 }

@@ -109,6 +109,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Docs diagrams are up to date
+        run: |
+          python3 scripts/docs-diagrams/make.py
+          git diff --exit-code docs/assets/diagrams || { echo "::error::run make diagrams and commit the SVGs"; exit 1; }
       - uses: actions/setup-go@v5
         with: { go-version-file: backend/go.mod }
       - name: Generate Terraform

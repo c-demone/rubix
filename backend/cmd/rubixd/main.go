@@ -51,6 +51,9 @@ func main() {
 		wd, _ := os.Getwd()
 		os.Exit(faketf.Main(os.Args[2:], wd, os.Stdout))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "rules" {
+		os.Exit(rulesCmd(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "state" {
 		os.Exit(stateCmd(os.Args[2:], os.Stdout, os.Stderr))
 	}

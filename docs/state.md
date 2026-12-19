@@ -10,6 +10,9 @@ So Rubix never stores state in plain text.
 
 ## How it's protected
 
+![Where state lives and how it's protected](assets/diagrams/state-light.svg#only-light)
+![Where state lives and how it's protected](assets/diagrams/state-dark.svg#only-dark)
+
 - **Encrypted at rest.** Rubix itself is the engine's state backend. Each time the engine
   saves state, Rubix encrypts it with **AES-256-GCM** under a new random data key, and
   wraps that data key with a key kept in your **OS keychain** (macOS Keychain, Windows

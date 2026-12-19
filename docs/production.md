@@ -60,18 +60,8 @@ must match what you reviewed, or nothing is applied), applies it, and puts the l
 back. The locks go back **even if the change fails** or you cancel it. The diagram stays
 production throughout: there's no need to take it out of production to change it.
 
-```mermaid
-flowchart TD
-    dev["Dev copy (optional)<br/><small>rehearse in a dev subscription</small>"] -- Promote --> prod["Production diagram<br/><small>edit any time, never locked</small>"]
-    prod --> plan["Plan<br/><small>lists deletes and replaces</small>"]
-    plan --> q{"Deletes or replaces?"}
-    q -- No --> normal["Normal deploy<br/><small>locks stay on</small>"]
-    q -- Yes --> cw["Change window<br/><small>review list, release data, type name</small>"]
-    cw --> run["Unlock, apply, relock<br/><small>one run; relock even on failure</small>"]
-    run --> log["Logged and backed up<br/><small>who, what, when, state</small>"]
-    run -. fails .-> fix["Retry or Roll back<br/><small>from the dock; locks stay on</small>"]
-    log --> ver["Kept as a deployed version<br/><small>for rollback</small>"]
-```
+![How a change reaches a production diagram](assets/diagrams/production-change-light.svg#only-light)
+![How a change reaches a production diagram](assets/diagrams/production-change-dark.svg#only-dark)
 
 ### Replacements mean downtime
 

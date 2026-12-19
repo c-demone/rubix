@@ -27,6 +27,9 @@ docs:            ## preview the docs site at http://127.0.0.1:8000 (pip install 
 docs-build:      ## build the docs site strictly, as CI does
 	mkdocs build --strict
 
+diagrams:        ## redraw the docs' SVG diagrams (light and dark) from scripts/docs-diagrams/make.py
+	python3 scripts/docs-diagrams/make.py
+
 screenshots: backend ## retake the docs screenshots in demo mode (needs: pip install playwright pillow && python3 -m playwright install chromium)
 	python3 scripts/docs-screenshots/shoot.py
 

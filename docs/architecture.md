@@ -11,26 +11,8 @@ things. Paths are relative to the repository root.
 
 ## The big picture
 
-```mermaid
-flowchart TB
-  subgraph electron["Electron app · frontend/"]
-    direction LR
-    ui["Editor (React)<br/><small>src/</small>"] --- preload["Preload bridge<br/><small>electron/preload.ts</small>"] --- main["Main process<br/><small>electron/main.ts</small>"]
-  end
-  subgraph rubixd["rubixd · backend/"]
-    direction LR
-    api["HTTP API<br/><small>api/</small>"] --> core["IR · graph · network model<br/>rules · review · compiler · pricing"]
-    api --> deploy["Deploy runner<br/><small>deploy/</small>"] --> auth["Connections<br/><small>auth/</small>"]
-  end
-  ui -- "REST + events on 127.0.0.1,<br/>Bearer token" --> api
-  main -- "starts it with a one-time token" --> api
-  main --> files[(".rbx files")]
-  auth --> keychain[("OS keychain")]
-  deploy --> tf["OpenTofu / Terraform CLI"]
-  tf --> azure["Azure<br/><small>Entra ID, Resource Manager</small>"]
-  auth -. "sign-in" .-> azure
-  core -. "price list, cached a week" .-> prices["Azure Retail Prices API"]
-```
+![The Electron app, rubixd, and what they talk to](assets/diagrams/architecture-light.svg#only-light)
+![The Electron app, rubixd, and what they talk to](assets/diagrams/architecture-dark.svg#only-dark)
 
 The colours in the app follow the same split: Azure blue for the editor and Azure,
 amber for the diagram (IR), cyan for Go, violet for Terraform and green for costs. See
@@ -139,42 +121,13 @@ a connection and pins the tenant and subscription it may deploy to.
 Each change goes to rubixd a moment after you stop typing. Validation, Review and the cost
 estimate run side by side; none of them change the diagram.
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor You
-  participant UI as Editor
-  participant API as rubixd
-  participant P as Price list (cached)
-  You->>UI: add a VM, change an NSG rule
-  UI->>UI: new IR, pushed on the undo stack
-  par field errors
-    UI->>API: POST /validate
-    API-->>UI: issues on resources and fields
-  and review
-    UI->>API: POST /review
-    API->>API: validate → resource graph → network model → rules
-    API-->>UI: findings, counts, Fixes
-  and cost
-    UI->>API: POST /cost
-    API->>P: prices for each resource (cache first)
-    API-->>UI: estimate per resource and total
-  end
-  You->>UI: click Fix on a finding
-  UI->>UI: apply the Fix as one undoable edit
-```
+![While you edit: validate, review and cost run in parallel](assets/diagrams/edit-loop-light.svg#only-light)
+![While you edit: validate, review and cost run in parallel](assets/diagrams/edit-loop-dark.svg#only-dark)
 
 ### From diagram to Terraform
 
-```mermaid
-flowchart LR
-  ir["IR"] --> v["Validate<br/><small>ir.Validate</small>"]
-  v --> g["Resource graph<br/><small>order, loops</small>"]
-  g --> n["Network checks<br/><small>netmodel.Problems</small>"]
-  n --> e["Emitters, in graph order<br/><small>compiler/azure</small>"]
-  e --> tf["main.tf · providers.tf · variables.tf"]
-  e --> idx["Address index<br/><small>Terraform address → diagram box</small>"]
-```
+![How a diagram becomes OpenTofu configuration](assets/diagrams/compile-light.svg#only-light)
+![How a diagram becomes OpenTofu configuration](assets/diagrams/compile-dark.svg#only-dark)
 
 Each resource type registers its emitter, its rank and what it needs to exist first
 (`register(type, rank, needs, gen)`), so there is no central ordering list. Peerings are
@@ -189,26 +142,8 @@ the working folder's lock file and runs `terraform init -upgrade`, which the doc
 
 ### Plan, Deploy and Destroy
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant UI as Deploy dock
-  participant API as rubixd
-  participant A as Connection<br/>(keychain)
-  participant T as Terraform
-  participant Z as Azure
-  UI->>API: POST /runs (diagram, connection, action)
-  UI->>API: GET /runs/{id}/events
-  API->>API: validate
-  API->>A: open session for the diagram's target
-  A->>Z: sign in with secrets from the keychain
-  A-->>API: identity, checked against the pinned target
-  API->>API: compile to a private run folder
-  API->>T: init, plan, then apply or destroy
-  T->>Z: create, change, delete
-  T-->>API: JSON progress
-  API-->>UI: steps, per-resource status, redacted logs
-```
+![A Deploy run, from the dock to Azure](assets/diagrams/deploy-run-light.svg#only-light)
+![A Deploy run, from the dock to Azure](assets/diagrams/deploy-run-dark.svg#only-dark)
 
 Credentials reach Terraform only as environment variables for that one run. Logs pass
 through a redactor before they leave rubixd, and plan files are deleted after the run.

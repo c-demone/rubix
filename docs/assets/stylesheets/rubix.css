@@ -73,3 +73,6 @@
 .rx-hero { text-align: center; margin: 0.5rem 0 1.2rem; }
 .rx-hero__logo { width: 6.5rem; height: auto; }
 .rx-hero h1 { margin: 0.4rem 0 0; }
+
+/* Diagrams (scripts/docs-diagrams/make.py): full width, centred, light and dark versions. */
+.md-typeset img[src*="assets/diagrams/"] { width: 100%; height: auto; margin: .6em 0; }

@@ -40,6 +40,10 @@ All notable changes to Rubix are recorded here. The format follows
 - Storage accounts: **Soft delete (days)** and **Containers** (private, created through
   Azure Resource Manager). Key vaults: **Keys** (RSA 3072, wrap/unwrap only; Rubix grants
   the deploying account Key Vault Crypto Officer to create them).
+- **`rubixd rules check PACK.yaml [DIAGRAM.rbx …]`**: checks a pack loads next to the
+  built-in one and prints its findings on each diagram; exits 1 on a load error or an
+  error-level finding, for a pack repository's CI.
+- Rule messages can use `{region}`.
 - **Rule packs.** Settings › Rule packs lists the built-in pack, **institution** packs
   (from a folder an administrator manages: `/Library/Application Support/Rubix/packs`,
   `%ProgramData%\Rubix\packs`, `/etc/rubix/packs` or `RUBIX_PACKS_DIR`; always on) and
@@ -57,6 +61,16 @@ All notable changes to Rubix are recorded here. The format follows
 - **Settings in tabs:** General (connections, currency, deployed versions kept, line
   labels, assistant), Engine, State (where state is kept today; encryption and shared
   state come next), Appearance (theme, icons) and Help (Copy diagnostics).
+
+### Docs
+- **Diagrams are SVGs** drawn by `scripts/docs-diagrams/make.py` (`make diagrams`), in
+  light and dark versions that follow the reader's colour scheme; they replace the
+  Mermaid diagrams (architecture, editing, compiling, deploying, production changes,
+  terminal). New ones for rule packs, a rule's path to a finding, and state. CI checks the
+  SVGs are up to date.
+- *Writing rules*: a complete example pack (`examples/packs/contoso-standards.yaml`,
+  tested in CI), testing a pack, a CI workflow for a pack repository, and a Go test for a
+  built-in rule (shown from a real test file).
 
 ### Changed
 - **Upgrading:** the first run of each diagram encrypts its plain `terraform.tfstate` into

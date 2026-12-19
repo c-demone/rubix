@@ -81,6 +81,9 @@ var (
 	builtinErr  error
 )
 
+// BuiltinYAML is the built-in pack's source.
+func BuiltinYAML() []byte { return builtinYAML }
+
 // Builtin is the engine with Rubix's own rule pack (builtin.yaml).
 func Builtin() (*Engine, error) {
 	builtinOnce.Do(func() {
