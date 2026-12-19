@@ -7,6 +7,9 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Entra sign-in for scale sets** (optional, off by default): the same Sign-in section as VMs
+  adds the sign-in extension to every instance and turns on the scale set's identity; the three
+  Entra sign-in checks in Review now cover scale sets.
 - **Azure CycleCloud template.** The CycleCloud server from its Marketplace image (plan and
   terms), Microsoft's Orchestrator role on the resource group through a managed identity, a
   private locker with a reader identity for nodes, server and node subnets with NAT egress, Bastion

@@ -7,7 +7,7 @@ import { AddGrant } from "./AccessEditor"
 const ROLE_LABEL: Record<string, string> = { [LOGIN_ROLES.user]: "user", [LOGIN_ROLES.admin]: "administrator" }
 
 /**
- * A VM's Sign-in section: the **Sign in with Entra ID** switch, and who can
+ * A VM's or scale set's Sign-in section: the **Sign in with Entra ID** switch, and who can
  * sign in (the Virtual Machine User and Administrator Login roles granted on
  * it). The grants are ordinary role assignments, so they're in Access too.
  */
@@ -15,7 +15,8 @@ export function EntraLoginEditor({ diagram, resource: r, schema }: {
   diagram: Diagram; resource: Resource; schema: EditorSchema | null
 }) {
   const { edit, removeEdge, select } = useDiagram()
-  if (r.type !== "compute.virtual_machine") return null
+  if (r.type !== "compute.virtual_machine" && r.type !== "compute.scale_set") return null
+  const pool = r.type === "compute.scale_set"
   const on = !!r.properties.entra_login
   const windows = (r.properties.os ?? "").startsWith("windows")
   const who = signInGrants(diagram, r.id)
@@ -29,6 +30,7 @@ export function EntraLoginEditor({ diagram, resource: r, schema }: {
       <span><b>Sign in with Entra ID</b><small>
         People sign in with their own Microsoft Entra ID account{windows ? " over Remote Desktop" : " with az ssh vm"}, and
         access goes with their roles. Turns on {r.name}'s own identity, which Azure needs for it.
+        {pool && " Applies to every instance. Off by default."}
       </small></span>
     </label>
     {on && (<>
@@ -52,7 +54,9 @@ export function EntraLoginEditor({ diagram, resource: r, schema }: {
       <small className="dim rx-identity__hint">
         {windows
           ? "The generated admin password in the key vault still works, as a break-glass account."
-          : <>Connect with <code>az ssh vm -n {r.name} -g &lt;resource group&gt;</code>: Azure issues a short-lived SSH certificate.</>}
+          : pool
+            ? <>Connect to an instance with <code>az ssh vm --ip &lt;its private address&gt;</code> from inside the network: Azure issues a short-lived SSH certificate.</>
+            : <>Connect with <code>az ssh vm -n {r.name} -g &lt;resource group&gt;</code>: Azure issues a short-lived SSH certificate.</>}
       </small>
     </>)}
   </>)
