@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { TOOL_LABEL, tokens } from "../../lib/assistant"
+import { TOOL_LABEL, miniMarkdown, tokens } from "../../lib/assistant"
 import { RubixThinking } from "../brand/RubixThinking"
 import { useAgents } from "../../state/agents"
 import { useAssistant } from "../../state/assistant"
@@ -13,6 +13,7 @@ const PROVIDER_NAME: Record<string, string> = {
 }
 
 const EXAMPLES = [
+  "Build a small web app for my shop: two web servers behind a load balancer, secrets in Key Vault, nothing else public",
   "Build a Slurm cluster for 16 compute nodes with a login node behind Bastion and nothing public",
   "Review the open diagram and explain the errors",
   "Can the compute nodes reach the login node on port 22? Why?",
@@ -66,15 +67,30 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
               if (it.kind === "tool") {
                 const label = TOOL_LABEL[it.tool] ?? it.tool
                 const open = it.proposal && pending.some((p) => p.id === it.proposal)
+                if (it.draftProblems) {
+                  return (
+                    <div key={i} className="rx-step draft">
+                      <i aria-hidden>↺</i>Rubix checked the draft and sent it back: {it.draftProblems} {it.draftProblems === 1 ? "problem" : "problems"} to fix
+                    </div>
+                  )
+                }
                 return (
                   <div key={i} className={`rx-step${it.failed ? " failed" : ""}`}>
-                    <i aria-hidden>{it.failed ? "!" : "✓"}</i>{label}{it.failed ? ": it came back with problems, so the assistant is fixing them" : ""}
+                    <i aria-hidden>{it.failed ? "!" : "✓"}</i>{it.tool === "propose_change" && !it.failed ? "Checks clean: proposed it" : label}{it.failed ? ": it came back with problems, so the assistant is fixing them" : ""}
                     {open && <span className="dim"> · on the canvas</span>}
                   </div>
                 )
               }
               if (it.kind === "error") return <p key={i} className="rx-err" role="alert">{it.text}</p>
-              return <div key={i} className={`rx-msg ${it.kind}`}>{it.text}</div>
+              if (it.kind === "user") return <div key={i} className="rx-msg user">{it.text}</div>
+              return (
+                <div key={i} className="rx-msg assistant rx-md">
+                  {miniMarkdown(it.text).map((b, j) => {
+                    const parts = b.parts.map((p, k) => p.t === "b" ? <b key={k}>{p.s}</b> : p.t === "code" ? <code key={k}>{p.s}</code> : p.s)
+                    return b.kind === "li" ? <div key={j} className="li">{parts}</div> : <p key={j}>{parts}</p>
+                  })}
+                </div>
+              )
             })}
             {busy && (
               <div className="rx-step working" role="status">

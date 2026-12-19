@@ -9,3 +9,11 @@
 .rx-assist__thinking{display:inline-flex;width:26px;height:26px;flex:none}
 .rx-step.working{color:var(--text)}
 .rx-assist__usage{padding:0 14px 8px;font-size:11px;text-align:right}
+.rx-step.draft{color:var(--text)}
+.rx-step.draft i{color:var(--ir,#ffd54f)}
+.rx-md{white-space:normal}
+.rx-md p{margin:0 0 6px;white-space:pre-wrap}
+.rx-md p:last-child{margin-bottom:0}
+.rx-md .li{position:relative;padding-left:14px;margin:2px 0}
+.rx-md .li::before{content:"•";position:absolute;left:3px;color:var(--text-dim)}
+.rx-md code{font:11.5px var(--font-mono,ui-monospace,monospace);background:var(--field);border-radius:4px;padding:0 4px}

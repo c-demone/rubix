@@ -94,7 +94,7 @@ func TestProposeAndAnswer(t *testing.T) {
 	}
 	// An invalid proposal comes back with its problems and isn't shown.
 	bad := map[string]any{"metadata": d["metadata"], "resources": []any{map[string]any{"id": "x", "type": "nope"}}, "edges": []any{}}
-	if _, msg := s.tool("propose_change", map[string]any{"summary": "bad", "diagram": bad}); !strings.Contains(msg, "isn't valid") {
+	if _, msg := s.tool("propose_change", map[string]any{"summary": "bad", "diagram": bad}); !strings.Contains(msg, "draft not shown") || !strings.Contains(msg, `"kind":"invalid"`) {
 		t.Fatalf("invalid proposal: %q", msg)
 	}
 	out, msg = s.tool("propose_change", map[string]any{"summary": "Rename the login node", "diagram": d})
@@ -132,5 +132,34 @@ func TestNoApp(t *testing.T) {
 	s := startWith(t, &mcp.Server{Version: "t", App: &mcp.App{DataDir: t.TempDir()}})
 	if _, msg := s.tool("open_diagram", map[string]any{}); !strings.Contains(msg, "Rubix isn't open") {
 		t.Fatalf("%q", msg)
+	}
+}
+
+// estimate_cost, live_options and last_plan reach the app over HTTP.
+func TestLiveTools(t *testing.T) {
+	url, dir := app(t)
+	s := startWith(t, &mcp.Server{Version: "t", App: &mcp.App{DataDir: dir}})
+	s.call("initialize", map[string]any{"clientInfo": map[string]any{"name": "claude-code"}})
+	tp, _ := templates.Get("web-tier")
+	if code, _ := req(t, "PUT", url+"/agent/app/open", appToken, map[string]any{"name": "Web", "diagram": tp.Diagram}); code != 204 {
+		t.Fatalf("open: %d", code)
+	}
+	if _, msg := s.tool("estimate_cost", map[string]any{"template": "web-tier"}); !strings.Contains(msg, "cost estimates are turned off") {
+		t.Fatalf("cost without prices: %q", msg)
+	}
+	if _, msg := s.tool("estimate_cost", map[string]any{"currency": "EUR"}); !strings.Contains(msg, "CAD or USD") {
+		t.Fatalf("currency: %q", msg)
+	}
+	out, msg := s.tool("live_options", map[string]any{"field": "vm_size", "search": "D2"})
+	if msg != "" || out["source"] != "built-in" || out["region"] != tp.Diagram.Metadata.Region || len(out["options"].([]any)) == 0 {
+		t.Fatalf("live_options: %v %q", out, msg)
+	}
+	for _, o := range out["options"].([]any) {
+		if !strings.Contains(o.(map[string]any)["value"].(string), "D2") {
+			t.Fatalf("search kept %v", o)
+		}
+	}
+	if out, msg := s.tool("last_plan", map[string]any{}); msg != "" || out["found"] != false {
+		t.Fatalf("last_plan: %v %q", out, msg)
 	}
 }

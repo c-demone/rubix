@@ -1,11 +1,11 @@
 import { create } from "zustand"
-import { streamChat, type ChatMessage, type ChatUsage } from "../lib/assistant"
+import { stepDetail, streamChat, type ChatMessage, type ChatUsage } from "../lib/assistant"
 import { useSettings } from "./settings"
 
 /** One line of the chat: words from either side, or a tool step. */
 export type ChatItem =
   | { kind: "user" | "assistant"; text: string }
-  | { kind: "tool"; tool: string; failed: boolean; proposal?: string }
+  | { kind: "tool"; tool: string; failed: boolean; proposal?: string; draftProblems?: number }
   | { kind: "error"; text: string }
 
 interface State {
@@ -38,7 +38,7 @@ export const useAssistant = create<State>((set, get) => ({
     try {
       await streamChat(history, { provider: provider === "none" ? "local" : provider, model, baseUrl }, {
         text: (t) => set((s) => ({ items: [...s.items, { kind: "assistant", text: t }] })),
-        tool: (tool, failed, proposal) => set((s) => ({ items: [...s.items, { kind: "tool", tool, failed, proposal }] })),
+        tool: (tool, failed, detail) => set((s) => ({ items: [...s.items, { kind: "tool", tool, failed, ...stepDetail(detail) }] })),
         usage: (u) => set({ usage: { input: before.input + u.input, output: before.output + u.output } }),
       }, abort.signal)
     } catch (e) {

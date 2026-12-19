@@ -96,8 +96,12 @@ instructions.
 | `compile` | The HCL files Rubix would write, by file name. OpenTofu and Terraform run the same files. |
 | `check_connectivity` | Whether traffic gets from `source` to `target` on a `port`, why, the NSG rule that decided it, and the path. The same as *Check connectivity* on the canvas. |
 | `open_diagram` | The whole diagram open in Rubix, as JSON. Tools above use it when given no `path` or `template`. |
-| `propose_change` | A new version of the open diagram plus a summary, checked and shown in the app for you to accept or reject. |
+| `propose_change` | A new version of the open diagram plus a summary, the `flows` it must allow or block, and any Review warnings kept on purpose (`accept`, each with a reason). Rubix checks it as `check_design` does; a draft with problems goes back to the agent with them (up to 3 times, then it's shown marked with what's left). A clean one is shown in the app for you to accept or reject. |
 | `proposal_status` | Pending, accepted, rejected (with your note) or stale. |
+| `check_design` | The same checks without proposing: validation, Review errors and new warnings (only what the draft adds to the open diagram), and the declared flows. `clean` is true when nothing is left. |
+| `estimate_cost` | The monthly cost from Azure's retail price list, a line per resource, and the diagram's budget. Needs Rubix open (it uses the app's price cache). |
+| `live_options` | What the open diagram's subscription can use in a region: `vm_size` (vCPUs, memory, zones, price, and sizes not allowed with why), `disk_sku` or `region`; `search` narrows it. Live from Azure with a connection, else the price list or Rubix's list. Needs Rubix open. |
+| `last_plan` | The open diagram's latest Plan: when, its status, what it would add, change and remove by resource (no logs). Needs Rubix open. |
 
 ## Things to ask
 

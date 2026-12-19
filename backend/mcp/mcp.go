@@ -32,6 +32,8 @@ type Server struct {
 
 	mu  sync.Mutex
 	out *json.Encoder
+	// drafts counts proposals sent back with problems since the last one shown.
+	drafts int
 }
 
 type request struct {
