@@ -74,6 +74,7 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `identity.reads-without-identity` | warning | a VM or scale set reads from or writes to a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |
+| `preflight.image` | warning | a VM's own image doesn't exist or can't be read, isn't in or replicated to its region, isn't offered there (Marketplace), or its terms aren't accepted (Deploy stops on this) | — |
 | `preflight.quota` | warning | the VMs and scale sets need more vCPUs than the subscription's quota has free in the region (family, regional total or Spot) | — |
 | `storage.shared-key-on` | info | a storage account still accepts its access keys | — |
 | `storage.smb-keeps-key` | info | an SMB share's account keeps its key (SMB mounts from Linux use it) | — |

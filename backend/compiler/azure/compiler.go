@@ -294,7 +294,8 @@ type compiler struct {
 	diagram ir.Diagram
 	edges   edgeIndex
 
-	needsSSHKeyVar bool // a Linux VM's ssh_key was not key text; emit variables.tf
+	needsSSHKeyVar bool            // a Linux VM's ssh_key was not key text; emit variables.tf
+	agreements     map[string]bool // Marketplace terms agreements already written
 	// blobAccess: storage accounts whose Lustre Blob roles are already written.
 	blobAccess map[string]bool
 	// protection: production protections left out for this run.

@@ -61,6 +61,7 @@ func (s *Service) Preflight(ctx context.Context, d *ir.Diagram, conn string) ([]
 		byRegion[reg] = append(byRegion[reg], r)
 	}
 	sort.Strings(regions)
+	out = append(out, s.checkImages(ctx, d, tok, sub)...)
 	for _, reg := range regions {
 		skus, err := s.regionSKUs(ctx, conn, tok, sub, reg)
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -69,6 +70,16 @@ func fakeARM(t *testing.T) (*httptest.Server, *atomic.Int32) {
 			   "availabilityZoneMappings":[{"logicalZone":"2"},{"logicalZone":"1"},{"logicalZone":"3"}]},
 			  {"name":"canada","displayName":"Canada","metadata":{"regionType":"Logical"}},
 			  {"name":"canadaeast","displayName":"Canada East","metadata":{"regionType":"Physical"}}]}`))
+		case strings.HasSuffix(p, "/images/golden") && !strings.Contains(p, "/galleries/"):
+			_, _ = w.Write([]byte(`{"location":"canadaeast"}`))
+		case strings.HasSuffix(p, "/galleries/gal/images/node/versions/1.0.0"):
+			_, _ = w.Write([]byte(`{"location":"canadacentral","properties":{"publishingProfile":{"targetRegions":[{"name":"Canada East"}]}}}`))
+		case strings.HasSuffix(p, "/galleries/gal/images/node/versions/2.0.0"):
+			_, _ = w.Write([]byte(`{"location":"canadacentral","properties":{"publishingProfile":{"targetRegions":[{"name":"Canada Central"}]}}}`))
+		case strings.HasSuffix(p, "/publishers/azurecyclecloud/artifacttypes/vmimage/offers/azure-cyclecloud/skus/cyclecloud8-gen2/versions"):
+			_, _ = w.Write([]byte(`[{"name":"8.7.120240917"}]`))
+		case strings.HasSuffix(p, "/publishers/azurecyclecloud/offers/azure-cyclecloud/plans/cyclecloud8-gen2/agreements/current"):
+			_, _ = w.Write([]byte(`{"properties":{"accepted":false}}`))
 		default:
 			http.Error(w, `{"error":{"code":"NotFound","message":"no such thing"}}`, 404)
 		}
@@ -259,5 +270,52 @@ func TestSchemaLiveFieldsAreServed(t *testing.T) {
 	}
 	if n < 5 {
 		t.Errorf("only %d live fields", n)
+	}
+}
+
+func TestPreflightImages(t *testing.T) {
+	s, _ := service(t, nil)
+	img := "/subscriptions/" + sub + "/resourceGroups/rg/providers/Microsoft.Compute/"
+	vm := func(id string, p ir.Properties) ir.Resource {
+		p.OS = "ubuntu-22.04"
+		return ir.Resource{ID: id, Name: id, Type: ir.TypeVirtualMachine, ProviderOverride: map[string]any{"size": "Standard_D2s_v5"}, Properties: p}
+	}
+	d := &ir.Diagram{Metadata: ir.Metadata{Region: "canadacentral", Target: &ir.Target{Scope: sub}}, Resources: []ir.Resource{
+		vm("managed-elsewhere", ir.Properties{ImageID: img + "images/golden"}),
+		vm("not-replicated", ir.Properties{ImageID: img + "galleries/gal/images/node/versions/1.0.0"}),
+		vm("replicated", ir.Properties{ImageID: img + "galleries/gal/images/node/versions/2.0.0"}),
+		vm("missing", ir.Properties{ImageID: img + "galleries/gal/images/gone"}),
+		vm("cc-terms", ir.Properties{ImageURN: "azurecyclecloud:azure-cyclecloud:cyclecloud8-gen2:latest", ImagePlan: true}),
+		vm("cc-accept", ir.Properties{ImageURN: "azurecyclecloud:azure-cyclecloud:cyclecloud8-gen2:latest", ImagePlan: true, ImageAcceptTerms: true}),
+		vm("cc-old", ir.Properties{ImageURN: "azurecyclecloud:azure-cyclecloud:cyclecloud8-gen2:7.0.0"}),
+		vm("no-such", ir.Properties{ImageURN: "nobody:nothing:none:latest"}),
+	}}
+	fs, err := s.Preflight(context.Background(), d, "c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range fs {
+		if !f.Quota {
+			got[f.Resource] = fmt.Sprint(f.Error) + " " + f.Message
+		}
+	}
+	want := map[string]string{
+		"managed-elsewhere": "true managed-elsewhere: the managed image is in canadaeast",
+		"not-replicated":    "true not-replicated: image version 1.0.0 isn't replicated to canadacentral",
+		"missing":           "true missing: the image doesn't exist",
+		"cc-terms":          "true cc-terms: the image's terms aren't accepted",
+		"cc-old":            "true cc-old: version 7.0.0 of azurecyclecloud:azure-cyclecloud:cyclecloud8-gen2 isn't offered",
+		"no-such":           "true no-such: Marketplace image nobody:nothing:none:latest isn't offered in canadacentral",
+	}
+	for id, w := range want {
+		if !strings.HasPrefix(got[id], w) {
+			t.Errorf("%s: %q, want %q…", id, got[id], w)
+		}
+	}
+	for _, id := range []string{"replicated", "cc-accept"} {
+		if got[id] != "" {
+			t.Errorf("%s: unexpected %q", id, got[id])
+		}
 	}
 }

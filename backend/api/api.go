@@ -341,6 +341,13 @@ func (s *server) preflight(w http.ResponseWriter, r *http.Request) {
 func preflightFinding(f options.Finding) review.Finding {
 	rf := review.Finding{Rule: "preflight.size", Severity: review.Warning, Pillar: review.Reliability,
 		Source: "Your subscription", Resource: f.Resource, Field: "provider_override.size", Message: f.Message}
+	if f.Rule == options.RuleImage {
+		rf.Rule, rf.Field = f.Rule, ""
+		if f.Error {
+			rf.Message += ". Deploy stops on this."
+		}
+		return rf
+	}
 	if f.Rule != "" {
 		rf.Rule, rf.Field, rf.Pillar, rf.Hint = f.Rule, "", review.Security, f.Hint
 		if f.Error {

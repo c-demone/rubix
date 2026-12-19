@@ -102,13 +102,6 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 
 	vmSize := VMSize(r)
 
-	// Resolve OS image
-	image, ok := osImageMap[p.OS]
-	if !ok {
-		// Unknown OS — use Ubuntu 22.04 as safe default and warn
-		image = osImageMap["ubuntu-22.04"]
-	}
-
 	// Determine resource group from belongs_to or container_id
 	rgName := c.resolveResourceGroup(r)
 
@@ -159,15 +152,9 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
   }
 `, rootSKU, rootSizeGB)
 
-	// Source image
-	fmt.Fprintf(&b, `
-  source_image_reference {
-    publisher = %q
-    offer     = %q
-    sku       = %q
-    version   = %q
-  }
-`, image.Publisher, image.Offer, image.SKU, image.Version)
+	// Source image (and the Marketplace terms, written after the VM)
+	imageBody, imageExtra := c.imageHCL(r)
+	b.WriteString(imageBody)
 
 	// SSH key (Linux only). ssh_key holds the public key text. Anything else
 	// (empty, a template placeholder) defers to a Terraform variable that the
@@ -224,6 +211,7 @@ func (c *compiler) genVirtualMachine(r ir.Resource) (string, error) {
 	b.WriteString("}\n")
 
 	b.WriteString(passwordBlocks)
+	b.WriteString(imageExtra)
 
 	// Network interface — every VM gets one
 	b.WriteString(c.genNetworkInterface(r, name, subnetRef, p))

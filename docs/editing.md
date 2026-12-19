@@ -134,6 +134,39 @@ A Linux VM uses **the connection's key** by default, set per connection on the
 [Connections](connections.md) page. Choose **A key for this VM only** to paste a different
 public key for one VM.
 
+### Your own images
+
+By default a VM or scale set boots Rubix's image for its **Operating system** (Ubuntu 22.04,
+RHEL 9, Windows Server 2022 and so on). Under **Advanced** you can name your own instead:
+
+- **Image resource ID** is a managed image or a **Compute Gallery** image. A gallery image
+  without a version boots its latest version; add `/versions/1.2.0` to pin one.
+
+    ```text
+    /subscriptions/<id>/resourceGroups/rg-images/providers/Microsoft.Compute/galleries/gal_hpc/images/alma-hpc/versions/1.2.0
+    ```
+
+- **Marketplace image** is any Marketplace image as `publisher:offer:sku:version`, the URN
+  that `az vm image list --all` prints (`version` can be `latest`).
+- **Image has a purchase plan** is for images sold with a plan, such as CycleCloud and many
+  vendor images. Rubix adds the plan to the VM.
+- **Accept the image's terms** accepts the publisher's terms in the subscription when you
+  deploy. That's needed once per subscription, so leave it off if someone already accepted them
+  (`az vm image terms show --urn …` says).
+
+**Operating system** still decides whether the VM gets Linux settings (SSH key) or Windows
+settings (admin password vault), so set it to match your image.
+
+Before Plan and Deploy, Rubix checks with your connection that:
+
+- the image exists and the connection can read it
+- a managed image is in the VM's region
+- a gallery image version is replicated to that region
+- a Marketplace image is offered there
+- a purchase plan's terms are accepted, or will be
+
+Anything that would fail shows in Review as `preflight.image`, and Deploy stops on it.
+
 ### Windows admin passwords
 
 A Windows VM or scale set has no SSH key. It has an **Admin password vault** instead,

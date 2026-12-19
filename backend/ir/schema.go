@@ -294,11 +294,20 @@ type Properties struct {
 	Tags map[string]string `json:"tags,omitempty"`
 
 	// ── Compute: Virtual Machine ───────────────────────────────────────────
-	Size          VMSize `json:"size,omitempty"`
-	OS            string `json:"os,omitempty"`
-	OSArch        string `json:"os_arch,omitempty"`
-	AdminUsername string `json:"admin_username,omitempty"`
-	AdminPassword string `json:"admin_password,omitempty"`
+	Size VMSize `json:"size,omitempty"`
+	OS   string `json:"os,omitempty"`
+	// Own image instead of the built-in one for OS (see image.go). OS still
+	// says Linux or Windows.
+	ImageID  string `json:"image_id,omitempty"`  // managed or Compute Gallery image, by resource ID
+	ImageURN string `json:"image_urn,omitempty"` // Marketplace: publisher:offer:sku:version
+	// ImagePlan: the Marketplace image is sold with a purchase plan (its
+	// publisher, offer and SKU); ImageAcceptTerms has Rubix accept its terms
+	// in the subscription.
+	ImagePlan        bool   `json:"image_plan,omitempty"`
+	ImageAcceptTerms bool   `json:"image_accept_terms,omitempty"`
+	OSArch           string `json:"os_arch,omitempty"`
+	AdminUsername    string `json:"admin_username,omitempty"`
+	AdminPassword    string `json:"admin_password,omitempty"`
 	// CredentialVault is the id of a key vault in the diagram. For Windows,
 	// Terraform generates the admin password and keeps it there as the secret
 	// "<name>-admin-password", so the password is never written down.

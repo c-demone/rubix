@@ -192,6 +192,12 @@ export interface Properties {
   // ── Compute: Virtual Machine ─────────────────────────────────────────────
   size?:                     VMSize
   os?:                       string
+  /** Own image: a managed or Compute Gallery image by resource ID… */
+  image_id?:                 string
+  /** …or a Marketplace image, publisher:offer:sku:version. */
+  image_urn?:                string
+  image_plan?:               boolean
+  image_accept_terms?:       boolean
   os_arch?:                  string
   admin_username?:           string
   admin_password?:           string
