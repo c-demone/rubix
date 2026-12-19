@@ -29,6 +29,7 @@ const (
 	KindSSHKey   FieldKind = "sshkey"   // public key, or the connection's key
 	KindLines    FieldKind = "lines"    // several strings, one per line (role permissions)
 	KindRef      FieldKind = "ref"      // the id of another resource in the diagram, of type RefType
+	KindTags     FieldKind = "tags"     // name = value pairs
 	KindVMSize   FieldKind = "vmsize"   // an Azure VM size, picked from the live list (search, families)
 )
 
@@ -525,6 +526,11 @@ func EditorSchema() Schema {
 				Help: "The role's name in Azure. It must be unique in your directory, so include what it's for."}}
 		}
 		t.Fields = append(append([]Field{}, common...), t.Fields...)
+		if TaggableTypes[t.Type] {
+			help := "Name = value, one per line. Added to the diagram's own tags; a resource group's go on everything in it."
+			t.Fields = append(t.Fields, Field{Path: "properties.tags", Label: "Tags", Kind: KindTags, Advanced: true,
+				Placeholder: "CostCenter = 1234", Help: help})
+		}
 		out[i] = t
 	}
 	return Schema{Version: Version, Types: out, Relationships: Relationships, Roles: Roles, SSHKeyFromConnection: SSHKeyFromConnection}

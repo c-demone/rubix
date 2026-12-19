@@ -6,6 +6,7 @@ import { copyDiagnostics } from "../../lib/diagnostics"
 import { useState } from "react"
 import { EngineTab } from "./EngineTab"
 import { PacksTab } from "./PacksTab"
+import { TagsTab } from "./TagsTab"
 import { StateNow } from "./StateNow"
 import { useDiagram } from "../../state/diagram"
 import type { StateLocation } from "../../types/ir"
@@ -29,12 +30,13 @@ const CURRENCIES: { id: Currency; label: string }[] = [
   { id: "USD", label: "US dollar (USD)" },
 ]
 
-export type SettingsTab = "general" | "engine" | "state" | "packs" | "appearance" | "help"
+export type SettingsTab = "general" | "engine" | "state" | "tags" | "packs" | "appearance" | "help"
 
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "engine", label: "Engine" },
   { id: "state", label: "State" },
+  { id: "tags", label: "Tags" },
   { id: "packs", label: "Rule packs" },
   { id: "appearance", label: "Appearance" },
   { id: "help", label: "Help" },
@@ -61,6 +63,7 @@ export function SettingsDialog({ onClose, onOpenConnections, initialTab = "gener
             {tab === "general" && <GeneralTab onOpenConnections={onOpenConnections} />}
             {tab === "engine" && <EngineTab />}
             {tab === "state" && <StateTab />}
+            {tab === "tags" && <TagsTab />}
             {tab === "packs" && <PacksTab />}
             {tab === "appearance" && <AppearanceTab />}
             {tab === "help" && <HelpTab />}

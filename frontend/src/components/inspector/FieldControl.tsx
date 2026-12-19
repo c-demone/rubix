@@ -1,3 +1,4 @@
+import { linesToTags, tagsToLines } from "../../lib/tags"
 import { useState } from "react"
 import { SizePicker } from "./SizePicker"
 import type { FieldSpec } from "../../lib/api"
@@ -158,6 +159,10 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection,
         <textarea id={id} rows={4} className="mono" value={str(value)} placeholder={spec.placeholder} spellCheck={false}
           aria-invalid={invalid} onChange={(e) => onChange(e.target.value, true)} />
       )
+      break
+    case "tags":
+      control = <LinesInput id={id} value={tagsToLines(value as Record<string, string> | undefined)} placeholder={spec.placeholder}
+        invalid={invalid} onChange={(v) => onChange(linesToTags(v), true)} />
       break
     case "lines":
       control = <LinesInput id={id} value={(value as string[] | undefined) ?? []} placeholder={spec.placeholder}

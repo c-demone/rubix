@@ -227,7 +227,7 @@ export interface CheckResult { status: CheckStatus; identity?: Identity; error?:
 
 // ---- editor schema and validation --------------------------------------------
 
-export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey" | "lines" | "ref" | "vmsize"
+export type FieldKind = "text" | "textarea" | "number" | "bool" | "enum" | "cidr" | "cidrlist" | "list" | "rules" | "routes" | "fwrules" | "sshkey" | "lines" | "tags" | "ref" | "vmsize"
 export interface FieldOption { value: string; label: string }
 /** One editable value of a resource. `path` is "name", "properties.cidr_block", "provider_override.size"… */
 export interface FieldSpec {

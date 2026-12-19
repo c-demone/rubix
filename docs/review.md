@@ -98,6 +98,27 @@ Click a finding to select its box and zoom to it. **Edit** opens the box in the
 inspector, with the field highlighted. When Rubix knows the fix, **Fix** makes the change
 for you as one step you can undo.
 
+## Tags and required tags
+
+Every resource that takes tags gets `ManagedBy = Rubix` and `Diagram = <first resource
+group>`, plus:
+
+- **the diagram's tags**, set in **Settings › Tags**, on everything it deploys;
+- **a resource group's tags** (inspector › Advanced › Tags) on the group and everything
+  in it;
+- **a resource's own tags**, which win over the others.
+
+**Required tags** (also in Settings › Tags) are tags every resource must carry, with the
+allowed values if you list them (`Environment: dev, test, prod`):
+
+| Rule | Severity | Fires when | Fix |
+|---|---|---|---|
+| `tags.required` | error | a resource group, and so everything in it, lacks a required tag (neither the diagram nor the group sets it) | add the first allowed value to the group's tags (only for tags with allowed values) |
+| `tags.value` | error | the diagram, a group or a resource sets a required tag to a value that isn't allowed, or to nothing | none: pick an allowed value |
+
+An organisation that wants the same required tags on every diagram can also write them as
+a [rule pack](rules.md#adding-your-own-packs).
+
 ## Plan and Deploy
 
 **Plan** and **Deploy** don't start while there are errors: the Review panel opens

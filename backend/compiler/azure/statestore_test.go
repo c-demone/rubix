@@ -65,3 +65,32 @@ func TestTwoResourceGroupsOneTagsBlock(t *testing.T) {
 		t.Fatalf("extra_tags declared %d times", n)
 	}
 }
+
+func TestTags(t *testing.T) {
+	d := fullDiagram()
+	d.Metadata.Tags = map[string]string{"CostCenter": "1234"}
+	var vm string
+	for i := range d.Resources {
+		r := &d.Resources[i]
+		if r.Type == ir.TypeResourceGroup && r.Properties.Tags == nil {
+			r.Properties.Tags = map[string]string{"Team": "hpc"}
+		}
+		if r.Type == ir.TypeVirtualMachine && vm == "" {
+			vm = r.Name
+			r.Properties.Tags = map[string]string{"Role": "login"}
+		}
+	}
+	hcl := compile(t, d).Files["main.tf"]
+	for _, want := range []string{
+		`"CostCenter" = "1234"`, // in local.common_tags
+		"tags = merge(local.common_tags, {\n    \"Team\" = \"hpc\"\n  })", // a group's own
+		`"Role" = "login"`, `"Team" = "hpc"`, // the VM: its group's and its own
+	} {
+		if !strings.Contains(hcl, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Count(hcl, "common_tags = merge(") != 1 {
+		t.Error("common tags declared more than once")
+	}
+}

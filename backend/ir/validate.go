@@ -180,6 +180,19 @@ func (v *validator) checkMetadata() {
 			}
 		}
 	}
+	if msg := tagProblem(m.Tags); msg != "" {
+		v.metaError("tags", "%s", msg)
+	}
+	seenReq := map[string]bool{}
+	for _, rt := range m.RequiredTags {
+		if msg := tagProblem(map[string]string{rt.Name: ""}); msg != "" || strings.TrimSpace(rt.Name) == "" {
+			v.metaError("required_tags", "required tag %q: %s", rt.Name, strings.TrimPrefix(msg, "tag "))
+		}
+		if seenReq[strings.ToLower(rt.Name)] {
+			v.metaError("required_tags", "the required tag %s is listed twice", rt.Name)
+		}
+		seenReq[strings.ToLower(rt.Name)] = true
+	}
 	if s := m.State; s != nil {
 		if s.Store != StateStoreAzure {
 			v.metaError("state.store", "state can be kept in azure (or, with no state setting, on this computer), not %q", s.Store)
@@ -280,6 +293,13 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 	// fail records a problem with one property of r.
 	fail := func(field, format string, args ...any) {
 		v.resError(prefix, r.ID, "properties."+field, format, args...)
+	}
+	if len(p.Tags) > 0 {
+		if !TaggableTypes[r.Type] {
+			fail("tags", "%s doesn't take tags in Azure", r.Name)
+		} else if msg := tagProblem(p.Tags); msg != "" {
+			fail("tags", "%s", msg)
+		}
 	}
 
 	if r.Type == TypeEntraPrincipal {
@@ -1467,3 +1487,24 @@ func IsWindowsOS(os string) bool { return strings.HasPrefix(os, "windows") }
 
 // objectIDRe matches an Entra object ID (a GUID).
 var objectIDRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// tagProblem checks tags against Azure's limits: at most 50, names up to
+// 512 characters without < > % & \ ? /, values up to 256. "" when fine.
+func tagProblem(tags map[string]string) string {
+	if len(tags) > 50 {
+		return fmt.Sprintf("Azure allows 50 tags, not %d", len(tags))
+	}
+	for k, val := range tags {
+		switch {
+		case strings.TrimSpace(k) == "":
+			return "a tag needs a name"
+		case len(k) > 512:
+			return fmt.Sprintf("tag %.20s…: names can be 512 characters at most", k)
+		case strings.ContainsAny(k, `<>%&\?/`):
+			return fmt.Sprintf("tag %s: names can't contain < > %% & \\ ? /", k)
+		case len(val) > 256:
+			return fmt.Sprintf("tag %s: values can be 256 characters at most", k)
+		}
+	}
+	return ""
+}

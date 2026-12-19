@@ -400,7 +400,7 @@ func (s *server) cost(w http.ResponseWriter, r *http.Request) {
 // of what the internet can reach. The built-in pack is tested to compile, so
 // failing here means a broken build; Review then still shows everything else.
 func (s *server) reviewSources() []review.Source {
-	out := []review.Source{rules.Exposure}
+	out := []review.Source{rules.Exposure, rules.RequiredTags}
 	engine := rules.Builtin
 	if s.cfg.Packs != nil {
 		engine = s.cfg.Packs.Engine

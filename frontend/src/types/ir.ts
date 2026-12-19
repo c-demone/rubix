@@ -36,6 +36,10 @@ export interface Metadata {
   promotes_to?: { id: string; name?: string }
   /** Monthly budget: warned on in Rubix; an Azure budget with alerts when it has emails. */
   budget?:     Budget
+  /** Tags on everything the diagram deploys (with ManagedBy and Diagram). */
+  tags?:       Record<string, string>
+  /** Tags every resource must carry; values, when listed, are the allowed ones. */
+  required_tags?: { name: string; values?: string[] }[]
   /** Shared state in Azure Storage. Unset: encrypted on the deploying computer. */
   state?:      StateLocation
   created_at:  string   // ISO 8601 - serialised from Go time.Time
