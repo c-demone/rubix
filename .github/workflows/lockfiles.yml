@@ -22,6 +22,8 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with: { terraform_version: "~1.11.0", terraform_wrapper: false }
       - run: scripts/lockfiles.sh
+      - name: Print them (to copy from the log as well)
+        run: for f in backend/versions/locks/*.hcl; do echo "=== $f"; cat "$f"; echo "=== end"; done
       - uses: actions/upload-artifact@v4
         with:
           name: lockfiles
