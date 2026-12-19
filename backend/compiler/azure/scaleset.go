@@ -129,6 +129,23 @@ func (c *compiler) genScaleSet(r ir.Resource) (string, error) {
 	b.WriteString("    }\n  }\n")
 
 	b.WriteString(c.identityBlock(r, "  "))
+	if p.EntraLogin {
+		// The same extension as a VM's, on every instance. Azure needs the
+		// scale set's system-assigned identity for it (Review checks).
+		ext, version := "AADSSHLoginForLinux", "1.0"
+		if windows {
+			ext, version = "AADLoginForWindows", "2.0"
+		}
+		fmt.Fprintf(&b, `
+  extension {
+    name                       = %q
+    publisher                  = "Microsoft.Azure.ActiveDirectory"
+    type                       = %q
+    type_handler_version       = %q
+    auto_upgrade_minor_version = true
+  }
+`, ext, ext, version)
+	}
 	b.WriteString("\n  tags = local.common_tags\n}\n")
 	b.WriteString(passwordBlocks)
 	b.WriteString(imageExtra)

@@ -373,7 +373,7 @@ rules:
     title: Entra sign-in without the VM's own identity
     severity: warning
     pillar: reliability
-    applies_to: [compute.virtual_machine]
+    applies_to: [compute.virtual_machine, compute.scale_set]
     when: >-
       has(resource.properties.entra_login) && resource.properties.entra_login &&
       !(has(resource.properties.identity_type) && resource.properties.identity_type == "system_assigned")
@@ -388,7 +388,7 @@ rules:
     title: Sign-in role on a VM without Entra sign-in
     severity: warning
     pillar: reliability
-    applies_to: [compute.virtual_machine]
+    applies_to: [compute.virtual_machine, compute.scale_set]
     when: >-
       !(has(resource.properties.entra_login) && resource.properties.entra_login) &&
       granted(resource).exists(r, r == "Virtual Machine User Login" || r == "Virtual Machine Administrator Login")
@@ -402,7 +402,7 @@ rules:
     title: Firewall blocks Entra sign-in
     severity: warning
     pillar: reliability
-    applies_to: [compute.virtual_machine]
+    applies_to: [compute.virtual_machine, compute.scale_set]
     when: >-
       has(resource.properties.entra_login) && resource.properties.entra_login &&
       size(firewall_blocks(resource, entra_sign_in_names(resource))) > 0

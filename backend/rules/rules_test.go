@@ -887,3 +887,23 @@ func TestStorageKeyRules(t *testing.T) {
 		}
 	}
 }
+
+// Scale sets get the same Entra sign-in checks as VMs (v1.0).
+func TestEntraSignInRulesOnScaleSets(t *testing.T) {
+	e := builtinEngine(t)
+	d := web()
+	vm := d.Resources[4]
+	d.Resources[4] = ir.Resource{ID: "vm", Type: ir.TypeScaleSet, Name: "vmss-web", Provider: ir.ProviderAzure, ContainerID: vm.ContainerID,
+		Properties: ir.Properties{Size: vm.Properties.Size, OS: vm.Properties.OS, SSHKey: vm.Properties.SSHKey, Instances: 2, EntraLogin: true}}
+	if _, ok := byRule(e.Check(d))["vm.entra-login-no-identity@vm"]; !ok {
+		t.Fatal("scale set with sign-in on and its identity off isn't flagged")
+	}
+	d.Resources[4].Properties.EntraLogin = false
+	d.Resources = append(d.Resources, ir.Resource{ID: "admins", Type: ir.TypeEntraPrincipal, Name: "HPC admins", Provider: ir.ProviderAzure,
+		Properties: ir.Properties{EntraKind: ir.EntraGroup, EntraObjectID: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30"}})
+	d.Edges = append(d.Edges, ir.Edge{ID: "g", Source: "admins", Target: "vm", Relationship: ir.RelHasRole,
+		Properties: ir.EdgeProps{"role": ir.RoleVMUserLogin}})
+	if _, ok := byRule(e.Check(d))["vm.login-role-without-entra@vm"]; !ok {
+		t.Fatal("sign-in role on a scale set without Entra sign-in isn't flagged")
+	}
+}

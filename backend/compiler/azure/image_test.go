@@ -85,3 +85,16 @@ func TestImageValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestScaleSetEntraLogin(t *testing.T) {
+	d := fullDiagram()
+	p := &resourceOf(d, "vmss").Properties
+	p.EntraLogin, p.IdentityType = true, ir.VMIdentitySystemAssigned
+	main := compile(t, d).Files["main.tf"]
+	vmss := main[strings.Index(main, `"vmss_compute"`):]
+	vmss = vmss[:strings.Index(vmss, "\n}\n")]
+	if !strings.Contains(vmss, "extension {\n    name                       = \"AADSSHLoginForLinux\"\n    publisher                  = \"Microsoft.Azure.ActiveDirectory\"") ||
+		!strings.Contains(vmss, `"SystemAssigned`) {
+		t.Fatalf("scale set:\n%s", vmss)
+	}
+}

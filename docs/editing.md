@@ -219,6 +219,12 @@ sign-in is drawn on the canvas: the identity badge already shows the VM has an i
 - A sign-in role on a VM with Entra sign-in off does nothing. Review warns
   (`vm.login-role-without-entra`), and **Fix** turns sign-in on.
 
+**Scale sets** have the same **Sign-in** section, off by default. Turning it on adds the
+extension to every instance and turns on the scale set's own identity. People in **Who can
+sign in** can sign in to any instance. From inside the network, connect with
+`az ssh vm --ip <instance's private address>`. The three Review checks above apply to scale
+sets too. Templates never turn sign-in on.
+
 ### Network security groups and route tables
 
 As in reference architectures, NSGs and route tables aren't boxes on the canvas. A subnet
