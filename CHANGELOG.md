@@ -44,6 +44,10 @@ All notable changes to Rubix are recorded here. The format follows
   built-in one and prints its findings on each diagram; exits 1 on a load error or an
   error-level finding, for a pack repository's CI.
 - Rule messages can use `{region}`.
+- **Boxes coloured by category** (networking, compute, storage, data, security and
+  identity, management): a thin left edge and a faint tint, with a **Colours** chip in the
+  canvas corner that opens the legend for the categories in use. Settings › Appearance ›
+  *Colour boxes by category* turns it off.
 - **Support basics.** Issue forms for bugs (with a Diagnostics box), feature requests and
   new Azure services (blank issues off; security reports go to private advisories); a PR
   template; `SECURITY.md`, `SUPPORT.md`, `CONTRIBUTING.md`; labels kept in

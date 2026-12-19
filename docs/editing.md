@@ -53,6 +53,18 @@ follows the routes, so change it in the route table's inspector, not by deleting
 
 To remove a connection, click the line and press **Delete**, or use ✕ in the inspector.
 
+## Box colours
+
+Boxes are coloured by category: **networking**, **compute**, **storage**, **data**,
+**security and identity**, and **management** (resource groups, Log Analytics). Each box
+gets a thin coloured left edge and a faint tint, and containers a coloured outline, so
+the diagram stays as clean as a reference architecture: nothing is added inside a box.
+
+The **Colours** chip in the canvas's bottom-right corner lists the categories the open
+diagram uses; click it to open or close the list. To turn the colours off, untick
+**Settings › Appearance › Colour boxes by category**; the boxes go grey and the chip goes
+away.
+
 ## Arrange containers
 
 Boxes snap to the canvas grid as you drag them. Hover a resource group, VNet or subnet to
