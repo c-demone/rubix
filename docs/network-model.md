@@ -22,6 +22,38 @@ deploys nothing. The Review rules (v0.3) are built on it, for example
 `Problems()` feeds `POST /validate`, so these show up in the inspector as you edit, on
 the field to fix. The compiler also refuses to build a diagram that has them.
 
+## Check connectivity from the canvas
+
+Right-click a virtual machine, scale set, Lustre file system or load balancer and choose
+**Check connectivity…**. A small panel opens at the canvas's top-left:
+
+- **From** and **To** pick the two ends. Either can be *The internet*. A load balancer can only
+  be a destination, so starting from one checks traffic from the internet to it. **⇄** swaps the ends.
+- **Protocol** and **Port**: TCP, UDP, ICMP (ping, no port) or any. Port 0 means any port.
+
+The answer says whether the traffic **gets through** or is **blocked**, with the reason in one
+sentence, the NSG rule that settled it, and the Azure Firewall and DNAT rule it went through, if any.
+The path is drawn over the canvas: each box on the way is outlined and numbered, joined by a moving
+dashed line, green when the traffic arrives and red up to the box where it stops.
+
+The panel stays open while you edit and checks again after each change, so you can fix an NSG
+rule and watch the line turn green. **Esc** or **✕** closes it.
+
+It answers from the design alone, the same way Review's network rules do. Nothing is deployed and
+nothing is asked of Azure, so it works in demo mode and before you've signed in.
+
+The same question is available to scripts as `POST /connectivity` on rubixd:
+
+```json
+{ "diagram": { "...": "the .rbx diagram" }, "source": "vm-c1", "target": "vm-login", "port": 22, "protocol": "tcp" }
+```
+
+```json
+{ "allowed": true, "reason": "…", "rule": "nsg-mgmt rule ssh (100)",
+  "path": [ { "id": "vm-c1", "name": "vm-c1", "note": "out: default rule AllowVnetOutBound (65000)" },
+            { "id": "vm-login", "name": "vm-login" } ] }
+```
+
 ## How it decides
 
 - **NSG rules** are taken from `netmodel.CustomRules`, the same function the compiler

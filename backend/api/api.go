@@ -81,6 +81,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("GET /schema", s.schema)
 	mux.HandleFunc("POST /validate", s.validate)
 	mux.HandleFunc("POST /review", s.review)
+	mux.HandleFunc("POST /connectivity", s.connectivity)
 	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /options/{field}", s.options)

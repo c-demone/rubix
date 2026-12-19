@@ -5,6 +5,7 @@ import { useDiagram } from "../../state/diagram"
 import { useSchema } from "../../state/schema"
 import { useDiagramConnection } from "../../state/connections"
 import { useTerminal } from "../../state/terminal"
+import { canEnd, useConnectivity } from "../../state/connectivity"
 import "./menu.css"
 
 export interface MenuAt { x: number; y: number; id: string }
@@ -131,6 +132,7 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
       why: !schema ? noSchema : "Choose where this diagram deploys first",
       run: () => { if (conn) void useTerminal.getState().open(r.id, conn.id) },
     }] : []),
+    ...(canEnd(r) ? [{ label: "Check connectivity…", run: () => useConnectivity.getState().start(r.id) }] : []),
     { label: "Duplicate", hint: `${MOD}D`, disabled: container, why: "Containers can't be duplicated yet", run: () => duplicate(r.id) },
     { label: "-" },
     {
