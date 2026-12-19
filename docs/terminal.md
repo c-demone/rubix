@@ -23,12 +23,8 @@ Windows VMs connect with RDP: use Bastion in the Azure portal.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  ed["Rubix editor<br/><small>Terminal tab</small>"] <-- "keys and output" --> d["rubixd"]
-  d -- "az network bastion tunnel<br/><small>127.0.0.1 only</small>" --> b["Azure Bastion"]
-  b -- "SSH, port 22" --> vm["Your VM<br/><small>no public IP</small>"]
-```
+![Terminal through Bastion](assets/diagrams/terminal-light.svg#only-light)
+![Terminal through Bastion](assets/diagrams/terminal-dark.svg#only-dark)
 
 rubixd starts the tunnel on a random local port bound to 127.0.0.1, signs in over SSH
 with Go's SSH client (no system `ssh` needed, so it works the same on macOS, Windows and

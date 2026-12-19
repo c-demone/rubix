@@ -14,6 +14,9 @@ can't: the **functions** rules call and **one-click fixes**.
 
 ## A rule pack
 
+![How one rule becomes a finding](assets/diagrams/rule-anatomy-light.svg#only-light)
+![How one rule becomes a finding](assets/diagrams/rule-anatomy-dark.svg#only-dark)
+
 ```yaml
 name: Contoso standards        # shown as the source of each finding
 version: "1.2"
@@ -40,7 +43,7 @@ rules:
 | `pillar` | yes | The Well-Architected pillar the finding is grouped under. |
 | `applies_to` | no | Resource types to check. Leave it out to check every resource. |
 | `when` | yes | The CEL expression. The rule fires when it is **true**. It must give true or false. |
-| `message` | yes | The finding. `{name}`, `{type}` and `{id}` are filled in from the resource. |
+| `message` | yes | The finding. `{name}`, `{type}`, `{id}` and `{region}` are filled in from the resource. |
 | `hint` | no | How to fix it, shown under the message. |
 
 Rubix refuses to load a pack with a mistake in it, and says where: an unknown key (so
@@ -145,6 +148,49 @@ when: resource.name == "vm-login" && reachable(resource, "internet", 25)
 YAML tip: quote an expression that starts with `!` or contains `: `, or write it with
 `>-` as above.
 
+## A complete example pack
+
+This is `examples/packs/contoso-standards.yaml`, a fictional company's standards. CI
+loads it next to the built-in pack and checks that every rule fires where it should, so
+you can copy it as a starting point.
+
+```yaml title="examples/packs/contoso-standards.yaml"
+--8<-- "examples/packs/contoso-standards.yaml"
+```
+
+## Testing a pack
+
+`rubixd rules check` loads a pack next to the built-in one and, given diagrams, reviews
+them and prints the pack's findings. It exits 1 if the pack doesn't load or a diagram has
+an error from it, so it fits a pack repository's CI:
+
+```console
+$ rubixd rules check contoso-standards.yaml web.rbx hpc.rbx
+Contoso standards 1.0: 7 rules load
+web.rbx: error contoso.no-public-ip: vm-web has a public IP
+web.rbx: warning contoso.egress-through-firewall: vm-web reaches the internet directly, not through the firewall
+hpc.rbx: no findings from Contoso standards
+```
+
+On macOS `rubixd` is in the app: `/Applications/Rubix.app/Contents/Resources/rubixd`.
+A GitHub Actions job for a repository of packs and test diagrams:
+
+```yaml title=".github/workflows/packs.yml"
+name: packs
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24" }
+      - name: Build rubixd
+        run: go install github.com/c-demone/rubix/backend/cmd/rubixd@latest
+      - name: Check every pack against the test diagrams
+        run: for p in packs/*.yaml; do rubixd rules check "$p" diagrams/*.rbx; done
+```
+
 ## Adding a built-in rule
 
 1. Add the rule to `backend/rules/builtin.yaml`.
@@ -153,6 +199,13 @@ YAML tip: quote an expression that starts with `!` or contains `: `, or write it
    template trips an error-level rule.
 3. Run `go test ./rules/...`.
 4. Add a line to the CHANGELOG.
+
+A test builds the smallest diagram that shows the problem, runs the engine and looks for
+the finding by rule and resource, then checks the fixed diagram is clean:
+
+```go title="backend/rules/doc_example_test.go"
+--8<-- "backend/rules/doc_example_test.go:example"
+```
 
 ## Adding a function (Go)
 
@@ -204,6 +257,9 @@ a value; no value removes the field) or removes a connection (`remove_edge`). Re
 `nil` when there is no safe fix. A fix the user can't predict is worse than none.
 
 ## Adding your own packs
+
+![Where Review's rules come from](assets/diagrams/rule-packs-light.svg#only-light)
+![Where Review's rules come from](assets/diagrams/rule-packs-dark.svg#only-dark)
 
 **Settings › Rule packs** lists every pack Review runs:
 

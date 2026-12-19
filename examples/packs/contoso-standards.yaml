@@ -1,0 +1,78 @@
+# An example rule pack: a fictional company's Azure standards.
+#
+# Add it in Rubix with Settings › Rule packs › Add pack…, or copy it into the
+# institution folder so it's always on (see docs/rules.md). CI loads this file
+# and checks each rule against a small diagram (backend/rules/example_test.go),
+# so it stays valid as Rubix changes.
+name: Contoso standards
+version: "1.0"
+description: Naming, regions, network exposure and storage rules every Contoso diagram must pass.
+
+rules:
+  # ── Naming ──────────────────────────────────────────────────────────────
+  - id: contoso.name-prefix
+    title: Names start with Azure's prefix for the type
+    severity: warning
+    pillar: operations
+    applies_to: [compute.virtual_machine, network.vpc, network.subnet, network.security_group]
+    # caf_prefix gives "vm-", "vnet-", "snet-", "nsg-" …
+    when: '!resource.name.startsWith(caf_prefix(resource.type))'
+    message: "{name} doesn't start with the naming prefix for its type"
+    hint: Rename it, for example vm-web-01 or snet-app.
+
+  # ── Where things run ────────────────────────────────────────────────────
+  - id: contoso.approved-regions
+    title: Only Canadian regions
+    severity: error
+    pillar: operations
+    when: has(resource.region) && resource.region != "" && !(resource.region in ["canadacentral", "canadaeast"])
+    message: "{name} is in {region}, outside the approved regions"
+    hint: Use canadacentral, or canadaeast for disaster recovery.
+
+  # ── Network exposure ────────────────────────────────────────────────────
+  - id: contoso.no-public-ip
+    title: VMs have no public IP
+    severity: error
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    when: has(resource.properties.public_ip) && resource.properties.public_ip
+    message: "{name} has a public IP"
+    hint: Reach it through Azure Bastion, or publish it through the hub's firewall.
+
+  - id: contoso.ssh-from-internet
+    title: No SSH from the internet
+    severity: error
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    # Uses the network model: NSG rules, routes, public IPs, load balancers.
+    when: reachable("internet", resource, 22)
+    message: "{name} accepts SSH from the internet"
+    hint: Allow port 22 only from the corporate range, 10.0.0.0/8.
+
+  - id: contoso.egress-through-firewall
+    title: Outbound traffic goes through the firewall
+    severity: warning
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    when: egress(resource) != "virtual_appliance" && egress(resource) != "none"
+    message: "{name} reaches the internet directly, not through the firewall"
+    hint: Add a route table sending 0.0.0.0/0 to the hub's Azure Firewall.
+
+  # ── Storage ─────────────────────────────────────────────────────────────
+  - id: contoso.no-public-blobs
+    title: No anonymous blob access
+    severity: error
+    pillar: security
+    applies_to: [storage.object]
+    when: has(resource.properties.allow_blob_public_access) && resource.properties.allow_blob_public_access
+    message: "{name} allows anonymous access to blobs"
+    hint: Turn off public blob access; share with SAS-free Entra ID roles instead.
+
+  - id: contoso.zone-redundant-storage
+    title: Storage is zone-redundant
+    severity: info
+    pillar: reliability
+    applies_to: [storage.object]
+    when: '!has(resource.properties.account_replication) || !(resource.properties.account_replication in ["ZRS", "GZRS", "RAGZRS"])'
+    message: "{name} isn't zone-redundant"
+    hint: Set replication to ZRS (or GZRS for a second region).

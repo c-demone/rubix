@@ -141,6 +141,25 @@ out=$(mktemp -d); (cd backend && RUBIX_EMIT_DIR=$out go test ./templates -run Te
 for d in $out/*/; do cp -r backend/templates/tftest $d/tests; (cd $d && tofu init -backend=false && tofu test); done
 ```
 
+## Docs diagrams
+
+The diagrams in these docs are SVGs drawn by `scripts/docs-diagrams/make.py` (plain
+Python, no dependencies), each in a light and a dark version that follow the reader's
+colour scheme. To change one, edit its function there and run:
+
+```sh
+make diagrams
+```
+
+A page shows a diagram as a pair of images:
+
+```markdown
+![What it shows](assets/diagrams/state-light.svg#only-light)
+![What it shows](assets/diagrams/state-dark.svg#only-dark)
+```
+
+CI redraws them and fails if the committed SVGs are out of date.
+
 ## Docs screenshots
 
 The screenshots in these docs are taken by a script, in demo mode, so they can be
