@@ -8,13 +8,46 @@ import (
 	"github.com/c-demone/rubix/backend/ir"
 )
 
+// AppLink is how tools reach the running app.
+type AppLink interface {
+	Open() (agent.Open, error)
+	// Propose checks and shows a proposal; an invalid one is an error
+	// carrying its problems.
+	Propose(summary string, d ir.Diagram) (map[string]any, error)
+	Status(id string) (map[string]any, error)
+	Close()
+}
+
 func (s *Server) open() (agent.Open, error) {
 	if s.App == nil {
 		return agent.Open{}, ErrNoApp
 	}
+	return s.App.Open()
+}
+
+// Open reads the app's open diagram over HTTP.
+func (a *App) Open() (agent.Open, error) {
 	var o agent.Open
-	err := s.App.Call("GET", "/agent/diagram", nil, &o)
+	err := a.Call("GET", "/agent/diagram", nil, &o)
 	return o, err
+}
+
+// Propose sends a proposal to the app over HTTP.
+func (a *App) Propose(summary string, d ir.Diagram) (map[string]any, error) {
+	var out map[string]any
+	err := a.Call("POST", "/agent/proposals", map[string]any{"summary": summary, "diagram": d}, &out)
+	var ae *APIError
+	if errors.As(err, &ae) && ae.Status == 422 {
+		// Hand back the problems so the agent can fix them.
+		return nil, errors.New(ae.Message + ": " + string(ae.Body))
+	}
+	return out, err
+}
+
+// Status reads a proposal's answer over HTTP.
+func (a *App) Status(id string) (map[string]any, error) {
+	var out map[string]any
+	return out, a.Call("GET", "/agent/proposals/"+id, nil, &out)
 }
 
 // Tools that work with the running app.
@@ -54,13 +87,7 @@ var appTools = []tool{
 			if s.App == nil {
 				return nil, ErrNoApp
 			}
-			var out map[string]any
-			err = s.App.Call("POST", "/agent/proposals", map[string]any{"summary": a.Summary, "diagram": a.Diagram}, &out)
-			var ae *APIError
-			if errors.As(err, &ae) && ae.Status == 422 {
-				// Hand back the problems so the agent can fix them.
-				return nil, errors.New(ae.Message + ": " + string(ae.Body))
-			}
+			out, err := s.App.Propose(a.Summary, a.Diagram)
 			if err != nil {
 				return nil, err
 			}
@@ -86,8 +113,7 @@ var appTools = []tool{
 			if s.App == nil {
 				return nil, ErrNoApp
 			}
-			var out map[string]any
-			return out, s.App.Call("GET", "/agent/proposals/"+a.ID, nil, &out)
+			return s.App.Status(a.ID)
 		},
 	},
 }

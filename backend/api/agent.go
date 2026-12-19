@@ -101,20 +101,32 @@ func (s *server) agentPropose(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "summary is required: one or two sentences the person reads before deciding")
 		return
 	}
-	if len(q.Summary) > 600 {
-		q.Summary = q.Summary[:600]
-	}
-	if issues := compiler.Issues(&q.Diagram); len(issues) > 0 {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "the proposed diagram isn't valid; fix these and propose again", "issues": issues})
-		return
-	}
-	rep := review.Run(&q.Diagram, s.reviewSources()...)
-	p, err := h.Propose(sess.ID, q.Summary, q.Diagram, rep.Counts)
-	if err != nil {
+	out, invalid, err := s.propose(h, sess.ID, q.Summary, q.Diagram)
+	switch {
+	case invalid != nil:
+		writeJSON(w, http.StatusUnprocessableEntity, invalid)
+	case err != nil:
 		writeErr(w, http.StatusConflict, err.Error())
-		return
+	default:
+		writeJSON(w, 200, out)
 	}
-	writeJSON(w, 200, map[string]any{"id": p.ID, "status": p.Status, "changes": p.Changes, "edges_changed": p.Edges, "review": rep.Findings})
+}
+
+// propose checks a proposal and adds it to the hub. invalid is the answer
+// for a diagram that doesn't validate: the agent fixes it; nobody sees it.
+func (s *server) propose(h *agent.Hub, session, summary string, d ir.Diagram) (out, invalid map[string]any, err error) {
+	if len(summary) > 600 {
+		summary = summary[:600]
+	}
+	if issues := compiler.Issues(&d); len(issues) > 0 {
+		return nil, map[string]any{"error": "the proposed diagram isn't valid; fix these and propose again", "issues": issues}, nil
+	}
+	rep := review.Run(&d, s.reviewSources()...)
+	p, err := h.Propose(session, summary, d, rep.Counts)
+	if err != nil {
+		return nil, nil, err
+	}
+	return map[string]any{"id": p.ID, "status": p.Status, "changes": p.Changes, "edges_changed": p.Edges, "review": rep.Findings}, nil, nil
 }
 
 func (s *server) agentProposal(w http.ResponseWriter, r *http.Request) {

@@ -13,11 +13,13 @@ import (
 	"errors"
 	"fmt"
 	"github.com/c-demone/rubix/backend/agent"
+	"github.com/c-demone/rubix/backend/assistant"
 	"github.com/c-demone/rubix/backend/icons"
 	"github.com/c-demone/rubix/backend/terminal"
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/c-demone/rubix/backend/auth"
@@ -66,6 +68,10 @@ type Config struct {
 	// it opens /agent/ routes only, never the rest of the API or /agent/app/.
 	Agents     *agent.Hub
 	AgentToken string
+	// Secrets holds the assistant's API keys (the OS keychain).
+	Secrets auth.Secrets
+	// AssistantProvider replaces the chosen model (tests, demo mode).
+	AssistantProvider assistant.Provider
 	// Engine is the engine chosen in Settings › Engine (GET and PUT
 	// /engine). Nil turns those endpoints off.
 	Engine *engine.Store
@@ -79,7 +85,7 @@ func New(cfg Config) (http.Handler, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = log.Default()
 	}
-	s := &server{cfg}
+	s := &server{cfg: cfg}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", s.status)
 	mux.HandleFunc("POST /compile", s.compile)
@@ -88,6 +94,7 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /review", s.review)
 	mux.HandleFunc("POST /connectivity", s.connectivity)
 	s.agentRoutes(mux)
+	s.assistantRoutes(mux)
 	mux.HandleFunc("POST /cost", s.cost)
 	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /options/{field}", s.options)
@@ -138,7 +145,12 @@ func New(cfg Config) (http.Handler, error) {
 	return s.cors(s.guard(s.logging(mux))), nil
 }
 
-type server struct{ cfg Config }
+type server struct {
+	cfg Config
+	// The built-in assistant's hub session, reused across chat turns.
+	asstMu      sync.Mutex
+	asstSession string
+}
 
 func (s *server) guard(next http.Handler) http.Handler {
 	want := []byte(s.cfg.Token)

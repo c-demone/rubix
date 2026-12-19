@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Assistant, backend.** Providers for Anthropic Claude, OpenAI GPT, Google Gemini, GitHub Copilot
+  (GitHub Models) and local models (Ollama or OpenAI-compatible); keys in the OS keychain; an agent
+  loop that uses the MCP server's tools in-process and streams the chat. A demo-mode assistant runs
+  Review without a key. The chat panel comes next.
 - **Entra sign-in for scale sets** (optional, off by default): the same Sign-in section as VMs
   adds the sign-in extension to every instance and turns on the scale set's identity; the three
   Entra sign-in checks in Review now cover scale sets.
