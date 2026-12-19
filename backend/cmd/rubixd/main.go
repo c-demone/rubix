@@ -16,6 +16,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/c-demone/rubix/backend/agent"
+	"github.com/c-demone/rubix/backend/assistant"
 	"github.com/c-demone/rubix/backend/icons"
 	"github.com/c-demone/rubix/backend/mcp"
 	"github.com/c-demone/rubix/backend/terminal"
@@ -189,7 +190,7 @@ func main() {
 		Prices: prices, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")},
 		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json"), Engine: eng,
 		Packs:  &rules.Packs{Dir: filepath.Join(*data, "packs"), Institution: institutionPacks()},
-		Agents: &agent.Hub{}, AgentToken: agentToken})
+		Agents: &agent.Hub{}, AgentToken: agentToken, Secrets: secrets, AssistantProvider: demoAssistant(*demoMode)})
 	if err != nil {
 		logger.Fatal(err)
 	}
@@ -251,4 +252,12 @@ func randomToken() string {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// demoAssistant answers chats in demo mode without a model or key.
+func demoAssistant(demo bool) assistant.Provider {
+	if demo {
+		return assistant.Demo{}
+	}
+	return nil
 }

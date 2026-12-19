@@ -25,9 +25,10 @@ type Server struct {
 	Version string
 	// Reviewer runs Review on a diagram (built-in rules plus installed packs).
 	Reviewer Reviewer
-	// App reaches the running app for open_diagram and proposals; nil
-	// leaves those tools answering that Rubix isn't open.
-	App *App
+	// App reaches the running app for open_diagram and proposals: over
+	// HTTP for `rubixd mcp` (*App), or in-process for the built-in assistant.
+	// nil leaves those tools answering that Rubix isn't open.
+	App AppLink
 
 	mu  sync.Mutex
 	out *json.Encoder
@@ -109,8 +110,8 @@ func (s *Server) handle(q request) (any, *rpcError) {
 			} `json:"clientInfo"`
 		}
 		_ = json.Unmarshal(q.Params, &p)
-		if s.App != nil {
-			s.App.Client = clientName(p.ClientInfo.Title, p.ClientInfo.Name)
+		if a, ok := s.App.(*App); ok {
+			a.Client = clientName(p.ClientInfo.Title, p.ClientInfo.Name)
 		}
 		return map[string]any{
 			"protocolVersion": ProtocolVersion,
@@ -179,4 +180,39 @@ func clientName(title, name string) string {
 		return k
 	}
 	return name
+}
+
+// ToolInfo is a tool as offered to a model.
+type ToolInfo struct {
+	Name, Description string
+	Schema            map[string]any
+	ReadOnly          bool
+}
+
+// ToolList returns every tool, for the built-in assistant.
+func (s *Server) ToolList() []ToolInfo {
+	out := make([]ToolInfo, 0, len(tools))
+	for _, t := range tools {
+		ro, _ := t.info.Annotations["readOnlyHint"].(bool)
+		out = append(out, ToolInfo{Name: t.info.Name, Description: t.info.Description, Schema: t.info.InputSchema, ReadOnly: ro})
+	}
+	return out
+}
+
+// CallTool runs one tool and returns its result as JSON text, or the
+// failure as text with isError set: the same answer an MCP client gets.
+func (s *Server) CallTool(name string, args json.RawMessage) (string, bool) {
+	t, ok := byName[name]
+	if !ok {
+		return fmt.Sprintf("no tool %q", name), true
+	}
+	if len(args) == 0 {
+		args = json.RawMessage("{}")
+	}
+	v, err := t.run(s, args)
+	if err != nil {
+		return err.Error(), true
+	}
+	b, _ := json.Marshal(v)
+	return string(b), false
 }

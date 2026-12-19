@@ -29,6 +29,9 @@ type Session struct {
 	Client   string    `json:"client"` // "Claude Code", from the agent's MCP clientInfo
 	Started  time.Time `json:"started"`
 	LastSeen time.Time `json:"last_seen"`
+	// Internal is Rubix's own assistant: its proposals show like any
+	// agent's, but the app doesn't show it as a connected agent.
+	Internal bool `json:"-"`
 }
 
 // Status of a proposal.
@@ -149,6 +152,16 @@ func (h *Hub) Hello(client string) Session {
 	s := &Session{ID: newID(), Client: client, Started: now, LastSeen: now}
 	h.sessions[s.ID] = s
 	return *s
+}
+
+// HelloInternal starts a session for the built-in assistant.
+func (h *Hub) HelloInternal(client string) Session {
+	s := h.Hello(client)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sessions[s.ID].Internal = true
+	s.Internal = true
+	return s
 }
 
 // Touch marks a session as just seen. An unknown session is an error: the
@@ -274,7 +287,9 @@ func (h *Hub) Snapshot() State {
 			delete(h.sessions, id)
 			continue
 		}
-		st.Sessions = append(st.Sessions, *s)
+		if !s.Internal {
+			st.Sessions = append(st.Sessions, *s)
+		}
 	}
 	sort.Slice(st.Sessions, func(i, j int) bool { return st.Sessions[i].Started.Before(st.Sessions[j].Started) })
 	for _, p := range h.proposals {
