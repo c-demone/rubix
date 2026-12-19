@@ -44,6 +44,13 @@ All notable changes to Rubix are recorded here. The format follows
   built-in one and prints its findings on each diagram; exits 1 on a load error or an
   error-level finding, for a pack repository's CI.
 - Rule messages can use `{region}`.
+- **State checks before every run** (and in Review, with a connection chosen): the
+  shared-state storage account takes Entra ID only, has no anonymous access, keeps blob
+  versions and soft-deleted blobs; the vault has purge protection and uses RBAC. Failures
+  stop a production Deploy and are warnings otherwise; an account or vault the connection
+  can't see is a warning. When a diagram has storage accounts, Review and the log also say
+  if the connection deploys as Owner or Contributor (storage keys then reach state) rather
+  than *Rubix Deployer*.
 - **Rule packs.** Settings › Rule packs lists the built-in pack, **institution** packs
   (from a folder an administrator manages: `/Library/Application Support/Rubix/packs`,
   `%ProgramData%\Rubix\packs`, `/etc/rubix/packs` or `RUBIX_PACKS_DIR`; always on) and

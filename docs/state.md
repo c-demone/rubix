@@ -113,6 +113,29 @@ Two templates create it:
 A storage account's **Containers** and **Soft delete**, and a key vault's **Keys**, are
 also in the inspector (Advanced) for any diagram.
 
+### Checked before every run
+
+Review (with a connection chosen) and every Plan, Deploy and Destroy look at where shared
+state lives, with the deploying connection's Reader access:
+
+| Check | If it fails |
+|---|---|
+| The storage account takes **Entra ID only** (shared key access off) | Stops a production Deploy |
+| **No anonymous** blob access | Stops a production Deploy |
+| **Blob versioning** and **soft delete** are on | Stops a production Deploy |
+| The key vault has **purge protection** | Stops a production Deploy |
+| The vault uses **Azure RBAC** (not access policies) | Warning |
+| The account is reachable from **any network** | Warning |
+| Rubix can't see the account or vault at all | Warning: give the connection Reader on them |
+
+Outside production these are warnings in Review and the dock's log. Both State storage
+templates pass them.
+
+**Which role you deploy with.** When a diagram has storage accounts, the same check says
+if the connection deploys as **Owner** or **Contributor**: then the azurerm provider reads
+the accounts' keys into state (encrypted, but there). Deploying as *Rubix Deployer* keeps
+them out. This one is only ever a warning.
+
 **Production.** A production diagram on local state gets a Review warning,
 `state.production-local`. Turn on **Settings › State › Production diagrams must use shared
 state** to refuse its Deploy until it has an Azure location.

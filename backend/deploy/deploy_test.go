@@ -420,8 +420,18 @@ func TestCancelInterruptsRun(t *testing.T) {
 var _ = context.Background
 
 type fakePreflight struct {
-	fs  []options.Finding
-	err error
+	fs    []options.Finding
+	err   error
+	state []options.Finding
+	role  []options.Finding
+}
+
+func (f fakePreflight) CheckState(context.Context, *ir.Diagram, string) ([]options.Finding, error) {
+	return f.state, nil
+}
+
+func (f fakePreflight) CheckDeployerRole(context.Context, *ir.Diagram, string) ([]options.Finding, error) {
+	return f.role, nil
 }
 
 func (f fakePreflight) Preflight(context.Context, *ir.Diagram, string) ([]options.Finding, error) {

@@ -21,6 +21,9 @@ type Finding struct {
 	Error    bool   `json:"error"`
 	Quota    bool   `json:"quota,omitempty"` // a quota warning, not a size problem
 	Message  string `json:"message"`
+	// Rule and Hint are set by the state and deployer-role checks.
+	Rule string `json:"rule,omitempty"`
+	Hint string `json:"hint,omitempty"`
 }
 
 // Preflight checks a diagram's VMs and scale sets against what the
