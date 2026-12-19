@@ -3,12 +3,14 @@ package state
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/c-demone/rubix/backend/auth/keystore"
 )
@@ -193,5 +195,40 @@ func TestServerProtocol(t *testing.T) {
 	_ = s.Close()
 	if _, held := l.Held("k"); held {
 		t.Fatal("lock survived the session")
+	}
+}
+
+func TestLocalHistoryAndRestore(t *testing.T) {
+	l := store(t)
+	clock := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	l.Now = func() time.Time { clock = clock.Add(time.Minute); return clock }
+	for i := 1; i <= 3; i++ {
+		_ = l.Put("k", []byte(strings.Replace(plain, `"serial":3`, fmt.Sprintf(`"serial":%d`, i), 1)), "me")
+	}
+	vs, err := l.Versions("k")
+	if err != nil || len(vs) != 3 || !vs[0].Current || vs[0].Serial != 3 || vs[2].Serial != 1 {
+		t.Fatalf("%+v %v", vs, err)
+	}
+	if _, err := Restore(l, "k", vs[2].ID, "me"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := l.Get("k")
+	if s, _ := serialOf(got); s != 4 {
+		t.Fatalf("serial %d", s)
+	}
+	if _, err := l.Version("k", "../../etc/passwd"); err == nil {
+		t.Fatal("path escape")
+	}
+	// another deployment's state is refused
+	_ = l.Put("k", []byte(strings.Replace(plain, "L1", "L2", 1)), "me")
+	vs, _ = l.Versions("k")
+	if _, err := Restore(l, "k", vs[len(vs)-1].ID, "me"); err == nil || !strings.Contains(err.Error(), "another deployment") {
+		t.Fatalf("lineage: %v", err)
+	}
+	for i := 0; i < keepHistory+5; i++ {
+		_ = l.Put("k", []byte(plain), "me")
+	}
+	if vs, _ := l.Versions("k"); len(vs) != keepHistory+1 {
+		t.Fatalf("history kept %d", len(vs))
 	}
 }

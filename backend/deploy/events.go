@@ -156,3 +156,10 @@ func (h *Hub) Step(step string, st Status, msg string) {
 
 // Log is a helper for log lines.
 func (h *Hub) Log(level, msg string) { h.Emit(Event{Kind: KindLog, Level: level, Message: msg}) }
+
+// Closed reports whether the run has ended.
+func (h *Hub) Closed() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.closed
+}

@@ -92,3 +92,7 @@
 .rx-pack{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid var(--border);padding:2px 0}
 .rx-pack .rx-radio{flex:1;min-width:0}
 .rx-pack .rx-warn{flex-basis:100%;margin:0 0 6px}
+.rx-table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}
+.rx-table th{text-align:left;font-weight:600;color:var(--text-dim);padding:4px 6px;border-bottom:1px solid var(--border)}
+.rx-table td{padding:4px 6px;border-bottom:1px solid var(--border)}
+.rx-confirm{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--field);border:1px solid var(--border)}

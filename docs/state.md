@@ -140,14 +140,31 @@ them out. This one is only ever a warning.
 `state.production-local`. Turn on **Settings › State › Production diagrams must use shared
 state** to refuse its Deploy until it has an Azure location.
 
+## Restoring an earlier state, and stuck locks
+
+**Settings › State › State now** shows, for the open diagram and its connection, where the
+state is, the versions kept, and who holds the lock, if anyone.
+
+- **Versions.** On this computer Rubix keeps the 20 states before the current one; in
+  Azure every blob version is kept (blob versioning). **Restore…** makes one of them the
+  current state, after you type the diagram's name. It's written as a new state with the
+  next serial, so the engine treats it as the newest, and the state it replaces stays in
+  the list: a restore can be undone the same way. A version from another deployment
+  (different lineage) is refused. Run **Plan** afterwards to see what differs from Azure.
+- **Force unlock…** breaks a lock left by a run that couldn't release it, for example a
+  laptop that went to sleep mid-Deploy (shared locks also lapse by themselves within a
+  minute). Only use it when no run is going anywhere: a run still going would carry on
+  unlocked. Rubix refuses while a run of the diagram is going on this computer.
+
+Both are recorded in the deploy log (`deploy-log.jsonl`) with who and when.
+
 ## Limits today
 
 - State on this computer is readable only with **this computer's** keychain key, for
   **your** user. If the keychain entry is lost (a new laptop, a reset keychain), so is the
   state: use shared state for anything that matters.
 - Shared state works with the Azure connection types that can get tokens (all but the
-  AWS and GCP ones). Restoring old versions and forcing a stuck lock open come in a later
-  release; until then use the portal (blob versions, break lease).
+  AWS and GCP ones).
 - Demo mode keeps no state.
 
 ## Break-glass: reading state without the app

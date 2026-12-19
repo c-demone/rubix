@@ -570,14 +570,19 @@ func scopeLabel(i auth.Identity) string {
 // Azure Storage container its metadata names, reached with the run's
 // connection (Entra ID tokens for Storage and Key Vault).
 func (s *Service) stateStore(run *Run) (state.Store, string, error) {
-	loc := run.Req.Diagram.Metadata.State
+	return s.storeFor(run.Req.Diagram, run.Req.Connection)
+}
+
+// storeFor is where a diagram's state is kept when deployed with conn, and
+// its key there.
+func (s *Service) storeFor(d *ir.Diagram, conn string) (state.Store, string, error) {
+	loc := d.Metadata.State
 	if loc == nil {
-		return s.State, filepath.Base(run.Dir), nil
+		return s.State, d.Metadata.ID + "-" + conn, nil
 	}
 	if loc.Store != ir.StateStoreAzure {
 		return nil, "", fmt.Errorf("unknown state store %q", loc.Store)
 	}
-	conn := run.Req.Connection
 	tok := func(ctx context.Context, res string) (string, error) {
 		_, t, err := s.Auth.Token(ctx, conn, auth.Resource(res))
 		if errors.Is(err, auth.ErrNoToken) {
@@ -587,7 +592,7 @@ func (s *Service) stateStore(run *Run) (state.Store, string, error) {
 	}
 	return &state.Azure{Account: loc.Account, Container: loc.Container, Token: tok,
 		KEK:  &state.VaultKEK{Key: loc.Key, Token: tok},
-		Keys: state.KeyRing{Keychain: s.State.Keys, Token: tok}}, run.Req.Diagram.Metadata.ID, nil
+		Keys: state.KeyRing{Keychain: s.State.Keys, Token: tok}}, d.Metadata.ID, nil
 }
 
 // moveState moves state kept on this computer into a shared store the
