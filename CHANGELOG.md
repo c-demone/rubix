@@ -44,6 +44,12 @@ All notable changes to Rubix are recorded here. The format follows
   built-in one and prints its findings on each diagram; exits 1 on a load error or an
   error-level finding, for a pack repository's CI.
 - Rule messages can use `{region}`.
+- **Restore state and force unlock.** Settings › State › *State now* lists the open
+  diagram's kept states (the last 20 on this computer; every blob version in Azure) and
+  who holds its lock. **Restore…** makes an earlier one current (next serial, lineage
+  checked; the replaced state stays restorable) and **Force unlock…** breaks a stale lock;
+  both need the diagram's name and are written to the deploy log. `POST /state/info`,
+  `/state/restore`, `/state/unlock`.
 - **State checks before every run** (and in Review, with a connection chosen): the
   shared-state storage account takes Entra ID only, has no anonymous access, keeps blob
   versions and soft-deleted blobs; the vault has purge protection and uses RBAC. Failures

@@ -113,6 +113,9 @@ func New(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /diagnostics", s.diagnostics)
 	mux.HandleFunc("GET /engine", s.getEngine)
 	mux.HandleFunc("GET /packs", s.listPacks)
+	mux.HandleFunc("POST /state/info", s.stateInfo)
+	mux.HandleFunc("POST /state/restore", s.restoreState)
+	mux.HandleFunc("POST /state/unlock", s.unlockState)
 	mux.HandleFunc("POST /packs", s.installPack)
 	mux.HandleFunc("PATCH /packs/{slug}", s.togglePack)
 	mux.HandleFunc("DELETE /packs/{slug}", s.removePack)
@@ -775,4 +778,71 @@ func (s *server) removePack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.listPacks(w, r)
+}
+
+// stateRequest names a diagram's state: the diagram (for where its state is
+// kept) and the connection that deploys it.
+type stateRequest struct {
+	Diagram    ir.Diagram `json:"diagram"`
+	Connection string     `json:"connection"`
+	Version    string     `json:"version,omitempty"`
+	// Confirm is the diagram's name, typed, for restore and unlock.
+	Confirm string `json:"confirm,omitempty"`
+}
+
+func (s *server) stateCall(w http.ResponseWriter, r *http.Request) (*stateRequest, bool) {
+	if s.cfg.Deploy == nil {
+		writeErr(w, http.StatusNotFound, "deploys are off")
+		return nil, false
+	}
+	var in stateRequest
+	if !decode(w, r, &in) {
+		return nil, false
+	}
+	if in.Connection == "" {
+		writeErr(w, http.StatusBadRequest, "choose a connection: state is kept per diagram and connection")
+		return nil, false
+	}
+	return &in, true
+}
+
+// stateInfo: where the state is, its kept versions, and who holds its lock.
+func (s *server) stateInfo(w http.ResponseWriter, r *http.Request) {
+	in, ok := s.stateCall(w, r)
+	if !ok {
+		return
+	}
+	info, err := s.cfg.Deploy.StateInfo(&in.Diagram, in.Connection)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, 200, info)
+}
+
+// restoreState makes an earlier version current (confirm: the diagram's name).
+func (s *server) restoreState(w http.ResponseWriter, r *http.Request) {
+	in, ok := s.stateCall(w, r)
+	if !ok {
+		return
+	}
+	serial, err := s.cfg.Deploy.RestoreState(&in.Diagram, in.Connection, in.Version, in.Confirm, in.Connection)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]int64{"serial": serial})
+}
+
+// unlockState breaks a stale lock (confirm: the diagram's name).
+func (s *server) unlockState(w http.ResponseWriter, r *http.Request) {
+	in, ok := s.stateCall(w, r)
+	if !ok {
+		return
+	}
+	if err := s.cfg.Deploy.UnlockState(&in.Diagram, in.Connection, in.Confirm, in.Connection); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

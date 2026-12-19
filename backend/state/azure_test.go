@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,17 +15,23 @@ import (
 
 // fakeAzure is a tiny Blob service (blobs, leases, metadata) and Key Vault
 // (wrapkey/unwrapkey, a reversible fake) in one server.
+type fakeVer struct {
+	id   string
+	data []byte
+}
+
 type fakeAzure struct {
 	mu     sync.Mutex
 	blobs  map[string][]byte
 	meta   map[string]string
 	leases map[string]string
 	tokens []string
+	vers   map[string][]fakeVer
 	srv    *httptest.Server
 }
 
 func newFakeAzure(t *testing.T) *fakeAzure {
-	f := &fakeAzure{blobs: map[string][]byte{}, meta: map[string]string{}, leases: map[string]string{}}
+	f := &fakeAzure{blobs: map[string][]byte{}, meta: map[string]string{}, leases: map[string]string{}, vers: map[string][]fakeVer{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -54,6 +61,32 @@ func (f *fakeAzure) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.URL.Path
+	if r.URL.Query().Get("restype") == "container" && r.URL.Query().Get("comp") == "list" {
+		prefix := r.URL.Query().Get("prefix")
+		out := "<EnumerationResults><Blobs>"
+		for n, vs := range f.vers {
+			base := n[strings.LastIndex(n, "/")+1:]
+			if !strings.HasPrefix(base, prefix) {
+				continue
+			}
+			for i, v := range vs {
+				out += fmt.Sprintf("<Blob><Name>%s</Name><VersionId>%s</VersionId><IsCurrentVersion>%t</IsCurrentVersion><Properties><Last-Modified>Mon, 0%d Jan 2026 10:00:00 GMT</Last-Modified></Properties></Blob>",
+					base, v.id, i == len(vs)-1, i+1)
+			}
+		}
+		_, _ = io.WriteString(w, out+"</Blobs></EnumerationResults>")
+		return
+	}
+	if v := r.URL.Query().Get("versionid"); v != "" {
+		for _, x := range f.vers[name] {
+			if x.id == v {
+				_, _ = w.Write(x.data)
+				return
+			}
+		}
+		w.WriteHeader(404)
+		return
+	}
 	switch q := r.URL.Query().Get("comp"); {
 	case q == "lease":
 		id, held := f.leases[name]
@@ -71,6 +104,9 @@ func (f *fakeAzure) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			w.WriteHeader(200)
+		case "break":
+			delete(f.leases, name)
+			w.WriteHeader(202)
 		case "release":
 			if id == r.Header.Get("x-ms-lease-id") {
 				delete(f.leases, name)
@@ -90,6 +126,9 @@ func (f *fakeAzure) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("x-ms-meta-rubixlock", f.meta[name])
+		if _, leased := f.leases[name]; leased {
+			w.Header().Set("x-ms-lease-state", "leased")
+		}
 		w.WriteHeader(200)
 	case r.Method == http.MethodGet:
 		b, ok := f.blobs[name]
@@ -106,6 +145,7 @@ func (f *fakeAzure) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		b, _ := io.ReadAll(r.Body)
 		f.blobs[name] = b
+		f.vers[name] = append(f.vers[name], fakeVer{id: fmt.Sprintf("v%d", len(f.vers[name])+1), data: b})
 		w.WriteHeader(201)
 	case r.Method == http.MethodDelete:
 		delete(f.blobs, name)
@@ -224,5 +264,38 @@ func TestKeyRing(t *testing.T) {
 	r.Token = func(context.Context, string) (string, error) { return "t", nil }
 	if k, err := r.Find("https://kv-a.vault.azure.net/keys/state"); err != nil || k == nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAzureVersionsRestoreAndBreakLock(t *testing.T) {
+	f := newFakeAzure(t)
+	a := azureStore(f)
+	v1 := strings.Replace(plain, `"serial":3`, `"serial":1`, 1)
+	_ = a.Put("d1", []byte(v1), "alice")
+	_ = a.Put("d1", []byte(plain), "bob") // serial 3
+	vs, err := a.Versions("d1")
+	if err != nil || len(vs) != 2 || !vs[0].Current || vs[0].Serial != 3 || vs[1].Serial != 1 || vs[1].WrittenBy != "alice" {
+		t.Fatalf("versions %+v %v", vs, err)
+	}
+	serial, err := Restore(a, "d1", vs[1].ID, "carol")
+	if err != nil || serial != 4 {
+		t.Fatalf("restore: %d %v", serial, err)
+	}
+	got, _ := a.Get("d1")
+	if s, _ := serialOf(got); s != 4 || !strings.Contains(string(got), "hunter2") {
+		t.Fatalf("restored: %s", got)
+	}
+
+	other := azureStore(f)
+	_ = other.Lock("d1", LockInfo{ID: "x", Who: "dave"})
+	h, held, err := a.Holder("d1")
+	if err != nil || !held || h.Who != "dave" {
+		t.Fatalf("holder %+v %v %v", h, held, err)
+	}
+	if err := a.BreakLock("d1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, held, _ := a.Holder("d1"); held {
+		t.Fatal("lock still held after break")
 	}
 }

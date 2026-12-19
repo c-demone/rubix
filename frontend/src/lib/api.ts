@@ -462,3 +462,19 @@ export const getPacks = (b: Backend) => call<PackInfo[]>(b, "GET", "/packs")
 export const installPack = (b: Backend, filename: string, content: string) => call<PackInfo>(b, "POST", "/packs", { filename, content })
 export const setPackEnabled = (b: Backend, slug: string, enabled: boolean) => call<PackInfo[]>(b, "PATCH", `/packs/${encodeURIComponent(slug)}`, { enabled })
 export const removePack = (b: Backend, slug: string) => call<PackInfo[]>(b, "DELETE", `/packs/${encodeURIComponent(slug)}`)
+
+/** Settings › State: a diagram's state, its kept versions and its lock. */
+export interface StateVersion { id: string; serial: number; written_by?: string; written_at: string; current?: boolean }
+export interface StateInfo {
+  where: string
+  key: string
+  versions: StateVersion[]
+  locked: boolean
+  lock?: { ID: string; Who?: string; Operation?: string; Created?: string }
+}
+export const getStateInfo = (b: Backend, diagram: Diagram, connection: string) =>
+  call<StateInfo>(b, "POST", "/state/info", { diagram, connection })
+export const restoreState = (b: Backend, diagram: Diagram, connection: string, version: string, confirm: string) =>
+  call<{ serial: number }>(b, "POST", "/state/restore", { diagram, connection, version, confirm })
+export const unlockState = (b: Backend, diagram: Diagram, connection: string, confirm: string) =>
+  call<void>(b, "POST", "/state/unlock", { diagram, connection, confirm })

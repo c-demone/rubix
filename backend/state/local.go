@@ -124,6 +124,7 @@ func (l *Local) Put(key string, plain []byte, writtenBy string) error {
 	if err != nil {
 		return err
 	}
+	l.keepPrevious(key)
 	return writeAtomic(p, blob)
 }
 

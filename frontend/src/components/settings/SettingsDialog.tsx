@@ -6,6 +6,7 @@ import { copyDiagnostics } from "../../lib/diagnostics"
 import { useState } from "react"
 import { EngineTab } from "./EngineTab"
 import { PacksTab } from "./PacksTab"
+import { StateNow } from "./StateNow"
 import { useDiagram } from "../../state/diagram"
 import type { StateLocation } from "../../types/ir"
 import "../panels.css"
@@ -136,6 +137,7 @@ function StateTab() {
       <h3>This diagram</h3>
       {!hasDiagram ? <p className="dim">Open a diagram to choose where its state is kept.</p>
         : <StateLocationForm key={JSON.stringify(loc ?? null)} loc={loc} />}
+      {hasDiagram && <StateNow key={JSON.stringify(loc ?? null)} />}
 
       <h3>Production</h3>
       <label className="rx-radio">

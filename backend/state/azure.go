@@ -168,7 +168,11 @@ func (a *Azure) blobURL(name string) string {
 	if base == "" {
 		base = "https://" + a.Account + ".blob.core.windows.net"
 	}
-	return strings.TrimRight(base, "/") + "/" + url.PathEscape(a.Container) + "/" + url.PathEscape(name)
+	u := strings.TrimRight(base, "/") + "/" + url.PathEscape(a.Container)
+	if name == "" {
+		return u // the container itself (listing)
+	}
+	return u + "/" + url.PathEscape(name)
 }
 
 func (a *Azure) now() time.Time {
