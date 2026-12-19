@@ -92,6 +92,8 @@ jobs:
       - name: Compile templates and test them with mock_provider
         env:
           TF: ${{ matrix.engine }}
+          # The emitter writes each template's tests/ (the shared mock test,
+          # plus overrides that template needs).
           # Throwaway public key; templates leave ssh_key as a placeholder.
           TF_VAR_admin_ssh_public_key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCX2bLRYPxka8KaqIq5bq/jcZX+pfN3IzMcuNCxaCGnpLrp6LxYOBvBkVnjg4hnWmUb0CxFvVK55c25z+L+5eBdgRVJMQF2vQHE4Wq2Vl1/l1Ays5EYQV5a7xmJM51izfA+day1wTDRJhJdLJiPGjwrOJaAAvH+8fsL0uwvkSYVtTiqISXWlpyfjHFQVT6ZXfByrwMCoQ/wv6yjFS1JOC0iZXhrTBudvpKr0tEjZclq9vKFgUAHEb/qreURiza6f5ypQ7n+CjOaymqFa0g1xFyAiNkymvMBkI4q4vLlvJFw0ji5SRzLGiqeF+N+6WuKzztvHFtosgilaERBCza9gHyj rubix-ci-test"
         run: |
@@ -100,7 +102,6 @@ jobs:
           for d in "$out"/*/; do
             echo "== $d"
             ls "$d"
-            cp -r backend/templates/tftest "$d/tests"
             (cd "$d" && $TF init -backend=false && $TF validate && $TF test)
           done
 

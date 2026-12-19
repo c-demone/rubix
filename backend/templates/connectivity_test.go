@@ -40,6 +40,20 @@ func TestTemplateConnectivity(t *testing.T) {
 				{"vm-login", netmodel.Internet, 443, "tcp", true, "through nat-hpc's fixed public IP"},
 			},
 		},
+		"secure-hpc-landing-zone": {
+			flows: []flow{
+				// Nothing public: SSH comes in through Bastion only.
+				{netmodel.Internet, "vm-login", 22, "tcp", false, "no public IP"},
+				{netmodel.Internet, "vmss", 22, "tcp", false, "no public IP"},
+				// Outbound goes through the hub firewall, which allows HTTPS to the listed domains only.
+				{"vmss", netmodel.Internet, 443, "tcp", true, "leaves through afw-hpc-hub"},
+				{"vm-login", netmodel.Internet, 443, "tcp", true, "leaves through afw-hpc-hub"},
+				{"vmss", netmodel.Internet, 80, "tcp", false, "afw-hpc-hub blocks it"},
+				// Slurm inside the spoke.
+				{"vmss", "vm-sched", 6817, "tcp", true, "AllowVnetInBound"},
+				{"vm-sched", "vmss", 6818, "tcp", true, "AllowVnetInBound"},
+			},
+		},
 		"web-tier": {
 			flows: []flow{
 				{netmodel.Internet, "lb", 80, "tcp", true, "reached through lb-web"},

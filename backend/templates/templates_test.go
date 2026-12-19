@@ -1,6 +1,7 @@
 package templates_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,13 +91,44 @@ func TestEmitForTerraformCI(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		if err := writeMockTest(filepath.Join(out, "tests"), &d, res.Index); err != nil {
+			t.Fatal(err)
+		}
 	}
+}
+
+// writeMockTest writes the shared mock test, plus an override for each subnet
+// whose name Azure fixes: azurerm checks that the subnet a firewall or Bastion
+// gets is named AzureFirewallSubnet or AzureBastionSubnet, and the mock's
+// default subnet ID isn't.
+func writeMockTest(dir string, d *ir.Diagram, index map[string]string) error {
+	body, err := os.ReadFile(filepath.Join("tftest", "mock.tftest.hcl"))
+	if err != nil {
+		return err
+	}
+	byID := map[string]string{}
+	for addr, id := range index {
+		if strings.HasPrefix(addr, "azurerm_subnet.") {
+			byID[id] = addr
+		}
+	}
+	var extra strings.Builder
+	for _, r := range d.Resources {
+		fixed := r.Name == ir.FirewallSubnetName || r.Name == ir.BastionSubnetName || r.Name == ir.FirewallManagementSubnetName
+		if addr := byID[r.ID]; r.Type == ir.TypeSubnet && fixed && addr != "" {
+			fmt.Fprintf(&extra, "\noverride_resource {\n  target = %s\n  values = { id = \"/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-mock/providers/Microsoft.Network/virtualNetworks/vnet-mock/subnets/%s\" }\n}\n", addr, r.Name)
+		}
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "mock.tftest.hcl"), append(body, extra.String()...), 0o644)
 }
 
 // Templates with Linux VMs and placeholder keys must ask the deploy for the
 // SSH key from the connection, so a real deploy gets TF_VAR_admin_ssh_public_key.
 func TestLinuxTemplatesRequestSSHKey(t *testing.T) {
-	for _, id := range []string{"hpc-cluster", "web-tier"} {
+	for _, id := range []string{"hpc-cluster", "web-tier", "secure-hpc-landing-zone"} {
 		tp, _ := templates.Get(id)
 		d := tp.Diagram
 		c, _ := compiler.New(d.Metadata.Provider)

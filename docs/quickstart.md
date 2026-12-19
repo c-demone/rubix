@@ -15,6 +15,7 @@ When Rubix opens, choose a template:
 | **Network starter** | A resource group, a virtual network and a subnet. Free to deploy: the safest first real run. |
 | **Web tier** | A load balancer in front of two web servers, with a storage account for assets. |
 | **HPC cluster (Slurm)** | Login node, Slurm controller and four compute nodes on a private network, with shared storage. |
+| **Secure HPC landing zone** | Hub and spoke: firewall allow-list, Bastion only, private storage and Key Vault, no public IPs. See [Templates](templates.md#secure-hpc-landing-zone). |
 | **State storage (personal)** / **(enterprise)** | Storage and Key Vault keys for [shared state](state.md#shared-state-in-azure-storage): one account and key, or per team for a platform team ([guide](platform-state.md)). |
 | **Rubix deployer role** | The custom role to deploy with, so storage keys stay out of state. Deploy once per subscription as an Owner; see [Where state lives](state.md#keeping-secrets-out-of-state). |
 
