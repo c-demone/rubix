@@ -134,3 +134,32 @@ func TestNoApp(t *testing.T) {
 		t.Fatalf("%q", msg)
 	}
 }
+
+// estimate_cost, live_options and last_plan reach the app over HTTP.
+func TestLiveTools(t *testing.T) {
+	url, dir := app(t)
+	s := startWith(t, &mcp.Server{Version: "t", App: &mcp.App{DataDir: dir}})
+	s.call("initialize", map[string]any{"clientInfo": map[string]any{"name": "claude-code"}})
+	tp, _ := templates.Get("web-tier")
+	if code, _ := req(t, "PUT", url+"/agent/app/open", appToken, map[string]any{"name": "Web", "diagram": tp.Diagram}); code != 204 {
+		t.Fatalf("open: %d", code)
+	}
+	if _, msg := s.tool("estimate_cost", map[string]any{"template": "web-tier"}); !strings.Contains(msg, "cost estimates are turned off") {
+		t.Fatalf("cost without prices: %q", msg)
+	}
+	if _, msg := s.tool("estimate_cost", map[string]any{"currency": "EUR"}); !strings.Contains(msg, "CAD or USD") {
+		t.Fatalf("currency: %q", msg)
+	}
+	out, msg := s.tool("live_options", map[string]any{"field": "vm_size", "search": "D2"})
+	if msg != "" || out["source"] != "built-in" || out["region"] != tp.Diagram.Metadata.Region || len(out["options"].([]any)) == 0 {
+		t.Fatalf("live_options: %v %q", out, msg)
+	}
+	for _, o := range out["options"].([]any) {
+		if !strings.Contains(o.(map[string]any)["value"].(string), "D2") {
+			t.Fatalf("search kept %v", o)
+		}
+	}
+	if out, msg := s.tool("last_plan", map[string]any{}); msg != "" || out["found"] != false {
+		t.Fatalf("last_plan: %v %q", out, msg)
+	}
+}
