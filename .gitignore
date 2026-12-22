@@ -14,3 +14,6 @@ release/
 /build/
 __pycache__/
 *.pyc
+
+# PDFs from papers/build.py
+/dist/
