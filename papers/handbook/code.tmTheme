@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Code colours for the books: light tones, readable on the dark code blocks. -->
+<plist version="1.0">
+<dict>
+  <key>name</key><string>Rubix code</string>
+  <key>settings</key>
+  <array>
+    <dict><key>settings</key><dict><key>foreground</key><string>#e6eaf0</string><key>background</key><string>#0a0c10</string></dict></dict>
+    <dict><key>scope</key><string>comment, punctuation.definition.comment</string><key>settings</key><dict><key>foreground</key><string>#8a9aab</string></dict></dict>
+    <dict><key>scope</key><string>string, punctuation.definition.string</string><key>settings</key><dict><key>foreground</key><string>#8fd6a4</string></dict></dict>
+    <dict><key>scope</key><string>constant.numeric, constant.language, constant.character, constant.other</string><key>settings</key><dict><key>foreground</key><string>#f0b372</string></dict></dict>
+    <dict><key>scope</key><string>keyword, storage, keyword.operator</string><key>settings</key><dict><key>foreground</key><string>#c4a5ff</string></dict></dict>
+    <dict><key>scope</key><string>entity.name.tag, entity.name.function, support.function, variable.function, meta.mapping.key string</string><key>settings</key><dict><key>foreground</key><string>#7cbcff</string></dict></dict>
+    <dict><key>scope</key><string>support.type, entity.name.type, storage.type</string><key>settings</key><dict><key>foreground</key><string>#7fd4e0</string></dict></dict>
+  </array>
+</dict>
+</plist>

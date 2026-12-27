@@ -46,6 +46,10 @@
   )
 }
 
+/// A quotation (Markdown `>`).
+#let blockquote(body) = block(inset: (left: 12pt, y: 3pt), above: 12pt, below: 12pt,
+  stroke: (left: 2pt + border), text(fill: muted, body))
+
 /// One tab of a tabbed block (`=== "Title"`): in print every tab is shown, one after another.
 #let tab-block(title: "", body) = block(
   width: 100%, above: 10pt, below: 10pt, inset: (top: 8pt, x: 10pt, bottom: 10pt),
@@ -105,19 +109,31 @@
   pagebreak(weak: true, to: "odd")
   set page(header: none, footer: none, fill: ink)
   v(1fr)
-  text(font: brand.code-font, size: 10pt, fill: accent, tracking: 0.2em, [PART #number])
+  if number != none { text(font: brand.code-font, size: 10pt, fill: accent, tracking: 0.2em, [PART #number]) }
   v(6pt)
   heading(level: 1, numbering: none, supplement: [Part], outlined: true, bookmarked: true,
-    [Part #number · #name])
+    if number != none [Part #number · #name] else [#name])
   v(10pt)
   if blurb != none { block(width: 70%, text(size: 11pt, fill: cover-dim, blurb)) }
   v(2fr)
   pagebreak()
 }
 
+/// From here on, chapters are appendices: A, B, C, with sections A.1, A.2.
+#let appendices(body) = {
+  counter(heading).update(0)
+  set heading(supplement: [Appendix], numbering: (..n) => {
+    let n = n.pos()
+    if n.len() == 1 { numbering("A", ..n) } else if n.len() <= 3 { numbering("A.1", ..n) }
+  })
+  body
+}
+
 // ── Code ────────────────────────────────────────────────────────────────────
 #let code-style(body) = {
-  show raw: set text(font: brand.code-font, size: 1.04em)
+  // no ligatures: != and >- must look like what you type
+  show raw: set text(font: brand.code-font, size: 1.04em, features: (calt: 0, liga: 0))
+  set raw(theme: "code.tmTheme")
   show raw.where(block: false): box.with(fill: wash, inset: (x: 3pt, y: 0pt), outset: (y: 3pt), radius: 3pt)
   show raw.where(block: true): block.with(fill: ink, inset: 11pt, radius: 8pt, width: 100%)
   show raw.where(block: true): set text(fill: rgb("#e6eaf0"), size: 8.2pt)
@@ -207,7 +223,7 @@
       v(30pt)
       if it.numbering != none {
         text(font: brand.code-font, size: 10pt, fill: accent-text, tracking: 0.15em,
-          [CHAPTER #counter(heading).display(it.numbering)])
+          [#if it.supplement == [Appendix] [APPENDIX] else [CHAPTER] #counter(heading).display(it.numbering)])
         v(4pt)
       }
       block(below: 20pt, text(size: 24pt, weight: "bold", fill: ink, tracking: -0.01em, it.body))

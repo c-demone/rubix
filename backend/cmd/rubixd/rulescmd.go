@@ -46,7 +46,11 @@ func rulesCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "%s %s: %d rules load\n", p.Name, p.Version, len(p.Rules))
+	load := "rules load"
+	if len(p.Rules) == 1 {
+		load = "rule loads"
+	}
+	fmt.Fprintf(stdout, "%s %s: %d %s\n", p.Name, p.Version, len(p.Rules), load)
 	status := 0
 	for _, path := range args[2:] {
 		raw, err := os.ReadFile(path)

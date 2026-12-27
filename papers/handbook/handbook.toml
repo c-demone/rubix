@@ -28,9 +28,11 @@ slug = "user-guide"
 title = "User Guide"
 subtitle = "Draw your architecture, see what it costs, deploy it: installing and using Rubix."
 sections = ["Home", "Get started", "Design a diagram", "Check and cost", "Deploy and operate", "Assistant and agents"]
+appendix = ["first-rule.md"]     # pages for the back of the book, whichever section they're in
 
 [[book]]
 slug = "developer-guide"
 title = "Design and Development"
-subtitle = "How Rubix is built: architecture, the design system, credentials, the resource graph, testing and the assistant."
+subtitle = "How Rubix is built: architecture, the design system, credentials, the resource graph, testing, writing rules and the assistant."
 sections = ["Develop"]
+appendix = ["rules.md", "first-rule.md"]

@@ -199,7 +199,7 @@ See [Auth and credentials](auth.md) for the details.
 |---|---|---|
 | Add an Azure resource type | `backend/ir` (type, properties, validation, `TypeInfo`) | emitter in `compiler/azure`, network model if it affects traffic, prices in `pricing`, icon in `frontend/src/components/canvas/iconKinds.ts`, its Azure type in `spend/match.go`, docs |
 | Add a connection kind | `ir.Relationships` | validator rule, compiler, network model, [editing](editing.md) table |
-| Add a built-in rule | `backend/rules/builtin.yaml` | a Go function in `rules/env.go` if CEL needs one, and a row in [Review](review.md#built-in-rules) (a test checks); see [Writing rules](rules.md) |
+| Add a built-in rule | `backend/rules/builtin.yaml` | a Go function in `rules/env.go` if CEL needs one, and a row in [Review](review.md#built-in-rules) (a test checks); see [Rules, functions and fixes in Go](extending-rules.md) |
 | Add a template | `backend/templates/<id>.json` | its place in `templates.go`, an icon in `templateDrawings.ts`, a connectivity test, and [Templates](templates.md) |
 | Add an API endpoint | `backend/api/api.go` | client in `frontend/src/lib/api.ts` |
 | Add a sign-in method | `backend/auth/<cloud>` | see [Auth and credentials](auth.md) |

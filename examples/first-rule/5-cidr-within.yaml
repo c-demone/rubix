@@ -1,0 +1,21 @@
+name: My first pack
+version: "1.0"
+
+rules:
+  - id: my.ssh-from-office
+    title: SSH only from the company network
+    severity: error
+    pillar: security
+    applies_to: [network.security_group]
+    when: >-
+      has(resource.properties.ingress) &&
+      resource.properties.ingress.exists(r,
+        (!has(r.action) || r.action != "deny") &&
+        r.protocol in ["tcp", "*"] &&
+        ((r.from_port == 0 && r.to_port == 0) ||
+         r.to_port == 22 ||
+         (r.from_port > 0 && r.from_port <= 22 && r.to_port >= 22)) &&
+        !(r.cidr in ["VirtualNetwork", "AzureLoadBalancer"]) &&
+        !cidr_within(r.cidr, "10.0.0.0/8"))
+    message: "{name} accepts SSH from outside the company network"
+    hint: Set the rule's source to 10.0.0.0/8, or a smaller range inside it.

@@ -1,0 +1,8 @@
+$ rubixd rules check 5-cidr-within.yaml test-cases.rbx
+My first pack 1.0: 1 rule loads
+test-cases.rbx: error my.ssh-from-office: nsg-open accepts SSH from outside the company network
+test-cases.rbx: error my.ssh-from-office: nsg-range accepts SSH from outside the company network
+test-cases.rbx: error my.ssh-from-office: nsg-all-ports accepts SSH from outside the company network
+test-cases.rbx: error my.ssh-from-office: nsg-partner accepts SSH from outside the company network
+test-cases.rbx: error my.ssh-from-office: nsg-any-source accepts SSH from outside the company network
+test-cases.rbx: error my.ssh-from-office: nsg-nearly accepts SSH from outside the company network

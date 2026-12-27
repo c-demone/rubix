@@ -9,6 +9,7 @@ source: nothing here is edited by hand except `handbook.toml` and `theme.typ`.
 | `handbook.toml` | which books to make, which nav sections (or files) go into each, and the colours and fonts |
 | `build.py` | Markdown → pandoc → Typst → PDF |
 | `theme.typ` | the layout: cover, part pages, chapters, callouts, code, tables |
+| `code.tmTheme` | the colours of code |
 | `build/` | the generated Typst, kept for looking at when a page comes out wrong (not in git) |
 
 ## Build
@@ -41,3 +42,6 @@ $ python3 papers/build.py --version 0.8.0 --out dist            # the books and 
 Add a `[[book]]` to `handbook.toml` with a `slug` (used in the PDF name), a `title`, and
 either `sections` (top-level nav sections from `mkdocs.yml`, in order) or `pages`
 (`[["Title", "path/to/file.md"], ...]` for a repository without a docs site).
+
+`appendix` (optional) lists pages for the back of the book, lettered A, B, C. A page can be an
+appendix in more than one book, and leaves its own section in a book where it is one.

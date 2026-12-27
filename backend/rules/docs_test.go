@@ -24,6 +24,22 @@ func TestEveryRuleIsDocumented(t *testing.T) {
 	}
 }
 
+func TestEveryFunctionIsDocumented(t *testing.T) {
+	page := read(t, "../../docs/rules.md")
+	names, err := rules.FunctionNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) < 15 {
+		t.Fatalf("only found %v", names)
+	}
+	for _, n := range names {
+		if !strings.Contains(page, "| `"+n+"(") {
+			t.Errorf("docs/rules.md has no row for %s() in its functions", n)
+		}
+	}
+}
+
 func TestEveryTemplateIsDocumented(t *testing.T) {
 	all, err := templates.All()
 	if err != nil {

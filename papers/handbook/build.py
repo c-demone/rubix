@@ -154,7 +154,7 @@ def snippet_part(text: str, section: str | None) -> str:
             continue
         if on:
             out.append(line)
-    return "\n".join(out)
+    return "\n".join(out).strip("\n")
 
 
 def pull_snippets(text: str, depth: int = 0) -> str:
@@ -460,21 +460,28 @@ def raw_inline(code: str):
 
 
 class Book:
-    def __init__(self, conf: dict, site: dict, docs_dir: pathlib.Path, sections, ref: str):
+    def __init__(self, conf: dict, site: dict, docs_dir: pathlib.Path, sections, ref: str, appendix=()):
         self.conf, self.site, self.docs_dir, self.ref = conf, site, docs_dir, ref
         self.slug = conf["slug"]
         self.parts: list[tuple[str | None, list[Page]]] = []
-        for title, pages in sections:
+        self.appendix: list[Page] = []
+        in_appendix = {rel for _, rel in appendix}
+        for title, pages in [*sections, (None, appendix)]:
+            last = pages is appendix
             items = []
             for page_title, rel in pages:
+                if rel in in_appendix and not last:
+                    continue  # it goes at the back instead of in its section
                 path = docs_dir / rel
                 if not path.is_file():
                     warn(f"{self.slug}: nav page missing: {rel}")
                     continue
                 items.append(Page(self, page_title, rel, path))
-            if items:
+            if last:
+                self.appendix = items
+            elif items:
                 self.parts.append((title, items))
-        self.pages = [p for _, ps in self.parts for p in ps]
+        self.pages = [p for _, ps in self.parts for p in ps] + self.appendix
 
     # pass 1: read every page and give each heading its label
     def read(self):
@@ -723,9 +730,21 @@ class Book:
 
     def fix_table(self, page: Page, table):
         # Table: attr, caption, colspecs, head, bodies, foot; cells hold blocks
+        def pipes(x):
+            """`a \\|\\| b`: the site drops the backslashes a table needs, pandoc keeps them."""
+            if isinstance(x, list):
+                for i in x:
+                    pipes(i)
+            elif isinstance(x, dict):
+                if x.get("t") == "Code":
+                    x["c"][1] = x["c"][1].replace("\\|", "|")
+                elif isinstance(x.get("c"), list):
+                    pipes(x["c"])
+
         def cells(rows):
             for row in rows:
                 for cell in row[1]:
+                    pipes(cell[4])
                     cell[4] = self.fix_blocks(page, cell[4])
         c = table["c"]
         cells(c[3][1])
@@ -739,7 +758,12 @@ class Book:
         numerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
         part_no = 0
         blurbs = self.conf.get("blurbs", {})
-        for title, pages in self.parts:
+        parts = [*self.parts, (None, self.appendix)] if self.appendix else self.parts
+        for title, pages in parts:
+            if pages is self.appendix:
+                if part_no:
+                    includes.append('#part(none, "Appendices", none)')
+                includes.append("#show: appendices")
             if title and len(pages) > 1 and len(self.parts) > 1:
                 blurb = blurbs.get(title)
                 includes.append(f"#part({typst_str(numerals[part_no])}, {typst_str(title)}, "
@@ -843,7 +867,9 @@ def main() -> None:
             if not book_sections:
                 continue
             root_dir = docs_dir
-        book = Book(book_conf, site, root_dir, book_sections, ref)
+        nav_titles = {rel: title for _, pages in sections for title, rel in pages}
+        appendix = [(nav_titles.get(rel), rel) for rel in book_conf.get("appendix", [])]
+        book = Book(book_conf, site, root_dir, book_sections, ref, appendix)
         book.read()
         main_typ = book.write(BUILD / book.slug, version, date)
         pdf = out / f"{site['short']}-{book.slug}-{version}.pdf"

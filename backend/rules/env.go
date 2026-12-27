@@ -55,6 +55,8 @@ type state struct {
 //	                                           through doesn't allow them; [] when there's no firewall
 //	entra_sign_in_names(resource)      list    the domain names Entra sign-in needs from a VM
 //	has_identity(resource)             bool    it has a system-assigned identity or uses a managed identity
+//	cidr_within(inner, outer)          bool    every address in inner is also in outer
+//	bastion_nsg_missing(resource)      list    the rules Azure Bastion needs that its subnet's NSG lacks
 //	parent(resource)                   map     the box it sits in (a VM's subnet), or {"type": ""} at the top
 //
 // src and dst are a resource (as in `resource`), a resource id, or "internet".
@@ -64,6 +66,7 @@ func newEnv(s *state) (*cel.Env, error) {
 		cel.Variable("diagram", cel.MapType(cel.StringType, cel.DynType)),
 		cel.CrossTypeNumericComparisons(true),
 
+		cidrWithin(),
 		cel.Function("reachable",
 			cel.Overload("reachable_dyn_dyn_int", []*cel.Type{cel.DynType, cel.DynType, cel.IntType}, cel.BoolType,
 				cel.FunctionBinding(func(a ...ref.Val) ref.Val { return s.reachable(a[0], a[1], a[2], types.String("tcp")) })),
@@ -205,6 +208,7 @@ func newEnv(s *state) (*cel.Env, error) {
 					}
 					return types.DefaultTypeAdapter.NativeToValue(out)
 				}))),
+		// --8<-- [start:has-edge]
 		cel.Function("has_edge",
 			cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,
 				cel.BinaryBinding(func(r, rel ref.Val) ref.Val {
@@ -214,6 +218,7 @@ func newEnv(s *state) (*cel.Env, error) {
 					}
 					return types.Bool(len(list) > 0)
 				}))),
+		// --8<-- [end:has-edge]
 		cel.Function("linked",
 			cel.Overload("linked_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.ListType(cel.MapType(cel.StringType, cel.DynType)),
 				cel.BinaryBinding(func(r, rel ref.Val) ref.Val {
