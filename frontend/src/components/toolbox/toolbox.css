@@ -10,7 +10,7 @@
   padding:7px 9px;font:inherit}
 .rx-toolbox__search:focus{outline:none;border-color:var(--azure-light)}
 .rx-toolbox__list{flex:1;min-height:0;overflow:auto;padding:0 8px 8px}
-.rx-toolbox h3{margin:12px 4px 4px;font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim)}
+.rx-toolbox h3{margin:12px 4px 4px;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim)}
 .rx-toolbox__item{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:1px solid transparent;border-radius:10px;
   background:transparent;color:inherit;font:inherit;text-align:left;cursor:grab;transition:background .15s,border-color .15s}
 .rx-toolbox__item:hover,.rx-toolbox__item:focus-visible{background:var(--field);border-color:var(--glass-border)}

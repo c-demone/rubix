@@ -39,7 +39,7 @@ export function SshKeyField({ value, onChange, id }: { value: string; onChange: 
         {valid && note && <span className={note.kind === "ok" ? "rx-ok" : "rx-warn"}>{note.text}</span>}
         {valid && !note && value && <span className="dim">{keyLabel(value)}</span>}
       </div>
-      <p className="dim">Used for Linux VMs whose diagram has no key of its own. Sent to Terraform as TF_VAR_admin_ssh_public_key; only the public key is ever read.</p>
+      <p className="dim">Used for Linux VMs whose diagram has no key of its own. Passed to the deploy as TF_VAR_admin_ssh_public_key; only the public key is ever read.</p>
     </>
   )
 }

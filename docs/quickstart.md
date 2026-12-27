@@ -61,7 +61,7 @@ The card shows **Signed in** and the account it acts as. Details in
 ## 5. Plan for real
 
 Pick your connection in the top bar, open **Network starter**, and click **Plan**. Rubix
-compiles the diagram to Terraform and runs `terraform plan` against your subscription.
+turns the diagram into Terraform code and runs a plan with OpenTofu against your subscription.
 The dock lists what would be created. Nothing is created until you click **Deploy**.
 
 !!! tip "Your first real deploy"
@@ -72,7 +72,7 @@ The dock lists what would be created. Nothing is created until you click **Deplo
 ## 6. Destroy
 
 **Destroy** never removes anything straight away. It first works out what it would
-remove (`terraform plan -destroy`, read-only) and lists it, with anything that holds data
+remove (a destroy plan, read-only) and lists it, with anything that holds data
 (storage accounts, disks, file shares, Lustre, key vaults) at the top in red. Each
 diagram box is listed once, with its parts counted. To go ahead, type the diagram's name:
 pasting it is blocked, so it's a deliberate step, and it's different for every diagram.

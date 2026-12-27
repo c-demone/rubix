@@ -7,10 +7,10 @@
 .rx-right__tab.on{color:var(--text-bright);background:var(--field);border-bottom-color:var(--azure-light)}
 .rx-right__tab button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
 .rx-right__tab [role=tab]{display:flex;align-items:center;gap:6px;height:32px;padding:0 2px 0 10px;font-size:12.5px;font-weight:500;white-space:nowrap}
-.rx-right__tab .x{width:24px;height:24px;margin-right:4px;border-radius:6px;font-size:10px;color:var(--text-dim)}
+.rx-right__tab .x{width:24px;height:24px;margin-right:4px;border-radius:6px;font-size:11px;color:var(--text-dim)}
 .rx-right__tab .x:hover{background:var(--field);color:var(--text-bright)}
 .rx-right__tab button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:8px}
-.rx-right__tab .n{min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:600;color:#fff}
+.rx-right__tab .n{min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff}
 .rx-right__tab .n.err{background:var(--danger)}.rx-right__tab .n.warn{background:var(--warn-text);color:var(--bg)}
 .rx-right__tab .busy{display:inline-flex;width:16px;height:16px}
 [data-theme="light"] .rx-right__tab .n.warn{color:#fff}

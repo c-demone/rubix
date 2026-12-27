@@ -11,7 +11,7 @@ import "../canvas/grants.css"
 const ORDER: { env: Environment; hint: string }[] = [
   { env: "development", hint: "Plan, Deploy and Destroy as usual" },
   { env: "test", hint: "Same as development; marks the diagram as a test system" },
-  { env: "production", hint: "No Destroy, Azure delete locks on its resource groups, data kept from Terraform" },
+  { env: "production", hint: "No Destroy, Azure delete locks on its resource groups, data can't be deleted by a deploy" },
 ]
 
 /**
@@ -82,7 +82,7 @@ function LeaveProduction({ name, to, onConfirm, onCancel }: { name: string; to: 
     <Modal role="alertdialog" aria-label="Take out of production" onClose={onCancel}>
       <div className="rx-modal__card rx-confirm">
         <header><h2>Take {name} out of production?</h2></header>
-        <p>It becomes {ENV_LABEL[to].toLowerCase()}. The next Deploy removes its Azure delete locks and stops protecting its data from Terraform, and Destroy is turned back on.</p>
+        <p>It becomes {ENV_LABEL[to].toLowerCase()}. The next Deploy removes its Azure delete locks and stops protecting its data from being deleted by a deploy, and Destroy is turned back on.</p>
         <label className="rx-destroy__confirm">
           <span>To confirm, type the diagram's name: <b>{name}</b></span>
           <input autoFocus value={v} spellCheck={false} autoComplete="off" aria-label="Diagram name"

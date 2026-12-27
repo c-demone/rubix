@@ -341,6 +341,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] **Help:** each field that needs one has a hint; empty pages say how to start; the docs are one click away. {ux}
 ## Readable and reachable
 - [ ] axe DevTools finds no critical or serious problem on the 14 screens, in dark and in light. {ux}
+- [ ] Double-click a box at the right edge: the canvas slides just enough to keep it beside the inspector, at the same zoom. A box that was already in view doesn't move. {ux}
 - [ ] Text has 4.5 to 1 contrast and icons 3 to 1, in light too: subnet names, the target, OK pills, Destroy, amber notes. {ux}
 - [ ] No text in the app is smaller than 11 px at 100% zoom, and what you read to make a decision is at least 12 px. {ux}
 - [ ] Buttons, tabs and links are at least 24 by 24 px: dock tabs, Colours, Design doc, Import…, the environment chip. {ux}

@@ -29,7 +29,7 @@ body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-s
 @media (max-width:1080px){.rx-top{flex-wrap:wrap}}
 .rx-brand{display:flex;align-items:center;gap:10px;font:800 17px var(--font-display);letter-spacing:.14em;color:var(--text-bright)}
 .rx-top .sp{flex:1 1 0}
-.rx-chip{font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--c,var(--text-dim)) 45%,transparent);color:var(--c,var(--text-dim));border-radius:999px;padding:0 9px;line-height:20px}
+.rx-chip{font-size:11px;letter-spacing:.08em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--c,var(--text-dim)) 45%,transparent);color:var(--c,var(--text-dim));border-radius:999px;padding:0 9px;line-height:20px}
 .rx-cost{color:var(--ok-text);font:600 16px var(--font-display);white-space:nowrap}.rx-cost small{font:400 11px Inter,sans-serif;color:var(--text-dim);margin-left:3px}
 .rx-btn{height:34px;background:var(--field);border:1px solid var(--glass-border);border-radius:10px;padding:0 14px;color:var(--text-bright);font:inherit;font-weight:500;cursor:pointer;transition:border-color .2s,transform .2s var(--spring),box-shadow .2s}
 .rx-btn:hover:not(:disabled){border-color:var(--azure-light);transform:translateY(-1px)}
@@ -43,7 +43,7 @@ body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-s
   --xy-controls-button-background-color-hover:var(--field);--xy-controls-button-color:var(--text);--xy-controls-button-border-color:var(--glass-border);--xy-minimap-background-color:var(--bg2)}
 .react-flow__controls{border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
 .react-flow__attribution{display:none}
-.react-flow__edge-textbg{fill:var(--bg2)}.react-flow__edge-text{fill:var(--text-dim);font-size:9px}
+.react-flow__edge-textbg{fill:var(--bg2)}.react-flow__edge-text{fill:var(--text-dim);font-size:11px}
 .rx-body{display:flex;gap:14px;height:100%;min-height:0;position:relative}
 .rx-center{flex:1;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
 .rx-top select{background:transparent;border:0;color:inherit;font:inherit;font-size:12px;cursor:pointer}
