@@ -64,6 +64,32 @@ async def open_template(page, name: str) -> None:
     await page.locator(".react-flow__node").first.wait_for(timeout=10_000)
 
 
+async def headers_fit(page) -> None:
+    """Every container's header ends inside its box, for the template that's open."""
+    over = await page.evaluate("""() => [...document.querySelectorAll('.rx-container')].filter((c) =>
+      c.querySelector(':scope>.rx-container__label').getBoundingClientRect().right > c.getBoundingClientRect().right + 0.5)
+      .map((c) => c.querySelector('.rx-container__name').textContent)""")
+    if over:
+        raise AssertionError(f"headers run past their box: {', '.join(over)}")
+
+
+async def top_bar(page) -> None:
+    """The top bar stays on one line, with nothing cut off, down to 1100 px and with a long target."""
+    # Long names for the measuring only: later steps find the diagram by its real one.
+    names = {".rx-crumbs b": "A diagram with quite a long name", ".rx-target__label": "A production subscription with a very long name (Canada Central)"}
+    swap = "([q, t]) => { const e = document.querySelector(q); const was = e.textContent; e.textContent = t; return was }"
+    real = {q: await page.evaluate(swap, [q, t]) for q, t in names.items()}
+    for w in (1920, 1501, 1440, 1401, 1291, 1280, 1171, 1100):
+        await page.set_viewport_size({"width": w, "height": 900})
+        await page.wait_for_timeout(150)
+        height, over = await page.evaluate("() => { const t = document.querySelector('.rx-top'); return [t.offsetHeight, t.scrollWidth - t.clientWidth] }")
+        if height > 60 or over > 1:
+            raise AssertionError(f"at {w} px: {height} px high, {over} px too wide")
+    await page.set_viewport_size(S.SIZE)
+    for q, t in real.items():
+        await page.evaluate(swap, [q, t])
+
+
 async def assistant(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Assistant]").click()
     await page.get_by_label("Message").fill("Review the open diagram")
@@ -165,6 +191,8 @@ async def run(base: str) -> None:
         await page.wait_for_selector("[aria-label='Start a diagram']")
         for t in TEMPLATES:
             await step(f"open template: {t}", open_template(page, t))
+            await step("  headers fit their boxes", headers_fit(page))
+        await step("Top bar on one line", top_bar(page))
         await step("Review panel", page.locator(".rx-review-badge").click())
         await step("Assistant: Review the open diagram", assistant(page))
         await step("Assistant: build from a statement", assistant_build(page))

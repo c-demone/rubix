@@ -26,11 +26,7 @@ export function EntraSearch({ diagram, onPick }: { diagram: Diagram; onPick: (p:
   useEffect(() => {
     const n = ++seq.current
     const term = q.trim()
-    if (term.length < 2) {
-      setAnswer(null); setBusy(false); setError("")
-      return
-    }
-    setBusy(true)
+    if (term.length < 2) return
     const t = setTimeout(() => {
       void (async () => {
         try {
@@ -46,6 +42,13 @@ export function EntraSearch({ diagram, onPick }: { diagram: Diagram; onPick: (p:
     return () => clearTimeout(t)
   }, [q, connection])
 
+  const type = (value: string) => {
+    setQ(value)
+    const enough = value.trim().length >= 2
+    setBusy(enough)
+    if (!enough) { setAnswer(null); setError("") }
+  }
+
   const pick = (p: FoundPrincipal) => {
     onPick(p)
     seq.current++ // drop any answer still on its way
@@ -57,7 +60,7 @@ export function EntraSearch({ diagram, onPick }: { diagram: Diagram; onPick: (p:
   return (
     <div className="rx-entra-search">
       <input type="search" aria-label="Search Entra ID" placeholder="Search your directory: name, sign-in name or object ID"
-        value={q} spellCheck={false} onChange={(e) => setQ(e.target.value)}
+        value={q} spellCheck={false} onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && found.length > 0) { e.preventDefault(); pick(found[0]) } }} />
       {found.length > 0 && (
         <ul className="rx-entra-search__list" aria-label="Directory matches">

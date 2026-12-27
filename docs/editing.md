@@ -234,6 +234,8 @@ sets too. Templates never turn sign-in on.
 As in reference architectures, NSGs and route tables aren't boxes on the canvas. A subnet
 shows them as small badges in its header (a shield with the NSG's name, a route sign with
 the route table's), and a VM with its own NSG shows a shield icon. Click a badge to open it.
+When a box is too narrow for its header, badges show only their icon (hover for the name), then
+the address range is left out, then the name is shortened.
 
 A box's badges sit in a small tray under its icon: same-size cells, security first (NSG,
 then route table), then identity. Past three, the last cell shows **+N**; hover it to

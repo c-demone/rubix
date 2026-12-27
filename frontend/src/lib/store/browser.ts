@@ -43,7 +43,7 @@ function put(k: string, v: unknown) {
   try {
     localStorage.setItem(k, JSON.stringify(v))
   } catch (e) {
-    throw new Error(`The browser refused to store this (${(e as Error).message}). Free some space or use the desktop app.`)
+    throw new Error(`The browser refused to store this (${(e as Error).message}). Free some space or use the desktop app.`, { cause: e })
   }
 }
 

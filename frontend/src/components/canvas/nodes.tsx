@@ -3,6 +3,7 @@ import { linkBetween } from "../../lib/ops"
 import type { Attachment } from "../../lib/irConvert"
 import { BadgeGlyph, BadgeTray } from "./BadgeTray"
 import { boxBadges } from "../../lib/badges"
+import { useHeaderFit } from "./useHeaderFit"
 import { planWord } from "../../lib/runText"
 import { useDeploy } from "../../state/deploy"
 import { useDiagram } from "../../state/diagram"
@@ -135,7 +136,7 @@ export function EndpointNode({ id, data, selected }: NodeProps<EndpointNodeType>
 }
 
 /** Resource group, VNet and subnet. The icon sits in the top-left of the label. */
-export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeType>) {
+export function ContainerNode({ id, data, selected, width }: NodeProps<ContainerNodeType>) {
   const st = useNodeStatus(id)
   // While a toolbox item is dragged, light up the containers it may go in.
   const dropOk = useToolbox((s) => !!s.dragging && !!useSchema.getState().byType[s.dragging]?.parents?.includes(data.type))
@@ -145,6 +146,7 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
   const fit = useConnectFit(id)
   const fitContainer = useDiagram((s) => s.fitContainer)
   const tint = useSettings((s) => s.categoryColours)
+  const label = useHeaderFit(width, [data.name, data.subtitle, selected, ...(data.attached ?? []).map((a) => a.name)].join("|"))
   const onDoubleClick = (e: MouseEvent) => {
     if (!(e.target as Element).closest(".react-flow__resize-control")) return
     e.stopPropagation()
@@ -162,9 +164,9 @@ export function ContainerNode({ id, data, selected }: NodeProps<ContainerNodeTyp
       {/* Invisible anchors so lines to and from a container can be drawn.
           A line is ended by releasing it anywhere over the container. */}
       <Handle type="target" position={Position.Left} className="rx-container__anchor" isConnectable={false} />
-      <div className="rx-container__label">
+      <div className="rx-container__label" ref={label} title={[data.name, data.subtitle].filter(Boolean).join(" ")}>
         <ResourceIcon kind={data.kind} size={22} />
-        <span>{data.name}</span>
+        <span className="rx-container__name">{data.name}</span>
         {data.subtitle && <em>{data.subtitle}</em>}
         <AttachBadges items={data.attached} />
         {selected && <button className="rx-container__fit nodrag" title="Fit to contents" onClick={() => fitContainer(id)}>⤡</button>}

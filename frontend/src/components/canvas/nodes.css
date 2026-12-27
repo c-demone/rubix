@@ -25,8 +25,15 @@
 .rx-container.is-running,.rx-container.is-pending{border-style:solid}
 .rx-container.is-done{border-color:color-mix(in srgb,var(--infracost) 60%,transparent)}
 .rx-container__label{position:absolute;top:0;left:12px;transform:translateY(-50%);display:flex;gap:7px;align-items:center;
-  background:var(--bg2);border:1px solid var(--glass-border);border-radius:999px;padding:1px 9px;font:11px var(--font-mono);color:var(--c);white-space:nowrap}
+  background:var(--bg2);border:1px solid var(--glass-border);border-radius:999px;padding:1px 15px 1px 9px;font:11px var(--font-mono);color:var(--c);white-space:nowrap}
 .rx-container__label em{font-style:normal;color:var(--text-dim)}
+/* The header stays inside its box (useHeaderFit.ts): badge names go first, then the subtitle, then the name is cut. */
+.rx-container__label{max-width:calc(100% - 24px);box-sizing:border-box}
+.rx-container__label>*{flex:none}
+.rx-container__label:not([data-fit="full"]) .rx-attach__b span{display:none}
+.rx-container__label:not([data-fit="full"]) .rx-attach .rx-attach__b{padding:2px}
+.rx-container__label:is([data-fit="name"],[data-fit="short"]) em{display:none}
+.rx-container__label[data-fit="short"] .rx-container__name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 @keyframes rx-pulse{50%{box-shadow:0 0 0 2px var(--terraform),0 0 6px color-mix(in srgb,var(--terraform) 20%,transparent)}}
 @media (prefers-reduced-motion:reduce){.rx-node.is-running{animation:none}}
@@ -127,10 +134,10 @@ button.rx-tray__cell:focus-visible{outline:1px solid var(--azure-light);outline-
 .react-flow__node-container:hover>.rx-container>.react-flow__resize-control.line.rx-resize-line{border-color:color-mix(in srgb,var(--c) 45%,transparent)}
 
 /* Draw a line from a container: the dot at the end of its title. */
-.rx-container .react-flow__handle.rx-container__connect{position:relative;inset:auto;transform:none;width:10px;height:10px;min-width:0;min-height:0;margin-left:2px;
+.rx-container .react-flow__handle.rx-container__connect{position:absolute;inset:auto;right:2px;top:50%;transform:translateY(-50%);width:10px;height:10px;min-width:0;min-height:0;
   background:var(--c);border:2px solid var(--glass-strong);opacity:0;transition:opacity .15s;cursor:crosshair}
 .rx-container__label:hover .react-flow__handle.rx-container__connect,.react-flow__node.selected .rx-container__connect{opacity:1}
-.rx-container__fit{border:0;background:none;color:var(--text-dim);cursor:pointer;padding:0 2px;font-size:13px}
+.rx-container__fit{width:15px;border:0;background:none;color:var(--text-dim);cursor:pointer;padding:0;font-size:13px;line-height:1}
 .rx-container__fit:hover{color:var(--text)}
 
 /* Category colours (Settings › Appearance): a thin left edge and a faint tint; no labels on the box. */

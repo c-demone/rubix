@@ -10,10 +10,25 @@ body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-s
 .rx-app>*{position:relative;z-index:1}
 .rx-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;min-height:0}
 .rx-view{flex:1;min-height:0}
-.rx-top{position:relative;z-index:30;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 10px 8px 18px;border-radius:16px;-webkit-app-region:drag}
-.rx-top>*{-webkit-app-region:no-drag}
+.rx-top{position:relative;z-index:30;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 18px;border-radius:16px;-webkit-app-region:drag}
+.rx-top>*{-webkit-app-region:no-drag;flex:none}
+/* One line as the window narrows: what's said elsewhere goes first, then the target and the
+   diagram's name shorten (both are whole on hover). Below 1080px it wraps rather than hide a button. */
+.rx-top>.rx-crumbs{max-width:300px;display:flex;align-items:center;gap:4px}
+.rx-top>.rx-crumbs b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rx-top>.rx-crumbs>:not(b){flex:none}
+.rx-top>.rx-target{flex:0 3 auto;min-width:130px}
+.rx-top>.rx-target .rx-status{min-width:0}
+.rx-top>.rx-target .rx-status>*{flex:none}
+.rx-top>.rx-target .rx-status>.rx-target__label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1500px){.rx-top .rx-chip,.rx-top .rx-crumbs__where{display:none}}
+@media (max-width:1500px){.rx-top>.rx-crumbs{max-width:180px}}
+@media (max-width:1400px){.rx-top>.rx-crumbs{max-width:130px}}
+@media (max-width:1290px){.rx-top>.rx-crumbs{max-width:120px}.rx-top .rx-target__prod{display:none}.rx-top .rx-grants__btn{font-size:0;gap:0}}
+@media (max-width:1170px){.rx-top{gap:7px}.rx-top .rx-btn{padding:0 11px}.rx-top .rx-cost small{display:none}}
+@media (max-width:1080px){.rx-top{flex-wrap:wrap}}
 .rx-brand{display:flex;align-items:center;gap:10px;font:800 17px var(--font-display);letter-spacing:.14em;color:var(--text-bright)}
-.rx-top .sp{flex:1}
+.rx-top .sp{flex:1 1 0}
 .rx-chip{font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--c,var(--text-dim)) 45%,transparent);color:var(--c,var(--text-dim));border-radius:999px;padding:0 9px;line-height:20px}
 .rx-cost{color:var(--ok-text);font:600 16px var(--font-display);white-space:nowrap}.rx-cost small{font:400 11px Inter,sans-serif;color:var(--text-dim);margin-left:3px}
 .rx-btn{height:34px;background:var(--field);border:1px solid var(--glass-border);border-radius:10px;padding:0 14px;color:var(--text-bright);font:inherit;font-weight:500;cursor:pointer;transition:border-color .2s,transform .2s var(--spring),box-shadow .2s}
