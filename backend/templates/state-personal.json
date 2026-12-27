@@ -1,6 +1,8 @@
 {
   "id": "state-personal",
   "name": "State storage (personal)",
+  "group": "Platform setup",
+  "summary": "Shared, encrypted state for you or a small team.",
   "description": "Shared state for one person or a small team: a storage account (keys off, versioning, 30-day soft delete) with a tfstate container, and a key vault with purge protection holding the state key.",
   "tags": [
     "state",

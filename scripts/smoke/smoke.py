@@ -55,7 +55,9 @@ async def open_template(page, name: str) -> None:
     if not await picker.count():
         await page.get_by_role("button", name="File").click()
         await page.get_by_role("menuitem", name="New from Template…").click()
-    await page.get_by_text(name, exact=True).first.click()
+    await picker.locator(".rx-start__row", has=page.get_by_text(name, exact=True)).click()
+    await picker.get_by_role("img", name=f"Toy model of {name}").wait_for(timeout=5_000)
+    await page.get_by_role("button", name="Use this template").click()
     await page.wait_for_timeout(1500)
     discard = page.get_by_role("button", name="Don't Save")
     if await discard.count():

@@ -161,13 +161,14 @@ var tools = []tool{
 			type t struct {
 				ID          string   `json:"id"`
 				Name        string   `json:"name"`
+				Summary     string   `json:"summary"`
 				Description string   `json:"description"`
 				Tags        []string `json:"tags"`
 				Resources   int      `json:"resources"`
 			}
 			out := []t{}
 			for _, x := range all {
-				out = append(out, t{x.ID, x.Name, x.Description, x.Tags, len(x.Diagram.Resources)})
+				out = append(out, t{x.ID, x.Name, x.Summary, x.Description, x.Tags, len(x.Diagram.Resources)})
 			}
 			return map[string]any{"templates": out}, nil
 		},

@@ -174,6 +174,7 @@ async def open_template(page, name: str) -> None:
     await page.wait_for_selector("[aria-label='Start a diagram']")
     await page.wait_for_timeout(1200)
     await page.get_by_text(name).first.click()
+    await page.get_by_role("button", name="Use this template").click()
     await page.wait_for_timeout(1500)
     await page.get_by_role("button", name="Choose where this deploys").click()
     await page.wait_for_selector("[aria-label='Where this diagram deploys'] select >> nth=1")

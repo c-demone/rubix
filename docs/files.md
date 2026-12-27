@@ -12,8 +12,10 @@ When Rubix opens (and from **File › New from Template…**, ++cmd+shift+n++ / 
   resource group first.
 - **Open…:** a `.rbx` file.
 - **Recent:** the last files you opened or saved.
-- **My templates:** your own starting points (below).
-- **Built-in:** the templates that ship with Rubix.
+- **Templates:** the ones that ship with Rubix, simplest first, then **My templates**, your own
+  starting points (below). Pick one to see it as a **Toy** or a **Map**, with its price and what
+  you fill in; **More info** has the whole description. **Use this template** (or a double-click)
+  opens it as a new diagram. ++up++ and ++down++ move through the list.
 
 ## Save and open
 
@@ -62,7 +64,7 @@ or choosing **Don't Save** removes the copy.
 a description and tags. Templates appear under **My templates** on the start screen;
 picking one opens a new, unsaved copy, so the template itself never changes.
 
-Hover a template for **Rename**, **Export…** (a `.rbx` file to share) and **✕**
+Pick one there for **Rename**, **Export…** (a `.rbx` file to share) and **Delete…**
 (delete). **Import…** adds a template from a `.rbx` file someone shared with you.
 
 ## The file format

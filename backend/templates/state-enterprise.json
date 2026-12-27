@@ -1,6 +1,8 @@
 {
   "id": "state-enterprise",
   "name": "State storage (enterprise)",
+  "group": "Platform setup",
+  "summary": "Production and non-production state, a key per team.",
   "description": "The platform-managed layout: production and non-production each get a storage account and key vault, with a container and a key per team, and one Log Analytics workspace recording who read state and who unwrapped a key. Deployed as production, so delete locks protect it.",
   "tags": [
     "state",

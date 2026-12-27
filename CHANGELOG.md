@@ -16,6 +16,10 @@ All notable changes to Rubix are recorded here. The format follows
   Releases; every release rebuilds the site, and each build checks that the links work.
 
 ### Changed
+- **A new start screen.** Templates are a short list, grouped and simplest first, each with its own
+  icon. Picking one shows it as a toy model or a flat map, with one line about it, the price and what
+  you fill in; **More info** has the full description. Up and down move through the list, a
+  double-click opens one. Your own templates get a picture too, drawn from the diagram itself.
 - **Headers stay inside their box.** A resource group's, network's or subnet's header no longer runs
   past its edge: when it's narrow, NSG and route table badges show just their icon (the name on
   hover), then the address range goes, then the name is shortened.
@@ -29,6 +33,8 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
+- A `.rbx` file or template whose resources leave out empty `properties` opens, instead of failing
+  with "Cannot read properties of undefined".
 - The Connections page drew its cards on top of the page's title, and the Costs page's legend sat at
   the bottom of the chart: each shared a style name with a part of the canvas. A test now stops two
   parts of the app from using the same name.

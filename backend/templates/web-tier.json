@@ -1,6 +1,8 @@
 {
   "id": "web-tier",
   "name": "Web tier",
+  "group": "Start here",
+  "summary": "A load balancer, two web servers and storage.",
   "description": "Load balancer in front of two web servers with a storage account for assets.",
   "tags": [
     "web",

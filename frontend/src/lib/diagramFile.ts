@@ -79,7 +79,10 @@ export function fromText(text: string, what = "This file"): Diagram {
     throw new Error(`${what} was made by a newer Rubix (format ${o.version}). Update Rubix to open it.`)
   }
   // Sizes from before v0.5 (t-shirt sizes, "Exact Azure size") become the exact size.
-  return migrateSizes({ ...o, edges: Array.isArray(o.edges) ? o.edges : [] } as Diagram)
+  // Files written by hand or by other tools may leave out empty properties.
+  return migrateSizes({
+    ...o, resources: o.resources.map((r) => ({ ...r, properties: r.properties ?? {} })), edges: Array.isArray(o.edges) ? o.edges : [],
+  } as Diagram)
 }
 
 /** "HPC cluster (Slurm)" → "hpc-cluster-slurm". */

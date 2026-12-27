@@ -5,10 +5,10 @@ plan for real against your own subscription. Planning is read-only and costs not
 
 ## 1. Pick a template
 
-When Rubix opens, choose a template:
+When Rubix opens, pick a template to see what is in it, then **Use this template**:
 
-![The start screen: blank diagram, open, your templates and the built-in templates](assets/screenshots/template-picker.png)
-*The start screen: your own templates and the built-in ones, each with its size and a rough monthly cost.*
+![The start screen: the templates in a list, and the picked one as a toy model with its price and what you fill in](assets/screenshots/template-picker.png)
+*The start screen: each template as a toy model, with its size and a rough monthly cost.*
 
 | Template | What it is |
 |---|---|

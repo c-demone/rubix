@@ -31,6 +31,7 @@ async def open_template(page, name: str) -> None:
         await discard.first.click()
         await page.wait_for_timeout(800)
     await page.get_by_text(name, exact=True).first.click()
+    await page.get_by_role("button", name="Use this template").click()
     await page.wait_for_timeout(1500)
     discard = page.get_by_role("button", name="Don't Save")
     if await discard.count():

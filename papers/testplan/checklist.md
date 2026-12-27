@@ -50,6 +50,10 @@ Inline: `code`, **bold**, *italic*.
 - [ ] File › Export… and Shift+⌘E: PNG and SVG (light and dark, with and without legend, with and without icons) match the canvas; names with `&` or `<` show correctly; Azure pack icons appear when that set is on. {#110, #124}
 - [ ] Private endpoints show their icon in exports, and long names stop short of the icon. {#124}
 - [ ] The draw.io file opens in draw.io: containers are groups (moving a VNet moves its boxes), lines and port labels kept; it also opens in Visio through draw.io. {#110}
+## Start screen
+- [ ] Click each of the nine templates: its toy matches what opens on the canvas, and **Map** shows the same layout from above. {start}
+- [ ] Up and down move through the list with the picture following; a double-click opens one; **More info** never pushes **Use this template** off the screen, even in the smallest window. {start}
+- [ ] Save a diagram of your own as a template: it's listed with a picture of itself. Rename, Export, Import and Delete work; a recent file opens in one click. {start}
 ## The v0.9 UI review (once those changes land)
 - [ ] **One right-side panel with tabs**: open the Assistant, then Review, then double-click a box: one panel, three tabs, the newest in front, ✕ on each; closing one uncovers the last. Never two panels side by side over the canvas. {#130}
 - [ ] Esc closes the inspector or Review when in front, never the Assistant; Esc in a field only leaves the field. Under 1100 px wide the panel slides over the canvas and stays readable, light and dark. {#130}

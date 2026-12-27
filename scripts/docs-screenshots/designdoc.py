@@ -31,6 +31,7 @@ async def run(base: str, template: str) -> None:
         await page.goto(base)
         await page.wait_for_selector("[aria-label='Start a diagram']")
         await page.get_by_text(template, exact=True).first.click()
+        await page.get_by_role("button", name="Use this template").click()
         await page.locator(".react-flow__node").first.wait_for()
         await page.wait_for_timeout(1500)
 

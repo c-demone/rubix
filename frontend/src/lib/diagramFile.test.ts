@@ -105,6 +105,11 @@ describe("diagram files", () => {
     expect(() => fromText(`{"version":"2.0.0","metadata":{},"resources":[]}`)).toThrow(/newer Rubix/)
   })
 
+  it("tolerates a resource without properties", () => {
+    const d = { version: "1.0.0", metadata: {}, resources: [{ id: "a", type: "network.vpc", name: "a" }] }
+    expect(fromText(JSON.stringify(d)).resources[0].properties).toEqual({})
+  })
+
   it("tolerates a diagram without edges", () => {
     expect(fromText(`{"version":"1.0.0","metadata":{"id":"x"},"resources":[]}`).edges).toEqual([])
   })

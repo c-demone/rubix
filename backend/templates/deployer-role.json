@@ -1,6 +1,8 @@
 {
   "id": "deployer-role",
   "name": "Rubix deployer role",
+  "group": "Platform setup",
+  "summary": "A safer role to deploy with than Contributor.",
   "description": "The hardened role to deploy with: Contributor plus role assignments and locks, minus storage keys. Deploy once per subscription, as an Owner.",
   "tags": [
     "security",
