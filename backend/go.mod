@@ -3,7 +3,7 @@ module github.com/c-demone/rubix/backend
 go 1.26.0
 
 require (
-	github.com/google/cel-go v0.30.0
+	cel.dev/cel-go v0.33.5
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.62.0
 	software.sslmate.com/src/go-pkcs12 v0.8.0
