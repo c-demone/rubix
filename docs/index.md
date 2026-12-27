@@ -15,6 +15,8 @@ Rubix is a desktop app for designing cloud infrastructure visually and deploying
 The diagram *is* the infrastructure: Rubix compiles it to Terraform, shows the plan, and
 deploys it to your own subscription, so the drawing and what's running never drift apart.
 
+[Download Rubix](download.md){ .md-button .md-button--primary } [Quickstart](quickstart.md){ .md-button }
+
 ![The Rubix design canvas with the HPC cluster template, light theme](assets/screenshots/canvas-hpc-light.png)
 
 <div class="grid cards" markdown>
@@ -43,7 +45,7 @@ deploys it to your own subscription, so the drawing and what's running never dri
 
 ## Where to start
 
-- [Install Rubix](install.md)
+- [Download Rubix](download.md) and [install it](install.md)
 - [Quickstart: plan your first diagram](quickstart.md)
 - [Connect your Azure subscription](connections.md)
 - [How Rubix works](architecture.md) and its [design system](design-system.md)

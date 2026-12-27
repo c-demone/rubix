@@ -7,8 +7,8 @@ import (
 	"math"
 	"sync"
 
-	"github.com/google/cel-go/cel"
-	"github.com/google/cel-go/common/types"
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/types"
 
 	"github.com/c-demone/rubix/backend/graph"
 	"github.com/c-demone/rubix/backend/ir"

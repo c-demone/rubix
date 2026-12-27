@@ -6,11 +6,18 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Download page** on the docs site: the newest release for macOS, Windows and Linux, with your own
+  platform offered first, and an **All versions** page for older ones. Both are filled from GitHub
+  Releases; every release rebuilds the site, and each build checks that the links work.
+
 ### Changed
 - **One panel on the right, with tabs.** The inspector, Review and the Assistant share one panel
   instead of covering the canvas side by side. Opening one brings it to the front and keeps the
   others behind it, each with its own ✕. Closing the Assistant's tab keeps the chat and what you
   were typing; the Review tab shows its count and the Assistant tab shows when it's working.
+- The rules engine's library, cel-go, moved to `cel.dev/cel-go` and is now 0.33.5 (was 0.30.0).
+  Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ## [0.8.0] - 2026-12-19
 
