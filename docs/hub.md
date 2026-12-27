@@ -138,8 +138,30 @@ your network, unless you use their DNS servers.
 If the diagram is already deployed, Plan shows the zones Rubix made being removed. Names resolve again
 once the shared zones are linked, so agree the moment with the platform team.
 
+## Virtual WAN
+
+If your organisation's hub is an Azure **Virtual WAN** hub, paste its ID instead of a virtual
+network's: it has `/virtualHubs/` in it. Rubix then follows how Virtual WAN works:
+
+- **One connection, held by the hub.** Your network has no side of its own. By default its owner
+  makes the connection: Rubix creates nothing for it, needs no rights on the hub, and **Copy request
+  for the platform team** has the Terraform and Azure CLI command for them. If you have rights on the
+  hub, set *Connection* to **Rubix** and Rubix creates it.
+- **The hub gives out the route to its firewall.** In a *secured* hub with an internet routing policy,
+  tick **Its firewall takes internet traffic**. Your subnets then need no route table, and the request
+  asks for *Enable internet security* on the connection. If you do have a route table, leave *Propagate
+  gateway routes* on (Rubix does), or the hub's routes won't arrive.
+- **Remove the NAT gateway** from subnets that should use the hub's firewall, so there's one way out.
+  Until you do, Rubix shows them going out their own way.
+- **Networks on the same hub can reach each other** unless the hub's routing or firewall says
+  otherwise. Rubix can't see either, so Check connectivity answers **Up to the hub**.
+
+Give the hub's address range as its *Address space*. The firewall rules and shared DNS above work the
+same way.
+
 ## Permissions
 
-Both sides of a peering need *Microsoft.Network/virtualNetworks/peer/action* on the
+A Virtual WAN connection needs rights on the hub, and peer rights on your network for whoever
+makes it. Both sides of a peering need *Microsoft.Network/virtualNetworks/peer/action* on the
 remote network (Network Contributor includes it). For **Spoke side only**, ask the
 platform team for read and peer rights on the hub, or for a custom role with just those.

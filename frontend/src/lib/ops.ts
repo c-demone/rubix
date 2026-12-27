@@ -267,6 +267,11 @@ export function hubSubnets(d: Diagram, hub: string): HubSubnet[] {
   return d.resources.filter((r) => r.type === "network.subnet" && peers.has(r.container_id ?? "") && !RESERVED[r.name]).map((subnet) => {
     const route = (target(subnet.id, "routed_by")?.properties.routes ?? []).find((x) => x.address_prefix === "0.0.0.0/0")
     const ip = all.get(hub)?.properties.hub_firewall_ip
+    // A secured Virtual WAN hub gives its networks the route itself, unless theirs says otherwise.
+    if (all.get(hub)?.properties.hub_secured) {
+      const nat = target(subnet.id, "egress_via")
+      return { subnet, through: !route && !nat, nat }
+    }
     return { subnet, through: route?.next_hop_firewall === hub || (!!ip && route?.next_hop_ip === ip), nat: target(subnet.id, "egress_via") }
   })
 }

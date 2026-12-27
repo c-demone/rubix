@@ -251,6 +251,8 @@ export interface Properties {
   hub_firewall_ip?:     string
   /** What the design needs through that firewall beyond what Rubix works out: "host" or "host:port". */
   firewall_allow?:      string[]
+  /** A Virtual WAN hub whose firewall takes its networks' internet traffic: it gives them the route itself. */
+  hub_secured?:         boolean
   /** The resource group with the organisation's shared privatelink zones, who registers endpoints in them, and the DNS servers spokes use. */
   hub_dns_zones?:       string
   hub_dns_by_policy?:   boolean

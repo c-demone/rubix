@@ -1010,3 +1010,35 @@ func TestExistingHub(t *testing.T) {
 		t.Errorf("problems: %v", rules)
 	}
 }
+
+// A Virtual WAN hub: a secured one takes the internet traffic of its networks
+// with no route table, and passes traffic between them.
+func TestVirtualHub(t *testing.T) {
+	d := spokeToExisting(ir.Properties{HubSideReady: true, HubSecured: true})
+	d.Resources[4].Properties.ExistingID = strings.Replace(d.Resources[4].Properties.ExistingID, "virtualNetworks", "virtualHubs", 1)
+	d.Resources = append(d.Resources[:5:5], res("spoke2", ir.TypeVPC, "rg", ir.Properties{CIDRBlock: "10.21.0.0/16"}),
+		res("snet2", ir.TypeSubnet, "spoke2", ir.Properties{CIDRBlock: "10.21.1.0/24"}), res("vm2", ir.TypeVirtualMachine, "snet2", ir.Properties{}))
+	d.Edges = []ir.Edge{edge("spoke", "hub", ir.RelPeeredWith), edge("spoke2", "hub", ir.RelPeeredWith)}
+
+	m := Build(d)
+	if r := m.Reachable("vm", Internet, 443, "tcp"); r.LeavesTo != "hub" || !strings.Contains(r.Reason, "the firewall in hub") {
+		t.Errorf("internet: %+v", r)
+	}
+	if e := m.EgressIP("vm"); e.Kind != "virtual_appliance" {
+		t.Errorf("egress: %+v", e)
+	}
+	if r := m.Reachable("vm", "vm2", 22, "tcp"); r.LeavesTo != "hub" || !strings.Contains(r.Reason, "Virtual WAN hub") {
+		t.Errorf("between its networks: %+v", r)
+	}
+
+	// Not secured: the internet is reached as usual.
+	d.Resources[4].Properties.HubSecured = false
+	if r := Build(d).Reachable("vm", Internet, 443, "tcp"); !r.Allowed {
+		t.Errorf("unsecured: %+v", r)
+	}
+	// Not connected yet: nothing is learned.
+	d.Resources[4].Properties.HubSecured, d.Resources[4].Properties.HubSideReady = true, false
+	if r := Build(d).Reachable("vm", Internet, 443, "tcp"); r.LeavesTo != "" {
+		t.Errorf("pending: %+v", r)
+	}
+}

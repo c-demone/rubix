@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { getBackend, getHandoffs, type Handoff } from "../../lib/api"
+import { isVirtualHub } from "../../lib/steps"
 import { useDiagramConnection } from "../../state/connections"
 import { hubSubnets, hubZones } from "../../lib/ops"
 import type { Diagram, Resource } from "../../types/ir"
@@ -46,9 +47,14 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
     }
   }
 
+  const vwan = isVirtualHub(r)
   return (
     <div className="rx-hubside">
-      <p>{mode === "both" ? "Rubix creates both sides of each peering. The identity that deploys needs peer rights on this network."
+      <p>{vwan ? (mode === "both" ? "Rubix creates the connection in the hub. The identity that deploys needs rights on it."
+          : mode !== "spoke_only" ? "Someone else connects your network. Rubix creates nothing for it."
+          : r.properties.hub_side_ready ? "The owner has connected your network."
+          : <><b>No traffic flows until the hub's owner connects your network.</b> Send them the request, then tick “Owner has connected it”.</>)
+        : mode === "both" ? "Rubix creates both sides of each peering. The identity that deploys needs peer rights on this network."
         : mode !== "spoke_only" ? "Someone else creates these peerings (for example Azure Virtual Network Manager). Rubix creates nothing for them."
         : r.properties.hub_side_ready
         ? "The owner has created their side: the networks are connected."

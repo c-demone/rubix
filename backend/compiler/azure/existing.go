@@ -29,6 +29,19 @@ func (c *compiler) genExistingVNet(r ir.Resource) string {
 	if !ok || ir.HubPeering(r.Properties) == ir.PeeringManagedElsewhere {
 		return fmt.Sprintf("# %s: existing network %s, peered by someone else; nothing to read or create.\n", r.Name, r.Properties.ExistingID)
 	}
+	if id.VirtualHub {
+		// The connection is the hub's: without rights there, there's nothing for Rubix to read or make.
+		if !c.readsExisting(r) {
+			return fmt.Sprintf("# %s: Virtual WAN hub %s; its owner connects the network.\n", r.Name, r.Properties.ExistingID)
+		}
+		return fmt.Sprintf(`# Existing Virtual WAN hub: Rubix reads it and never changes it.
+data "azurerm_virtual_hub" %q {
+  provider            = azurerm.%s
+  name                = %q
+  resource_group_name = %q
+}
+`, tfName(r.Name), providerAlias(id.Subscription), id.Name, id.ResourceGroup)
+	}
 	return fmt.Sprintf(`# Existing network: Rubix reads it and never changes it.
 data "azurerm_virtual_network" %q {
   provider            = azurerm.%s
@@ -36,6 +49,14 @@ data "azurerm_virtual_network" %q {
   resource_group_name = %q
 }
 `, tfName(r.Name), providerAlias(id.Subscription), id.Name, id.ResourceGroup)
+}
+
+// readsExisting says whether Rubix reads an existing network, through a
+// provider for its subscription: when it writes a side of the peering. A
+// Virtual WAN hub's connection has one side only, the hub's.
+func (c *compiler) readsExisting(r ir.Resource) bool {
+	mode := ir.HubPeering(r.Properties)
+	return mode == ir.PeeringBoth || (mode == ir.PeeringSpokeOnly && !ir.IsVirtualHub(r.Properties))
 }
 
 // providerAlias names the provider for another subscription, sub_<first 8>.
@@ -49,7 +70,7 @@ func (c *compiler) existingSubscriptions() []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, r := range c.diagram.Resources {
-		if r.Type != ir.TypeExistingVNet || ir.HubPeering(r.Properties) == ir.PeeringManagedElsewhere {
+		if r.Type != ir.TypeExistingVNet || !c.readsExisting(r) {
 			continue
 		}
 		if id, ok := ir.ParseVNetID(r.Properties.ExistingID); ok && !seen[id.Subscription] {
@@ -111,6 +132,19 @@ func (c *compiler) genHubPeering(spoke, hub ir.Resource) string {
 		return ""
 	}
 	s, h := tfName(spoke.Name), tfName(hub.Name)
+	if id.VirtualHub {
+		if mode != ir.PeeringBoth {
+			return ""
+		}
+		return fmt.Sprintf(`resource "azurerm_virtual_hub_connection" "%s_to_%s" {
+  provider                  = azurerm.%s
+  name                      = %q
+  virtual_hub_id            = data.azurerm_virtual_hub.%s.id
+  remote_virtual_network_id = azurerm_virtual_network.%s.id
+  internet_security_enabled = %t
+}
+`, h, s, providerAlias(id.Subscription), "conn-"+spoke.Name, h, s, hub.Properties.HubSecured)
+	}
 	gw := hub.Properties.UseRemoteGateways
 	var b strings.Builder
 	// Both halves: the hub's first. A spoke using the hub's gateway needs the
@@ -200,7 +234,9 @@ func Handoffs(d *ir.Diagram) []Handoff {
 		yesNo := map[bool]string{true: "Yes", false: "No"}
 		name := "peer-" + id.Name + "-to-" + spoke.Name
 		parts := []string{}
-		if peering {
+		if peering && id.VirtualHub {
+			parts = append(parts, "connection")
+		} else if peering {
 			parts = append(parts, "peering")
 		}
 		if firewall != "" {
@@ -216,6 +252,12 @@ func Handoffs(d *ir.Diagram) []Handoff {
 		what = strings.ToUpper(what[:1]) + what[1:]
 		title := fmt.Sprintf("%s request: %s → %s", what, id.Name, spoke.Name)
 		var b strings.Builder
+		if peering && id.VirtualHub {
+			hubConnectionRequest(&b, title, id, hub, spoke, spokeID, spaces)
+			b.WriteString(firewall + dns)
+			out = append(out, Handoff{Hub: hub.ID, Spoke: spoke.ID, Title: title, Markdown: b.String()})
+			continue
+		}
 		if !peering {
 			fmt.Fprintf(&b, "# %s\n\n| | |\n|---|---|\n| Spoke network | `%s` |\n| Spoke address space | %s |\n%s%s", title, spokeID, spaces, firewall, dns)
 			out = append(out, Handoff{Hub: hub.ID, Spoke: spoke.ID, Title: title, Markdown: b.String()})
@@ -251,4 +293,44 @@ func Handoffs(d *ir.Diagram) []Handoff {
 		out = append(out, Handoff{Hub: hub.ID, Spoke: spoke.ID, Title: title, Markdown: b.String()})
 	}
 	return out
+}
+
+// hubConnectionRequest writes the part of a request that asks a Virtual WAN
+// hub's owner to connect the spoke. The connection belongs to the hub.
+func hubConnectionRequest(b *strings.Builder, title string, id ir.VNetID, hub, spoke ir.Resource, spokeID, spaces string) {
+	secured := map[bool]string{true: "Yes (its internet traffic goes through the hub's firewall)", false: "No"}[hub.Properties.HubSecured]
+	name := "conn-" + spoke.Name
+	fmt.Fprintf(b, `# %s
+
+Please connect a new network, **%s**, to the Virtual WAN hub **%s**. Whoever creates the connection needs peer rights on the new network too (Network Contributor includes them).
+
+| | |
+|---|---|
+| Virtual WAN hub | %s |
+| New network | %s |
+| Address space | %s |
+| Enable internet security | %s |
+
+Terraform for the hub:
+
+%s
+resource "azurerm_virtual_hub_connection" %q {
+  name                      = %q
+  virtual_hub_id            = %q
+  remote_virtual_network_id = %q
+  internet_security_enabled = %t
+}
+%s
+
+Or with the Azure CLI:
+
+%s
+az network vhub connection create --subscription %s \
+  --resource-group %s --vhub-name %s --name %s \
+  --remote-vnet %s \
+  --internet-security %t
+%s
+`, title, spoke.Name, id.Name, "`"+hub.Properties.ExistingID+"`", "`"+spokeID+"`", spaces, secured,
+		"```hcl", tfName(name), name, hub.Properties.ExistingID, spokeID, hub.Properties.HubSecured, "```",
+		"```sh", id.Subscription, id.ResourceGroup, id.Name, name, spokeID, hub.Properties.HubSecured, "```")
 }
