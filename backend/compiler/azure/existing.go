@@ -148,17 +148,10 @@ func (c *compiler) genHubPeering(spoke, hub ir.Resource) string {
 	return b.String()
 }
 
-// resourceGroupName is the Azure name of the resource group r sits in, or "".
+// resourceGroupName is the Azure name of the resource group r is in, or "".
 func (c *compiler) resourceGroupName(r ir.Resource) string {
-	for seen := 0; r.ContainerID != "" && seen < 16; seen++ {
-		p := c.resourceByID(r.ContainerID)
-		if p == nil {
-			return ""
-		}
-		if p.Type == ir.TypeResourceGroup {
-			return p.Name
-		}
-		r = *p
+	if rg := c.resourceGroupOf(r); rg != nil {
+		return rg.Name
 	}
 	return ""
 }

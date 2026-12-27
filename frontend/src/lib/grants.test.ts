@@ -96,13 +96,15 @@ describe("grants", () => {
     const lines = grantEdges(d)
     // id isn't drawn: its grants start from vm, which runs as it.
     expect(lines.map((l) => [l.source, l.target, l.label, l.hidden, l.data?.via])).toEqual([
-      ["vm", "rg", "Reader", true, ["id"]],
       ["vm", "st", "Reader, Blob Data Reader", true, ["id"]],
       ["vm", "smb", "File Data SMB Share Reader", true, ["id"]],
     ])
     // A scope left of its principal: drawn from the scope, the arrow at its start.
-    const flipped = grantEdges(d, (id) => (id === "rg" ? 0 : 500)).find((l) => l.id === "grant:vm>rg")!
-    expect([flipped.source, flipped.target, !!flipped.markerStart, flipped.markerEnd]).toEqual(["rg", "vm", true, undefined])
+    const flipped = grantEdges(d, (id) => (id === "st" ? 0 : 500)).find((l) => l.id === "grant:vm>st")!
+    expect([flipped.source, flipped.target, !!flipped.markerStart, flipped.markerEnd]).toEqual(["st", "vm", true, undefined])
+    // A role on a group has a line only where the group is a box: the resource group view.
+    expect(grantEdges(d, undefined, new Set(["vm", "rg"])).map((l) => l.id)).toEqual(["grant:vm>rg"])
+    expect(accessParticipants([], d)).toEqual(new Set(["id", "vm"]))
     // has_role edges are drawn only as grant lines.
     expect(toFlow(d).edges.filter((e) => !e.data?.grant).map((e) => e.id)).not.toContain("g1")
   })

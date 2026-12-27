@@ -48,11 +48,13 @@
         "name": "vnet-shop",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 0,
+          "width": 884,
+          "height": 352
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "cidr_block": "10.40.0.0/16"
         }
@@ -63,8 +65,10 @@
         "name": "snet-web",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56,
+          "width": 512,
+          "height": 272
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -78,8 +82,10 @@
         "name": "snet-endpoints",
         "provider": "azure",
         "canvas": {
-          "x": 340,
-          "y": 40
+          "x": 560,
+          "y": 56,
+          "width": 300,
+          "height": 116
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -97,7 +103,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "HTTPS from the internet to the web servers; nothing else from outside.",
           "ingress": [
@@ -123,7 +129,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Private endpoints: reached from inside the virtual network only."
         }
@@ -135,10 +141,10 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 376
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Fixed outbound address for updates and payment or email APIs that allow-list your IP."
         }
@@ -149,8 +155,8 @@
         "name": "lb-shop",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-web",
@@ -167,8 +173,8 @@
         "name": "vm-shop-web-1",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 150
+          "x": 268,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-web",
@@ -185,8 +191,8 @@
         "name": "vm-shop-web-2",
         "provider": "azure",
         "canvas": {
-          "x": 170,
-          "y": 150
+          "x": 24,
+          "y": 164
         },
         "region": "canadacentral",
         "container_id": "snet-web",
@@ -207,7 +213,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg"
+        "resource_group": "rg"
       },
       {
         "id": "st",
@@ -215,11 +221,11 @@
         "name": "stshopassets",
         "provider": "azure",
         "canvas": {
-          "x": 0,
-          "y": 0
+          "x": 244,
+          "y": 376
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "storage_class": "standard",
           "account_replication": "ZRS",
@@ -233,10 +239,10 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 484
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "kv_network": "private"
         }
@@ -247,8 +253,8 @@
         "name": "pe-stshopassets-blob",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "container_id": "snet-pe",
         "properties": {
@@ -261,8 +267,8 @@
         "name": "pe-kv-shop",
         "provider": "azure",
         "canvas": {
-          "x": 170,
-          "y": 40
+          "x": 70,
+          "y": 56
         },
         "container_id": "snet-pe",
         "properties": {
@@ -278,7 +284,7 @@
           "x": 0,
           "y": 0
         },
-        "container_id": "rg"
+        "resource_group": "rg"
       },
       {
         "id": "zone-kv",
@@ -289,7 +295,7 @@
           "x": 0,
           "y": 0
         },
-        "container_id": "rg"
+        "resource_group": "rg"
       },
       {
         "id": "law",
@@ -297,20 +303,14 @@
         "name": "log-shop",
         "provider": "azure",
         "canvas": {
-          "x": 0,
-          "y": 0
+          "x": 244,
+          "y": 484
         },
         "region": "canadacentral",
-        "container_id": "rg"
+        "resource_group": "rg"
       }
     ],
     "edges": [
-      {
-        "id": "e1",
-        "source": "vnet",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
       {
         "id": "e2",
         "source": "snet-web",
@@ -324,34 +324,16 @@
         "relationship": "belongs_to"
       },
       {
-        "id": "e4",
-        "source": "nsg-web",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e5",
         "source": "snet-web",
         "target": "nsg-web",
         "relationship": "protected_by"
       },
       {
-        "id": "e6",
-        "source": "nsg-pe",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e7",
         "source": "snet-pe",
         "target": "nsg-pe",
         "relationship": "protected_by"
-      },
-      {
-        "id": "e8",
-        "source": "nat",
-        "target": "rg",
-        "relationship": "belongs_to"
       },
       {
         "id": "e9",
@@ -426,24 +408,6 @@
         "relationship": "reads_from"
       },
       {
-        "id": "e21",
-        "source": "id-web",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e22",
-        "source": "st",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e23",
-        "source": "kv",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e24",
         "source": "pe-st",
         "target": "snet-pe",
@@ -480,34 +444,16 @@
         "relationship": "registers_in"
       },
       {
-        "id": "e30",
-        "source": "zone-blob",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e31",
         "source": "zone-blob",
         "target": "vnet",
         "relationship": "linked_to"
       },
       {
-        "id": "e32",
-        "source": "zone-kv",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e33",
         "source": "zone-kv",
         "target": "vnet",
         "relationship": "linked_to"
-      },
-      {
-        "id": "e34",
-        "source": "law",
-        "target": "rg",
-        "relationship": "belongs_to"
       }
     ]
   }

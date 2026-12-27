@@ -51,7 +51,7 @@ processes.
 | Part | Where | What it does |
 |---|---|---|
 | Shell | `components/shell` | Nav rail, top bar, light/dark toggle, glass layout |
-| Canvas | `components/canvas` | React Flow surface: resource boxes, containers (resource group, VNet, subnet) and connections; right-click menu; drag to connect |
+| Canvas | `components/canvas` | React Flow surface: resource boxes, containers (VNet, subnet), resource group badges and connections; the resource group view (`lib/groupView.ts`); right-click menu; drag to connect |
 | Toolbox | `components/toolbox` | Resources by category, with search; drag onto the canvas |
 | Inspector | `components/inspector` | Form for the selected box, generated from the schema rubixd serves; inline errors |
 | Side panel | `components/shell/RightPanel.tsx` | The inspector, Review and the Assistant as tabs of one panel |

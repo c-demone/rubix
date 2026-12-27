@@ -20,11 +20,21 @@ export interface ExportOptions {
   pack?: Partial<Record<IconKind, string>>
 }
 
-interface NodeData { kind: IconKind; name: string; subtitle?: string }
+interface NodeData { kind: IconKind; name: string; subtitle?: string; group?: { name: string; tone: number }; tone?: number }
 type AnyNode = Node<Record<string, unknown>>
 
 /** A box in canvas coordinates (absolute: parents' offsets added). */
-export interface Box { id: string; x: number; y: number; w: number; h: number; kind: IconKind; name: string; subtitle: string; container: boolean; endpoint: boolean; depth: number; parent?: string }
+export interface Box { id: string; x: number; y: number; w: number; h: number; kind: IconKind; name: string; subtitle: string; container: boolean; endpoint: boolean; depth: number; parent?: string
+  /** Its resource group, where the canvas shows a badge for it. */
+  group?: { name: string; tone: number }
+  /** A resource group in its own view: the group's colour. */
+  tone?: number }
+
+/** The groups' colours, as in nodes.css (.rx-tone-n). */
+const TONE: Record<ExportTheme, string[]> = {
+  dark: ["#7fb2ff", "#ffb066", "#d9a0ff", "#7fe0a8", "#ff9bb0", "#e6d36a"],
+  light: ["#1c5fc4", "#a65300", "#8431b8", "#0b7a43", "#b8264a", "#7a6500"],
+}
 
 const LEAF = { w: 150, h: 58 }
 const ICON = { w: 28, h: 28 }
@@ -58,7 +68,7 @@ export function layout(nodes: AnyNode[]): Box[] {
     const w = Number(n.measured?.width ?? n.width ?? style.width ?? (endpoint ? ICON.w : LEAF.w))
     const h = Number(n.measured?.height ?? n.height ?? style.height ?? (endpoint ? ICON.h : LEAF.h))
     const a = abs(n)
-    return { id: n.id, x: a.x, y: a.y, w, h, kind: d.kind, name: d.name, subtitle: d.subtitle ?? "", container, endpoint, depth: a.depth, parent: n.parentId }
+    return { id: n.id, x: a.x, y: a.y, w, h, kind: d.kind, name: d.name, subtitle: d.subtitle ?? "", container, endpoint, depth: a.depth, parent: n.parentId, group: d.group, tone: d.tone }
   })
   return out.sort((a, b) => a.depth - b.depth || Number(b.container) - Number(a.container))
 }
@@ -111,13 +121,21 @@ export function toSVG(nodes: AnyNode[], edges: Edge[], o: ExportOptions): string
   const H = bb.h + (legendH ? legendH + 12 : 0)
   const byId = new Map(boxes.map((b) => [b.id, b]))
   const icons = o.icons !== false
+  const toneOf = (n: number) => (o.colours ? TONE[o.theme][n] : t.sub)
+  /** A resource group's badge, as on the canvas. */
+  const badge = (g: { name: string; tone: number }, x: number, y: number, room: number) => {
+    const c = toneOf(g.tone), name = fit(g.name, room - 30), w = name.length * 6.1 + 27
+    return `<rect x="${x}" y="${y}" width="${w}" height="16" rx="8" fill="${t.bg}" stroke="${c}" stroke-opacity=".7"/>`
+      + `<path transform="translate(${x + 6} ${y + 3}) scale(.42)" d="M3 7l9-4 9 4v10l-9 4-9-4z" fill="none" stroke="${c}" stroke-width="2.4"/>`
+      + `<text x="${x + 20}" y="${y + 11.5}" font-size="10" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" fill="${c}">${esc(name)}</text>`
+  }
   const out: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${bb.x} ${bb.y} ${bb.w} ${H}" width="${Math.round(bb.w)}" height="${Math.round(H)}" font-family="Inter, -apple-system, 'Segoe UI', system-ui, sans-serif">`,
     `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="${t.edge}"/></marker></defs>`,
     `<rect x="${bb.x}" y="${bb.y}" width="${bb.w}" height="${H}" fill="${t.bg}"/>`,
   ]
   for (const b of boxes.filter((x) => x.container)) {
-    const c = colour(b.kind)
+    const c = b.tone === undefined ? colour(b.kind) : toneOf(b.tone)
     out.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="16" fill="${c}" fill-opacity=".06" stroke="${c}" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="6 4"/>`)
     const ic = icons ? 18 : 0
     const room = b.w - 24 - 18 - ic
@@ -128,6 +146,7 @@ export function toSVG(nodes: AnyNode[], edges: Edge[], o: ExportOptions): string
     out.push(`<rect x="${b.x + 12}" y="${b.y - 10}" width="${w}" height="20" rx="10" fill="${t.bg}" stroke="${t.line}"/>`)
     if (icons) out.push(icon(b.kind, b.x + 17, b.y - 7, 14, c, o))
     out.push(`<text x="${b.x + 21 + ic}" y="${b.y + 4}" font-size="11" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" fill="${c}">${esc(name)}<tspan fill="${t.sub}">${sub ? "  " + esc(sub) : ""}</tspan></text>`)
+    if (b.group && b.w - w - 32 > 70) out.push(badge(b.group, b.x + 18 + w, b.y - 8, b.w - w - 32))
   }
   for (const e of edges) {
     const a = byId.get(e.source), z = byId.get(e.target)
@@ -157,6 +176,7 @@ export function toSVG(nodes: AnyNode[], edges: Edge[], o: ExportOptions): string
     if (icons) out.push(icon(b.kind, b.x + b.w - 33, b.y + 7, 26, c, o))
     out.push(`<text x="${b.x + 12}" y="${b.y + b.h / 2 - 2}" font-size="12" font-weight="600" fill="${t.text}">${esc(fit(b.name, room, 7))}</text>`)
     if (b.subtitle) out.push(`<text x="${b.x + 12}" y="${b.y + b.h / 2 + 13}" font-size="10" fill="${t.sub}">${esc(fit(b.subtitle, room, 5.6))}</text>`)
+    if (b.group) out.push(badge(b.group, b.x + 9, b.y + b.h - 8, b.w - 18))
   }
   if (legendH) {
     const x = bb.x + 28, y = bb.y + bb.h + 4
@@ -201,7 +221,7 @@ export function toDrawio(nodes: AnyNode[], edges: Edge[], title: string, colours
   const cells: string[] = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>']
   const byId = new Map(boxes.map((b) => [b.id, b]))
   for (const b of boxes) {
-    const c = colours ? pal[KIND_CATEGORY[b.kind]] : "#56657a"
+    const c = !colours ? "#56657a" : b.tone === undefined ? pal[KIND_CATEGORY[b.kind]] : TONE.light[b.tone]
     const p = b.parent && byId.has(b.parent) ? byId.get(b.parent)! : undefined
     const x = p ? b.x - p.x : b.x, y = p ? b.y - p.y : b.y
     const style = b.container
@@ -209,7 +229,8 @@ export function toDrawio(nodes: AnyNode[], edges: Edge[], title: string, colours
       : b.endpoint
         ? `ellipse;whiteSpace=wrap;fillColor=#ffffff;strokeColor=${c};`
         : `rounded=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=${c};strokeWidth=1.5;align=left;spacingLeft=10;fontColor=#111827;fontFamily=Helvetica;`
-    const label = b.endpoint ? "" : b.subtitle ? `${esc(b.name)}&lt;br&gt;&lt;font color=&quot;#56657a&quot; style=&quot;font-size:10px&quot;&gt;${esc(b.subtitle)}&lt;/font&gt;` : esc(b.name)
+    const under = [b.subtitle, b.group?.name].filter(Boolean).join(" · ")
+    const label = b.endpoint ? "" : under ? `${esc(b.name)}&lt;br&gt;&lt;font color=&quot;#56657a&quot; style=&quot;font-size:10px&quot;&gt;${esc(under)}&lt;/font&gt;` : esc(b.name)
     cells.push(`<mxCell id="${ids.get(b.id)}" value="${label}" style="${style}html=1;" vertex="1" parent="${p ? ids.get(p.id) : "1"}"><mxGeometry x="${Math.round(x)}" y="${Math.round(y)}" width="${Math.round(b.w)}" height="${Math.round(b.h)}" as="geometry"/></mxCell>`)
   }
   edges.forEach((e, i) => {

@@ -1,6 +1,8 @@
 import { Handle, NodeResizer, Position, useConnection, type Node, type NodeProps } from "@xyflow/react"
 import { linkBetween } from "../../lib/ops"
 import type { Attachment } from "../../lib/irConvert"
+import type { GroupBadge as Group } from "../../lib/groups"
+import { GroupBadge } from "./GroupBadge"
 import { BadgeGlyph, BadgeTray } from "./BadgeTray"
 import { boxBadges } from "../../lib/badges"
 import { useHeaderFit } from "./useHeaderFit"
@@ -31,6 +33,12 @@ export interface ResourceData extends Record<string, unknown> {
   attached?: Attachment[]
   /** Private endpoints to it (storage, key vaults): the Private badge. */
   private?: { note: string; open: string }
+  /** Its resource group, when the box around it doesn't already say so. */
+  group?: Group
+  /** Drawn in the resource group view, where boxes can be moved between groups but not connected or resized. */
+  grouped?: boolean
+  /** In that view, a group's own colour. */
+  tone?: number
 }
 
 /**
@@ -106,12 +114,13 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
       {/* Lines start from anywhere on the box's edge: a thin strip on each
           side. The target anchor is hidden; lines end by releasing over a box. */}
       <Handle type="target" position={Position.Left} className="rx-anchor" isConnectable={false} />
-      {SIDES.map(([side, pos]) => <Handle key={side} id={side} type="source" position={pos} className={`rx-ring rx-ring--${side}`} />)}
+      {!data.grouped && SIDES.map(([side, pos]) => <Handle key={side} id={side} type="source" position={pos} className={`rx-ring rx-ring--${side}`} />)}
       <div className="rx-node__text">
         <b>{data.name}</b>
         <small>{statusText(st, data.subtitle)}</small>
       </div>
       <span className="rx-node__icon"><ResourceIcon kind={data.kind} /></span>
+      <GroupBadge group={data.group} />
     </div>
   )
 }
@@ -135,7 +144,7 @@ export function EndpointNode({ id, data, selected }: NodeProps<EndpointNodeType>
   )
 }
 
-/** Resource group, VNet and subnet. The icon sits in the top-left of the label. */
+/** VNet and subnet; resource groups in their own view. The icon sits in the top-left of the label. */
 export function ContainerNode({ id, data, selected, width }: NodeProps<ContainerNodeType>) {
   const st = useNodeStatus(id)
   // While a toolbox item is dragged, light up the containers it may go in.
@@ -146,7 +155,7 @@ export function ContainerNode({ id, data, selected, width }: NodeProps<Container
   const fit = useConnectFit(id)
   const fitContainer = useDiagram((s) => s.fitContainer)
   const tint = useSettings((s) => s.categoryColours)
-  const label = useHeaderFit(width, [data.name, data.subtitle, selected, ...(data.attached ?? []).map((a) => a.name)].join("|"))
+  const label = useHeaderFit(width, [data.name, data.subtitle, selected, data.group?.name, ...(data.attached ?? []).map((a) => a.name)].join("|"))
   const onDoubleClick = (e: MouseEvent) => {
     if (!(e.target as Element).closest(".react-flow__resize-control")) return
     e.stopPropagation()
@@ -154,12 +163,12 @@ export function ContainerNode({ id, data, selected, width }: NodeProps<Container
   }
   return (
     <div onDoubleClickCapture={onDoubleClick}
-      className={`rx-container ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${dropOk ? "drop-ok" : ""} ${fit === "ok" ? "connect-ok" : ""}`}
-      style={{ ["--c" as string]: boxColour(data.kind, tint) }}
+      className={`rx-container ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${dropOk ? "drop-ok" : ""} ${fit === "ok" ? "connect-ok" : ""} ${data.tone === undefined ? "" : `rx-tone-${data.tone}`}`}
+      style={{ ["--c" as string]: data.tone === undefined ? boxColour(data.kind, tint) : "var(--g)" }}
     >
       {/* Always there, shown on hover: wide grab strips on every edge and corner.
           Double-clicking an edge fits the container to what's in it. */}
-      <NodeResizer isVisible minWidth={160} minHeight={100} lineClassName="rx-resize-line" handleClassName="rx-resize-corner" />
+      {!data.grouped && <NodeResizer isVisible minWidth={160} minHeight={100} lineClassName="rx-resize-line" handleClassName="rx-resize-corner" />}
       <ReviewMark id={id} />
       {/* Invisible anchors so lines to and from a container can be drawn.
           A line is ended by releasing it anywhere over the container. */}
@@ -169,9 +178,10 @@ export function ContainerNode({ id, data, selected, width }: NodeProps<Container
         <span className="rx-container__name">{data.name}</span>
         {data.subtitle && <em>{data.subtitle}</em>}
         <AttachBadges items={data.attached} />
-        {selected && <button className="rx-container__fit nodrag" title="Fit to contents" onClick={() => fitContainer(id)}>⤡</button>}
+        <GroupBadge group={data.group} />
+        {selected && !data.grouped && <button className="rx-container__fit nodrag" title="Fit to contents" onClick={() => fitContainer(id)}>⤡</button>}
         {/* Drag from the dot at the end of the title to draw a line from the container. */}
-        <Handle type="source" position={Position.Right} className="rx-container__connect" />
+        {!data.grouped && <Handle type="source" position={Position.Right} className="rx-container__connect" />}
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import type { ResourceData } from "../components/canvas/nodes"
 import { KIND_BY_TYPE } from "../components/canvas/iconKinds"
 import type { Diagram, Resource } from "../types/ir"
 import { grants } from "./grants"
+import { groupBadge } from "./groups"
 import { LINE_KIND, portLabel } from "./lines"
 import { onCanvas } from "./offCanvas"
 import { isContainer, isIcon, layout } from "./layout"
@@ -36,7 +37,8 @@ function endpointNote(d: Diagram, r: Resource): string {
   const out = (rel: string) => byId.get(d.edges.find((e) => e.source === r.id && e.relationship === rel)?.target ?? "")
   const target = out("private_link_to")?.name ?? (r.properties.pe_target_id?.split("/").pop() || "no target")
   const zone = out("registers_in")?.name
-  return `${r.name}\n${r.properties.pe_subresource ?? "?"} of ${target}${zone ? `\nDNS: ${zone}` : ""}`
+  const group = groupBadge(d, r)?.name
+  return `${r.name}\n${r.properties.pe_subresource ?? "?"} of ${target}${zone ? `\nDNS: ${zone}` : ""}${group ? `\nResource group: ${group}` : ""}`
 }
 
 /**
@@ -44,8 +46,8 @@ function endpointNote(d: Diagram, r: Resource): string {
  * principal and scope, labelled with the roles. Hidden until the Grants
  * switch (or the selection) shows them.
  */
-export function grantEdges(d: Diagram, xOf?: (id: string) => number): Edge[] {
-  const drawn = new Set(d.resources.filter(onCanvas).map((r) => r.id))
+export function grantEdges(d: Diagram, xOf?: (id: string) => number, boxes?: Set<string>): Edge[] {
+  const drawn = boxes ?? new Set(d.resources.filter(onCanvas).map((r) => r.id))
   const name = (id: string) => d.resources.find((r) => r.id === id)?.name ?? id
   // A managed identity isn't drawn: its grants start from the boxes that run as it.
   const from = (principal: string): { id: string; via?: string }[] =>
@@ -142,11 +144,16 @@ export function attachments(d: Diagram, r: Resource): Attachment[] | undefined {
   return out.length ? out : undefined
 }
 
-function subtitle(r: Resource): string {
+/** The badges and tooltips a box carries, whichever view it's drawn in. */
+export function boxNote(d: Diagram, r: Resource): Pick<ResourceData, "identity" | "identityId" | "attached" | "private" | "group"> {
+  return { identity: identityNote(d, r), identityId: d.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target,
+    attached: attachments(d, r), private: privateNote(d, r), group: groupBadge(d, r) }
+}
+
+export function subtitle(r: Resource): string {
   const p = r.properties as Record<string, unknown>
   const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined)
   switch (r.type) {
-    case "management.resource_group": return r.region ?? ""
     case "network.vpc":
     case "network.subnet": return s("cidr_block") ?? ""
     case "compute.virtual_machine": return s("size") ?? ""
@@ -180,9 +187,11 @@ function byDepth(d: Diagram): Resource[] {
   return [...d.resources].sort((a, b) => depth(a) - depth(b))
 }
 
-/** True when every container has a saved size, so saved positions can be trusted. */
-const hasSavedLayout = (d: Diagram) =>
-  d.resources.filter((r) => isContainer(r.type)).every((r) => r.canvas.width && r.canvas.height)
+/** True when every container has a saved size and no two boxes outside a network share a spot, so saved positions can be trusted. */
+const hasSavedLayout = (d: Diagram) => {
+  const top = d.resources.filter((r) => !r.container_id).map((r) => `${r.canvas.x},${r.canvas.y}`)
+  return new Set(top).size === top.length && d.resources.filter((r) => isContainer(r.type)).every((r) => r.canvas.width && r.canvas.height)
+}
 
 export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[] } {
   // Custom roles and the like are resources but not boxes.
@@ -206,9 +215,8 @@ export function toFlow(all: Diagram): { nodes: Node<ResourceData>[]; edges: Edge
       // their header, so dragging on their body draws a selection box.
       ...(parent ? { parentId: parent } : {}),
       ...(container ? { dragHandle: ".rx-container__label" } : {}),
-      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), identity: identityNote(all, r),
-        identityId: all.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target, attached: attachments(all, r),
-        private: privateNote(all, r), ...(isIcon(r.type) ? { subtitle: endpointNote(all, r) } : {}) },
+      data: { kind: KIND_BY_TYPE[r.type] ?? "rg", type: r.type, name: r.name, subtitle: subtitle(r), ...boxNote(all, r),
+        ...(isIcon(r.type) ? { subtitle: endpointNote(all, r) } : {}) },
     }
   })
 

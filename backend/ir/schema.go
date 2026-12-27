@@ -155,15 +155,18 @@ const (
 // that are provider-agnostic. The compiler maps these to provider-specific
 // Terraform resource types.
 //
-// ContainerID optionally references a container resource (ResourceGroup, VPC,
-// or Subnet) that this resource visually and logically lives inside.
+// ContainerID optionally references the network box (VPC or Subnet) that this
+// resource visually and logically lives inside:
 //
-// Container hierarchy:
+//	VPC / VNet
+//	  └── Subnet
+//	        └── VirtualMachine, LoadBalancer, etc.
 //
-//	ResourceGroup
-//	  └── VPC / VNet
-//	        └── Subnet
-//	              └── VirtualMachine, LoadBalancer, etc.
+// ResourceGroup is the id of the resource group it deploys into. Blank follows
+// the box around it, so a VM is in its network's group unless it says
+// otherwise. Read it with ResourceGroupOf, never directly: before v0.9 the
+// resource group was itself the outermost container, and files written then
+// (container_id naming a resource group) still work.
 //
 // We do not need a separate ContainerType - IsContainer() derives this from
 // the resource Type field. ContainerID is both the visual and logical link.
@@ -178,6 +181,7 @@ type Resource struct {
 	Properties       Properties     `json:"properties"`
 	Canvas           CanvasPosition `json:"canvas"`
 	ContainerID      string         `json:"container_id,omitempty"`
+	ResourceGroup    string         `json:"resource_group,omitempty"`
 	ProviderOverride map[string]any `json:"provider_override,omitempty"`
 }
 

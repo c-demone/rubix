@@ -5,12 +5,24 @@ import type { ResourceData } from "../components/canvas/nodes"
 import { useRightPanel } from "./rightPanel"
 import * as hist from "../lib/history"
 import * as ops from "../lib/ops"
-import { applyLayout, toFlow } from "../lib/irConvert"
+import { applyLayout, grantEdges, toFlow } from "../lib/irConvert"
+import { GROUP, hasGroup } from "../lib/grants"
+import { flattenGroups, setGroup } from "../lib/groups"
+import { dropInGroup, toGroupFlow } from "../lib/groupView"
 import type { Diagram, Relationship, Resource } from "../types/ir"
 import { useSchema } from "./schema"
 import { useToolbox } from "./toolbox"
 
+/** What the canvas shows: networks (the default), resource groups, or who can reach what. */
+export type CanvasView = "network" | "groups" | "access"
+
 interface DiagramState {
+  view: CanvasView
+  setView: (v: CanvasView) => void
+  /** Opens the resource group view with a group selected (a click on its badge). */
+  showGroup: (id: string) => void
+  /** Puts resources in a group; "" makes them follow their network. One undo step. */
+  setGroup: (ids: string[], group: string) => void
   /** The diagram as loaded or last edited. Layout lives in `nodes` until snapshot(). */
   diagram: Diagram | null
   nodes: Node<ResourceData>[]
@@ -75,16 +87,27 @@ interface DiagramState {
   redo: () => void
 }
 
+/** Types that can't be put in a resource group, for menus. */
+export const canGroup = (d: Diagram | null, id: string) => { const t = d?.resources.find((r) => r.id === id)?.type; return !!t && hasGroup(t) }
+
 const nameOf = (d: Diagram | null, id: string) => d?.resources.find((r) => r.id === id)?.name || id
 
 /**
  * Replaces the canvas with a diagram, keeping its saved layout. Nodes that
  * were selected stay selected, so the inspector stays open across edits.
  */
-function show(d: Diagram, prev: Node<ResourceData>[] = []) {
-  const { nodes, edges } = toFlow(d)
+function show(d0: Diagram, prev: Node<ResourceData>[] = [], view: CanvasView = useDiagram.getState().view) {
+  const d = flattenGroups(d0)
+  const { nodes, edges } = view === "groups" ? groupFlow(d) : toFlow(d)
   const sel = new Set(prev.filter((n) => n.selected).map((n) => n.id))
   return { diagram: d, edges, nodes: sel.size ? nodes.map((n) => (sel.has(n.id) ? { ...n, selected: true } : n)) : nodes }
+}
+
+function groupFlow(d: Diagram): { nodes: Node<ResourceData>[]; edges: Edge[] } {
+  const nodes = toGroupFlow(d)
+  const at = new Map(nodes.map((n) => [n.id, n]))
+  const xOf = (id: string) => { const n = at.get(id); return n ? n.position.x + (at.get(n.parentId ?? "")?.position.x ?? 0) : 0 }
+  return { nodes, edges: grantEdges(d, xOf, new Set(at.keys())) }
 }
 
 export const useDiagram = create<DiagramState>((set, get) => ({
@@ -96,8 +119,28 @@ export const useDiagram = create<DiagramState>((set, get) => ({
   dragStart: null,
   editing: null,
   inspectorOpen: false,
+  view: "network",
 
-  load: (d) => set({ ...show(d), dirty: false, history: hist.empty(), dragStart: null, editing: null, inspectorOpen: false }),
+  setView: (view) => {
+    const d = get().snapshot() // the layout, before the boxes on screen change
+    if (view === get().view) return
+    set((s) => ({ view, ...(d ? show(d, s.nodes, view) : {}) }))
+  },
+
+  showGroup: (id) => {
+    get().setView("groups")
+    get().select(id)
+  },
+
+  setGroup: (ids, group) => {
+    const d = get().diagram
+    if (!d || !ids.length) return
+    const what = ids.length > 1 ? `${ids.length} items` : nameOf(d, ids[0])
+    get().edit(group ? `Put ${what} in ${nameOf(d, group)}` : `Put ${what} in its network's resource group`,
+      (x) => ids.reduce((acc, id) => setGroup(acc, id, group), x))
+  },
+
+  load: (d) => set({ view: "network", ...show(d, [], "network"), dirty: false, history: hist.empty(), dragStart: null, editing: null, inspectorOpen: false }),
 
   onNodesChange: (changes) => {
     const moves = changes.toArray().filter((c) => c.type === "position")
@@ -107,12 +150,20 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     }
     set((s) => ({
       nodes: changes.applyTo(s.nodes),
-      dirty: s.dirty || moves.length > 0,
+      dirty: s.dirty || (moves.length > 0 && s.view !== "groups"),
       // Picking a box on the canvas closes an off-canvas resource.
       editing: changes.toArray().some((c) => c.type === "select" && c.selected) ? null : s.editing,
     }))
     // Drop: the drag becomes one undo step, unless nothing actually moved.
     const start = get().dragStart
+    if (get().view === "groups") {
+      if (!moves.some((c) => c.type === "position" && !c.dragging)) return
+      const r = dropInGroup(get().diagram!, get().nodes, moves.map((c) => c.id))
+      set({ dragStart: null })
+      if (r.to) get().setGroup(r.changed, r.to)
+      else set((s) => show(s.diagram!, s.nodes)) // back where it was
+      return
+    }
     if (start && moves.some((c) => c.type === "position" && c.dragging === false)) {
       let end = get().snapshot()!
       const moved = moves.map((c) => c.id)
@@ -152,7 +203,9 @@ export const useDiagram = create<DiagramState>((set, get) => ({
   onEdgesChange: (changes) => set((s) => ({ edges: changes.applyTo(s.edges) })),
 
   snapshot: () => {
-    const { diagram, nodes } = get()
+    const { diagram, nodes, view } = get()
+    // The group view's positions are its own: the diagram keeps the network's.
+    if (view === "groups") return diagram
     return diagram ? applyLayout(diagram, nodes) : null
   },
 
@@ -211,6 +264,8 @@ export const useDiagram = create<DiagramState>((set, get) => ({
       id = r.id
       return r.diagram
     })
+    // A resource group isn't on the network view: show it where it is.
+    if (id && type === GROUP) get().setView("groups")
     if (id) { get().select(id); get().openInspector() }
   },
 

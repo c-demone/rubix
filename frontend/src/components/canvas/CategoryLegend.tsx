@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useDiagram } from "../../state/diagram"
 import { useSettings } from "../../state/settings"
+import { OFF_CANVAS } from "../../lib/offCanvas"
 import { CATEGORY_COLOR, CATEGORY_LABEL, KIND_BY_TYPE, KIND_CATEGORY, type Category } from "./iconKinds"
 
 /**
@@ -13,7 +14,9 @@ export function CategoryLegend() {
   // Select the list itself: a selector that builds a new array each time
   // never settles, and React stops with "Maximum update depth exceeded".
   const resources = useDiagram((s) => s.diagram?.resources)
-  const types = resources?.map((r) => r.type)
+  const view = useDiagram((s) => s.view)
+  // Resource groups have their own colours, and aren't boxes on the network view.
+  const types = resources?.filter((r) => r.type !== "management.resource_group" && (view === "groups" || !OFF_CANVAS.has(r.type))).map((r) => r.type)
   const [open, setOpen] = useState(false)
   if (!on || !types?.length) return null
   const used = new Set<Category>()

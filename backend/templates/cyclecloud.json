@@ -43,11 +43,13 @@
         "name": "vnet-cyclecloud",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 0,
+          "width": 996,
+          "height": 384
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "cidr_block": "10.50.0.0/16"
         }
@@ -58,8 +60,10 @@
         "name": "snet-cyclecloud",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56,
+          "width": 300,
+          "height": 164
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -73,8 +77,10 @@
         "name": "snet-compute",
         "provider": "azure",
         "canvas": {
-          "x": 300,
-          "y": 40
+          "x": 348,
+          "y": 56,
+          "width": 300,
+          "height": 80
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -88,8 +94,10 @@
         "name": "AzureBastionSubnet",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 220
+          "x": 672,
+          "y": 56,
+          "width": 300,
+          "height": 164
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -103,8 +111,10 @@
         "name": "snet-endpoints",
         "provider": "azure",
         "canvas": {
-          "x": 300,
-          "y": 220
+          "x": 24,
+          "y": 244,
+          "width": 300,
+          "height": 116
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -122,7 +132,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "The CycleCloud server: its web UI (443) and SSH only from Azure Bastion. Cluster nodes reach it inside the network (Azure's default rules).",
           "ingress": [
@@ -157,7 +167,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Cluster nodes CycleCloud creates: traffic inside the virtual network only (Azure's default rules)."
         }
@@ -172,7 +182,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Private endpoints: reached from inside the virtual network only."
         }
@@ -184,10 +194,10 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 408
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Outbound for the server and nodes: CycleCloud's package downloads and Azure APIs, from one fixed address."
         }
@@ -198,8 +208,8 @@
         "name": "bas-cyclecloud",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-bas",
@@ -218,7 +228,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Microsoft's documented CycleCloud Orchestrator role for one resource group (clusters live in rg-cyclecloud, so no resource group create or delete), without role assignment rights: add Microsoft.Authorization/roleAssignments/* and roleDefinitions/* only if CycleCloud should give cluster VMs managed identities.",
           "role_actions": [
@@ -290,7 +300,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg"
+        "resource_group": "rg"
       },
       {
         "id": "id-locker",
@@ -302,7 +312,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg"
+        "resource_group": "rg"
       },
       {
         "id": "vm-cc",
@@ -310,8 +320,8 @@
         "name": "vm-cyclecloud",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-cc",
@@ -331,11 +341,11 @@
         "name": "stcyclecloudlocker",
         "provider": "azure",
         "canvas": {
-          "x": 0,
-          "y": 0
+          "x": 244,
+          "y": 408
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "storage_class": "standard",
           "account_replication": "LRS",
@@ -349,8 +359,8 @@
         "name": "pe-stcyclecloudlocker-blob",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "container_id": "snet-pe",
         "properties": {
@@ -366,7 +376,7 @@
           "x": 0,
           "y": 0
         },
-        "container_id": "rg"
+        "resource_group": "rg"
       },
       {
         "id": "law",
@@ -375,19 +385,13 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 516
         },
         "region": "canadacentral",
-        "container_id": "rg"
+        "resource_group": "rg"
       }
     ],
     "edges": [
-      {
-        "id": "e1",
-        "source": "vnet",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
       {
         "id": "e2",
         "source": "snet-cc",
@@ -413,24 +417,6 @@
         "relationship": "belongs_to"
       },
       {
-        "id": "e6",
-        "source": "nsg-cc",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e7",
-        "source": "nsg-compute",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e8",
-        "source": "nsg-pe",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e9",
         "source": "snet-cc",
         "target": "nsg-cc",
@@ -447,12 +433,6 @@
         "source": "snet-pe",
         "target": "nsg-pe",
         "relationship": "protected_by"
-      },
-      {
-        "id": "e12",
-        "source": "nat",
-        "target": "rg",
-        "relationship": "belongs_to"
       },
       {
         "id": "e13",
@@ -473,18 +453,6 @@
         "relationship": "deployed_in"
       },
       {
-        "id": "e16",
-        "source": "role",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e17",
-        "source": "id-cc",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e18",
         "source": "id-cc",
         "target": "rg",
@@ -492,12 +460,6 @@
         "properties": {
           "role_definition": "role"
         }
-      },
-      {
-        "id": "e19",
-        "source": "id-locker",
-        "target": "rg",
-        "relationship": "belongs_to"
       },
       {
         "id": "e20",
@@ -521,12 +483,6 @@
         "relationship": "uses_identity"
       },
       {
-        "id": "e23",
-        "source": "st",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e24",
         "source": "pe-st",
         "target": "snet-pe",
@@ -545,22 +501,10 @@
         "relationship": "registers_in"
       },
       {
-        "id": "e27",
-        "source": "zone-blob",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e28",
         "source": "zone-blob",
         "target": "vnet",
         "relationship": "linked_to"
-      },
-      {
-        "id": "e29",
-        "source": "law",
-        "target": "rg",
-        "relationship": "belongs_to"
       }
     ]
   }

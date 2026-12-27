@@ -27,11 +27,13 @@
       "name": "vnet-web",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 0,
+        "y": 0,
+        "width": 560,
+        "height": 352
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "cidr_block": "10.30.0.0/16"
       }
@@ -42,8 +44,10 @@
       "name": "snet-app",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 24,
+        "y": 56,
+        "width": 512,
+        "height": 272
       },
       "region": "canadacentral",
       "container_id": "vnet",
@@ -61,7 +65,7 @@
         "y": 0
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "HTTP and HTTPS from the internet",
         "ingress": [
@@ -99,10 +103,10 @@
       "provider": "azure",
       "canvas": {
         "x": 0,
-        "y": 0
+        "y": 376
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Fixed outbound address for package mirrors and updates. New VNets have no default outbound access."
       }
@@ -113,8 +117,8 @@
       "name": "lb-web",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 24,
+        "y": 56
       },
       "region": "canadacentral",
       "container_id": "snet-app",
@@ -130,8 +134,8 @@
       "name": "vm-web-1",
       "provider": "azure",
       "canvas": {
-        "x": 200,
-        "y": 40
+        "x": 268,
+        "y": 56
       },
       "region": "canadacentral",
       "container_id": "snet-app",
@@ -147,8 +151,8 @@
       "name": "vm-web-2",
       "provider": "azure",
       "canvas": {
-        "x": 200,
-        "y": 150
+        "x": 24,
+        "y": 164
       },
       "region": "canadacentral",
       "container_id": "snet-app",
@@ -166,11 +170,11 @@
       "name": "stwebassets",
       "provider": "azure",
       "canvas": {
-        "x": 0,
-        "y": 0
+        "x": 244,
+        "y": 376
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "storage_class": "standard",
         "account_replication": "LRS",
@@ -187,27 +191,15 @@
         "y": 0
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {}
     }
   ],
   "edges": [
     {
-      "id": "e1",
-      "source": "vnet",
-      "target": "rg",
-      "relationship": "belongs_to"
-    },
-    {
       "id": "e2",
       "source": "snet-app",
       "target": "vnet",
-      "relationship": "belongs_to"
-    },
-    {
-      "id": "e3",
-      "source": "nsg-app",
-      "target": "rg",
       "relationship": "belongs_to"
     },
     {
@@ -227,12 +219,6 @@
       "source": "vm-web2",
       "target": "snet-app",
       "relationship": "deployed_in"
-    },
-    {
-      "id": "e7",
-      "source": "st",
-      "target": "rg",
-      "relationship": "belongs_to"
     },
     {
       "id": "e102",
@@ -259,22 +245,10 @@
       "relationship": "protected_by"
     },
     {
-      "id": "e106",
-      "source": "nat-web",
-      "target": "rg",
-      "relationship": "belongs_to"
-    },
-    {
       "id": "e107",
       "source": "snet-app",
       "target": "nat-web",
       "relationship": "egress_via"
-    },
-    {
-      "id": "e108",
-      "source": "id-web",
-      "target": "rg",
-      "relationship": "belongs_to"
     },
     {
       "id": "e109",

@@ -192,6 +192,13 @@ func Gather(d *ir.Diagram, in Input) Facts {
 		if r.ContainerID != "" {
 			in = name(r.ContainerID)
 		}
+		// Its resource group, unless the network it's in already says so.
+		if g := ir.ResourceGroupOf(d, r.ID); g != "" && g != r.ID && (r.ContainerID == "" || g != ir.ResourceGroupOf(d, r.ContainerID)) {
+			if in != "" {
+				in += ", "
+			}
+			in += name(g)
+		}
 		f.Resources = append(f.Resources, Resource{ID: r.ID, Name: r.Name, Type: label, Category: cat, In: in, Detail: detail(r)})
 	}
 	for c, n := range cats {

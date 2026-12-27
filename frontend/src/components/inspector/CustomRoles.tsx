@@ -1,5 +1,5 @@
 import type { EditorSchema } from "../../lib/api"
-import { entraIn, grants } from "../../lib/grants"
+import { entraIn, grants, resourceGroupOf } from "../../lib/grants"
 import { useDiagram } from "../../state/diagram"
 import type { Diagram, Resource } from "../../types/ir"
 
@@ -12,7 +12,7 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
  */
 export function CustomRoles({ diagram, rg, schema }: { diagram: Diagram; rg: Resource; schema: EditorSchema | null }) {
   const { select, add } = useDiagram()
-  const roles = diagram.resources.filter((x) => x.type === "identity.role_definition" && x.container_id === rg.id)
+  const roles = diagram.resources.filter((x) => x.type === "identity.role_definition" && resourceGroupOf(diagram, x.id) === rg.id)
   const all = grants(diagram)
   return (<>
     <h3>Custom roles</h3>
@@ -47,6 +47,7 @@ export function CustomRoles({ diagram, rg, schema }: { diagram: Diagram; rg: Res
 export function OffCanvasBar({ resource, rg }: { resource: Resource; rg?: Resource }) {
   const { select, remove } = useDiagram()
   const what = {
+    "management.resource_group": ["group", "Deletes the group and everything in it from this diagram. Undo brings it back"],
     "identity.role_definition": ["role", "Deletes the role and every grant of it"],
     "identity.managed_identity": ["identity", "Deletes the identity and its roles; what used it stops using it"],
     "identity.entra_principal": ["from diagram", "Removes it and its roles from this diagram. Nothing changes in Microsoft Entra ID"],
@@ -70,7 +71,7 @@ export function OffCanvasBar({ resource, rg }: { resource: Resource; rg?: Resour
  */
 export function ManagedIdentities({ diagram, rg, schema }: { diagram: Diagram; rg: Resource; schema: EditorSchema | null }) {
   const { select, add } = useDiagram()
-  const ids = diagram.resources.filter((x) => x.type === "identity.managed_identity" && x.container_id === rg.id)
+  const ids = diagram.resources.filter((x) => x.type === "identity.managed_identity" && resourceGroupOf(diagram, x.id) === rg.id)
   if (!ids.length) return null // made from a VM's Identity section; listed here once there are some
   const all = grants(diagram)
   return (<>
@@ -101,7 +102,7 @@ export function NetworkAttachments({ diagram, rg }: { diagram: Diagram; rg: Reso
   const { select } = useDiagram()
   const groups: [string, string, string][] = [["network.security_group", "Network security groups", "protected_by"], ["network.route_table", "Route tables", "routed_by"]]
   return (<>{groups.map(([type, title, rel]) => {
-    const list = diagram.resources.filter((x) => x.type === type && x.container_id === rg.id)
+    const list = diagram.resources.filter((x) => x.type === type && resourceGroupOf(diagram, x.id) === rg.id)
     if (!list.length) return null
     return (
       <div key={type}>

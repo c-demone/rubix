@@ -36,11 +36,17 @@ export const alwaysPrincipal = (r: Resource) => ALWAYS_PRINCIPAL.includes(r.type
 export const edgeRole = (e: Edge): string => (typeof e.properties?.role === "string" ? e.properties.role : "")
 export const edgeRoleDef = (e: Edge): string => (typeof e.properties?.role_definition === "string" ? e.properties.role_definition : "")
 
-/** The resource group a resource sits in (itself for a resource group). */
+export const GROUP: ResourceType = "management.resource_group"
+
+/** Whether a type deploys into a resource group it can choose (ir.HasGroup): a subnet is always in its network's. */
+export const hasGroup = (t: ResourceType) => t !== GROUP && t !== "network.subnet" && t !== "network.existing_vnet" && t !== ENTRA
+
+/** The resource group a resource deploys into (itself for a resource group), as ir.GroupIn. "" when it has none. */
 export function resourceGroupOf(d: Diagram, id: string): string {
   const byId = new Map(d.resources.map((r) => [r.id, r]))
   for (let r = byId.get(id), n = 0; r && n < 64; r = r.container_id ? byId.get(r.container_id) : undefined, n++) {
-    if (r.type === "management.resource_group") return r.id
+    if (r.type === GROUP) return r.id
+    if (r.resource_group && r.type !== "network.subnet") return r.resource_group
   }
   return ""
 }
@@ -48,7 +54,7 @@ export function resourceGroupOf(d: Diagram, id: string): string {
 /** Custom roles that can be granted on a scope: subscription-wide ones, and ones defined in its resource group. */
 export const customRolesFor = (d: Diagram, scope: string): Resource[] =>
   d.resources.filter((r) => r.type === "identity.role_definition" &&
-    (r.properties.role_assignable_at === "subscription" || (!!r.container_id && resourceGroupOf(d, scope) === r.container_id)))
+    (r.properties.role_assignable_at === "subscription" || (!!resourceGroupOf(d, r.id) && resourceGroupOf(d, scope) === resourceGroupOf(d, r.id))))
 
 /** The value a role picker uses: a built-in role's name, or "custom:<id>". */
 export const roleValue = (g: Pick<Grant, "role" | "roleDef">) => (g.roleDef ? `custom:${g.roleDef}` : g.role)
@@ -117,16 +123,26 @@ export function grants(d: Diagram): Grant[] {
  * The boxes at either end of the grant lines the canvas draws: who holds a
  * role, and what it's on. Taken from the drawn lines, not the grants, because
  * a managed identity is a badge: its grants are drawn from the boxes that use it.
+ * A role on a whole resource group has no line there (the group isn't a box),
+ * so who holds one is added from the grants.
  */
-export function accessParticipants(grantLines: { source: string; target: string }[]): Set<string> {
+export function accessParticipants(grantLines: { source: string; target: string }[], d?: Diagram | null): Set<string> {
   const ids = new Set<string>()
+  if (d) {
+    const isGroup = new Set(d.resources.filter((r) => r.type === GROUP).map((r) => r.id))
+    for (const g of grants(d)) {
+      if (!isGroup.has(g.scope)) continue
+      ids.add(g.principal)
+      for (const e of d.edges) if (e.relationship === "uses_identity" && e.target === g.principal) ids.add(e.source)
+    }
+  }
   for (const l of grantLines) { ids.add(l.source); ids.add(l.target) }
   return ids
 }
 
 /**
  * How a box looks in the access view: as usual if it holds or grants access,
- * a faint outline if it's a container (resource group, VNet, subnet) kept for
+ * a faint outline if it's a container (VNet, subnet) kept for
  * context, otherwise faded.
  */
 export function accessLook(id: string, container: boolean, participants: Set<string>): "" | "rx-access-frame" | "rx-access-dim" {

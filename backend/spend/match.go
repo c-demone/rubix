@@ -95,19 +95,10 @@ func newMatcher(d *ir.Diagram) matcher {
 	return m
 }
 
-// groupOf is the name of the resource group a resource sits in, however deep.
+// groupOf is the name of the resource group a resource deploys into.
 func groupOf(r ir.Resource, byID map[string]ir.Resource) string {
-	for i := 0; i < 10; i++ { // containers nest a few levels; never loop on a bad file
-		up, ok := byID[r.ContainerID]
-		if !ok {
-			return ""
-		}
-		if up.Type == ir.TypeResourceGroup {
-			return strings.ToLower(up.Name)
-		}
-		r = up
-	}
-	return ""
+	rg := ir.GroupIn(r.ID, func(id string) (ir.Resource, bool) { x, ok := byID[id]; return x, ok })
+	return strings.ToLower(byID[rg].Name)
 }
 
 // match returns the ID of the box a charge belongs to, or "". Things Rubix or

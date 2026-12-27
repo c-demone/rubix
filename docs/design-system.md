@@ -106,8 +106,11 @@ Numbers that sit in columns (costs, CIDRs, ports) are always monospace.
 
 - **Radius:** `--radius` 18 px for panels and modals, 12 px for resource boxes, 16 px for
   containers, 10 px for buttons and inputs, fully round for pills.
-- **Containers** (resource group, VNet, subnet) are dashed outlines in their category
+- **Containers** (VNet, subnet) are dashed outlines in their category
   colour, so nesting reads at a glance without heavy fills.
+- **Resource group badges** are 18 px pills in mono type, on a box's bottom edge or in a container's
+  title, in one of six group colours (`.rx-tone-0` to `-5`). Those colours mean "which group" and
+  nothing else; in the resource group view they colour the group's outline.
 - **Resource boxes** are 150 px wide with a thin left edge and a faint tint in their category
   colour, and the icon on the right.
 - **Shadows** are soft and low (`--shadow`); the primary button adds an Azure glow.

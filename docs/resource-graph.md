@@ -11,7 +11,8 @@ A resource needs another to exist first when:
 | Why | Example | Where it comes from |
 |---|---|---|
 | It sits inside it | a subnet inside a VNet | `container_id`, for every type |
-| It has a structural edge to it | a VM *deployed in* a subnet, a VNet *belongs to* a resource group | relationships marked `Structural` in `ir.Relationships`, for every type |
+| It deploys into it | a VNet in a resource group | `resource_group`, for every type |
+| It has a structural edge to it | a VM *deployed in* a subnet, a subnet *belongs to* a VNet | relationships marked `Structural` in `ir.Relationships`, for every type |
 | Its generated code references it | a VM's network interface uses the NSG the VM is *protected by* | declared by the provider's compiler, per type |
 
 Other edges, such as *reads from*, add no dependency of their own. The role assignments they

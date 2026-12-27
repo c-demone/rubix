@@ -93,7 +93,22 @@ func (a diagramArgs) load(s *Server) (*ir.Diagram, error) {
 	if err := json.Unmarshal(b, &d); err != nil {
 		return nil, fmt.Errorf("%s isn't a readable diagram: %w", a.Path, err)
 	}
+	ir.FlattenGroups(&d) // files from before v0.9 nest boxes in resource groups
 	return &d, nil
+}
+
+// groupOf is the name of the group a resource deploys into, "" for a group itself.
+func groupOf(d *ir.Diagram, r ir.Resource) string {
+	id := ir.ResourceGroupOf(d, r.ID)
+	if id == r.ID {
+		return ""
+	}
+	for _, g := range d.Resources {
+		if g.ID == id {
+			return g.Name
+		}
+	}
+	return ""
 }
 
 func args[T any](raw json.RawMessage) (T, error) {
@@ -126,6 +141,7 @@ type resourceSummary struct {
 	Type      string `json:"type"`
 	Name      string `json:"name"`
 	Container string `json:"container,omitempty"`
+	Group     string `json:"resource_group,omitempty"`
 }
 
 type edgeSummary struct {
@@ -145,7 +161,7 @@ type connectivityArgs struct {
 var tools = []tool{
 	{
 		info: toolInfo{Name: "describe_ir", Title: "Describe the diagram format",
-			Description: "The resource types Rubix supports, each one's fields (with allowed values and defaults) and which relationships connect them. Read this before reading or proposing diagrams.",
+			Description: "The resource types Rubix supports, each one's fields (with allowed values and defaults) and which relationships connect them. A resource's container_id is the network box it sits in (a VNet or subnet; `parents` lists what each type allows). Its resource_group is the id of the group it deploys into: every type with in_resource_group true needs one when it has no container, and inside a network it follows the network's unless set. Read this before reading or proposing diagrams.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}, Annotations: readOnly},
 		run: func(_ *Server, _ json.RawMessage) (any, error) { return ir.EditorSchema(), nil },
 	},
@@ -175,12 +191,12 @@ var tools = []tool{
 	},
 	{
 		info: toolInfo{Name: "read_diagram", Title: "Read a diagram",
-			Description: "A diagram's name, region, environment, resources (id, type, name, the container it's in) and connections. For a resource's fields, read the .rbx itself.",
+			Description: "A diagram's name, region, environment, resources (id, type, name, the network box it's in, the resource group it deploys into) and connections. For a resource's fields, read the .rbx itself.",
 			InputSchema: schema(nil), Annotations: readOnly},
 		run: withDiagram(func(_ *Server, d *ir.Diagram) (any, error) {
 			res := []resourceSummary{}
 			for _, r := range d.Resources {
-				res = append(res, resourceSummary{r.ID, string(r.Type), r.Name, r.ContainerID})
+				res = append(res, resourceSummary{r.ID, string(r.Type), r.Name, r.ContainerID, groupOf(d, r)})
 			}
 			edges := []edgeSummary{}
 			for _, e := range d.Edges {

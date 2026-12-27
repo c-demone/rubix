@@ -8,8 +8,8 @@ Rubix also opens `.json` diagram files.
 
 When Rubix opens (and from **File › New from Template…**, ++cmd+shift+n++ / ++ctrl+shift+n++):
 
-- **Blank diagram:** an empty canvas. Open the toolbox (++cmd+k++ / ++ctrl+k++) to add a
-  resource group first.
+- **Blank diagram:** an empty canvas. Open the toolbox (++cmd+k++ / ++ctrl+k++) and
+  add a virtual network. Its resource group is made with it.
 - **Open…:** a `.rbx` file.
 - **Recent:** the last files you opened or saved, in a row above the templates.
 - **Templates:** the ones that ship with Rubix, simplest first, then **My templates**, your own
@@ -63,6 +63,9 @@ or choosing **Don't Save** removes the copy.
 **File › Save as Template…** keeps the current diagram as a starting point, with a name,
 a description and tags. Templates appear under **My templates** on the start screen;
 picking one opens a new, unsaved copy, so the template itself never changes.
+
+The toy model and the map beside your template are drawn from the diagram itself, so there's no
+picture to make. The description you type shows under **More info**.
 
 Pick one there for **Rename**, **Export…** (a `.rbx` file to share) and **Delete…**.
 **Import…** adds a template from a `.rbx` file someone shared with you.

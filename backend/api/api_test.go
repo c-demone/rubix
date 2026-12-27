@@ -311,7 +311,8 @@ func TestSchemaAndValidate(t *testing.T) {
 		t.Fatalf("valid diagram: %s", b)
 	}
 	// A dependency loop is reported on every resource in it.
-	d.Resources = append(d.Resources, ir.Resource{ID: "vnet", Type: ir.TypeVPC, Name: "vnet", Provider: ir.ProviderAzure, Properties: ir.Properties{CIDRBlock: "10.0.0.0/16"}})
+	d.Resources = append(d.Resources, ir.Resource{ID: "vnet", Type: ir.TypeVPC, Name: "vnet", Provider: ir.ProviderAzure, ResourceGroup: "rg", Properties: ir.Properties{CIDRBlock: "10.0.0.0/16"}},
+		ir.Resource{ID: "rg", Type: ir.TypeResourceGroup, Name: "rg", Provider: ir.ProviderAzure})
 	d.Resources[0].ContainerID = "vnet"
 	d.Edges = []ir.Edge{{ID: "e1", Source: "vnet", Target: "vnet", Relationship: ir.RelBelongsTo}}
 	_, b = do(t, "POST", ts.URL+"/validate", d, token)

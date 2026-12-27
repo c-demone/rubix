@@ -14,9 +14,9 @@ const COLOR: Record<Category, string> = {
   networking: "#00a9c4", compute: "#3f9cf5", storage: "#3fcf8e", data: "#8b63ff", security: "#f2b91f", management: "#8b9bb0",
 }
 const INK = "#0d1420"
-const PLATES: Partial<Record<IconKind, number>> = { rg: 0.16, vnet: 0.14, subnet: 0.12 }
+const PLATES: Partial<Record<IconKind, number>> = { vnet: 0.16, subnet: 0.12 }
 /** Shown as badges on the canvas, so left out here. */
-const BADGES = new Set<IconKind>(["nsg", "rt", "dns"])
+const BADGES = new Set<IconKind>(["rg", "nsg", "rt", "dns"])
 const IDENTITY = new Set<IconKind>(["id", "role", "entra"])
 const HIDDEN_LINES = new Set(["has_role", "uses_identity"])
 

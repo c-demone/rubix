@@ -7,6 +7,15 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Resource groups that work the way Azure does.** Resources in one virtual network can now be in
+  different resource groups. The group is a setting on each resource: a VM follows its network's group
+  unless you pick another, and a coloured badge shows where it differs. Click a badge, or **View ›
+  Resource groups**, to see the same boxes by group, and drag one onto another group to move it. The
+  virtual network is now the outermost box. Diagrams you already have open with the same groups and
+  deploy exactly the same. Saving one writes `resource_group` in place of the old box, so it needs
+  this version or newer to open.
+- **`group(resource)`** for rules: the resource group something deploys into. A rule that used
+  `parent()` on a virtual network to find its resource group should use this instead.
 - **Actual costs.** The Costs page shows what Azure has billed for a deployed diagram beside its
   estimate: this month so far, what the month is on course for, a bar a day, and each resource's
   share. A VM's disk and public IP count towards its box, and anything else in the resource group
@@ -30,6 +39,9 @@ All notable changes to Rubix are recorded here. The format follows
   the company network".
 
 ### Changed
+- **Grants** in the top bar is now **View**: Network, Resource groups or Access, and the grant lines.
+- A box added outside a network gets a resource group by itself, so a blank diagram can start with a
+  virtual network.
 - In the PDF guides, code is easier to read: lighter colours, and `!=` and `>=` look like what you type.
 - **Docs, reviewed page by page.** The menu follows the work: design, check and cost, deploy and
   operate, the Assistant. The long editing page is now four (the canvas; compute, storage and logs;
@@ -59,6 +71,7 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
+- Opening a diagram no longer cuts off the title of its outermost box.
 - **Working by keyboard.** The box or line you've reached with Tab has a ring, as does every button and
   field. Enter on a button presses it even when a box is selected (it opened the inspector instead).
   Every dialog closes with Esc, keeps Tab inside and gives the keyboard back when it closes.

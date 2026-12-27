@@ -43,11 +43,13 @@
         "name": "vnet-hpc",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 0,
+          "width": 884,
+          "height": 540
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "cidr_block": "10.20.0.0/16"
         }
@@ -58,8 +60,10 @@
         "name": "snet-mgmt",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56,
+          "width": 512,
+          "height": 164
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -73,8 +77,10 @@
         "name": "snet-compute",
         "provider": "azure",
         "canvas": {
-          "x": 300,
-          "y": 40
+          "x": 24,
+          "y": 244,
+          "width": 512,
+          "height": 272
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -92,7 +98,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "SSH to the login node. Edit the source range before deploying.",
           "ingress": [
@@ -118,7 +124,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Compute nodes: traffic inside the VNet only (Azure's default rules)."
         }
@@ -130,10 +136,10 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 564
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Fixed outbound address for package mirrors and updates. New VNets have no default outbound access."
         }
@@ -144,8 +150,8 @@
         "name": "vm-login",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-mgmt",
@@ -161,8 +167,8 @@
         "name": "vm-slurm-ctl",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 150
+          "x": 268,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-mgmt",
@@ -178,11 +184,11 @@
         "name": "disk-shared",
         "provider": "azure",
         "canvas": {
-          "x": 0,
-          "y": 0
+          "x": 244,
+          "y": 564
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "size_gb": 1024,
           "disk_type": "premium"
@@ -194,8 +200,8 @@
         "name": "vm-compute-1",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-compute",
@@ -211,8 +217,8 @@
         "name": "vm-compute-2",
         "provider": "azure",
         "canvas": {
-          "x": 170,
-          "y": 40
+          "x": 268,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-compute",
@@ -228,8 +234,8 @@
         "name": "vm-compute-3",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 150
+          "x": 24,
+          "y": 164
         },
         "region": "canadacentral",
         "container_id": "snet-compute",
@@ -245,8 +251,8 @@
         "name": "vm-compute-4",
         "provider": "azure",
         "canvas": {
-          "x": 170,
-          "y": 150
+          "x": 268,
+          "y": 164
         },
         "region": "canadacentral",
         "container_id": "snet-compute",
@@ -263,10 +269,10 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 672
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "file_share_size_gb": 1024,
           "file_share_protocol": "NFS",
@@ -279,11 +285,11 @@
         "name": "stdatasets",
         "provider": "azure",
         "canvas": {
-          "x": 0,
-          "y": 0
+          "x": 244,
+          "y": 672
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "storage_class": "standard",
           "account_replication": "LRS",
@@ -296,8 +302,10 @@
         "name": "snet-endpoints",
         "provider": "azure",
         "canvas": {
-          "x": 300,
-          "y": 40
+          "x": 560,
+          "y": 244,
+          "width": 300,
+          "height": 116
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -314,8 +322,8 @@
           "pe_subresource": "blob"
         },
         "canvas": {
-          "x": 0,
-          "y": 0
+          "x": 24,
+          "y": 56
         },
         "container_id": "snet-pe"
       },
@@ -329,16 +337,10 @@
           "x": 0,
           "y": 0
         },
-        "container_id": "rg"
+        "resource_group": "rg"
       }
     ],
     "edges": [
-      {
-        "id": "e1",
-        "source": "vnet",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
       {
         "id": "e2",
         "source": "snet-mgmt",
@@ -352,12 +354,6 @@
         "relationship": "belongs_to"
       },
       {
-        "id": "e4",
-        "source": "nsg-mgmt",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e5",
         "source": "vm-login",
         "target": "snet-mgmt",
@@ -368,12 +364,6 @@
         "source": "vm-sched",
         "target": "snet-mgmt",
         "relationship": "deployed_in"
-      },
-      {
-        "id": "e7",
-        "source": "disk-shared",
-        "target": "rg",
-        "relationship": "belongs_to"
       },
       {
         "id": "e8",
@@ -400,18 +390,6 @@
         "relationship": "deployed_in"
       },
       {
-        "id": "e12",
-        "source": "share-scratch",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e13",
-        "source": "st-data",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e101",
         "source": "vm-sched",
         "target": "disk-shared",
@@ -428,18 +406,6 @@
         "source": "snet-compute",
         "target": "nsg-compute",
         "relationship": "protected_by"
-      },
-      {
-        "id": "e104",
-        "source": "nsg-compute",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e105",
-        "source": "nat-hpc",
-        "target": "rg",
-        "relationship": "belongs_to"
       },
       {
         "id": "e106",
@@ -482,12 +448,6 @@
         "source": "pe-st-data",
         "target": "zone-blob",
         "relationship": "registers_in"
-      },
-      {
-        "id": "e-zone-rg",
-        "source": "zone-blob",
-        "target": "rg",
-        "relationship": "belongs_to"
       },
       {
         "id": "e-zone-vnet",

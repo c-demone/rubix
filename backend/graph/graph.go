@@ -189,6 +189,9 @@ func Build(d *ir.Diagram, specs Specs) *Graph {
 		if r.ContainerID != "" {
 			deps = append(deps, Dep{On: r.ContainerID, Why: "is inside"})
 		}
+		if r.ResourceGroup != "" {
+			deps = append(deps, Dep{On: r.ResourceGroup, Why: "is in resource group"})
+		}
 		for _, rule := range ir.Relationships {
 			if rule.Structural {
 				deps = append(deps, Out(rule.Relationship)(r, ix)...)

@@ -27,11 +27,13 @@
       "name": "vnet-rt-07",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 0,
+        "y": 0,
+        "width": 348,
+        "height": 160
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "cidr_block": "10.47.0.0/16"
       }
@@ -42,8 +44,10 @@
       "name": "snet-app",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 24,
+        "y": 56,
+        "width": 300,
+        "height": 80
       },
       "region": "canadacentral",
       "container_id": "vnet",
@@ -61,7 +65,7 @@
         "y": 0
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "App subnet: traffic inside the VNet only (Azure's default rules)."
       }

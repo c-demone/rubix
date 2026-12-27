@@ -122,24 +122,52 @@ func EdgeRoleDef(e Edge) string {
 	return s
 }
 
-// ResourceGroupOf is the resource group a resource sits in (itself for a
-// resource group), following containers up; "" when it has none.
+// ResourceGroupOf is the id of the resource group a resource deploys into
+// (itself for a resource group); "" when it has none.
 func ResourceGroupOf(d *Diagram, id string) string {
-	byID := map[string]Resource{}
-	for _, r := range d.Resources {
-		byID[r.ID] = r
-	}
+	return GroupIn(id, func(id string) (Resource, bool) {
+		for _, r := range d.Resources {
+			if r.ID == id {
+				return r, true
+			}
+		}
+		return Resource{}, false
+	})
+}
+
+// GroupIn is ResourceGroupOf for a caller with its own lookup by id: the group
+// a resource names, else its container's, and so on up. A subnet is always in
+// its network's group, whatever it says: Azure has no other way.
+func GroupIn(id string, find func(string) (Resource, bool)) string {
 	for seen := 0; id != "" && seen < 64; seen++ {
-		r, ok := byID[id]
+		r, ok := find(id)
 		if !ok {
 			return ""
 		}
 		if r.Type == TypeResourceGroup {
 			return r.ID
 		}
-		id = r.ContainerID
+		if r.ResourceGroup != "" && r.Type != TypeSubnet {
+			return r.ResourceGroup
+		}
+		next := r.ContainerID
+		if next == "" { // nested by an edge only, as in the oldest files: see the compiler
+			return ""
+		}
+		id = next
 	}
 	return ""
+}
+
+// HasGroup says whether a type deploys into a resource group it can choose:
+// everything except groups themselves, subnets (in their network's), an
+// existing network (someone else's) and Entra principals (in the directory).
+func HasGroup(t ResourceType) bool {
+	switch t {
+	case TypeResourceGroup, TypeSubnet, TypeExistingVNet, TypeEntraPrincipal:
+		return false
+	}
+	return true
 }
 
 // CanGrantOn says whether a custom role can be granted on a scope: anywhere
@@ -148,7 +176,8 @@ func CanGrantOn(d *Diagram, role Resource, scope string) bool {
 	if role.Properties.RoleAssignableAt == RoleAssignableSubscription {
 		return true
 	}
-	return role.ContainerID != "" && ResourceGroupOf(d, scope) == role.ContainerID
+	rg := ResourceGroupOf(d, role.ID)
+	return rg != "" && ResourceGroupOf(d, scope) == rg
 }
 
 // HasSystemIdentity says whether r has a system-assigned identity.

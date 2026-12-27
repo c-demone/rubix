@@ -234,6 +234,31 @@ async def stays_in_view(page) -> None:
         raise AssertionError("opening the inspector changed the zoom")
 
 
+async def resource_groups(page) -> None:
+    """The view opens from the menu, dragging a box to another group changes only its group, and Undo takes it back."""
+    await open_template(page, "Secure HPC landing zone")
+    unsaved = page.get_by_role("button", name="Don't Save")
+    if await unsaved.count():
+        await unsaved.first.click()
+    vm = page.locator(".rx-node", has_text="vm-hpc-login")
+    assert not await vm.locator(".rx-rg").count(), "a VM in its network's group has a badge"
+    await page.locator(".rx-node", has_text="sthpcdata").locator(".rx-rg").click()  # its badge opens the view
+    hub = page.locator(".rx-container", has_text="rg-hpc-hub")
+    await hub.wait_for(timeout=5_000)
+    await page.wait_for_timeout(500)
+    a, b = await vm.bounding_box(), await hub.bounding_box()
+    await page.mouse.move(a["x"] + 20, a["y"] + a["height"] / 2)
+    await page.mouse.down()
+    await page.mouse.move(b["x"] + b["width"] / 3, b["y"] + b["height"] / 2, steps=8)
+    await page.mouse.up()
+    await page.wait_for_timeout(300)
+    await page.locator(".rx-grants__btn").click()
+    await page.get_by_role("menuitemradio", name="Network").click()
+    await vm.locator(".rx-rg", has_text="rg-hpc-hub").wait_for(timeout=5_000)
+    await page.locator("[aria-label^='Undo']").click()
+    await vm.locator(".rx-rg").wait_for(state="detached", timeout=5_000)
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -267,6 +292,7 @@ async def run(base: str) -> None:
         await step("Costs page", costs_page(page))
         await step("Keyboard only", keyboard(page))
         await step("The box being edited stays in view", stays_in_view(page))
+        await step("Resource groups", resource_groups(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()

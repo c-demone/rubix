@@ -20,7 +20,7 @@ see the rest. A box only grows to fit the tray when it has badges.
   resource group. A VM's or scale set's inspector has **Network security group** for its
   network card. **Edit** opens the one attached.
 - **An NSG's or route table's inspector** has its rules or routes, *Attached to* (with ✕
-  to detach), **← resource group** and **Delete**. A route table also offers **Send all
+  to detach), **← its resource group** and **Delete**. A route table also offers **Send all
   traffic (0.0.0.0/0) to…** each Azure Firewall, which adds or repoints its default route.
 - **A resource group's inspector** lists its NSGs and route tables, including any that
   aren't attached; Review notes those (`net.unattached`), since they have no effect.

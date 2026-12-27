@@ -355,9 +355,15 @@ resource "azurerm_virtual_machine_extension" "%s_entra_login" {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-// resolveResourceGroup finds the resource group name for a resource by
-// following belongs_to edges up to a management.resource_group.
+// resolveResourceGroup is the Terraform reference to the name of the resource
+// group r deploys into: the one it names, else the one its belongs_to edges or
+// its containers lead to.
 func (c *compiler) resolveResourceGroup(r ir.Resource) string {
+	if r.ResourceGroup != "" && r.Type != ir.TypeSubnet {
+		if rg := c.resourceByID(r.ResourceGroup); rg != nil {
+			return fmt.Sprintf("azurerm_resource_group.%s.name", tfName(rg.Name))
+		}
+	}
 	// Walk edges: resource → belongs_to → resource_group
 	for _, e := range c.edgesFrom(r.ID) {
 		if e.Relationship == ir.RelBelongsTo {

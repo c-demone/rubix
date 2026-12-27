@@ -27,11 +27,13 @@
       "name": "vnet-rt-05-hub",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 0,
+        "y": 0,
+        "width": 348,
+        "height": 160
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "cidr_block": "10.44.0.0/16"
       }
@@ -42,8 +44,10 @@
       "name": "snet-hub",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 24,
+        "y": 56,
+        "width": 300,
+        "height": 80
       },
       "region": "canadacentral",
       "container_id": "hub",
@@ -57,11 +61,13 @@
       "name": "vnet-rt-05-spoke",
       "provider": "azure",
       "canvas": {
-        "x": 420,
-        "y": 40
+        "x": 372,
+        "y": 0,
+        "width": 348,
+        "height": 160
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "cidr_block": "10.45.0.0/16"
       }
@@ -72,8 +78,10 @@
       "name": "snet-spoke",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 24,
+        "y": 56,
+        "width": 300,
+        "height": 80
       },
       "region": "canadacentral",
       "container_id": "spoke",
@@ -91,7 +99,7 @@
         "y": 0
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Inside the VNets only."
       }

@@ -9,11 +9,8 @@ export type LlmProvider = "none" | "anthropic" | "openai" | "gemini" | "copilot"
 export type Currency = "CAD" | "USD"
 /** What connection lines are labelled with: ports (default), relationship names, or nothing. */
 export type { LineLabels }
-/**
- * Which role-grant lines the canvas draws: none (default), the selected box's,
- * all, or the access view (all grants, everything else faded).
- */
-export type GrantLines = "selected" | "all" | "access" | "off"
+/** Which role-grant lines the canvas draws on top: none (default), the selected box's, or all. */
+export type GrantLines = "selected" | "all" | "off"
 
 /**
  * Per-user preferences. Never put secrets here: this is plain localStorage.
@@ -96,7 +93,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "rubix.settings",
-      version: 7,
+      version: 8,
       // v1 had no theme, v2 no currency or SSH key, v3 no grant lines; keep everything else the user set.
       migrate: (old, from) => ({
         ...(from < 2 ? { theme: "dark" } : {}),
@@ -106,6 +103,8 @@ export const useSettings = create<SettingsState>()(
         ...(old as object),
         // v7: the assistant's providers came with its backend; the old
         // OpenAI-compatible and Ollama choices are both a local model now.
+        // v8: the access view is one of the canvas's views now (state/diagram.ts).
+        ...(from < 8 && (old as { grantLines?: string }).grantLines === "access" ? { grantLines: "off" } : {}),
         ...(from < 7 ? { llm: migrateLlm((old as Partial<SettingsState>).llm) } : {}),
       }) as SettingsState,
     },
