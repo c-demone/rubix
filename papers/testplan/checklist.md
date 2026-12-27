@@ -51,7 +51,9 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Private endpoints show their icon in exports, and long names stop short of the icon. {#124}
 - [ ] The draw.io file opens in draw.io: containers are groups (moving a VNet moves its boxes), lines and port labels kept; it also opens in Visio through draw.io. {#110}
 ## The v0.9 UI review (once those changes land)
-- [ ] **One right-side panel with tabs**: Inspector, Review and Assistant share one panel with a tab strip and ✕ per tab. Opening Review while the Assistant is open brings Review to the front; the Assistant stays one tab away. Never two panels side by side over the canvas. {v0.9}
+- [ ] **One right-side panel with tabs**: open the Assistant, then Review, then double-click a box: one panel, three tabs, the newest in front, ✕ on each; closing one uncovers the last. Never two panels side by side over the canvas. {#130}
+- [ ] Esc closes the inspector or Review when in front, never the Assistant; Esc in a field only leaves the field. Under 1100 px wide the panel slides over the canvas and stays readable, light and dark. {#130}
+- [ ] Half-type a message, close the Assistant and reopen it: chat and text are still there. Switch tabs mid-answer: the scroll position is kept and the tab shows it's working. {#130}
 - [ ] Container header badges (NSG, route table, private endpoint) always fit their box: they shrink with it and become an icon with the name on hover when narrow, at any zoom. Check the NSG badge on `snet-endpoints` in the Assistant's web app. {v0.9}
 - [ ] The top bar doesn't wrap at 1440 px with the environment chip and a long target. {v0.9}
 - [ ] The dock opened only for the terminal doesn't show the apply step list. {v0.9}
@@ -204,15 +206,20 @@ Inline: `code`, **bold**, *italic*.
 - [ ] File › Write Design Doc… on a drawn diagram, one opened from a `.rbx`, and one the Assistant built: all three work, with the picture (with icons) and every section. {#124}
 - [ ] Desktop app: the PDF saves (A4, tables don't split rows badly); Word opens without a repair prompt; the Markdown zip renders on GitHub with the picture. {#124}
 - [ ] With a real model: the prose is accurate; "Left out N sentences" shows when the model invents numbers; costs show with the price list reachable. {#124}
-## Chat history (once it lands in v0.9)
-- [ ] Quit and reopen Rubix: each diagram reopens with its last chat; the list of older chats opens them; no key is in the saved files. {v0.9}
-- [ ] Settings › Assistant › *Keep chat history for N days*: set 1, move the clock or wait a day: older chats are removed. {v0.9}
+## Chat history
+- [ ] Chat about two diagrams, quit and reopen Rubix: each diagram reopens with its own last chat; a dev copy and a diagram from a template start with none. {#132}
+- [ ] The clock lists earlier chats: reopen one and carry on, delete one (it asks first). Open another diagram mid-answer: the answer stops and never lands in the other chat. {#132}
+- [ ] In `chats/` in the data folder: one file per chat, and searching them for your API key finds nothing. {#132}
+- [ ] Settings › Assistant › *Keep chats for*: set 1 with a chat older than a day (or the clock moved): it goes when you leave the field, not while typing. 0 saves no new chats and keeps old ones; *Delete all chats…* asks, then removes every diagram's. {#132}
 
 # R9 Install and update on three platforms
 ## Installers
 - [ ] macOS: the `.dmg` from the release installs; the first launch needs right-click › Open as the install notes say. {v0.8}
 - [ ] Windows: the `.exe` installs past SmartScreen as the notes say; `tofu.exe` is found on PATH. {#92}
 - [ ] Linux: the AppImage and the `.deb` both start; `rubixd --version` prints the tag. {v0.8}
+## Download page
+- [ ] After a tag: the release workflow's *site* job starts *docs*, the Download page offers the new version within minutes, and the PDF guide links appear. {#129}
+- [ ] On macOS and Windows the top button offers that system and downloads the right file; All versions opens an older release. {#129}
 ## Keychains
 - [ ] Linux: Secret Service is available (`secret-tool`), and Rubix stores its state key there. {#93}
 - [ ] Windows: Credential Manager has the entry `app.rubix:rubix-state/kek-local`. {#93}

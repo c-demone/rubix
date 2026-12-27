@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/c-demone/rubix/backend/auth"
+	"github.com/c-demone/rubix/backend/chats"
 	"github.com/c-demone/rubix/backend/compiler"
 	"github.com/c-demone/rubix/backend/compiler/azure"
 	"github.com/c-demone/rubix/backend/deploy"
@@ -72,6 +73,8 @@ type Config struct {
 	Secrets auth.Secrets
 	// AssistantProvider replaces the chosen model (tests, demo mode).
 	AssistantProvider assistant.Provider
+	// Chats keeps the assistant's conversations. Nil keeps none.
+	Chats *chats.Store
 	// Engine is the engine chosen in Settings › Engine (GET and PUT
 	// /engine). Nil turns those endpoints off.
 	Engine *engine.Store

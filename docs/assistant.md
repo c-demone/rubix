@@ -33,8 +33,22 @@ Open the chat from the sparkle in the left rail, and ask:
 Each step it takes shows as a line (✓ *Ran Review*, ✓ *Checked connectivity*, ✓ *Priced it*).
 The proposal card on the canvas lists what it adds, removes and changes, and what Review finds.
 **Accept** applies it as one edit (Undo takes it back), and **Reject…** can say why. **Stop** ends a
-long answer, and **New chat** starts over. The chat, and anything half typed, stays while
-Rubix is open, even if you close the Assistant's tab.
+long answer, and **New chat** starts over. Closing the
+Assistant's tab keeps the chat and anything half typed.
+
+### Earlier chats
+
+Each diagram has its own chats. Open a diagram and its last chat is back, also after you quit Rubix;
+the clock at the top of the chat lists the earlier ones, to reopen or delete. Carrying on an old chat
+sends its messages to the provider you have picked now.
+
+![The clock's list of earlier chats about the open diagram](assets/screenshots/assistant-history.png)
+
+Chats are saved on this computer only, in Rubix's [data folder](files.md#where-things-are-kept-desktop).
+API keys are never part of them. **Settings › Assistant › Keep chats for** sets how many days a chat is
+kept after its last message (30 unless you change it; 0 saves none), and **Delete all chats…** removes
+every diagram's. A copy made with Save As shares its original's chats; a dev copy or a diagram made
+from a template starts with none.
 
 ### Build from a statement
 

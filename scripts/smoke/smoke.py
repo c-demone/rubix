@@ -11,6 +11,7 @@ Chromium: set SMOKE_CHROME to its path).
 """
 import asyncio
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -122,6 +123,26 @@ async def design_doc(page) -> None:
     await page.locator(".rx-docdlg").get_by_role("button", name="Close", exact=True).click()
 
 
+async def chat_history(page) -> None:
+    """A diagram gets its last chat back after a restart, and earlier ones are a click away."""
+    await page.get_by_role("button", name="New chat").click()
+    await page.get_by_label("Message").fill("Review this again")
+    await page.keyboard.press("Enter")
+    await page.get_by_text("Review finds").wait_for(timeout=15_000)
+    await page.get_by_role("button", name="File").click()
+    await page.get_by_role("menuitem", name=re.compile(r"^Save(?! as)", re.I)).click()
+    await page.locator("[aria-label='unsaved changes']").wait_for(state="detached", timeout=5_000)
+    name = await page.locator(".rx-crumbs b").inner_text()
+    await page.wait_for_timeout(500)
+    await page.reload()
+    await page.locator("[aria-label='Start a diagram']").get_by_text(name).first.click()
+    await page.locator(".rx-msg.user", has_text="Review this again").wait_for(timeout=10_000)
+    await page.get_by_role("button", name="Earlier chats").click()
+    await page.locator(".rx-chats__list .open", has_text="Review the open diagram").or_(
+        page.locator(".rx-chats__list .open", has_text="Build a small web app")).first.click()
+    await page.locator(".rx-msg.user", has_text="Review this again").wait_for(state="detached", timeout=5_000)
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -134,7 +155,11 @@ async def settings_tabs(page) -> None:
 async def run(base: str) -> None:
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
-        page = await (await browser.new_context(viewport=S.SIZE)).new_page()
+        ctx = await browser.new_context(viewport=S.SIZE)
+        # No system file dialog: Rubix asks for a name instead, and keeps the file in the browser.
+        await ctx.add_init_script("delete window.showSaveFilePicker; delete window.showOpenFilePicker;")
+        page = await ctx.new_page()
+        page.on("dialog", lambda d: asyncio.ensure_future(d.accept(d.default_value or "smoke")))
         watch(page)
         await page.goto(base)
         await page.wait_for_selector("[aria-label='Start a diagram']")
@@ -145,6 +170,7 @@ async def run(base: str) -> None:
         await step("Assistant: build from a statement", assistant_build(page))
         await step("Side panel tabs", panel_tabs(page))
         await step("Design doc", design_doc(page))
+        await step("Chat history", chat_history(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()

@@ -13,6 +13,7 @@ import { SettingsDialog, type SettingsTab } from "./components/settings/Settings
 import { EngineNotice } from "./components/settings/EngineNotice"
 import { TemplatePicker } from "./components/templates/TemplatePicker"
 import { startAgents } from "./state/agents"
+import { pruneOldChats, useAssistant } from "./state/assistant"
 import { ExportDialog } from "./components/files/ExportDialog"
 import { DesignDocDialog } from "./components/files/DesignDocDialog"
 import { UpdateBanner } from "./components/UpdateBanner"
@@ -207,6 +208,15 @@ export default function App() {
   // A new diagram starts with the Review panel closed.
   const diagramId = diagram?.metadata.id
   useEffect(() => { useReview.getState().setOpen(false) }, [diagramId])
+  // The Assistant picks up this diagram's last chat, and old chats are removed as their days run out.
+  useEffect(() => { if (backend === "up") void useAssistant.getState().openDiagram(diagramId) }, [diagramId, backend])
+  useEffect(() => {
+    if (backend !== "up") return
+    const prune = () => void pruneOldChats().catch(() => {}) // tried again within the hour
+    prune()
+    const t = setInterval(prune, 3_600_000)
+    return () => clearInterval(t)
+  }, [backend])
 
   function navigate(id: PageId) {
     if (id === "templates") return doc.setPicker(true)

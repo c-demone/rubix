@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Chat history.** Each diagram keeps its own chats with the Assistant: open it again, even after
+  quitting Rubix, and the last chat is back. The clock at the top of the chat lists earlier ones to
+  reopen or delete. Settings › Assistant sets how many days to keep them (30 unless you change it; 0
+  saves none) and can delete them all. Chats stay on your computer and never hold your API keys.
 - **Download page** on the docs site: the newest release for macOS, Windows and Linux, with your own
   platform offered first, and an **All versions** page for older ones. Both are filled from GitHub
   Releases; every release rebuilds the site, and each build checks that the links work.

@@ -124,3 +124,20 @@ export function miniMarkdown(text: string): Block[] {
 
 /** 1234 → "1.2k". */
 export const tokens = (n: number) => (n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k`)
+
+/** A chat's name in the list: the first thing asked, on one line. */
+export function chatTitle(items: { kind: string; text?: string }[]): string {
+  const t = (items.find((i) => i.kind === "user")?.text ?? "").replace(/\s+/g, " ").trim()
+  return t.length > 80 ? `${t.slice(0, 79).trimEnd()}…` : t
+}
+
+/** When a chat was last added to: the time today, "Yesterday", otherwise the date. */
+export function chatWhen(iso: string, now = new Date()): string {
+  const d = new Date(iso)
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((day(now) - day(d)) / 86_400_000)
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  if (days <= 0) return `Today, ${time}`
+  if (days === 1) return `Yesterday, ${time}`
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) })
+}

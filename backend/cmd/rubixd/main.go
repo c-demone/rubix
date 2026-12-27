@@ -38,6 +38,7 @@ import (
 	demoauth "github.com/c-demone/rubix/backend/auth/demo"
 	gcpauth "github.com/c-demone/rubix/backend/auth/gcp"
 	"github.com/c-demone/rubix/backend/auth/keystore"
+	"github.com/c-demone/rubix/backend/chats"
 	_ "github.com/c-demone/rubix/backend/compiler/azure" // registers the Azure compiler
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/deploy/faketf"
@@ -190,7 +191,7 @@ func main() {
 		Prices: prices, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")},
 		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json"), Engine: eng,
 		Packs:  &rules.Packs{Dir: filepath.Join(*data, "packs"), Institution: institutionPacks()},
-		Agents: &agent.Hub{}, AgentToken: agentToken, Secrets: secrets, AssistantProvider: demoAssistant(*demoMode)})
+		Agents: &agent.Hub{}, AgentToken: agentToken, Secrets: secrets, Chats: &chats.Store{Dir: filepath.Join(*data, "chats")}, AssistantProvider: demoAssistant(*demoMode)})
 	if err != nil {
 		logger.Fatal(err)
 	}

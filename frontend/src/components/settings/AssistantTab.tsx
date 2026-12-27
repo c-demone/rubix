@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { deleteAssistantKey, getAssistantProviders, getBackend, setAssistantKey, type AssistantProviderInfo } from "../../lib/api"
+import { pruneOldChats, useAssistant } from "../../state/assistant"
 import { useSettings, type LlmProvider } from "../../state/settings"
 
 /**
@@ -73,6 +74,51 @@ export function AssistantTab() {
       </div>
       <p className="dim">Your provider bills you for what the chat uses; the panel shows the tokens.</p>
     </>)}
+    <ChatHistorySettings />
     {error && <p className="rx-err" role="alert">{error}</p>}
+  </>)
+}
+
+/** How long chats stay on this computer, and deleting them all. */
+function ChatHistorySettings() {
+  const { keepChatDays, setKeepChatDays } = useSettings()
+  const [days, setDays] = useState(String(keepChatDays))
+  const [asking, setAsking] = useState(false)
+  const [note, setNote] = useState("")
+
+  // Applied when they leave the field, not while typing: "3" on the way to "30" would delete chats.
+  async function apply() {
+    const before = keepChatDays
+    setKeepChatDays(Number(days))
+    const now = useSettings.getState().keepChatDays
+    setDays(String(now))
+    if (now === before) return
+    if (now === 0) return setNote("New chats aren't saved. Ones already saved stay until you delete them.")
+    try {
+      const n = await pruneOldChats()
+      setNote(n ? `Saved. ${n} older ${n === 1 ? "chat was" : "chats were"} deleted.` : "Saved.")
+    } catch (e) { setNote((e as Error).message) }
+  }
+  async function removeAll() {
+    setAsking(false)
+    try { await useAssistant.getState().removeAll(); setNote("All chats deleted.") } catch (e) { setNote((e as Error).message) }
+  }
+
+  return (<>
+    <h3>Chat history</h3>
+    <label className="rx-field-inline">Keep chats for
+      <input type="number" min={0} max={3650} value={days} aria-label="Days to keep chat history"
+        onChange={(e) => setDays(e.target.value)} onBlur={() => void apply()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur() }} />
+      days
+    </label>
+    <p className="dim">Counted from a chat's last message. Each diagram keeps its own chats, on this computer only and without your API keys. 0 saves none.</p>
+    <div className="rx-row">
+      {asking ? (<>
+        <span>Delete every diagram's chats? This can't be undone.</span>
+        <button className="rx-btn destroy" onClick={() => void removeAll()}>Delete all</button>
+        <button className="rx-btn" autoFocus onClick={() => setAsking(false)}>Cancel</button>
+      </>) : <button className="rx-btn" onClick={() => setAsking(true)}>Delete all chats…</button>}
+      {note && <span className="dim" role="status">{note}</span>}
+    </div>
   </>)
 }

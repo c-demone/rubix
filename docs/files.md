@@ -91,5 +91,6 @@ Your diagrams are wherever you save them. Rubix's own files live in its data fol
 | `recent.json` | The last 10 files |
 | `recovery.json` | Unsaved work, until you save or discard it |
 | `templates/` | My templates |
+| `chats/` | [Chats with the Assistant](assistant.md#earlier-chats), by diagram, until their days run out |
 
 Rubix only writes to files you picked in a dialog, opened, or saved before.

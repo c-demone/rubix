@@ -7,6 +7,7 @@ import { useDesignDoc } from "../../state/designDoc"
 import { useDiagram } from "../../state/diagram"
 import { useEngine } from "../../state/engine"
 import { useSettings } from "../../state/settings"
+import { ChatHistory } from "./ChatHistory"
 import "../panels.css"
 import "./assistant.css"
 
@@ -29,13 +30,13 @@ const EXAMPLES = [
 export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void }) {
   const llm = useSettings((s) => s.llm)
   const demo = useEngine((s) => !!s.status?.demo)
-  const { items, busy, usage, send, stop, clear, draft: text, setDraft: setText } = useAssistant()
+  const { items, busy, usage, chatId, historyError, send, stop, clear, draft: text, setDraft: setText } = useAssistant()
   const pending = useAgents((s) => s.proposals)
   const openDoc = useDesignDoc((s) => s.setOpen)
   const hasDiagram = useDiagram((s) => !!s.diagram && s.diagram.resources.length > 0)
   const log = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [items.length, busy])
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [items.length, busy, chatId])
 
   const ready = demo || llm.provider !== "none"
   const who = demo ? "Demo assistant" : `${PROVIDER_NAME[llm.provider] ?? ""}${llm.model ? ` · ${llm.model}` : ""}`
@@ -52,6 +53,7 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
       {ready && <header>
         <button className="rx-assist__model" onClick={onOpenSettings} title="Change the model in Settings › Assistant">{who}</button>
         <span className="sp" />
+        <ChatHistory />
         {hasDiagram && <button className="rx-link" onClick={() => openDoc(true)} title="Write a design document for the open diagram">Design doc</button>}
         {items.length > 0 && <button className="rx-link" onClick={clear} disabled={busy}>New chat</button>}
       </header>}
@@ -106,6 +108,7 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
               </div>
             )}
           </div>
+          {historyError && <p className="rx-assist__note rx-warn" role="status">{historyError}</p>}
           <form className="rx-assist__in" onSubmit={(e) => { e.preventDefault(); submit() }}>
             <textarea value={text} rows={3} placeholder="Ask Rubix…" aria-label="Message"
               onChange={(e) => setText(e.target.value)}
