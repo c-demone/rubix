@@ -16,7 +16,7 @@ an issue, a patch and a second run.]
 
 The order matters for money and for time. A broken canvas found in demo mode costs nothing;
 the same bug found halfway through the landing-zone session costs a firewall hour. So the
-pass runs the desk tests first (R1 to R9), then the read-only Plans (R10), and only then the
+pass runs the desk tests first (R1 to R9 and R17), then the read-only Plans (R10), and only then the
 live sessions, cheapest first (R7's free loop, then sessions A to F).
 
 == The rules of the pass

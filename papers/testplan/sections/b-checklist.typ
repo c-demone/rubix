@@ -8,8 +8,8 @@
 tool as you go; anything that doesn't happen as written goes in the issue log in appendix C.]
 
 The small tag at the right of each check says where it came from: `v0.5` to `v0.7` and `§`
-numbers are the v0.7 test plan; `#89` to `#125` are the pull requests in the running
-test-and-fix list; `part 3` and `real-test` are the live session; `v0.9` is new in this
+numbers are the v0.7 test plan; `#89` and up are the pull requests that
+added them; `part 3` and `real-test` are the live session; `v0.9` is new in this
 plan; `baseline` is a comparison with Azure from section 4. The source is `checklist.md`;
 edit that file, and the build regenerates this appendix.
 
