@@ -129,7 +129,7 @@ export function CostsPage({ diagramName }: { diagramName?: string }) {
         <section className="glass rx-card rx-rise" style={{ flex: "1 1 400px", ...delay(0.44) }} aria-label="Top resources">
           <header><div><h2>Top resources</h2><small>Monthly estimate per resource</small></div></header>
           <div className="rx-tablewrap">
-            <table className="rx-table">
+            <table className="rx-costtable">
               <thead><tr><th>Resource</th><th>SKU</th><th className="num">Monthly</th></tr></thead>
               <tbody>
                 {TOP.map(([name, sku, v, badge, color]) => (

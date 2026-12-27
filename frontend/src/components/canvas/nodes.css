@@ -146,12 +146,12 @@ button.rx-tray__cell:focus-visible{outline:1px solid var(--azure-light);outline-
 .rx-node:not(.tint)::before{opacity:.35}
 
 /* The legend: a chip in the canvas corner; the list opens above it. */
-.rx-legend{position:absolute;right:12px;bottom:12px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.rx-legend__chip{display:flex;align-items:center;gap:7px;font:11px var(--font-ui,inherit);color:var(--text-dim);cursor:pointer;
+.rx-colours{position:absolute;right:12px;bottom:12px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.rx-colours__chip{display:flex;align-items:center;gap:7px;font:11px var(--font-ui,inherit);color:var(--text-dim);cursor:pointer;
   background:var(--glass);border:1px solid var(--glass-border);border-radius:999px;padding:3px 10px;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
-.rx-legend__chip:hover{color:var(--text)}
-.rx-legend__dots{display:flex;gap:2px}
-.rx-legend__dots i,.rx-legend__list i{display:inline-block;width:8px;height:8px;border-radius:2px}
-.rx-legend__list{list-style:none;margin:0;padding:8px 12px;font-size:11.5px;line-height:1.9;color:var(--text);
+.rx-colours__chip:hover{color:var(--text)}
+.rx-colours__dots{display:flex;gap:2px}
+.rx-colours__dots i,.rx-colours__list i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.rx-colours__list{list-style:none;margin:0;padding:8px 12px;font-size:11.5px;line-height:1.9;color:var(--text);
   background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:10px;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
-.rx-legend__list i{margin-right:7px;vertical-align:-1px}
+.rx-colours__list i{margin-right:7px;vertical-align:-1px}

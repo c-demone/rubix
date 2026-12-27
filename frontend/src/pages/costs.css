@@ -44,9 +44,9 @@
 [data-theme="light"] .rx-heat__row i{background:rgb(0 120 212 / var(--a))}
 
 .rx-tablewrap{overflow-x:auto}
-.rx-table{width:100%;min-width:380px;border-collapse:collapse;font-size:12px}
-.rx-table th{text-align:left;font-weight:500;color:var(--text-dim);padding:6px 8px}
-.rx-table td{padding:8px;border-top:1px solid var(--glass-border);color:var(--text-bright)}
-.rx-table tr{transition:background .2s}.rx-table tbody tr:hover{background:color-mix(in srgb,var(--azure-light) 7%,transparent)}
-.rx-table .num{text-align:right}
+.rx-costtable{width:100%;min-width:380px;border-collapse:collapse;font-size:12px}
+.rx-costtable th{text-align:left;font-weight:500;color:var(--text-dim);padding:6px 8px}
+.rx-costtable td{padding:8px;border-top:1px solid var(--glass-border);color:var(--text-bright)}
+.rx-costtable tr{transition:background .2s}.rx-costtable tbody tr:hover{background:color-mix(in srgb,var(--azure-light) 7%,transparent)}
+.rx-costtable .num{text-align:right}
 .rx-badge{display:inline-block;width:20px;height:20px;border-radius:5px;color:#fff;font:600 7px/20px Inter,sans-serif;text-align:center;margin-right:8px;vertical-align:middle}

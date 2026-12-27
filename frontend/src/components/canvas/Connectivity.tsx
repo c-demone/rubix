@@ -31,9 +31,9 @@ export function ConnectivityPanel() {
   const submit = (e: FormEvent) => { e.preventDefault(); void run() }
 
   return (
-    <form className="rx-conn" onSubmit={submit} aria-label="Check connectivity">
+    <form className="rx-reach" onSubmit={submit} aria-label="Check connectivity">
       <header><b>Check connectivity</b><button type="button" className="rx-x" onClick={close} aria-label="Close">✕</button></header>
-      <div className="rx-conn__row">
+      <div className="rx-reach__row">
         <select aria-label="From" value={query.source} onChange={(e) => set({ source: e.target.value })}>
           {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
@@ -43,7 +43,7 @@ export function ConnectivityPanel() {
           {targets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </div>
-      <div className="rx-conn__row">
+      <div className="rx-reach__row">
         <select aria-label="Protocol" value={query.protocol} onChange={(e) => set({ protocol: e.target.value as typeof query.protocol })}>
           <option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP (ping)</option><option value="*">Any</option>
         </select>
@@ -51,9 +51,9 @@ export function ConnectivityPanel() {
           onChange={(e) => set({ port: Math.max(0, Math.min(65535, Number(e.target.value) || 0)) })} />
         <button type="submit" className="rx-btn apply" disabled={busy}>{busy ? "Checking…" : "Check"}</button>
       </div>
-      {error && <p className="rx-conn__error" role="alert">Couldn't check: {error}</p>}
+      {error && <p className="rx-reach__error" role="alert">Couldn't check: {error}</p>}
       {result && (
-        <div className={`rx-conn__result ${result.allowed ? "ok" : "no"}`} role="status">
+        <div className={`rx-reach__result ${result.allowed ? "ok" : "no"}`} role="status">
           <p><b>{result.allowed ? "Gets through" : "Blocked"}</b> · {result.reason}</p>
           {result.rule && <p className="dim">Decided by {result.rule}</p>}
           {result.firewall && <p className="dim">Through {result.firewall}{result.dnat ? ` (DNAT rule ${result.dnat})` : ""}</p>}
@@ -62,7 +62,7 @@ export function ConnectivityPanel() {
           )}
         </div>
       )}
-      <p className="rx-conn__foot dim">From the design alone: nothing deployed is checked.</p>
+      <p className="rx-reach__foot dim">From the design alone: nothing deployed is checked.</p>
     </form>
   )
 }
