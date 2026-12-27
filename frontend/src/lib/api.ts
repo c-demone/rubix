@@ -528,6 +528,8 @@ export interface ConnectivityResult {
   rule_nsg?: string
   firewall?: string
   dnat?: string
+  /** An existing network whose own firewall decides: Rubix can't see its rules, so this isn't "blocked". */
+  leaves_to?: string
 }
 export const checkConnectivity = (b: Backend, d: Diagram, q: ConnectivityQuery) =>
   call<ConnectivityResult>(b, "POST", "/connectivity", { diagram: d, ...q })

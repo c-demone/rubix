@@ -5,7 +5,7 @@
 .rx-reach__row select{flex:1;min-width:0}
 .rx-reach__row input{width:80px}
 .rx-reach__result{border-left:3px solid;padding:4px 0 4px 10px}
-.rx-reach__result.ok{border-color:var(--ok,#3ecf8e)}.rx-reach__result.no{border-color:var(--danger,#ff6b6b)}
+.rx-reach__result.ok{border-color:var(--ok,#3ecf8e)}.rx-reach__result.no{border-color:var(--danger,#ff6b6b)}.rx-reach__result.hub{border-color:var(--line-security)}
 .rx-reach__result p{margin:0 0 4px}
 .rx-reach__result ol{margin:4px 0 0;padding-left:18px}
 .rx-reach__result li span{display:block}.rx-reach__result li small{color:var(--text-dim)}
@@ -17,5 +17,6 @@
 .rx-connpath text{font:700 11px var(--font-ui,inherit);fill:#fff}
 .rx-connpath.ok .box,.rx-connpath.ok .line{stroke:var(--ok,#3ecf8e)}.rx-connpath.ok .dot{fill:var(--ok,#3ecf8e)}
 .rx-connpath.no .box,.rx-connpath.no .line{stroke:var(--danger,#ff6b6b)}.rx-connpath.no .dot{fill:var(--danger,#ff6b6b)}
+.rx-connpath.hub .box,.rx-connpath.hub .line{stroke:var(--line-security)}.rx-connpath.hub .dot{fill:var(--line-security)}
 @keyframes rx-connflow{to{stroke-dashoffset:-14}}
 @media (prefers-reduced-motion:reduce){.rx-connpath .line{animation:none}}

@@ -32,6 +32,7 @@ type connectivityResult struct {
 	RuleNSG  string             `json:"rule_nsg,omitempty"`
 	Firewall string             `json:"firewall,omitempty"`
 	DNAT     string             `json:"dnat,omitempty"`
+	LeavesTo string             `json:"leaves_to,omitempty"` // an existing network whose firewall decides; not "blocked"
 }
 
 // connectivity answers from the IR alone, as Review's network rules do: no
@@ -59,7 +60,7 @@ func (s *server) connectivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := netmodel.Build(&q.Diagram).Reachable(q.Source, q.Target, q.Port, q.Proto)
-	out := connectivityResult{Allowed: res.Allowed, Reason: res.Reason, Path: []connectivityStep{}, Firewall: res.Firewall, DNAT: res.DNAT}
+	out := connectivityResult{Allowed: res.Allowed, Reason: res.Reason, Path: []connectivityStep{}, Firewall: res.Firewall, DNAT: res.DNAT, LeavesTo: res.LeavesTo}
 	for _, st := range res.Path {
 		out.Path = append(out.Path, connectivityStep{ID: st.At, Name: st.Name, Note: st.Note})
 	}

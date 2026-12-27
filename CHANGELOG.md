@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Your organisation's hub firewall.** Fill in the firewall's private IP on an existing network and it's
+  drawn in the hub's box. One button sends all your subnets' internet traffic through it, and the routes
+  follow if its address changes. The request for the platform team now lists the firewall rules your
+  design needs too: update servers, sign-in, storage and key vaults, and anything you add.
 - **Resource groups that work the way Azure does.** Resources in one virtual network can now be in
   different resource groups. The group is a setting on each resource: a VM follows its network's group
   unless you pick another, and a coloured badge shows where it differs. Click a badge, or **View ›
@@ -39,6 +43,9 @@ All notable changes to Rubix are recorded here. The format follows
   the company network".
 
 ### Changed
+- Check connectivity says **Up to the hub's firewall** when traffic goes to a firewall someone else owns.
+  It said "Blocked", which Rubix can't know.
+- A box added out of sight slides into view, and a new existing network lands above the design.
 - **Grants** in the top bar is now **View**: Network, Resource groups or Access, and the grant lines.
 - A box added outside a network gets a resource group by itself, so a blank diagram can start with a
   virtual network.

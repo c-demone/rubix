@@ -19,6 +19,13 @@ creates, changes or deletes.
    your networks don't overlap the hub, and to follow routes into it.
 4. Connect your virtual network to it (*peered with*).
 
+A new hub lands above your design. Fill in its **Firewall private IP** too, if it has one,
+and the firewall is drawn in the hub's box.
+
+![A web app joined to an existing hub: the hub's box above it shows its firewall, and a dotted line runs to it from the app's subnet](assets/screenshots/hub.png)
+*The Web tier template behind a hub someone else owns. Its subnet's internet traffic goes to the
+hub's firewall.*
+
 ## Choose who creates the peering
 
 Azure peering has two sides, one on each network, and **traffic only flows once both
@@ -33,7 +40,8 @@ exist**. *Peering* in the inspector says who creates which side:
 With **spoke side only**, Review warns that the hub side is pending
 (`net.hub-side-pending`) and treats the two networks as not connected. To ask for the hub
 side, select the hub and click **Copy request for the platform team**. The button shows
-**✓ Copied** for a moment. This copies Markdown for their ticket with:
+**✓ Copied** for a moment. This copies Markdown for their ticket with the [firewall rules](#ask-for-the-firewall-rules)
+your design needs, and:
 
 - the hub and spoke network IDs (the spoke's subscription is the diagram's target, or
   the selected connection's until it has been deployed);
@@ -64,11 +72,46 @@ Destroy only removes what Rubix created, so the hub is never touched.
 
 ## Routing through the hub firewall
 
-Send your spoke's internet traffic to the hub firewall with a route table: `0.0.0.0/0` →
-*Virtual appliance* → the firewall's private IP. Rubix follows that traffic as far as the
-hub. Reachability answers say the traffic enters the existing network, which Rubix doesn't
-model, and Review's egress answers name the hub. Rubix can't see the hub firewall's rules,
-so it doesn't claim the traffic gets out.
+With the firewall's address filled in, select the hub and click **Send all traffic through the
+hub firewall**. Every subnet in the networks peered with it gets a route for `0.0.0.0/0` to that
+firewall: in the route table it already has, or in a new one, `rt-to-hub`. Azure's own subnets
+(for a firewall or Bastion) are left alone. One Undo takes it all back.
+
+The route names the hub, not an address. If the platform team moves the firewall, change its
+address on the hub and every route follows. To route only some subnets, do it by hand: in a route
+table, set a route's next hop to **Firewall** and pick the hub's.
+
+Things Review and the inspector tell you afterwards:
+
+- **Replies don't go back the way requests came in.** A public load balancer or public IP stops
+  working for a subnet routed this way: requests arrive directly and the replies leave through the
+  firewall, which drops them. Make the load balancer internal, and publish the app through the hub.
+- **A NAT gateway isn't used any more.** The route to the firewall wins. Remove the gateway if
+  nothing else needs it.
+
+[Check connectivity](network-model.md#check-connectivity-from-the-canvas) follows the traffic to the
+hub and answers **Up to the hub's firewall**. Rubix can't see that firewall's rules, so it doesn't
+say whether they let the traffic out.
+
+## Ask for the firewall rules
+
+Once a subnet's traffic goes through the hub firewall, **Copy request for the platform team** also
+lists what it has to allow, with the source range, destination, port and reason for each:
+
+| Rubix sees | It asks for |
+|---|---|
+| Linux VMs | their distribution's update servers (Ubuntu, Debian, Red Hat) |
+| Windows VMs | Windows Update (an Azure Firewall FQDN tag) and Windows activation |
+| Sign-in with Microsoft Entra ID | the sign-in addresses Microsoft lists for the VM |
+| A storage account or key vault used without a private endpoint | its address, unless the subnet has a service endpoint for it |
+| Internal load balancers | a way in, if other networks use them through the firewall |
+
+VMs with an image of your own aren't covered: Rubix doesn't know where it gets its updates. Nor
+are the addresses your own software calls. Add those to **Also ask the firewall to allow**
+(Advanced), one per line: a domain such as `github.com` (HTTPS), or an address with a port such as
+`10.0.2.5:1433`.
+
+It's a request to talk through with the platform team, not a promise that nothing is missing.
 
 ## Permissions
 

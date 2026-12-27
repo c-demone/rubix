@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
 import { flattenGroups } from "./groups"
-import { addBastion, addPrivateEndpoint, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
+import { addBastion, addPrivateEndpoint, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, routeThroughHub, hubSubnets, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -219,6 +219,45 @@ describe("route all traffic", () => {
     const routes = d.resources[0].properties.routes!
     expect(routes).toHaveLength(2)
     expect(routes[1]).toMatchObject({ name: "out", next_hop_firewall: "afw-b", next_hop_ip: undefined })
+  })
+})
+
+describe("a hub's firewall", () => {
+  const base = (): Diagram => ({
+    version: "1.0.0",
+    metadata: { id: "d", name: "d", provider: "azure", region: "canadacentral", created_at: "", updated_at: "" },
+    resources: [
+      res("rg", "management.resource_group"),
+      res("vnet", "network.vpc", undefined, { resource_group: "rg" }),
+      res("snet-a", "network.subnet", "vnet"),
+      res("snet-b", "network.subnet", "vnet"),
+      res("AzureBastionSubnet", "network.subnet", "vnet"),
+      res("rt", "network.route_table", undefined, { resource_group: "rg", properties: { routes: [{ name: "x", address_prefix: "10.9.0.0/16", next_hop_type: "None" }] } }),
+      res("hub", "network.existing_vnet", undefined, { properties: { cidr_block: "10.0.0.0/16", hub_firewall_ip: "10.0.1.4" } }),
+    ],
+    edges: [
+      { id: "p", source: "vnet", target: "hub", relationship: "peered_with" },
+      { id: "r", source: "snet-b", target: "rt", relationship: "routed_by" },
+    ],
+  })
+  const routing = { ...schema, types: [...schema.types, { type: "network.route_table", label: "Route table", category: "", fields: [], name_prefix: "rt", defaults: {}, off_canvas: true }] } as unknown as EditorSchema
+
+  it("is offered to route tables only once its address is known", () => {
+    expect(routeAllOptions(base(), "rt").map((r) => r.id)).toEqual(["hub"])
+    const d = base()
+    delete d.resources.find((r) => r.id === "hub")!.properties.hub_firewall_ip
+    expect(routeAllOptions(d, "rt")).toEqual([])
+  })
+
+  it("routes every subnet in one go, keeping the tables they have", () => {
+    expect(hubSubnets(base(), "hub").map((s) => [s.subnet.id, s.through])).toEqual([["snet-a", false], ["snet-b", false]])
+    const d = routeThroughHub(base(), routing, "hub")
+    expect(hubSubnets(d, "hub").every((s) => s.through)).toBe(true)
+    expect(d.resources.find((r) => r.id === "rt")!.properties.routes!.map((x) => x.address_prefix)).toEqual(["0.0.0.0/0", "10.9.0.0/16"])
+    const made = d.resources.find((r) => r.name === "rt-to-hub")!
+    expect(made).toMatchObject({ resource_group: "rg", properties: { routes: [{ next_hop_firewall: "hub" }] } })
+    expect(d.edges.filter((e) => e.relationship === "routed_by").map((e) => e.source)).toEqual(["snet-b", "snet-a"])
+    expect(routeThroughHub(d, routing, "hub")).toBe(d) // nothing left to do
   })
 })
 

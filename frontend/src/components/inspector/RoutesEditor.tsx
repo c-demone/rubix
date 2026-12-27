@@ -6,7 +6,7 @@ interface Props {
   onChange: (routes: RouteEntry[], group?: boolean) => void
   /** Validation messages keyed by "[i].field". */
   errors: Map<string, string[]>
-  /** Azure Firewalls in the diagram a route can name instead of an IP. */
+  /** Firewalls a route can name instead of an IP: Azure Firewalls in the diagram, and a hub's. */
   firewalls?: { id: string; name: string }[]
 }
 
@@ -14,7 +14,7 @@ interface Props {
 type Hop = RouteEntry["next_hop_type"] | "AzureFirewall"
 
 const HOPS: { value: Hop; label: string }[] = [
-  { value: "AzureFirewall", label: "Azure Firewall" },
+  { value: "AzureFirewall", label: "Firewall" },
   { value: "VirtualAppliance", label: "Virtual appliance (IP)" },
   { value: "Internet", label: "Internet" },
   { value: "VnetLocal", label: "Virtual network" },

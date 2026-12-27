@@ -108,6 +108,14 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Right-click a VM › Check connectivity… on `hpc-cluster`: `vm-c1` → `vm-login` :22 gets through (`nsg-mgmt` rule `ssh`); the path is outlined green. {#111}
 - [ ] Internet → `vm-login` :22 is blocked (no public IP); a load balancer starts from the internet; ⇄ swaps; ICMP disables the port. {#111}
 - [ ] Edit an NSG rule with the panel open: the answer and the line colour update; Esc closes the panel and clears the path. {#111}
+## Joining a hub you don't own
+- [ ] Web tier: add an *Existing virtual network* from the toolbox. It lands above the design, in view. Give it an overlapping address space: Review shows the error; fix it and the error goes. {#146}
+- [ ] Fill in its firewall's private IP and peer it: the firewall shows in the box. **Send all traffic through the hub firewall** adds `rt-to-hub`, a dotted line shows, and Review warns that replies go back another way until `lb-web` is internal. One Undo takes the routing back. {#146}
+- [ ] Change the firewall's IP on the hub: Plan shows the new next hop. {#146}
+- [ ] **Copy request for the platform team**, paste it into a ticket: the peering and a firewall table with update servers and the storage account; a domain added under Advanced is in it. {#146}
+- [ ] Check connectivity, VM → internet: *Up to the hub's firewall*, with the path drawn to the hub. {#146}
+- [ ] Live, if a hub is to hand: the platform team's side works from the copied Terraform or CLI, and an update on the VM goes through their firewall. {#146}
+
 ## Terminal, simulated
 - [ ] A VM and a **Bastion Standard** with *Native client*: right-click the VM › **Open terminal**: a simulated shell (`hostname`, `whoami`, `exit`). {v0.7}
 - [ ] Bastion Basic, Native client off, a Windows VM, or no Bastion: Open terminal explains why. {v0.7}

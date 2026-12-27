@@ -365,6 +365,8 @@ func (m *Model) EffectiveRoutes(vmID string) []Route {
 		ur.NextHopIP, _ = netip.ParseAddr(r.NextHopIP)
 		if fw := m.fws[r.NextHopFirewall]; fw != nil {
 			ur.NextHopIP = fw.ip
+		} else if hub := m.vnets[r.NextHopFirewall]; hub != nil && hub.existing {
+			ur.NextHopIP, _ = netip.ParseAddr(hub.res.Properties.HubFirewallIP)
 		}
 		user = append(user, ur)
 		mine[p] = true
@@ -462,7 +464,7 @@ func (m *Model) EgressIP(vmID string) Egress {
 					eg.Note = "through the firewall " + app.res.Name
 				}
 			} else if x := m.existingHolding(h, rt.NextHopIP); x != nil {
-				eg.Note = "through the appliance at " + rt.NextHopIP.String() + " in " + x.res.Name + " (an existing network)"
+				eg.Note = "through " + x.appliance(rt.NextHopIP) + " (an existing network)"
 			}
 			return eg
 		case "None", "VnetLocal":
@@ -503,6 +505,10 @@ type Result struct {
 	// traffic from the internet, the DNAT rule that let it in.
 	Firewall string
 	DNAT     string
+	// LeavesTo is the existing network a flow goes into for a firewall or
+	// router there to decide. Rubix can't see its rules, so Allowed is false
+	// but the answer isn't "blocked".
+	LeavesTo string
 }
 
 // Reachable says whether traffic from src can reach dst on a port. src is a
@@ -620,7 +626,9 @@ func (m *Model) viaAppliance(at, origin *host, rt Route, dst addr, proto string,
 	switch {
 	case app == nil:
 		if x := m.existingHolding(at, rt.NextHopIP); x != nil {
-			return Result{Reason: fmt.Sprintf("%s: %s is in %s, an existing network Rubix doesn't model, so it can't follow it further", rt, rt.NextHopIP, x.res.Name), Path: path}
+			return Result{LeavesTo: x.res.ID, Path: append(path, m.step(x.res.ID, x.appliance(rt.NextHopIP)+" decides")),
+				Reason: fmt.Sprintf("it goes to %s. That network is someone else's: Rubix can't see its rules, so it can't say whether they allow %s/%s",
+					x.appliance(rt.NextHopIP), strings.ToLower(proto), portText(port))}
 		}
 		return Result{Reason: fmt.Sprintf("%s: no VM in the diagram has the fixed address %s, so Rubix can't follow it", rt, rt.NextHopIP), Path: path}
 	case app == at || hops >= maxHops:
@@ -971,4 +979,13 @@ func (m *Model) existingHolding(at *host, ip netip.Addr) *vnet {
 		}
 	}
 	return nil
+}
+
+// appliance names what an existing network has at an address: its firewall, if
+// that's the address given for it.
+func (v *vnet) appliance(ip netip.Addr) string {
+	if v.res.Properties.HubFirewallIP == ip.String() {
+		return fmt.Sprintf("the firewall in %s (%s)", v.res.Name, ip)
+	}
+	return fmt.Sprintf("the appliance at %s in %s", ip, v.res.Name)
 }

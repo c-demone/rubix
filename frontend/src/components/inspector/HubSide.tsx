@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react"
 import { getBackend, getHandoffs, type Handoff } from "../../lib/api"
 import { useDiagramConnection } from "../../state/connections"
+import { hubSubnets } from "../../lib/ops"
 import type { Diagram, Resource } from "../../types/ir"
 
 /**
- * For an existing network peered spoke-side only: what the owner still has to
- * do, and the request to send them (values for their ticket, Terraform and CLI
- * for their side), copied as Markdown.
+ * For an existing network: what its owner still has to do, and the request to
+ * send them, copied as Markdown: their side of the peering (values, Terraform
+ * and CLI) and the firewall rules the design needs.
  */
 export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: Resource }) {
   const [got, setGot] = useState<Handoff[] | null>(null)
@@ -21,12 +22,9 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
   const mode = r.properties.hub_peering ?? "spoke_only"
   const peered = diagram.edges.some((e) => e.relationship === "peered_with" && (e.source === r.id || e.target === r.id))
 
-  if (mode !== "spoke_only") {
-    return <p className="dim">{mode === "both"
-      ? "Rubix creates both sides of each peering. The identity that deploys needs peer rights on this network."
-      : "Someone else creates these peerings (for example Azure Virtual Network Manager). Rubix creates nothing for them."}</p>
-  }
   if (!peered) return <p className="dim">Connect a virtual network to this one to peer them.</p>
+  // The firewall part of the request needs traffic to go through it.
+  const firewall = hubSubnets(diagram, r.id).some((s) => s.through)
 
   const copy = async () => {
     setMsg("")
@@ -48,13 +46,16 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
 
   return (
     <div className="rx-hubside">
-      <p>{r.properties.hub_side_ready
+      <p>{mode === "both" ? "Rubix creates both sides of each peering. The identity that deploys needs peer rights on this network."
+        : mode !== "spoke_only" ? "Someone else creates these peerings (for example Azure Virtual Network Manager). Rubix creates nothing for them."
+        : r.properties.hub_side_ready
         ? "The owner has created their side: the networks are connected."
         : <>Rubix creates your side of the peering. <b>No traffic flows until the owner creates theirs.</b> Send them the request, then tick “Owner has created their side”.</>}
       </p>
-      <button className={"rx-btn" + (copied ? " is-copied" : "")} onClick={copy} aria-live="polite">
+      {firewall && <p>The request also lists the firewall rules your design needs. Add more under Advanced.</p>}
+      {(mode === "spoke_only" || firewall) && <button className={"rx-btn" + (copied ? " is-copied" : "")} onClick={copy} aria-live="polite">
         {copied ? "✓ Copied" : "Copy request for the platform team"}
-      </button>
+      </button>}
       {msg && <p className="dim" role="status">{msg}</p>}
       {got && got.length > 0 && (
         <details>

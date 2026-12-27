@@ -81,28 +81,40 @@ function FitOnResize({ layoutKey }: { layoutKey: string }) {
 }
 
 /**
- * When the side panel takes some of the canvas, slides it just enough to keep
- * the selected box in view. The zoom and everything else stay as they were.
+ * When the side panel takes some of the canvas, or a box is added out of
+ * sight, slides it just enough to show the selected box. The zoom and
+ * everything else stay as they were.
  */
 function KeepSelectedInView() {
   const { getInternalNode, getViewport, setViewport } = useReactFlow()
   useEffect(() => {
     const canvas = document.querySelector<HTMLElement>(".rx-canvas .react-flow")
     if (!canvas) return
+    const slide = () => {
+      const chosen = useDiagram.getState().nodes.filter((n) => n.selected)
+      const node = chosen.length === 1 ? getInternalNode(chosen[0].id) : undefined
+      if (!node) return
+      const { x, y, zoom } = getViewport()
+      const left = node.internals.positionAbsolute.x * zoom + x, top = node.internals.positionAbsolute.y * zoom + y
+      const by = nudge(left, left + (node.measured.width ?? 0) * zoom, canvas.clientWidth)
+      const down = nudge(top, top + (node.measured.height ?? 0) * zoom, canvas.clientHeight)
+      if (by || down) void setViewport({ x: x + by, y: y + down, zoom }, { duration: 200 })
+    }
     let before = canvas.clientWidth
     const watch = new ResizeObserver(() => {
       const width = canvas.clientWidth, narrower = width < before
       before = width
-      const chosen = useDiagram.getState().nodes.filter((n) => n.selected)
-      const node = narrower && chosen.length === 1 ? getInternalNode(chosen[0].id) : undefined
-      if (!node) return
-      const { x, y, zoom } = getViewport()
-      const left = node.internals.positionAbsolute.x * zoom + x
-      const by = nudge(left, left + (node.measured.width ?? 0) * zoom, width)
-      if (by) void setViewport({ x: x + by, y, zoom }, { duration: 200 })
+      if (narrower) slide()
     })
     watch.observe(canvas)
-    return () => watch.disconnect()
+    // A box added by a click can land outside the view: wait for it to be measured, then show it.
+    let timer = 0
+    const stop = useDiagram.subscribe((s, was) => {
+      if (s.diagram?.metadata.id !== was.diagram?.metadata.id || (s.diagram?.resources.length ?? 0) <= (was.diagram?.resources.length ?? 0)) return
+      clearTimeout(timer)
+      timer = window.setTimeout(slide, 120)
+    })
+    return () => { watch.disconnect(); stop(); clearTimeout(timer) }
   }, [getInternalNode, getViewport, setViewport])
   return null
 }

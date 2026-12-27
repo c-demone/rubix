@@ -78,6 +78,9 @@ func TestExistingVNetValidates(t *testing.T) {
 		{"no id", func(d *Diagram) { d.Resources[3].Properties.ExistingID = "" }, "hub properties.existing_id: an existing virtual network needs its Azure resource ID"},
 		{"bad id", func(d *Diagram) { d.Resources[3].Properties.ExistingID = "vnet-hub" }, "hub properties.existing_id: not a virtual network ID"},
 		{"no space", func(d *Diagram) { d.Resources[3].Properties.CIDRBlock = "" }, "hub properties.cidr_block: enter the network's address space"},
+		{"firewall outside the hub", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "192.168.1.4" }, "hub properties.hub_firewall_ip: 192.168.1.4 isn't in this network's address space"},
+		{"bad firewall ip", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "afw" }, "hub properties.hub_firewall_ip: the firewall's private IP isn't an IPv4 address"},
+		{"a URL to allow", func(d *Diagram) { d.Resources[3].Properties.FirewallAllow = []string{"https://github.com"} }, "hub properties.firewall_allow[0]:"},
 		{"bad mode", func(d *Diagram) { d.Resources[3].Properties.HubPeering = "half" }, "hub properties.hub_peering: peering must be"},
 		{"ready but both", func(d *Diagram) {
 			d.Resources[3].Properties.HubPeering, d.Resources[3].Properties.HubSideReady = PeeringBoth, true

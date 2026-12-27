@@ -364,6 +364,12 @@ type Properties struct {
 	HubPeering        string `json:"hub_peering,omitempty"`         // spoke_only (default) | both | managed_elsewhere
 	HubSideReady      bool   `json:"hub_side_ready,omitempty"`      // spoke_only: the owner has created their half
 	UseRemoteGateways bool   `json:"use_remote_gateways,omitempty"` // spokes use its VPN/ExpressRoute gateway
+	// HubFirewallIP is the private address of the firewall in this network.
+	// Routes name it by this resource's id (RouteEntry.NextHopFirewall), so
+	// they follow when it changes. FirewallAllow is what the design needs
+	// through it beyond what Rubix works out: "host" or "host:port".
+	HubFirewallIP string   `json:"hub_firewall_ip,omitempty"`
+	FirewallAllow []string `json:"firewall_allow,omitempty"`
 
 	// ── Networking: Subnet ─────────────────────────────────────────────────
 	// CIDRBlock is reused from VPC section above
@@ -779,7 +785,8 @@ type RouteEntry struct {
 	AddressPrefix string `json:"address_prefix"` // destination, e.g. 0.0.0.0/0 or 10.2.0.0/16
 	NextHopType   string `json:"next_hop_type"`  // see NextHop* below
 	NextHopIP     string `json:"next_hop_ip,omitempty"`
-	// NextHopFirewall names an Azure Firewall in the diagram instead of an IP:
+	// NextHopFirewall names an Azure Firewall in the diagram, or an existing
+	// network whose hub_firewall_ip is set, instead of an IP:
 	// the compiler uses its private address.
 	NextHopFirewall string `json:"next_hop_firewall,omitempty"`
 }

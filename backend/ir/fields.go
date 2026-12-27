@@ -263,6 +263,10 @@ var types = []TypeInfo{
 				Help: "Spoke side only: tick this once the network's owner confirms the hub side of the peering exists."},
 			{Path: "properties.use_remote_gateways", Label: "Use its VPN/ExpressRoute gateway", Kind: KindBool, Advanced: true,
 				Help: "Spokes reach on-premises through this network's gateway. It must have one and allow gateway transit."},
+			{Path: "properties.hub_firewall_ip", Label: "Firewall private IP", Kind: KindText, Placeholder: "10.0.1.4",
+				Help: "The address of the firewall in this network, from its owner. Leave blank if it has none."},
+			{Path: "properties.firewall_allow", Label: "Also ask the firewall to allow", Kind: KindLines, Advanced: true, Placeholder: "github.com",
+				Help: "What your software needs beyond what Rubix works out, one per line: a domain (HTTPS), or host:port. Goes in the request for the platform team."},
 		}},
 	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Parents: []ResourceType{TypeVPC}, NamePrefix: "snet", Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address range", Kind: KindCIDR, Required: true, Placeholder: "10.0.1.0/24",

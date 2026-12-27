@@ -247,6 +247,10 @@ export interface Properties {
   hub_peering?:         "spoke_only" | "both" | "managed_elsewhere"
   hub_side_ready?:      boolean
   use_remote_gateways?: boolean
+  /** The private address of the firewall in it. Routes name the network (next_hop_firewall), so they follow a change. */
+  hub_firewall_ip?:     string
+  /** What the design needs through that firewall beyond what Rubix works out: "host" or "host:port". */
+  firewall_allow?:      string[]
 
   // ── Networking: Subnet ───────────────────────────────────────────────────
   // cidr_block reused from VPC above

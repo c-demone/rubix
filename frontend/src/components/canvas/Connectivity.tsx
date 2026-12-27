@@ -53,8 +53,8 @@ export function ConnectivityPanel() {
       </div>
       {error && <p className="rx-reach__error" role="alert">Couldn't check: {error}</p>}
       {result && (
-        <div className={`rx-reach__result ${result.allowed ? "ok" : "no"}`} role="status">
-          <p><b>{result.allowed ? "Gets through" : "Blocked"}</b> · {result.reason}</p>
+        <div className={`rx-reach__result ${verdict(result)}`} role="status">
+          <p><b>{result.allowed ? "Gets through" : result.leaves_to ? "Up to the hub's firewall" : "Blocked"}</b> · {result.reason}</p>
           {result.rule && <p className="dim">Decided by {result.rule}</p>}
           {result.firewall && <p className="dim">Through {result.firewall}{result.dnat ? ` (DNAT rule ${result.dnat})` : ""}</p>}
           {result.path.length > 0 && (
@@ -67,6 +67,9 @@ export function ConnectivityPanel() {
   )
 }
 
+/** "hub": handed to a firewall in someone else's network, which decides. */
+const verdict = (r: { allowed: boolean; leaves_to?: string }) => (r.allowed ? "ok" : r.leaves_to ? "hub" : "no")
+
 /** Draws the checked path over the canvas: outlined boxes joined by numbered lines. */
 export function ConnectivityPath() {
   const result = useConnectivity((s) => (s.open ? s.result : null))
@@ -75,7 +78,7 @@ export function ConnectivityPath() {
   const boxes = useInternalNodes(ids).map((n) => ({ x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w: n.measured.width ?? 0, h: n.measured.height ?? 0 }))
   if (!result || boxes.length === 0) return null
   const pts = boxes.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }))
-  const cls = result.allowed ? "ok" : "no"
+  const cls = verdict(result)
   return (
     <ViewportPortal>
       <svg className={`rx-connpath ${cls}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none" }} width={1} height={1} aria-hidden>

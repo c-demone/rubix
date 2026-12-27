@@ -110,9 +110,11 @@ export function routeEdges(d: Diagram): Edge[] {
   for (const r of d.resources) {
     if (r.type !== "network.route_table") continue
     const byHop = new Map<string, string[]>()
+    const hubAt = (ip?: string) => (ip ? d.resources.find((x) => x.type === "network.existing_vnet" && x.properties.hub_firewall_ip === ip)?.id : undefined)
     for (const rt of r.properties.routes ?? []) {
-      if (!rt.next_hop_firewall || !ids.has(rt.next_hop_firewall)) continue
-      byHop.set(rt.next_hop_firewall, [...(byHop.get(rt.next_hop_firewall) ?? []), rt.address_prefix || "?"])
+      const fw = rt.next_hop_firewall || hubAt(rt.next_hop_ip)
+      if (!fw || !ids.has(fw)) continue
+      byHop.set(fw, [...(byHop.get(fw) ?? []), rt.address_prefix || "?"])
     }
     // The route table is a badge on its subnets, so the line starts from each of them.
     const subnets = d.edges.filter((e) => e.relationship === "routed_by" && e.target === r.id).map((e) => e.source)
@@ -145,9 +147,10 @@ export function attachments(d: Diagram, r: Resource): Attachment[] | undefined {
 }
 
 /** The badges and tooltips a box carries, whichever view it's drawn in. */
-export function boxNote(d: Diagram, r: Resource): Pick<ResourceData, "identity" | "identityId" | "attached" | "private" | "group"> {
+export function boxNote(d: Diagram, r: Resource): Pick<ResourceData, "identity" | "identityId" | "attached" | "private" | "group" | "firewall"> {
   return { identity: identityNote(d, r), identityId: d.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target,
-    attached: attachments(d, r), private: privateNote(d, r), group: groupBadge(d, r) }
+    attached: attachments(d, r), private: privateNote(d, r), group: groupBadge(d, r),
+    firewall: r.type === "network.existing_vnet" ? r.properties.hub_firewall_ip || undefined : undefined }
 }
 
 export function subtitle(r: Resource): string {
@@ -167,9 +170,9 @@ export function subtitle(r: Resource): string {
     case "storage.lustre": return `${p.lustre_capacity_tib ?? ""} TiB · ${s("lustre_throughput") ?? "125"} MB/s per TiB`
     case "network.existing_vnet": {
       const mode = s("hub_peering") ?? "spoke_only"
-      const state = mode === "managed_elsewhere" ? "peering managed elsewhere"
-        : mode === "both" ? "existing · both sides"
-        : p.hub_side_ready ? "existing · hub side ready" : "existing · hub side pending"
+      const state = mode === "managed_elsewhere" ? "peered elsewhere"
+        : mode === "both" ? "both sides by Rubix"
+        : p.hub_side_ready ? "hub side ready" : "hub side pending"
       return `${s("cidr_block") ?? ""} · ${state}`
     }
     case "network.load_balancer": {

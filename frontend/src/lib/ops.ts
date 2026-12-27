@@ -221,14 +221,23 @@ export function connect(d: Diagram, source: string, target: string, relationship
 }
 
 /**
+ * What a route can name as its firewall: an Azure Firewall in the diagram, or
+ * an existing network (the hub) whose firewall address is filled in.
+ */
+export const isFirewall = (r: Resource) => r.type === "network.firewall" || (r.type === "network.existing_vnet" && !!r.properties.hub_firewall_ip)
+
+/** How a firewall is named in menus. */
+export const firewallName = (r: Resource) => (r.type === "network.firewall" ? r.name : `${r.name}'s firewall`)
+
+/**
  * Firewalls a route table could send all its traffic (0.0.0.0/0) to: every
- * Azure Firewall in the diagram except the one its default route already uses.
+ * firewall except the one its default route already uses.
  */
 export function routeAllOptions(d: Diagram, id: string): Resource[] {
   const rt = d.resources.find((r) => r.id === id)
   if (rt?.type !== "network.route_table") return []
   const current = (rt.properties.routes ?? []).find((x) => x.address_prefix === "0.0.0.0/0")?.next_hop_firewall
-  return d.resources.filter((r) => r.type === "network.firewall" && r.id !== current)
+  return d.resources.filter((r) => isFirewall(r) && r.id !== current)
 }
 
 /** Points a route table's 0.0.0.0/0 route at a firewall, adding the route if there isn't one. */
@@ -245,6 +254,49 @@ export function routeAllTo(d: Diagram, id: string, firewall: string): Diagram {
       return { ...r, properties: { ...r.properties, routes } }
     }),
   }
+}
+
+/** A subnet in a network peered with a hub, and whether its internet traffic goes through the hub's firewall. */
+export interface HubSubnet { subnet: Resource; through: boolean; nat?: Resource }
+
+/** The subnets that could send their traffic through a hub's firewall. Azure's own (firewall, Bastion) can't. */
+export function hubSubnets(d: Diagram, hub: string): HubSubnet[] {
+  const all = byId(d)
+  const peers = new Set(d.edges.filter((e) => e.relationship === "peered_with" && (e.source === hub || e.target === hub)).map((e) => (e.source === hub ? e.target : e.source)))
+  const target = (id: string, rel: Relationship) => all.get(d.edges.find((e) => e.source === id && e.relationship === rel)?.target ?? "")
+  return d.resources.filter((r) => r.type === "network.subnet" && peers.has(r.container_id ?? "") && !RESERVED[r.name]).map((subnet) => {
+    const route = (target(subnet.id, "routed_by")?.properties.routes ?? []).find((x) => x.address_prefix === "0.0.0.0/0")
+    const ip = all.get(hub)?.properties.hub_firewall_ip
+    return { subnet, through: route?.next_hop_firewall === hub || (!!ip && route?.next_hop_ip === ip), nat: target(subnet.id, "egress_via") }
+  })
+}
+
+/**
+ * Sends the internet traffic of every subnet in the hub's peers through its
+ * firewall: subnets with a route table get the route in it, the rest share one
+ * new route table per resource group.
+ */
+export function routeThroughHub(d: Diagram, schema: EditorSchema, hub: string): Diagram {
+  let out = d
+  const made = new Map<string, string>() // resource group -> its new route table
+  for (const { subnet, through } of hubSubnets(d, hub)) {
+    if (through) continue
+    const own = out.edges.find((e) => e.source === subnet.id && e.relationship === "routed_by")?.target
+    const group = resourceGroupOf(out, subnet.id)
+    let table = own ?? made.get(group)
+    if (!table) {
+      const rt = addResource(out, schema, "network.route_table", group || undefined)
+      const taken = new Set(d.resources.map((r) => r.name))
+      const base = "rt-to-hub"
+      const name = taken.has(base) || made.size ? nextName(new Set([...taken, ...out.resources.map((r) => r.name)]), base) : base
+      out = { ...rt.diagram, resources: rt.diagram.resources.map((r) => (r.id === rt.id ? { ...r, name } : r)) }
+      table = rt.id
+      made.set(group, table)
+    }
+    if (!own) out = connect(out, subnet.id, table, "routed_by")
+    out = routeAllTo(out, table, hub)
+  }
+  return out
 }
 
 /** Containers id may move into: allowed parent types, not its current parent, not inside itself. */
@@ -494,9 +546,11 @@ export function addResource(d0: Diagram, schema: EditorSchema, type: Resource["t
   } else if (parent) {
     pos = freeSpot(d, parent.id, undefined, type)
   } else {
-    // Dropped: centred on the pointer. Added by click: below everything, in line with the leftmost box.
+    // Dropped: centred on the pointer. Added by click: below everything, in line with the leftmost box;
+    // a hub goes above, where architecture diagrams have it.
     const top = d.resources.filter((r) => !r.container_id && !OFF_CANVAS.has(r.type))
     pos = topSpot(d, at ? { x: at.x - size.width / 2, y: at.y - size.height / 2 }
+      : top.length && type === "network.existing_vnet" ? { x: Math.min(...top.map((r) => r.canvas.x)), y: Math.min(...top.map((r) => r.canvas.y)) - size.height - 90 }
       : top.length ? { x: Math.min(...top.map((r) => r.canvas.x)), y: Math.max(...top.map((r) => r.canvas.y + sizeOf(r).h + 40)) } : { x: 0, y: 0 }, size)
   }
 

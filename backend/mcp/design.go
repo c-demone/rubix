@@ -152,7 +152,8 @@ func CheckDesign(rev Reviewer, before, d *ir.Diagram, flows []Flow, accepts []Ac
 			if r.Decided != nil {
 				res.Rule = r.Decided.String()
 			}
-			res.OK = r.Allowed == (fl.Expect == "allowed")
+			// Traffic handed to someone else's hub firewall is theirs to allow: no fault in the draft.
+			res.OK = r.Allowed == (fl.Expect == "allowed") || r.LeavesTo != ""
 		}
 		out.Flows = append(out.Flows, res)
 		if !res.OK {

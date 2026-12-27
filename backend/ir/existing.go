@@ -1,7 +1,10 @@
 package ir
 
 import (
+	"errors"
+	"net/netip"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -45,4 +48,37 @@ func ParseVNetID(id string) (VNetID, bool) {
 		return VNetID{}, false
 	}
 	return VNetID{Subscription: strings.ToLower(m[1]), ResourceGroup: m[2], Name: m[3]}, true
+}
+
+// inSpaces says whether an address is in a network's address spaces.
+func inSpaces(a netip.Addr, p Properties) bool {
+	for _, c := range append([]string{p.CIDRBlock}, p.AdditionalCIDRs...) {
+		if n, err := netip.ParsePrefix(c); err == nil && n.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// ParseAllow reads one firewall_allow entry: a domain (HTTPS, port 443), or a
+// domain, address or range with a port.
+func ParseAllow(s string) (host string, port int, err error) {
+	host, port = strings.TrimSpace(s), 443
+	if i := strings.LastIndex(host, ":"); i >= 0 {
+		n, e := strconv.Atoi(host[i+1:])
+		if e != nil || n < 1 || n > 65535 {
+			return "", 0, errors.New("needs a port from 1 to 65535 after the colon")
+		}
+		host, port = host[:i], n
+	}
+	if _, e := netip.ParseAddr(host); e == nil {
+		return host, port, nil
+	}
+	if _, e := netip.ParsePrefix(host); e == nil {
+		return host, port, nil
+	}
+	if !validFQDN(host) {
+		return "", 0, errors.New("isn't a domain like github.com or an address like 10.0.2.5:1433 (leave out https://)")
+	}
+	return host, port, nil
 }
