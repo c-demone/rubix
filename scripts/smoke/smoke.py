@@ -75,8 +75,10 @@ async def headers_fit(page) -> None:
 
 async def top_bar(page) -> None:
     """The top bar stays on one line, with nothing cut off, down to 1100 px and with a long target."""
-    await page.evaluate("document.querySelector('.rx-crumbs b').textContent = 'A diagram with quite a long name'")
-    await page.evaluate("document.querySelector('.rx-target__label').textContent = 'A production subscription with a very long name (Canada Central)'")
+    # Long names for the measuring only: later steps find the diagram by its real one.
+    names = {".rx-crumbs b": "A diagram with quite a long name", ".rx-target__label": "A production subscription with a very long name (Canada Central)"}
+    swap = "([q, t]) => { const e = document.querySelector(q); const was = e.textContent; e.textContent = t; return was }"
+    real = {q: await page.evaluate(swap, [q, t]) for q, t in names.items()}
     for w in (1920, 1501, 1440, 1401, 1291, 1280, 1171, 1100):
         await page.set_viewport_size({"width": w, "height": 900})
         await page.wait_for_timeout(150)
@@ -84,6 +86,8 @@ async def top_bar(page) -> None:
         if height > 60 or over > 1:
             raise AssertionError(f"at {w} px: {height} px high, {over} px too wide")
     await page.set_viewport_size(S.SIZE)
+    for q, t in real.items():
+        await page.evaluate(swap, [q, t])
 
 
 async def assistant(page) -> None:
