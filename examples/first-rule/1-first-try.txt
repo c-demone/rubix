@@ -1,0 +1,5 @@
+$ rubixd rules check 1-first-try.yaml test-cases.rbx
+My first pack 0.1: 1 rule loads
+test-cases.rbx: error my.ssh-from-office: nsg-open accepts SSH from outside the company network
+test-cases.rbx: error my.ssh-from-office: nsg-deny accepts SSH from outside the company network
+test-cases.rbx: warning my.ssh-from-office: Rule my.ssh-from-office couldn't be checked on nsg-new: no such key: ingress

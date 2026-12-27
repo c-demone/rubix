@@ -23,7 +23,8 @@ make docs        # preview the docs site
 
 The architecture, and where things live, is in
 [Architecture](https://c-demone.github.io/rubix/architecture/). Adding a rule:
-[Writing rules](https://c-demone.github.io/rubix/rules/).
+[Your first rule](https://c-demone.github.io/rubix/first-rule/), then
+[Rules, functions and fixes in Go](https://c-demone.github.io/rubix/extending-rules/).
 
 ## Pull requests
 

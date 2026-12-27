@@ -1,0 +1,16 @@
+name: My first pack
+version: "0.2"
+
+rules:
+  - id: my.ssh-from-office
+    title: SSH only from the company network
+    severity: error
+    pillar: security
+    applies_to: [network.security_group]
+    # --8<-- [start:when]
+    when: >-
+      has(resource.properties.ingress) &&
+      resource.properties.ingress.exists(r, r.cidr == "0.0.0.0/0" && r.to_port == 22)
+    # --8<-- [end:when]
+    message: "{name} accepts SSH from outside the company network"
+    hint: Set the rule's source to 10.0.0.0/8, or a smaller range inside it.

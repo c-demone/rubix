@@ -109,6 +109,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Settings › Rule packs: add a `.yaml` and a `.zip`; a bad one shows its error and isn't kept; Review updates at once. {#97}
 - [ ] Turn a pack off and remove it; put one in `/Library/Application Support/Rubix/packs` (or `RUBIX_PACKS_DIR`): shown as Institution, can't be turned off. {#97}
 - [ ] `rubixd rules check examples/packs/contoso-standards.yaml examples/real-test/*.rbx` prints findings and exits 0; a pack with a broken expression exits 1. {v0.8}
+- [ ] Follow **Your first rule**, part 1, in the docs without help: each step prints what the page says, and the finished pack turns the badge red on `test-cases.rbx`. Note every place you got stuck. {#143}
 ## Tags
 - [ ] Settings › Tags: diagram tags and a group's tags are on the Plan's resources; a resource's own tag wins. (Checked in Azure in R11.) {#102}
 - [ ] A required tag missing: a Review error blocks Deploy; Fix adds the first allowed value; a bad value gives `tags.value`. {#102}

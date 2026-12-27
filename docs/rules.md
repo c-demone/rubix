@@ -12,6 +12,9 @@ exactly the format described here
 so anything a built-in rule does, your own rule can do. Go adds the two things YAML
 can't: the **functions** rules call and **one-click fixes**.
 
+**New to this?** [Your first rule](first-rule.md) builds one from scratch, a step at a
+time, with the mistakes everyone makes along the way. This page is the reference.
+
 ## A rule pack
 
 ![How one rule becomes a finding](assets/diagrams/rule-anatomy-light.svg#only-light)
@@ -92,11 +95,19 @@ reach the network. It can only read the diagram and call the functions below.
   (every resource, in the same form).
 
 Properties that aren't set are **missing**, not empty. Reading a missing one is an error,
-so check with `has()` first:
+so check with `has()` first. An on/off setting that is off counts as missing too:
 
 ```yaml
 when: has(resource.properties.public_ip) && resource.properties.public_ip
 ```
+
+`has()` can't tell a missing property from a misspelt one: `has(resource.properties.pubic_ip)`
+is just false, and the rule never fires. Always test a rule on a diagram where it **should**
+fire. Property names are the ones in the `.rbx` file, which you can open in a text editor.
+
+In an NSG rule (`ingress` and `egress`), `from_port` and `to_port` both 0 means any port, and
+`from_port` 0 with a `to_port` means that one port. `cidr` is a range, one address, `*`, or a
+service tag such as `VirtualNetwork`.
 
 A rule that errors while running doesn't stop Review: it shows as a warning saying
 *Rule x couldn't be checked on vm-1: …*, so you can fix the expression.
@@ -122,6 +133,8 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `entra_sign_in_names(resource)` | list of strings | The domain names a VM needs for Entra sign-in (they differ for Linux and Windows). |
 | `has_identity(resource)` | bool | It has a system-assigned identity or uses a managed identity. |
 | `linked_from(resource, relationship)` | list | The resources connected *to* it that way, e.g. the subnets an NSG protects. |
+| `cidr_within(inner, outer)` | bool | Every address in `inner` is also in `outer`, e.g. `cidr_within(r.cidr, "10.0.0.0/8")`. Each is a range, one address or `*` (everywhere). A service tag as `inner` is never inside a range. |
+| `bastion_nsg_missing(resource)` | list of strings | For an Azure Bastion subnet, the names of the rules Bastion needs that its NSG doesn't have. |
 | `parent(resource)` | map | The box it sits in, such as a VM's subnet, with the same fields as `resource`; `{"type": ""}` at the top level. |
 
 `src` and `dst` are a resource (`resource`, or one from `linked(...)` or
@@ -140,7 +153,7 @@ when: '!has_edge(resource, "protected_by")'
 applies_to: [network.security_group]
 when: >-
   has(resource.properties.ingress) &&
-  resource.properties.ingress.exists(r, r.cidr == "0.0.0.0/0" && r.from_port == 0 && r.to_port == 0)
+  resource.properties.ingress.exists(r, r.cidr in ["0.0.0.0/0", "*", "Internet"] && r.from_port == 0 && r.to_port == 0)
 
 # Only approved VM sizes.
 applies_to: [compute.virtual_machine]
@@ -200,70 +213,10 @@ jobs:
         run: for p in packs/*.yaml; do rubixd rules check "$p" diagrams/*.rbx; done
 ```
 
-## Adding a built-in rule
+## Built-in rules, functions and fixes
 
-1. Add the rule to `backend/rules/builtin.yaml`.
-2. Add a test in `backend/rules/rules_test.go` with a small diagram where it fires and
-   one where it doesn't. `TestTemplatesHaveNoErrors` already checks that no shipped
-   template trips an error-level rule.
-3. Run `go test ./rules/...`.
-4. Add a line to the CHANGELOG.
-
-A test builds the smallest diagram that shows the problem, runs the engine and looks for
-the finding by rule and resource, then checks the fixed diagram is clean:
-
-```go title="backend/rules/doc_example_test.go"
---8<-- "backend/rules/doc_example_test.go:example"
-```
-
-## Adding a function (Go)
-
-Functions live in `backend/rules/env.go`. Each one is declared with its argument and
-result types, and bound to Go code that gets the current diagram through the engine's
-state (`s.ix` for resources and edges, `s.net` for the network model):
-
-```go
-cel.Function("has_edge",
-    cel.Overload("has_edge_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.BoolType,
-        cel.BinaryBinding(func(r, rel ref.Val) ref.Val {
-            list, err := s.linked(r, rel)
-            if err != nil {
-                return err
-            }
-            return types.Bool(len(list) > 0)
-        }))),
-```
-
-- Give each overload a unique id (`name_argtypes`).
-- Return `types.NewErr(...)` for bad input. The rule then shows as *couldn't be
-  checked*, rather than firing or not.
-- Keep functions **read-only** and quick: they run once per resource per rule.
-- Document the function in the table above and add it to `TestFunctions`.
-
-## Adding a fix (Go)
-
-A finding can carry a **Fix** that the Review panel applies as one undoable edit. Fixes
-are Go functions registered by rule id in `backend/rules/fixes.go`:
-
-```go
-var fixers = map[string]Fixer{
-    "net.public-ip-on-compute": removePublicIP,
-}
-
-func removePublicIP(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
-    return &review.Fix{
-        Label: "Remove the public IP from " + vm.Name,
-        Ops: []review.Op{
-            {Op: "set", Resource: vm.ID, Path: "properties.public_ip"},     // no value: removes it
-            {Op: "set", Resource: vm.ID, Path: "properties.public_ip_sku"},
-        },
-    }
-}
-```
-
-An op either sets a field (`set`, with a path such as `properties.ingress[1].cidr` and
-a value; no value removes the field) or removes a connection (`remove_edge`). Return
-`nil` when there is no safe fix. A fix the user can't predict is worse than none.
+Adding a rule to Rubix itself, a new function for rules to call, or a one-click fix means
+changing Rubix's Go code: see [Rules, functions and fixes in Go](extending-rules.md).
 
 ## Adding your own packs
 
@@ -307,5 +260,5 @@ with the reason; the other packs keep running.
 A pack is one YAML file, so it can live in a git repository and be reviewed like code.
 Bump `version` when you change it: findings show the pack's name, and reports its version.
 
-Coming later: fixes written in a pack (today a fix is Go code, see above), choosing packs
+Coming later: fixes written in a pack (today [a fix is Go code](extending-rules.md#adding-a-fix)), choosing packs
 per diagram, and installing straight from a git repository.

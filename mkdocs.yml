@@ -71,6 +71,7 @@ nav:
   - Check and cost:
       - Review: review.md
       - Writing rules: rules.md
+      - Your first rule: first-rule.md
       - Costs: costs.md
   - Deploy and operate:
       - Connections: connections.md
@@ -90,6 +91,7 @@ nav:
       - Auth and credentials: auth.md
       - Resource graph: resource-graph.md
       - Network model: network-model.md
+      - "Rules, functions and fixes": extending-rules.md
       - How the Assistant is built: assistant-internals.md
 
 markdown_extensions:

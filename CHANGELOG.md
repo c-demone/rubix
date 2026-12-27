@@ -20,7 +20,15 @@ All notable changes to Rubix are recorded here. The format follows
   platform offered first, and an **All versions** page for older ones. Both are filled from GitHub
   Releases; every release rebuilds the site, and each build checks that the links work.
 
+- **Your first rule**, a worked example in the docs: one Review rule built from scratch, with the
+  mistakes everyone makes on the way, then a new function for rules to call. It's an appendix in both
+  PDF guides. The developer guide also gains the rules reference and a chapter on rules, functions and
+  fixes in Go.
+- **`cidr_within(inner, outer)`** for rules: is one address range inside another, as in "SSH only from
+  the company network".
+
 ### Changed
+- In the PDF guides, code is easier to read: lighter colours, and `!=` and `>=` look like what you type.
 - **Docs, reviewed page by page.** The menu follows the work: design, check and cost, deploy and
   operate, the Assistant. The long editing page is now four (the canvas; compute, storage and logs;
   networking; identity, access and secrets). Steps, screenshots and version numbers match the app.

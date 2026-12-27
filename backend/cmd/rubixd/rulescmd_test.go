@@ -28,3 +28,34 @@ func TestRulesCheck(t *testing.T) {
 		t.Fatalf("bad pack: code %d, err %q", code, errb.String())
 	}
 }
+
+// docs/first-rule.md shows what each step of its worked example prints. The
+// text comes from examples/first-rule/*.txt, and this keeps it true. After an
+// intended change: UPDATE_EXAMPLES=1 go test ./cmd/rubixd -run TestFirstRuleSteps
+func TestFirstRuleSteps(t *testing.T) {
+	t.Chdir("../../../examples/first-rule")
+	packs, _ := filepath.Glob("[0-9]-*.yaml")
+	if len(packs) != 5 {
+		t.Fatalf("found %d steps: %v", len(packs), packs)
+	}
+	for _, pack := range packs {
+		var out bytes.Buffer
+		if code := rulesCmd([]string{"check", pack, "test-cases.rbx"}, &out, &out); code != 1 {
+			t.Errorf("%s: exit code %d, want 1 (the test cases have errors)", pack, code)
+		}
+		got := "$ rubixd rules check " + pack + " test-cases.rbx\n" + out.String()
+		file := strings.TrimSuffix(pack, ".yaml") + ".txt"
+		if os.Getenv("UPDATE_EXAMPLES") != "" {
+			if err := os.WriteFile(file, []byte(got), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != string(want) {
+			t.Errorf("%s prints\n%s\nbut %s, shown in the docs, says\n%s", pack, got, file, want)
+		}
+	}
+}

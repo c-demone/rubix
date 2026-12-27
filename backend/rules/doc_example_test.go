@@ -6,7 +6,7 @@ import (
 	"github.com/c-demone/rubix/backend/review"
 )
 
-// This test is shown in docs/rules.md (Adding a built-in rule), so the
+// This test is shown in docs/extending-rules.md (Adding a built-in rule), so the
 // example there always compiles and passes.
 
 // --8<-- [start:example]
