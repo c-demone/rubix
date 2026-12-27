@@ -5,40 +5,40 @@ export interface ResourceState { status: Status; action?: string; elapsed: numbe
 export interface LogLine { seq: number; time: string; level: "info" | "warn" | "error"; message: string }
 export interface StepState { status: Status; message?: string; startedAt?: number; seconds?: number }
 
-/** Step order shown in the dock for each action. */
+/** Step order shown in the dock for each action. ENGINE is the one chosen in Settings. */
 export const STEPS: Record<Action, { id: string; label: string }[]> = {
   plan: [
     { id: "validate", label: "Validate diagram" },
     { id: "auth", label: "Check sign-in & target" },
     { id: "preflight", label: "Check VM sizes & quota" },
-    { id: "compile", label: "Compile to Terraform" },
-    { id: "init", label: "terraform init" },
-    { id: "plan", label: "terraform plan" },
+    { id: "compile", label: "Write ENGINE files" },
+    { id: "init", label: "Start ENGINE" },
+    { id: "plan", label: "Work out the changes" },
     { id: "done", label: "Done" },
   ],
   apply: [
     { id: "validate", label: "Validate diagram" },
     { id: "auth", label: "Check sign-in & target" },
     { id: "preflight", label: "Check VM sizes & quota" },
-    { id: "compile", label: "Compile to Terraform" },
-    { id: "init", label: "terraform init" },
-    { id: "plan", label: "terraform plan" },
+    { id: "compile", label: "Write ENGINE files" },
+    { id: "init", label: "Start ENGINE" },
+    { id: "plan", label: "Work out the changes" },
     { id: "apply", label: "Applying resources" },
     { id: "done", label: "Done" },
   ],
   destroy_preview: [
     { id: "validate", label: "Validate diagram" },
     { id: "auth", label: "Check sign-in & target" },
-    { id: "compile", label: "Compile to Terraform" },
-    { id: "init", label: "terraform init" },
+    { id: "compile", label: "Write ENGINE files" },
+    { id: "init", label: "Start ENGINE" },
     { id: "plan", label: "What would be destroyed" },
     { id: "done", label: "Done" },
   ],
   destroy: [
     { id: "validate", label: "Validate diagram" },
     { id: "auth", label: "Check sign-in & target" },
-    { id: "compile", label: "Compile to Terraform" },
-    { id: "init", label: "terraform init" },
+    { id: "compile", label: "Write ENGINE files" },
+    { id: "init", label: "Start ENGINE" },
     { id: "plan", label: "Check it's what you reviewed" },
     { id: "destroy", label: "Destroying resources" },
     { id: "done", label: "Done" },
@@ -49,8 +49,8 @@ export const STEPS: Record<Action, { id: string; label: string }[]> = {
  * The steps to show for a run. A production change window adds two around
  * the apply (remove the delete locks, put them back) once they start.
  */
-export function stepsFor(action: Action, steps: Record<string, StepState>) {
-  const base = STEPS[action]
+export function stepsFor(action: Action, steps: Record<string, StepState>, engine = "OpenTofu") {
+  const base = STEPS[action].map((x) => ({ ...x, label: x.label.replace("ENGINE", engine) }))
   if (action !== "apply" || !(steps.unlock || steps.relock)) return base
   return base.flatMap((x) => x.id !== "apply" ? [x] : [
     { id: "unlock", label: "Remove delete locks" },

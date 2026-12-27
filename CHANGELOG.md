@@ -21,6 +21,11 @@ All notable changes to Rubix are recorded here. The format follows
   Releases; every release rebuilds the site, and each build checks that the links work.
 
 ### Changed
+- **The box you're editing stays in view.** When the side panel opens over it, the canvas slides just
+  enough to show it. The zoom and the rest of the diagram stay as you left them.
+- The deploy dock names the engine you use (*Start OpenTofu*) and says in plain words what each step
+  does, instead of `terraform init` and `terraform plan`.
+- The smallest text in the app is 11 px (it went down to 9).
 - **The Costs page has real numbers.** It used to show sample data; now it's the open diagram's own
   estimate, by category and by resource, with its budget. Click a resource to find it on the canvas.
 - **A new start screen.** Templates are a short list, grouped and simplest first, each with its own

@@ -10,7 +10,7 @@
 .rx-node:hover{border-color:color-mix(in srgb,var(--c) 60%,transparent);transform:translateY(-2px)}
 .rx-node__text{min-width:0}
 .rx-node__text b{display:block;color:var(--text-bright);font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rx-node__text small{display:block;color:var(--text-dim);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-node__text small{display:block;color:var(--text-dim);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rx-node__icon{position:absolute;top:7px;right:7px}
 .rx-node.is-selected{border-color:var(--azure-light);box-shadow:0 0 0 1px var(--azure-light),0 10px 30px color-mix(in srgb,var(--azure) 40%,transparent)}
 .rx-node.is-pending{opacity:.6}
@@ -106,7 +106,7 @@ button.rx-tray__cell:hover{opacity:1}
 button.rx-tray__cell:hover .rx-badge__glyph{filter:drop-shadow(0 0 3px currentColor)}
 button.rx-tray__cell:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}
 .rx-tray__cell .rx-badge__glyph{width:16px;height:16px}
-.rx-tray__more{font:600 10px Inter,sans-serif;color:var(--text-dim)}
+.rx-tray__more{font:600 11px Inter,sans-serif;color:var(--text-dim)}
 
 /* A container's body lets clicks through to the canvas, so dragging there draws
    a selection box; it's moved and selected by its header, and resized by its edges. */

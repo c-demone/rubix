@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { planCounts, progressNote, runTitle } from "../../lib/runText"
 import { stepsFor, useDeploy } from "../../state/deploy"
+import { useEngine } from "../../state/engine"
 import type { Target } from "../../types/ir"
 import { VersionsTab } from "./VersionsTab"
 import { TerminalTab } from "./TerminalTab"
@@ -38,6 +39,7 @@ interface Props {
  */
 export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Props) {
   const s = useDeploy()
+  const engine = useEngine((e) => e.status?.label)
   const [tab, setTab] = useState<Tab>(() => (useTerminal.getState().opening ? "terminal" : "log"))
   // Opening a terminal shows its tab.
   useEffect(() => useTerminal.subscribe((t, prev) => { if (t.opening && !prev.opening) setTab("terminal") }), [])
@@ -45,7 +47,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
   const logRef = useRef<HTMLDivElement>(null)
   const elapsed = useElapsed(s.startedAt, s.active)
 
-  const steps = stepsFor(s.action, s.steps)
+  const steps = stepsFor(s.action, s.steps, engine)
   const finished = steps.filter((x) => s.steps[x.id]?.status === "done").length
   const errors = useMemo(() => s.logs.filter((l) => l.level === "error"), [s.logs])
   const pct = s.total > 0 ? Math.round((s.done / s.total) * 100) : 0

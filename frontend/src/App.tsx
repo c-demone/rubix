@@ -55,6 +55,7 @@ import { useSchema } from "./state/schema"
 import { useToolbox } from "./state/toolbox"
 import { useSettings } from "./state/settings"
 import { Modal } from "./components/shell/Modal"
+import { nudge } from "./lib/nudge"
 
 /** Shortcut prefix for tooltips: ⌘ on macOS, Ctrl+ elsewhere. */
 const MOD = /darwin|mac/i.test(window.rubix?.platform ?? navigator.platform) ? "⌘" : "Ctrl+"
@@ -76,6 +77,33 @@ function FitOnResize({ layoutKey }: { layoutKey: string }) {
     const t = setTimeout(() => fitView({ padding: 0.16, duration: 300 }), 60)
     return () => clearTimeout(t)
   }, [layoutKey, fitView])
+  return null
+}
+
+/**
+ * When the side panel takes some of the canvas, slides it just enough to keep
+ * the selected box in view. The zoom and everything else stay as they were.
+ */
+function KeepSelectedInView() {
+  const { getInternalNode, getViewport, setViewport } = useReactFlow()
+  useEffect(() => {
+    const canvas = document.querySelector<HTMLElement>(".rx-canvas .react-flow")
+    if (!canvas) return
+    let before = canvas.clientWidth
+    const watch = new ResizeObserver(() => {
+      const width = canvas.clientWidth, narrower = width < before
+      before = width
+      const chosen = useDiagram.getState().nodes.filter((n) => n.selected)
+      const node = narrower && chosen.length === 1 ? getInternalNode(chosen[0].id) : undefined
+      if (!node) return
+      const { x, y, zoom } = getViewport()
+      const left = node.internals.positionAbsolute.x * zoom + x
+      const by = nudge(left, left + (node.measured.width ?? 0) * zoom, width)
+      if (by) void setViewport({ x: x + by, y, zoom }, { duration: 200 })
+    })
+    watch.observe(canvas)
+    return () => watch.disconnect()
+  }, [getInternalNode, getViewport, setViewport])
   return null
 }
 
@@ -285,6 +313,7 @@ export default function App() {
                     <Canvas onMenu={setMenu} onCloseMenu={closeMenu}>
                       <FitOnResize layoutKey={layoutKey} />
                       <FocusOnRequest />
+                      <KeepSelectedInView />
                     </Canvas>
                   </ReactFlowProvider>
                 </main>

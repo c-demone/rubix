@@ -43,7 +43,7 @@ function ConnectionCard({ c, index }: { c: Connection; index: number }) {
         <dt>Tenant</dt><dd>{c.tenant || "—"}</dd>
         <dt>Default subscription</dt><dd>{c.scope || "—"}</dd>
         <dt>Production</dt><dd>
-          <label className="rx-conn__prod" title="Every diagram deployed with this connection is treated as production: no Destroy, delete locks, data kept from Terraform">
+          <label className="rx-conn__prod" title="Every diagram deployed with this connection is treated as production: no Destroy, delete locks, data can't be deleted by a deploy">
             <input type="checkbox" checked={!!c.production} disabled={isDemo}
               onChange={(e) => { setProdError(undefined); setProduction(c.id, e.target.checked).catch((err) => setProdError(err instanceof Error ? err.message : String(err))) }} />
             {c.production ? <b>Every diagram it deploys is production</b> : <span className="dim">No: each diagram decides</span>}

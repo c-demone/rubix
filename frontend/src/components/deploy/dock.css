@@ -1,7 +1,7 @@
 .rx-dock{display:grid;grid-template-columns:270px minmax(0,1fr);height:100%;min-height:0;background:var(--glass);
   border:1px solid var(--glass-border);border-radius:var(--radius);overflow:hidden;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);font-size:12px;line-height:1.6;color:var(--text);animation:rx-rise .45s var(--ease-out) both}
 .rx-dock.no-run{grid-template-columns:minmax(0,1fr)}
-.rx-dock h4{margin:0 0 8px;font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim)}
+.rx-dock h4{margin:0 0 8px;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim)}
 .rx-dock__steps{border-right:1px solid var(--glass-border);padding:14px 16px;overflow:auto}
 .rx-dock__steps ol{list-style:none;margin:0;padding:0}
 .rx-dock__steps li{display:flex;align-items:center;gap:8px;margin:5px 0}

@@ -208,6 +208,32 @@ async def keyboard(page) -> None:
         raise AssertionError("closing Settings didn't give the keyboard back")
 
 
+async def stays_in_view(page) -> None:
+    """The side panel never covers the box being edited, and opening it doesn't zoom."""
+    await page.keyboard.press("Escape")
+    await open_template(page, "Web tier")
+    canvas = page.locator(".rx-canvas")
+    for close in await page.locator(".rx-right__tab [aria-label^=Close]").all():
+        await close.click()
+    c = await canvas.bounding_box()
+    box = page.locator(".react-flow__node:has(> .rx-node)").first
+    b = await box.bounding_box()
+    # Drag the canvas until the box sits at its right edge.
+    await page.mouse.move(c["x"] + 12, c["y"] + c["height"] / 2)
+    await page.mouse.down()
+    await page.mouse.move(c["x"] + 12 + (c["x"] + c["width"] - 20) - (b["x"] + b["width"]), c["y"] + c["height"] / 2, steps=8)
+    await page.mouse.up()
+    wide = (await box.bounding_box())["width"]
+    await box.dblclick()
+    await page.locator(".rx-insp").wait_for(timeout=5_000)
+    await page.wait_for_timeout(700)
+    c, b = await canvas.bounding_box(), await box.bounding_box()
+    if b["x"] + b["width"] > c["x"] + c["width"]:
+        raise AssertionError("the inspector hides the box it's for")
+    if abs(b["width"] - wide) > 1:
+        raise AssertionError("opening the inspector changed the zoom")
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -240,6 +266,7 @@ async def run(base: str) -> None:
         await step("Chat history", chat_history(page))
         await step("Costs page", costs_page(page))
         await step("Keyboard only", keyboard(page))
+        await step("The box being edited stays in view", stays_in_view(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()

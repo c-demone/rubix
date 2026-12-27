@@ -30,7 +30,7 @@
 .rx-method.on{border-color:var(--glass-border);background:var(--field)}
 .rx-method input{margin-top:3px}
 .rx-method b{display:flex;align-items:center;gap:8px;color:var(--text-bright)}
-.rx-mbadge{flex:none;white-space:nowrap;font-style:normal;font-weight:500;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:0 7px;line-height:18px;
+.rx-mbadge{flex:none;white-space:nowrap;font-style:normal;font-weight:500;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:0 7px;line-height:18px;
   color:var(--c,var(--text-dim));border:1px solid color-mix(in srgb,var(--c,var(--text-dim)) 40%,transparent)}
 .rx-mbadge.ok{--c:var(--ok-text)}.rx-mbadge.warn{--c:var(--warn-text)}
 .rx-addconn__two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -64,7 +64,7 @@
 .rx-linkbtn{min-height:24px;border:0;background:none;padding:0;color:var(--azure-text);font:inherit;font-size:12px;cursor:pointer}
 .rx-linkbtn:hover{text-decoration:underline}
 .rx-target .rx-status.prod{border-color:color-mix(in srgb,var(--danger) 55%,transparent)}
-.rx-target__prod{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--danger);border-radius:999px;padding:1px 6px}
+.rx-target__prod{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--danger);border-radius:999px;padding:1px 6px}
 .rx-conn__prod{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .rx-conn__prod b{color:var(--danger-text);font-weight:500}
 @media (max-width:1560px){.rx-target .rx-status small{display:none}}
