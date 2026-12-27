@@ -5,12 +5,18 @@ name: docs
 # on the free plan, so the publish steps are skipped while the repo is private
 # and start on their own once it is public (and Settings › Pages › Source is
 # set to GitHub Actions).
+#
+# The Download pages are filled from GitHub Releases during the build
+# (scripts/docs-site/downloads.py). release.yml starts this workflow after each release;
+# the daily run picks up a release edited or deleted by hand, and tells us if a link breaks.
 on:
   push:
     branches: [master]
-    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "mkdocs.yml", "scripts/docs-site/**", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "mkdocs.yml", "scripts/docs-site/**", ".github/workflows/docs.yml"]
+  schedule:
+    - cron: "17 9 * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +37,12 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
       - run: pip install -r docs/requirements.txt
+      - run: python3 -m unittest discover scripts/docs-site
       - run: mkdocs build --strict
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Check that every download link works
+        run: python3 scripts/docs-site/check_links.py site
       - if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/upload-pages-artifact@v5
         with:

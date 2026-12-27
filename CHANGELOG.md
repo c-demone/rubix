@@ -6,6 +6,11 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Download page** on the docs site: the newest release for macOS, Windows and Linux, with your own
+  platform offered first, and an **All versions** page for older ones. Both are filled from GitHub
+  Releases; every release rebuilds the site, and each build checks that the links work.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added

@@ -116,3 +116,18 @@ jobs:
     uses: ./.github/workflows/docs-pdf.yml
     with:
       tag: ${{ github.ref_name }}
+
+  # Rebuild the docs site, so its Download page offers this release. It runs on master
+  # because GitHub Pages only deploys from there. It still runs if the PDFs failed: the
+  # installers are out, and the page only links to PDFs that exist.
+  site:
+    needs: [publish, docs]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the docs workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref master

@@ -2,8 +2,8 @@
 
 ## Download
 
-Get the latest build for your platform from
-[GitHub Releases](https://github.com/c-demone/rubix/releases):
+Get the newest version from the [Download page](download.md). Older ones are on
+[All versions](versions.md). The files are:
 
 | Platform | File |
 |---|---|
@@ -29,7 +29,7 @@ Each release also has standalone `rubixd` archives (the backend on its own) and 
 
 ## First launch
 
-Builds are not code-signed yet (planned for v1.3), so your operating system asks you to
+Builds are not code-signed yet (planned after v1.0), so your operating system asks you to
 confirm the first launch.
 
 === "macOS"

@@ -48,8 +48,8 @@ See [docs/auth.md](docs/auth.md) for how credentials and tenants are handled.
 
 ## Install
 
-Download the latest build for your platform from
-[Releases](https://github.com/c-demone/rubix/releases): a `.dmg` for macOS (Apple
+Download the latest build for your platform from the
+[Download page](https://c-demone.github.io/rubix/download/): a `.dmg` for macOS (Apple
 silicon), an `.exe` installer for Windows, or an `.AppImage` / `.deb` for Linux.
 Builds are not code-signed yet, so macOS asks you to confirm the first launch
 (right-click the app, then Open).
@@ -64,7 +64,8 @@ git tag v0.2.0 && git push origin v0.2.0   # v0.2.0-rc.1 publishes a pre-release
 
 The `release` workflow runs the full CI suite, builds the app on macOS, Windows and
 Linux with the version baked in (`rubixd --version`), and publishes a GitHub Release
-with the installers, standalone `rubixd` archives and SHA-256 checksums.
+with the installers, standalone `rubixd` archives and SHA-256 checksums. It then attaches the
+PDF guides and rebuilds the docs site, so the Download page offers the new version.
 
 ## License
 
