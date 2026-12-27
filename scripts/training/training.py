@@ -217,8 +217,10 @@ async def film(le) -> None:
     dest = folder(le)
     dest.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as p:
-        browser = await p.chromium.launch(executable_path=os.environ.get("TRAINING_CHROME") or None)
-        ctx = await browser.new_context(viewport=VIEW, device_scale_factor=SCALE)
+        # The scale is set on the browser, not the page: a page's own scale isn't in the film.
+        browser = await p.chromium.launch(executable_path=os.environ.get("TRAINING_CHROME") or None, args=[
+            f"--force-device-scale-factor={SCALE:.6f}", f"--window-size={VIEW['width']},{VIEW['height']}"])
+        ctx = await browser.new_context(viewport=VIEW)
         await ctx.add_init_script(R.OVERLAY)
         await ctx.add_init_script(CARDS)
         page = await ctx.new_page()
