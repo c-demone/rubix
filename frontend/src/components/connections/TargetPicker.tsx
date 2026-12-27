@@ -55,7 +55,7 @@ export function TargetPicker({ onManage }: { onManage: () => void }) {
     <span className="rx-connpick rx-target" ref={root}>
       <button className={`rx-status ${cls}${prod ? " prod" : ""}`} disabled={!hasDiagram} onClick={() => (open ? hide() : show())}
         aria-haspopup="dialog" aria-expanded={open} title={title}>
-        <i />{prod && <b className="rx-target__prod">Prod</b>}{label}{conn && target?.scope && <small>via {conn.name}</small>}
+        <i />{prod && <b className="rx-target__prod">Prod</b>}<span className="rx-target__label">{label}</span>{conn && target?.scope && <small>via {conn.name}</small>}
       </button>
       <button className="rx-iconbtn" onClick={onManage} aria-label="Manage connections" title="Manage connections">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M9 15l6-6M10 6l1-1a4 4 0 0 1 6 6l-1 1M14 18l-1 1a4 4 0 0 1-6-6l1-1" /></svg>

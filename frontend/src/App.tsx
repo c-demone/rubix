@@ -235,7 +235,7 @@ export default function App() {
           {!hasNativeMenu() && <FileMenu />}
           {page === "connections" ? <span className="rx-crumbs"><b>Connections</b></span> : (
             <>
-              <span className="rx-crumbs">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> <b>{diagram ? doc.name : "no diagram"}</b>{dirty && diagram && <i className="rx-dirty" title="Unsaved changes" aria-label="unsaved changes" />}</span>
+              <span className="rx-crumbs" title={diagram ? doc.name : undefined}><span className="rx-crumbs__where">{page === "costs" ? "Costs" : "Diagrams"} <span aria-hidden>›</span> </span><b>{diagram ? doc.name : "no diagram"}</b>{dirty && diagram && <i className="rx-dirty" title="Unsaved changes" aria-label="unsaved changes" />}</span>
               <span className="rx-chip" style={{ ["--c" as string]: "var(--azure-text)" }}>{diagram?.metadata.provider ?? "azure"}</span>
               <EnvironmentBadge />
               <DevCopyBar />

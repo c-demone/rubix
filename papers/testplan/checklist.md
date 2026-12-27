@@ -54,8 +54,8 @@ Inline: `code`, **bold**, *italic*.
 - [ ] **One right-side panel with tabs**: open the Assistant, then Review, then double-click a box: one panel, three tabs, the newest in front, ✕ on each; closing one uncovers the last. Never two panels side by side over the canvas. {#130}
 - [ ] Esc closes the inspector or Review when in front, never the Assistant; Esc in a field only leaves the field. Under 1100 px wide the panel slides over the canvas and stays readable, light and dark. {#130}
 - [ ] Half-type a message, close the Assistant and reopen it: chat and text are still there. Switch tabs mid-answer: the scroll position is kept and the tab shows it's working. {#130}
-- [ ] Container header badges (NSG, route table, private endpoint) always fit their box: they shrink with it and become an icon with the name on hover when narrow, at any zoom. Check the NSG badge on `snet-endpoints` in the Assistant's web app. {v0.9}
-- [ ] The top bar doesn't wrap at 1440 px with the environment chip and a long target. {v0.9}
+- [ ] Shrink a subnet with an NSG and a route table: badge names go first (icon stays, name on hover), then the address range, then the name is cut; nothing runs past the box at any size or zoom, and selecting it doesn't change what shows. Check `snet-endpoints` in the Assistant's web app. {#135}
+- [ ] The top bar stays on one line from 1920 down to 1100 px with a production chip and a long subscription name; both names are whole on hover, and every button is there. {#135}
 - [ ] The dock opened only for the terminal doesn't show the apply step list. {v0.9}
 - [ ] The Assistant's thinking mark reads in full logo colour at 26 px in light and dark. {v0.9}
 - [ ] The unused `ComingSoon` component is gone. {v0.9}
