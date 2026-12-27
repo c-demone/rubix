@@ -99,3 +99,44 @@ func TestRouteToHubFirewall(t *testing.T) {
 		t.Error("the route didn't follow the new address")
 	}
 }
+
+// The hub's shared DNS zones: the endpoint uses them by ID, Rubix makes none,
+// and the request asks for what they need.
+func TestHubDNS(t *testing.T) {
+	const zones = "/subscriptions/99999999-2222-3333-4444-555555555555/resourceGroups/rg-dns"
+	const zoneID = zones + "/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+	build := func(policy bool, servers ...string) *ir.Diagram {
+		d := webBehindHub()
+		d.Resources = append(d.Resources[:8:8], d.Resources[9:]...)
+		d.Resources[1].Properties.DNSServers = servers
+		d.Resources[5].Properties.HubDNSZones = zones + "/"
+		d.Resources[5].Properties.HubDNSByPolicy = policy
+		d.Resources = append(d.Resources, ir.Resource{ID: "zone", Type: ir.TypePrivateDNSZone, Name: "privatelink.vaultcore.azure.net",
+			Provider: ir.ProviderAzure, ResourceGroup: "rg", Properties: ir.Properties{ZoneHub: "hub"}})
+		d.Edges = append(d.Edges, edge("z", "pe", "zone", ir.RelRegistersIn))
+		return d
+	}
+
+	hcl := compile(t, build(false)).Files["main.tf"]
+	if !strings.Contains(hcl, `private_dns_zone_ids = ["`+zoneID+`"]`) || strings.Contains(hcl, `resource "azurerm_private_dns_zone"`) {
+		t.Errorf("should use the hub's zone and make none:\n%s", hcl)
+	}
+	md := Handoffs(build(false))[0].Markdown
+	for _, want := range []string{"| `" + zoneID + "` | pe-kv |", "Microsoft.Network/privateDnsZones/join/action", "link these zones to **vnet-web**"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q in\n%s", want, md)
+		}
+	}
+	if title := Handoffs(build(false))[0].Title; !strings.HasPrefix(title, "Peering, firewall and DNS request:") {
+		t.Error(title)
+	}
+
+	// Their Azure Policy registers endpoints: Rubix leaves the registration alone, or the next Plan would undo it.
+	hcl = compile(t, build(true)).Files["main.tf"]
+	if strings.Contains(hcl, "private_dns_zone_ids") || !strings.Contains(hcl, "ignore_changes = [private_dns_zone_group]") {
+		t.Errorf("policy mode:\n%s", hcl)
+	}
+	if md := Handoffs(build(true, "10.0.2.4"))[0].Markdown; !strings.Contains(md, "confirm your Azure Policy") || !strings.Contains(md, "uses the DNS servers 10.0.2.4") {
+		t.Errorf("policy mode:\n%s", md)
+	}
+}

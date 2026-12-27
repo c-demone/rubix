@@ -185,8 +185,9 @@ func Handoffs(d *ir.Diagram) []Handoff {
 		}
 		allowOut, allowIn := c.firewallRequest(spoke, hub)
 		firewall := firewallMarkdown(hub, id.Name, allowOut, allowIn)
+		dns := c.dnsMarkdown(spoke, hub)
 		peering := ir.HubPeering(hub.Properties) == ir.PeeringSpokeOnly
-		if !peering && firewall == "" {
+		if !peering && firewall == "" && dns == "" {
 			continue
 		}
 		rg := c.resourceGroupName(spoke)
@@ -198,15 +199,25 @@ func Handoffs(d *ir.Diagram) []Handoff {
 		gw := hub.Properties.UseRemoteGateways
 		yesNo := map[bool]string{true: "Yes", false: "No"}
 		name := "peer-" + id.Name + "-to-" + spoke.Name
-		what := "Peering"
-		if firewall != "" {
-			what = "Peering and firewall"
+		parts := []string{}
+		if peering {
+			parts = append(parts, "peering")
 		}
+		if firewall != "" {
+			parts = append(parts, "firewall")
+		}
+		if dns != "" {
+			parts = append(parts, "DNS")
+		}
+		what := parts[0]
+		if n := len(parts); n > 1 {
+			what = strings.Join(parts[:n-1], ", ") + " and " + parts[n-1]
+		}
+		what = strings.ToUpper(what[:1]) + what[1:]
 		title := fmt.Sprintf("%s request: %s → %s", what, id.Name, spoke.Name)
 		var b strings.Builder
 		if !peering {
-			title = fmt.Sprintf("Firewall request: %s → %s", id.Name, spoke.Name)
-			fmt.Fprintf(&b, "# %s\n\n| | |\n|---|---|\n| Spoke network | `%s` |\n| Spoke address space | %s |\n%s", title, spokeID, spaces, firewall)
+			fmt.Fprintf(&b, "# %s\n\n| | |\n|---|---|\n| Spoke network | `%s` |\n| Spoke address space | %s |\n%s%s", title, spokeID, spaces, firewall, dns)
 			out = append(out, Handoff{Hub: hub.ID, Spoke: spoke.ID, Title: title, Markdown: b.String()})
 			continue
 		}
@@ -236,7 +247,7 @@ func Handoffs(d *ir.Diagram) []Handoff {
 			b.WriteString(" --allow-gateway-transit")
 		}
 		b.WriteString("\n```\n")
-		b.WriteString(firewall)
+		b.WriteString(firewall + dns)
 		out = append(out, Handoff{Hub: hub.ID, Spoke: spoke.ID, Title: title, Markdown: b.String()})
 	}
 	return out

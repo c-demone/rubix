@@ -42,21 +42,23 @@ export function PrivateLinkSection({ diagram, resource: r, schema }: { diagram: 
           </select>}
           <button className="rx-btn" onClick={() => edit(`Add private endpoint to ${r.name}`, (d) => addPrivateEndpoint(d, schema, r.id, pickSubnet, pickSub).diagram)}>Add</button>
         </div>)}
-      <small className="dim">Adds the endpoint in that subnet, the {PRIVATE_DNS_ZONES[pickSub]} zone if needed, and links the zone to the subnet's network.</small>
+      <small className="dim">Adds the endpoint in that subnet, the {PRIVATE_DNS_ZONES[pickSub]} zone if needed, and links the zone to the subnet's network. Behind a hub that shares its zones, it uses the hub's.</small>
     </>)
   }
 
   if (r.type === "network.private_endpoint") {
     const zoneEdge = diagram.edges.find((e) => e.source === r.id && e.relationship === "registers_in")
     const zone = zoneEdge && byId.get(zoneEdge.target)
+    const hub = byId.get(zone?.properties.zone_hub ?? "")
     const vnet = byId.get(byId.get(r.container_id ?? "")?.container_id ?? "")
     const linked = zone && vnet && diagram.edges.some((e) => e.source === zone.id && e.target === vnet.id && e.relationship === "linked_to")
     const fix = () => edit(`Set up DNS for ${r.name}`, (d) => ensureZone(d, schema, r.id))
     return (<>
       <h3>DNS</h3>
       {!zone && <><p className="dim">Registers in no private DNS zone.</p><button className="rx-btn" onClick={fix}>Add {PRIVATE_DNS_ZONES[r.properties.pe_subresource ?? ""] ?? "zone"}</button></>}
-      {zone && <p className="dim">Registers in <b>{zone.name}</b>{linked ? <>, linked to {vnet!.name}</> : ""}.</p>}
-      {zone && !linked && vnet && <button className="rx-btn" onClick={fix}>Link zone to {vnet.name}</button>}
+      {zone && hub && <p className="dim">Uses <b>{zone.name}</b>, your organisation's shared zone in {hub.name}. {hub.properties.hub_dns_by_policy ? "Their Azure Policy registers it." : "Rubix registers it there."}</p>}
+      {zone && !hub && <p className="dim">Registers in <b>{zone.name}</b>{linked ? <>, linked to {vnet!.name}</> : ""}.</p>}
+      {zone && !hub && !linked && vnet && <button className="rx-btn" onClick={fix}>Link zone to {vnet.name}</button>}
     </>)
   }
 

@@ -256,6 +256,10 @@ func (e *estimator) line(r ir.Resource, region string) Line {
 		return l
 
 	case ir.TypePrivateDNSZone:
+		if r.Properties.ZoneHub != "" {
+			l.Kind, l.Detail, l.Note = "free", "your organisation's zone", "Rubix uses it; its owner pays for it"
+			return l
+		}
 		l.Kind, l.Detail = "usage", "private DNS zone"
 		l.Note = "billed per zone per month and per million queries; cents"
 		return l

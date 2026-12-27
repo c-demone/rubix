@@ -41,13 +41,13 @@ const str = (v: unknown) => (v === undefined || v === null ? "" : String(v))
  * typing (including a trailing comma) while focused and commits on every
  * change, so the canvas and validation stay live.
  */
-function ListInput({ value, onChange, placeholder, mono, invalid }: {
-  value: string[]; onChange: (v: string[]) => void; placeholder?: string; mono?: boolean; invalid?: boolean
+function ListInput({ id, value, onChange, placeholder, mono, invalid }: {
+  id: string; value: string[]; onChange: (v: string[]) => void; placeholder?: string; mono?: boolean; invalid?: boolean
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const shown = draft ?? value.join(", ")
   return (
-    <input className={mono ? "mono" : undefined} value={shown} placeholder={placeholder} aria-invalid={invalid} spellCheck={false}
+    <input id={id} className={mono ? "mono" : undefined} value={shown} placeholder={placeholder} aria-invalid={invalid} spellCheck={false}
       onFocus={() => setDraft(value.join(", "))} onBlur={() => setDraft(null)}
       onChange={(e) => {
         setDraft(e.target.value)
@@ -187,7 +187,7 @@ export function FieldControl({ spec, value, onChange, errors, sshFromConnection,
           </span>
         )
       } else {
-        control = <ListInput value={(value as string[] | undefined) ?? []} placeholder={spec.placeholder ?? "comma separated"}
+        control = <ListInput id={id} value={(value as string[] | undefined) ?? []} placeholder={spec.placeholder ?? "comma separated"}
           mono invalid={invalid || [...errors.keys()].some((k) => k.startsWith("["))} onChange={(v) => onChange(v, true)} />
       }
       break

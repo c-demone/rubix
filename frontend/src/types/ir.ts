@@ -251,6 +251,12 @@ export interface Properties {
   hub_firewall_ip?:     string
   /** What the design needs through that firewall beyond what Rubix works out: "host" or "host:port". */
   firewall_allow?:      string[]
+  /** The resource group with the organisation's shared privatelink zones, who registers endpoints in them, and the DNS servers spokes use. */
+  hub_dns_zones?:       string
+  hub_dns_by_policy?:   boolean
+  hub_dns_servers?:     string[]
+  /** On a private DNS zone: the existing network whose owner has it. Rubix uses it and never creates it. */
+  zone_hub?:            string
 
   // ── Networking: Subnet ───────────────────────────────────────────────────
   // cidr_block reused from VPC above

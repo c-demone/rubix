@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
 import { flattenGroups } from "./groups"
-import { addBastion, addPrivateEndpoint, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, routeThroughHub, hubSubnets, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
+import { addBastion, addPrivateEndpoint, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, routeThroughHub, hubSubnets, hubZones, hubDnsServersUnused, withHubDns, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
 const res = (id: string, type: ResourceType, container_id?: string, extra: Partial<Resource> = {}): Resource => ({
@@ -258,6 +258,44 @@ describe("a hub's firewall", () => {
     expect(made).toMatchObject({ resource_group: "rg", properties: { routes: [{ next_hop_firewall: "hub" }] } })
     expect(d.edges.filter((e) => e.relationship === "routed_by").map((e) => e.source)).toEqual(["snet-b", "snet-a"])
     expect(routeThroughHub(d, routing, "hub")).toBe(d) // nothing left to do
+  })
+})
+
+describe("a hub's shared DNS", () => {
+  const base = (hub: Resource["properties"]): Diagram => ({
+    version: "1.0.0",
+    metadata: { id: "d", name: "d", provider: "azure", region: "canadacentral", created_at: "", updated_at: "" },
+    resources: [
+      res("rg", "management.resource_group"),
+      res("vnet", "network.vpc", undefined, { resource_group: "rg" }),
+      res("snet", "network.subnet", "vnet"),
+      res("st", "storage.object", undefined, { resource_group: "rg" }),
+      res("hub", "network.existing_vnet", undefined, { properties: hub }),
+    ],
+    edges: [{ id: "p", source: "vnet", target: "hub", relationship: "peered_with" }],
+  })
+  const dnsSchema = { ...schema, types: [...schema.types,
+    { type: "network.private_endpoint", label: "", category: "", fields: [], name_prefix: "pe", defaults: {}, parents: ["network.subnet"] },
+    { type: "network.private_dns_zone", label: "", category: "", fields: [], name_prefix: "privatelink", defaults: {}, off_canvas: true }] } as unknown as EditorSchema
+  const zones = "/subscriptions/x/resourceGroups/rg-dns"
+
+  it("switches zones Rubix made to the hub's, and the network to its DNS servers", () => {
+    const own = addPrivateEndpoint(base({}), dnsSchema, "st", "snet", "blob").diagram
+    expect(hubZones(own, "hub").map((z) => z.shared)).toEqual([false])
+    expect(own.edges.some((e) => e.relationship === "linked_to")).toBe(true)
+    const filled = { ...own, resources: own.resources.map((r) => (r.id === "hub" ? { ...r, properties: { hub_dns_zones: zones, hub_dns_servers: ["10.0.2.4"] } } : r)) }
+    expect(hubDnsServersUnused(filled, "hub")).toBe(true)
+    const d = withHubDns(filled, "hub")
+    expect(hubZones(d, "hub").map((z) => z.shared)).toEqual([true])
+    expect(d.edges.some((e) => e.relationship === "linked_to")).toBe(false)
+    expect(d.resources.find((r) => r.id === "vnet")!.properties.dns_servers).toEqual(["10.0.2.4"])
+    expect(hubDnsServersUnused(d, "hub")).toBe(false)
+  })
+
+  it("a new endpoint behind the hub uses its zone from the start", () => {
+    const d = addPrivateEndpoint(base({ hub_dns_zones: zones }), dnsSchema, "st", "snet", "blob").diagram
+    expect(hubZones(d, "hub").map((z) => [z.zone.name, z.shared])).toEqual([["privatelink.blob.core.windows.net", true]])
+    expect(d.edges.some((e) => e.relationship === "linked_to")).toBe(false)
   })
 })
 

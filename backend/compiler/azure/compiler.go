@@ -142,6 +142,9 @@ func (c *compiler) addressIndex() map[string]string {
 		case ir.TypePrivateEndpoint:
 			add("azurerm_private_endpoint", n)
 		case ir.TypePrivateDNSZone:
+			if r.Properties.ZoneHub != "" {
+				break
+			}
 			add("azurerm_private_dns_zone", n)
 			for _, e := range c.edgesFrom(r.ID) {
 				if e.Relationship == ir.RelLinkedTo {

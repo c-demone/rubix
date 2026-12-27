@@ -161,3 +161,4 @@
 .rx-size__note{font-family:var(--font,inherit);font-weight:500;color:var(--text-dim)}
 .rx-size__sep{height:1px;background:var(--glass-border);margin:4px 0}
 .rx-size__empty{padding:6px}
+.rx-insp__links+.rx-btn{margin-top:7px}

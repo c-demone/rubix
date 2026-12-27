@@ -11,6 +11,10 @@ All notable changes to Rubix are recorded here. The format follows
   drawn in the hub's box. One button sends all your subnets' internet traffic through it, and the routes
   follow if its address changes. The request for the platform team now lists the firewall rules your
   design needs too: update servers, sign-in, storage and key vaults, and anything you add.
+- **Your organisation's shared private DNS.** Tell the hub which resource group holds the shared
+  privatelink zones, and your private endpoints register there instead of in zones Rubix makes. It works
+  with an Azure Policy that registers them, sets the organisation's DNS servers on your networks, and the
+  request for the platform team asks for the rights and links the zones need.
 - **Resource groups that work the way Azure does.** Resources in one virtual network can now be in
   different resource groups. The group is a setting on each resource: a VM follows its network's group
   unless you pick another, and a coloured badge shows where it differs. Click a badge, or **View ›

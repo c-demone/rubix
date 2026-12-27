@@ -267,6 +267,12 @@ var types = []TypeInfo{
 				Help: "The address of the firewall in this network, from its owner. Leave blank if it has none."},
 			{Path: "properties.firewall_allow", Label: "Also ask the firewall to allow", Kind: KindLines, Advanced: true, Placeholder: "github.com",
 				Help: "What your software needs beyond what Rubix works out, one per line: a domain (HTTPS), or host:port. Goes in the request for the platform team."},
+			{Path: "properties.hub_dns_zones", Label: "Shared private DNS zones", Kind: KindText, Advanced: true, Placeholder: "/subscriptions/…/resourceGroups/rg-dns",
+				Help: "The ID of the resource group that holds the organisation's privatelink zones. Your private endpoints can then use them instead of zones of their own."},
+			{Path: "properties.hub_dns_by_policy", Label: "Azure Policy registers endpoints", Kind: KindBool, Advanced: true,
+				Help: "Their policy adds each new private endpoint to the shared zones, so Rubix leaves that to it. Leave off if whoever deploys has rights on the zones."},
+			{Path: "properties.hub_dns_servers", Label: "DNS servers for spokes", Kind: KindList, Advanced: true, Placeholder: "10.0.2.4",
+				Help: "Their DNS resolver, if spokes use one. Blank: the shared zones have to be linked to your network."},
 		}},
 	{Type: TypeSubnet, Label: "Subnet", Category: "Networking", Container: true, Parents: []ResourceType{TypeVPC}, NamePrefix: "snet", Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address range", Kind: KindCIDR, Required: true, Placeholder: "10.0.1.0/24",
@@ -313,7 +319,10 @@ var types = []TypeInfo{
 			Placeholder: "/subscriptions/…/providers/Microsoft.Storage/storageAccounts/…",
 			Help:        "The Azure resource ID of an existing storage account or key vault. Leave empty when the target is in the diagram (connect the endpoint to it)."},
 	}},
-	{Type: TypePrivateDNSZone, Label: "Private DNS zone", Category: "Networking", NamePrefix: "privatelink", OffCanvas: true, Fields: []Field{}},
+	{Type: TypePrivateDNSZone, Label: "Private DNS zone", Category: "Networking", NamePrefix: "privatelink", OffCanvas: true, Fields: []Field{
+		{Path: "properties.zone_hub", Label: "Whose zone", Kind: KindRef, RefType: TypeExistingVNet, Placeholder: "Rubix makes it",
+			Help: "Pick your organisation's hub to use the zone it already has. Fill in its shared private DNS zones first."},
+	}},
 	// Bastion sits alone in AzureBastionSubnet; adding one to a virtual
 	// network makes that subnet (a free /26) as well.
 	{Type: TypeBastion, Label: "Azure Bastion", Category: "Networking", Parents: []ResourceType{TypeSubnet, TypeVPC}, NamePrefix: "bas",

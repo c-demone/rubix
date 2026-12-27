@@ -82,3 +82,25 @@ func ParseAllow(s string) (host string, port int, err error) {
 	}
 	return host, port, nil
 }
+
+var groupID = regexp.MustCompile(`(?i)^/subscriptions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/resourceGroups/([-\w._()]+)/?$`)
+
+// ParseGroupID checks a resource group's Azure ID and returns it without a
+// trailing slash.
+func ParseGroupID(id string) (string, bool) {
+	id = strings.TrimSpace(id)
+	if !groupID.MatchString(id) {
+		return "", false
+	}
+	return strings.TrimSuffix(id, "/"), true
+}
+
+// HubZoneID is the Azure ID of a private DNS zone the hub's owner has, "" when
+// the zone isn't theirs.
+func HubZoneID(zone, hub Resource) string {
+	rg, ok := ParseGroupID(hub.Properties.HubDNSZones)
+	if zone.Properties.ZoneHub == "" || zone.Properties.ZoneHub != hub.ID || !ok {
+		return ""
+	}
+	return rg + "/providers/Microsoft.Network/privateDnsZones/" + zone.Name
+}

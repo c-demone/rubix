@@ -75,6 +75,7 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
 | `net.private-without-endpoint` | warning | a storage account or key vault is private only but has no private endpoint, so nothing can reach it | — |
 | `pe.zone-not-linked` | warning | a private endpoint's DNS zone isn't linked to its network, so VMs there still get the public address | — (**Link zone** in the endpoint's inspector) |
+| `pe.hub-zone-link` | info | a private endpoint uses the hub's shared DNS zone, which its owner has to link to this network (unless the network uses their DNS servers) | — ([Shared private DNS](hub.md#shared-private-dns)) |
 | `pe.no-zone` | info | a private endpoint has no DNS zone (fine when your organisation's DNS handles it) | — (**Add zone** in the endpoint's inspector) |
 | `bas.nsg-rules` | error | the NSG on `AzureBastionSubnet` lacks rules Bastion needs | Adds the missing rules |
 | `state.production-local` | warning | a production diagram keeps its [state](state.md) on this computer (an error when Settings › State requires shared state) | — |
