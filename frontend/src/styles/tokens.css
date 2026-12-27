@@ -26,6 +26,8 @@
   --warn-text:var(--ir);
   --violet-text:#b69cff;
   --azure-text:var(--azure-light);
+  --danger-text:#ff7a7e;
+  --focus:var(--azure-light); /* the ring round whatever the keyboard is on */
 
   /* glass */
   --glass:rgba(17,21,28,.58);
@@ -58,10 +60,12 @@
   --text-dim:#56657a;
   --text-bright:#111827;
 
-  --ok-text:#0a8f4e;
-  --warn-text:#9a6b00;
+  --ok-text:#08703d;
+  --warn-text:#7a5400;
   --violet-text:#5b35d5;
   --azure-text:#0067b8;
+  --danger-text:#b4232a;
+  --focus:#0067b8;
 
   --glass:rgba(255,255,255,.62);
   --glass-soft:rgba(255,255,255,.45);

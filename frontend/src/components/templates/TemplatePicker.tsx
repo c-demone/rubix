@@ -7,6 +7,7 @@ import { useDocument } from "../../state/document"
 import type { Diagram } from "../../types/ir"
 import { DiagramPicture, type PictureView } from "./DiagramPicture"
 import { TemplateIcon } from "./TemplateIcon"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 import "../files/files.css"
 import "./templates.css"
@@ -131,8 +132,8 @@ export function TemplatePicker({ canClose }: { canClose: boolean }) {
   const summary = cur && (cur.mine ? "" : cur.t.summary)
   const about = cur?.t.description ?? ""
   return (
-    <div ref={dialog} tabIndex={-1} className="rx-modal rx-start-modal" role="dialog" aria-modal="true" aria-label="Start a diagram"
-      onKeyDown={(e) => (e.key === "Escape" ? close?.() : onArrow(e))}>
+    <Modal ref={dialog} aria-label="Start a diagram"
+      onKeyDown={onArrow} onClose={close}>
       <div className="rx-modal__card rx-start">
         <div className="rx-start__head">
           <h2>Start a diagram</h2>
@@ -195,6 +196,6 @@ export function TemplatePicker({ canClose }: { canClose: boolean }) {
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

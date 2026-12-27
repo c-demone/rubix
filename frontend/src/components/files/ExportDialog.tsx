@@ -4,6 +4,7 @@ import { useDocument } from "../../state/document"
 import { useExport } from "../../state/export"
 import { useSettings } from "../../state/settings"
 import { download, exportPack, exportName, toDrawio, toPNG, toSVG, type ExportTheme } from "../../lib/export"
+import { Modal } from "../shell/Modal"
 
 type Format = "png" | "svg" | "drawio"
 
@@ -46,7 +47,7 @@ function ExportForm() {
 
   const picture = format !== "drawio"
   return (
-    <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Export picture" onKeyDown={(e) => e.key === "Escape" && close()}>
+    <Modal aria-label="Export picture" onClose={close}>
       <div className="rx-modal__card rx-filedlg">
         <header><h2>Export</h2><button type="button" className="rx-x" onClick={close} aria-label="Close">✕</button></header>
         <p className="dim">Draws the whole diagram as it's laid out. Selection and Review marks aren't included.</p>
@@ -72,6 +73,6 @@ function ExportForm() {
           <button type="button" className="rx-btn apply" disabled={busy} onClick={go}>{busy ? "Exporting…" : "Export"}</button>
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }

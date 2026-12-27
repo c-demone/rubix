@@ -9,7 +9,7 @@
 .rx-reach__result p{margin:0 0 4px}
 .rx-reach__result ol{margin:4px 0 0;padding-left:18px}
 .rx-reach__result li span{display:block}.rx-reach__result li small{color:var(--text-dim)}
-.rx-reach__error{color:var(--danger,#ff6b6b);margin:0}
+.rx-reach__error{color:var(--danger-text);margin:0}
 .rx-reach__foot{margin:0;font-size:11px}
 .rx-connpath .box{fill:none;stroke-width:2.5}
 .rx-connpath .line{stroke-width:3;stroke-dasharray:8 6;animation:rx-connflow 1s linear infinite}

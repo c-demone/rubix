@@ -54,6 +54,7 @@ import { useConnections, useDiagramConnection } from "./state/connections"
 import { useSchema } from "./state/schema"
 import { useToolbox } from "./state/toolbox"
 import { useSettings } from "./state/settings"
+import { Modal } from "./components/shell/Modal"
 
 /** Shortcut prefix for tooltips: ⌘ on macOS, Ctrl+ elsewhere. */
 const MOD = /darwin|mac/i.test(window.rubix?.platform ?? navigator.platform) ? "⌘" : "Ctrl+"
@@ -323,7 +324,7 @@ export default function App() {
           onConfirm={() => { closeConfirm(); run("destroy", diagram.metadata.name, destroyList.map((i) => i.addr)) }} />
       )}
       {overBudget && (
-        <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label="Over budget">
+        <Modal role="alertdialog" aria-label="Over budget" onClose={() => setOverBudget(null)}>
           <div className="rx-modal__card rx-confirm">
             <header><h2>Deploy over budget?</h2></header>
             <p>{overBudget}</p>
@@ -332,7 +333,7 @@ export default function App() {
               <button className="rx-btn apply" onClick={() => { setOverBudget(null); run("apply", "budget-ok") }}>Deploy anyway</button>
             </footer>
           </div>
-        </div>
+        </Modal>
       )}
       {confirmDeletes && diagram && deleteList && (
         <ConfirmDeletes items={deleteList} production={production} name={diagram.metadata.name}

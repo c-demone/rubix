@@ -36,7 +36,7 @@ body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-s
 .rx-btn:disabled{opacity:.45;cursor:not-allowed}
 .rx-btn.plan{color:var(--violet-text);border-color:color-mix(in srgb,var(--terraform) 45%,transparent)}
 .rx-btn.apply{background:linear-gradient(135deg,#0078d4,#50a8ff);border:0;color:#fff;font-weight:600;box-shadow:0 6px 20px rgba(0,120,212,.45)}
-.rx-btn.destroy{border-color:color-mix(in srgb,var(--danger) 50%,transparent);color:var(--danger)}
+.rx-btn.destroy{border-color:color-mix(in srgb,var(--danger) 50%,transparent);color:var(--danger-text)}
 .rx-canvas{min-height:0;border-radius:var(--radius);overflow:hidden;background:var(--glass-soft)}
 .rx-dockslot{position:relative;height:340px;min-height:0;margin-top:14px}
 .react-flow{--xy-background-color:transparent;--xy-edge-stroke-default:var(--text-dim);--xy-controls-button-background-color:var(--glass-strong);
@@ -46,5 +46,9 @@ body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-s
 .react-flow__edge-textbg{fill:var(--bg2)}.react-flow__edge-text{fill:var(--text-dim);font-size:9px}
 .rx-body{display:flex;gap:14px;height:100%;min-height:0;position:relative}
 .rx-center{flex:1;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
-.rx-top select{background:transparent;border:0;color:inherit;font:inherit;font-size:12px;cursor:pointer;outline:none}
+.rx-top select{background:transparent;border:0;color:inherit;font:inherit;font-size:12px;cursor:pointer}
 .rx-top select option{color:#111827}
+
+/* Everything the keyboard can reach shows a ring; a part's own style wins. */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rx-modal:focus-visible{outline:none}

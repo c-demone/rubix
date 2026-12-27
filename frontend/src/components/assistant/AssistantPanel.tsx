@@ -54,7 +54,7 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
         <button className="rx-assist__model" onClick={onOpenSettings} title="Change the model in Settings › Assistant">{who}</button>
         <span className="sp" />
         <ChatHistory />
-        {hasDiagram && <button className="rx-link" onClick={() => openDoc(true)} title="Write a design document for the open diagram">Design doc</button>}
+        {hasDiagram && <button className="rx-linkbtn" onClick={() => openDoc(true)} title="Write a design document for the open diagram">Design doc</button>}
         {items.length > 0 && <button className="rx-link" onClick={clear} disabled={busy}>New chat</button>}
       </header>}
 

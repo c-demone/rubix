@@ -12,19 +12,19 @@
   border:0;background:none;color:inherit;font:inherit;font-size:12.5px;text-align:left;padding:9px 14px;cursor:pointer}
 .rx-runs__row:hover,.rx-runs__list li.open .rx-runs__row{background:var(--glass-strong)}
 .rx-runs__row .time{white-space:nowrap;color:var(--text-dim);font-variant-numeric:tabular-nums}
-.rx-runs__row .env.prod{color:var(--danger);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.rx-runs__row .env.prod{color:var(--danger-text);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
 .rx-runs__row .outcome{display:inline-flex;align-items:center;gap:6px}
 .rx-runs__row .outcome i{width:7px;height:7px;border-radius:50%;background:currentColor}
-.rx-runs__row .outcome.ok{color:var(--ok-text,#3fb950)}.rx-runs__row .outcome.err{color:var(--danger)}
+.rx-runs__row .outcome.ok{color:var(--ok-text,#3fb950)}.rx-runs__row .outcome.err{color:var(--danger-text)}
 .rx-runs__row .outcome.warn{color:var(--warn-text)}.rx-runs__row .outcome.dim{color:var(--text-dim)}
 .rx-runs__row .changes,.rx-runs__row .ver{font-variant-numeric:tabular-nums;font-family:var(--font-mono,ui-monospace,monospace);font-size:12px}
 .rx-runs__row .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rx-runs__detail{padding:6px 14px 14px 100px;font-size:12.5px}
 .rx-runs__detail dl{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:4px 0 8px}
 .rx-runs__detail dt{color:var(--text-dim)}.rx-runs__detail dd{margin:0}
-.rx-runs__detail .err{color:var(--danger)}
+.rx-runs__detail .err{color:var(--danger-text)}
 .rx-runs__detail h3{font-size:12px;margin:10px 0 4px;color:var(--text-bright);font-weight:500}
 .rx-runs__res{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .rx-runs__res code{font-size:11.5px}
-.rx-runs__res .st.done{color:var(--ok-text,#3fb950)}.rx-runs__res .st.failed{color:var(--danger)}
+.rx-runs__res .st.done{color:var(--ok-text,#3fb950)}.rx-runs__res .st.failed{color:var(--danger-text)}
 .rx-runs__log{max-height:260px;overflow:auto;background:rgba(0,0,0,.25);border-radius:8px;padding:8px 10px;font-size:11.5px;white-space:pre-wrap;margin:0}

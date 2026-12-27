@@ -1,12 +1,11 @@
 /* The start screen: templates on the left, a picture of the picked one on the right. */
-.rx-start-modal{outline:none}
 .rx-modal__card.rx-start{width:min(1140px,95vw);height:min(790px,90vh);max-height:none;padding:0;display:flex;flex-direction:column;overflow:hidden;font-size:14px;background:var(--bg2)}
 .rx-start__head{flex:none;display:flex;align-items:center;gap:10px;padding:18px 20px 16px 26px}
 .rx-start__head h2{flex:1;font-size:21px}
 .rx-start__head .rx-x{height:34px;padding:0 11px}
 .rx-start h3{margin:0 0 6px;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--text-dim)}
 .rx-start p{margin:0}
-.rx-start button:focus-visible{outline:2px solid var(--azure-light);outline-offset:2px}
+.rx-start button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .rx-start__recent{flex:none;display:flex;align-items:center;gap:6px;padding:0 20px 12px 26px;min-width:0;color:var(--text-dim);font-size:13px}
 .rx-start__recent button{flex:0 1 auto;min-width:48px;max-width:190px;height:28px;padding:0 10px;border:0;border-radius:8px;background:var(--field);color:var(--text-bright);font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rx-start__recent button:hover{background:var(--pill)}
@@ -45,7 +44,6 @@
 .rx-start__facts h2{font-size:20px;line-height:26px;overflow-wrap:anywhere}
 .rx-start__facts .rx-start__price{margin:2px 0 10px;font:400 13px/20px var(--font-mono);color:var(--text-dim)}
 .rx-start__price b{font-weight:500;color:var(--ok-text)}
-[data-theme="light"] .rx-start__price b{color:#087a42}
 .rx-start__facts .rx-start__about{margin-top:8px;max-width:62ch}
 .rx-start__facts h3{color:var(--text-bright);font-weight:600}
 .rx-start__facts ul{margin:0;padding:0 0 0 18px;display:grid;gap:4px}

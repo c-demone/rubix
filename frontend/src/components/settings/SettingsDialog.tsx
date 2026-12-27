@@ -13,6 +13,7 @@ import { TagsTab } from "./TagsTab"
 import { StateNow } from "./StateNow"
 import { useDiagram } from "../../state/diagram"
 import type { StateLocation } from "../../types/ir"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 
 const PREVIEW: IconKind[] = ["vm", "vnet", "nsg", "disk", "lb"]
@@ -54,7 +55,7 @@ const THEMES: { id: Theme; label: string }[] = [
 export function SettingsDialog({ onClose, onOpenConnections, initialTab = "general" }: { onClose: () => void; onOpenConnections: () => void; initialTab?: SettingsTab }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab)
   return (
-    <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Settings">
+    <Modal aria-label="Settings" onClose={onClose}>
       <div className="rx-modal__card rx-settings">
         <header><h2>Settings</h2><button className="rx-x" onClick={onClose} aria-label="Close">✕</button></header>
         <div className="rx-settings__body">
@@ -75,7 +76,7 @@ export function SettingsDialog({ onClose, onOpenConnections, initialTab = "gener
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 

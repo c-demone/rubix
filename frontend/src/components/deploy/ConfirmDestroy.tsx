@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { groupDestroy } from "../../lib/destroyList"
 import type { DestroyItem } from "../../lib/events"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 
 interface Props {
@@ -24,18 +25,18 @@ export function ConfirmDestroy({ name, items, boxName, onConfirm, onCancel }: Pr
   const ok = v === name
   if (items.length === 0) {
     return (
-      <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label="Nothing to destroy">
+      <Modal role="alertdialog" aria-label="Nothing to destroy" onClose={onCancel}>
         <div className="rx-modal__card rx-confirm">
           <header><h2>Nothing to destroy</h2></header>
           <p>Nothing from <b>{name}</b> is deployed with this connection, so Destroy has nothing to remove.</p>
           <footer><button className="rx-btn" autoFocus onClick={onCancel}>Close</button></footer>
         </div>
-      </div>
+      </Modal>
     )
   }
   const { data, rest } = groupDestroy(items, boxName)
   return (
-    <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label="Confirm destroy">
+    <Modal role="alertdialog" aria-label="Confirm destroy" onClose={onCancel}>
       <div className="rx-modal__card rx-confirm rx-destroy">
         <header><h2>Destroy {items.length} resource{items.length === 1 ? "" : "s"}?</h2></header>
         <p>This deletes everything below from Azure. It can't be undone.</p>
@@ -70,6 +71,6 @@ export function ConfirmDestroy({ name, items, boxName, onConfirm, onCancel }: Pr
           <button className="rx-btn destroy" disabled={!ok} onClick={onConfirm}>Destroy</button>
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }

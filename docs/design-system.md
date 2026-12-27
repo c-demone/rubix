@@ -39,7 +39,7 @@ The accents are shared by both themes. Each one is also the colour of its layer 
 </div>
 
 On light backgrounds the bright accents are too pale for text, so text uses the
-`--*-text` versions: `--ok-text` #0a8f4e, `--warn-text` #9a6b00, `--violet-text` #5b35d5,
+`--*-text` versions: `--ok-text` #08703d, `--warn-text` #7a5400, `--danger-text` #b4232a, `--violet-text` #5b35d5,
 `--azure-text` #0067b8 (in the dark theme these are the accents themselves, except
 violet, #b69cff).
 

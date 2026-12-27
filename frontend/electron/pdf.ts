@@ -19,7 +19,7 @@ export function registerPDF() {
     try {
       await writeFile(file, html, "utf8")
       await win.loadFile(file)
-      return await win.webContents.printToPDF({ pageSize: "A4", printBackground: true, margins: { marginType: "default" } })
+      return await win.webContents.printToPDF({ pageSize: "A4", printBackground: true })
     } finally {
       win.destroy()
       await rm(dir, { recursive: true, force: true })

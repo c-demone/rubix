@@ -4,6 +4,7 @@ import { ENV_LABEL, environmentOf } from "../../lib/target"
 import { useDiagramConnection } from "../../state/connections"
 import { useDiagram } from "../../state/diagram"
 import type { Environment } from "../../types/ir"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 import "../canvas/grants.css"
 
@@ -78,7 +79,7 @@ function LeaveProduction({ name, to, onConfirm, onCancel }: { name: string; to: 
   const [v, setV] = useState("")
   const ok = v === name
   return (
-    <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label="Take out of production">
+    <Modal role="alertdialog" aria-label="Take out of production" onClose={onCancel}>
       <div className="rx-modal__card rx-confirm">
         <header><h2>Take {name} out of production?</h2></header>
         <p>It becomes {ENV_LABEL[to].toLowerCase()}. The next Deploy removes its Azure delete locks and stops protecting its data from Terraform, and Destroy is turned back on.</p>
@@ -93,6 +94,6 @@ function LeaveProduction({ name, to, onConfirm, onCancel }: { name: string; to: 
           <button className="rx-btn destroy" disabled={!ok} onClick={onConfirm}>Take out of production</button>
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }

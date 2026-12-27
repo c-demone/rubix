@@ -1,6 +1,6 @@
 .rx-cost-btn{all:unset;cursor:pointer;color:var(--ok-text);font:600 16px var(--font-display);white-space:nowrap;padding:2px 6px;border-radius:8px;transition:background .15s,opacity .2s}
 .rx-cost-btn:hover,.rx-cost-btn[aria-expanded="true"]{background:var(--field)}
-.rx-cost-btn:focus-visible{outline:2px solid var(--azure-light)}
+.rx-cost-btn:focus-visible{outline:2px solid var(--focus)}
 .rx-cost-btn small{font:400 11px Inter,sans-serif;color:var(--text-dim);margin-left:3px}
 .rx-cost-btn.loading{opacity:.6}
 .rx-cost-btn.flagged small{color:var(--warn-text)}
@@ -14,7 +14,7 @@
 .rx-costpanel ul{list-style:none;margin:0;padding:6px;overflow:auto}
 .rx-costpanel li button{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;width:100%;padding:7px 8px;border-radius:8px;cursor:pointer}
 .rx-costpanel li button:hover{background:var(--field)}
-.rx-costpanel li button:focus-visible{outline:2px solid var(--azure-light)}
+.rx-costpanel li button:focus-visible{outline:2px solid var(--focus)}
 .rx-costpanel .name{display:flex;flex-direction:column;min-width:0;color:var(--text-bright)}
 .rx-costpanel .name small{color:var(--text-dim);font-size:11px;line-height:1.35}
 .rx-costpanel .amt{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--text-bright)}
@@ -22,11 +22,11 @@
 .rx-costpanel li.missing .amt{color:var(--warn-text)}
 .rx-costpanel footer{padding:10px 14px;border-top:1px solid var(--glass-border);color:var(--text-dim);font-size:11px;line-height:1.45}
 .rx-cost-btn[data-budget="near"]{color:var(--warn-text)}
-.rx-cost-btn[data-budget="over"]{color:var(--danger)}
+.rx-cost-btn[data-budget="over"]{color:var(--danger-text)}
 .rx-budget{padding:10px 14px;border-top:1px solid var(--glass-border);display:flex;align-items:center;gap:10px;font-size:12px}
 .rx-budget p{margin:0;flex:1}
 .rx-budget small{color:var(--text-dim);font-size:11px}
-.rx-budget b.near{color:var(--warn-text)}.rx-budget b.over{color:var(--danger)}
+.rx-budget b.near{color:var(--warn-text)}.rx-budget b.over{color:var(--danger-text)}
 .rx-budget .rx-btn{height:28px;font-size:12px}
 .rx-budget.editing{flex-direction:column;align-items:stretch}
 .rx-budget.editing label{display:flex;flex-direction:column;gap:4px}
@@ -35,4 +35,4 @@
 .rx-budget input:not([type=checkbox]),.rx-budget select{height:28px;border-radius:8px;border:1px solid var(--glass-border);background:var(--field);color:var(--text-bright);font:inherit;padding:0 8px}
 .rx-budget label span{display:flex;gap:6px}
 .rx-budget label span input{flex:1}
-.rx-budget .err{color:var(--danger)}
+.rx-budget .err{color:var(--danger-text)}

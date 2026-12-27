@@ -9,7 +9,6 @@
 .rx-costs h2{margin:0;font:500 13px/18px Inter,sans-serif;color:var(--text-dim)}
 .rx-costs .rx-row h2,.rx-costs>section>h2{margin-bottom:14px;font-size:15px;font-weight:600;color:var(--text-bright)}
 .rx-costs__demo{color:var(--warn-text)}
-[data-theme="light"] .rx-costs__demo{color:#7a5400}
 .rx-costs .rx-costs__note{margin:12px 0 0;color:var(--text-dim)}
 .rx-costs>.rx-costs__note{margin:0}
 
@@ -52,4 +51,4 @@
 .rx-costtable__name small{display:block;font-size:12px;line-height:17px;color:var(--text-dim)}
 .rx-costtable__name button{padding:2px 0;min-height:24px;border:0;background:none;color:inherit;font:inherit;font-weight:500;cursor:pointer}
 .rx-costtable__name button:hover{color:var(--azure-text);text-decoration:underline}
-.rx-costs button:focus-visible{outline:2px solid var(--azure-light);outline-offset:2px;border-radius:6px}
+.rx-costs button:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
