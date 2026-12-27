@@ -44,11 +44,13 @@
         "name": "vnet-hpc-hub",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 0,
+          "width": 672,
+          "height": 244
         },
         "region": "canadacentral",
-        "container_id": "rg-hub",
+        "resource_group": "rg-hub",
         "properties": {
           "cidr_block": "10.100.0.0/22"
         }
@@ -59,8 +61,10 @@
         "name": "AzureFirewallSubnet",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56,
+          "width": 300,
+          "height": 164
         },
         "region": "canadacentral",
         "container_id": "vnet-hub",
@@ -74,8 +78,10 @@
         "name": "AzureBastionSubnet",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 200
+          "x": 348,
+          "y": 56,
+          "width": 300,
+          "height": 164
         },
         "region": "canadacentral",
         "container_id": "vnet-hub",
@@ -89,8 +95,8 @@
         "name": "afw-hpc-hub",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-afw",
@@ -128,8 +134,8 @@
         "name": "bas-hpc-hub",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-bas",
@@ -145,10 +151,10 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 676
         },
         "region": "canadacentral",
-        "container_id": "rg-hub"
+        "resource_group": "rg-hub"
       },
       {
         "id": "rg-hpc",
@@ -157,7 +163,7 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 600
+          "y": 0
         },
         "region": "canadacentral"
       },
@@ -167,11 +173,13 @@
         "name": "vnet-hpc-spoke",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 268,
+          "width": 884,
+          "height": 384
         },
         "region": "canadacentral",
-        "container_id": "rg-hpc",
+        "resource_group": "rg-hpc",
         "properties": {
           "cidr_block": "10.101.0.0/16"
         }
@@ -182,8 +190,10 @@
         "name": "snet-login",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56,
+          "width": 512,
+          "height": 164
         },
         "region": "canadacentral",
         "container_id": "vnet-hpc",
@@ -197,8 +207,10 @@
         "name": "snet-compute",
         "provider": "azure",
         "canvas": {
-          "x": 300,
-          "y": 40
+          "x": 560,
+          "y": 56,
+          "width": 300,
+          "height": 164
         },
         "region": "canadacentral",
         "container_id": "vnet-hpc",
@@ -212,8 +224,10 @@
         "name": "snet-endpoints",
         "provider": "azure",
         "canvas": {
-          "x": 580,
-          "y": 40
+          "x": 24,
+          "y": 244,
+          "width": 300,
+          "height": 116
         },
         "region": "canadacentral",
         "container_id": "vnet-hpc",
@@ -231,7 +245,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg-hpc",
+        "resource_group": "rg-hpc",
         "properties": {
           "description": "SSH to the login node from Azure Bastion only.",
           "ingress": [
@@ -257,7 +271,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg-hpc",
+        "resource_group": "rg-hpc",
         "properties": {
           "description": "Compute nodes: traffic inside the virtual network only (Azure's default rules)."
         }
@@ -272,7 +286,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg-hpc",
+        "resource_group": "rg-hpc",
         "properties": {
           "description": "Private endpoints: reached from inside the virtual network only."
         }
@@ -287,7 +301,7 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg-hpc",
+        "resource_group": "rg-hpc",
         "properties": {
           "routes": [
             {
@@ -305,8 +319,8 @@
         "name": "vm-hpc-login",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-login",
@@ -322,8 +336,8 @@
         "name": "vm-hpc-slurmctl",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 150
+          "x": 268,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-login",
@@ -339,8 +353,8 @@
         "name": "vmss-hpc-compute",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "region": "canadacentral",
         "container_id": "snet-compute",
@@ -357,11 +371,11 @@
         "name": "sthpcdata",
         "provider": "azure",
         "canvas": {
-          "x": 0,
-          "y": 0
+          "x": 244,
+          "y": 676
         },
         "region": "canadacentral",
-        "container_id": "rg-hpc",
+        "resource_group": "rg-hpc",
         "properties": {
           "storage_class": "standard",
           "account_replication": "LRS",
@@ -375,10 +389,10 @@
         "provider": "azure",
         "canvas": {
           "x": 0,
-          "y": 0
+          "y": 784
         },
         "region": "canadacentral",
-        "container_id": "rg-hpc",
+        "resource_group": "rg-hpc",
         "properties": {
           "kv_network": "private"
         }
@@ -389,8 +403,8 @@
         "name": "pe-sthpcdata-blob",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56
         },
         "container_id": "snet-pe",
         "properties": {
@@ -403,8 +417,8 @@
         "name": "pe-kv-hpc-spoke",
         "provider": "azure",
         "canvas": {
-          "x": 170,
-          "y": 40
+          "x": 70,
+          "y": 56
         },
         "container_id": "snet-pe",
         "properties": {
@@ -420,7 +434,7 @@
           "x": 0,
           "y": 0
         },
-        "container_id": "rg-hpc"
+        "resource_group": "rg-hpc"
       },
       {
         "id": "zone-kv",
@@ -431,16 +445,10 @@
           "x": 0,
           "y": 0
         },
-        "container_id": "rg-hpc"
+        "resource_group": "rg-hpc"
       }
     ],
     "edges": [
-      {
-        "id": "e1",
-        "source": "vnet-hub",
-        "target": "rg-hub",
-        "relationship": "belongs_to"
-      },
       {
         "id": "e2",
         "source": "snet-afw",
@@ -464,18 +472,6 @@
         "source": "bastion",
         "target": "snet-bas",
         "relationship": "deployed_in"
-      },
-      {
-        "id": "e6",
-        "source": "law",
-        "target": "rg-hub",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e7",
-        "source": "vnet-hpc",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
       },
       {
         "id": "e8",
@@ -502,24 +498,6 @@
         "relationship": "belongs_to"
       },
       {
-        "id": "e12",
-        "source": "nsg-login",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e13",
-        "source": "nsg-compute",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e14",
-        "source": "nsg-pe",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e15",
         "source": "snet-login",
         "target": "nsg-login",
@@ -536,12 +514,6 @@
         "source": "snet-pe",
         "target": "nsg-pe",
         "relationship": "protected_by"
-      },
-      {
-        "id": "e18",
-        "source": "rt-hpc",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
       },
       {
         "id": "e19",
@@ -572,18 +544,6 @@
         "source": "vmss",
         "target": "snet-compute",
         "relationship": "deployed_in"
-      },
-      {
-        "id": "e24",
-        "source": "st-data",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e25",
-        "source": "kv",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
       },
       {
         "id": "e26",
@@ -622,22 +582,10 @@
         "relationship": "registers_in"
       },
       {
-        "id": "e32",
-        "source": "zone-blob",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
-      },
-      {
         "id": "e33",
         "source": "zone-blob",
         "target": "vnet-hpc",
         "relationship": "linked_to"
-      },
-      {
-        "id": "e34",
-        "source": "zone-kv",
-        "target": "rg-hpc",
-        "relationship": "belongs_to"
       },
       {
         "id": "e35",

@@ -199,7 +199,11 @@ func (h *Hub) Propose(session, summary string, d ir.Diagram, counts map[string]i
 	if d.Metadata.ID != h.open.Diagram.Metadata.ID {
 		return Proposal{}, errors.New("the proposal is for a different diagram than the one open in Rubix (metadata.id differs); read open_diagram again")
 	}
-	changes, edges := Diff(&h.open.Diagram, &d)
+	// Compared in one form, so a group drawn as a container isn't a change.
+	open := h.open.Diagram
+	ir.FlattenGroups(&open)
+	ir.FlattenGroups(&d)
+	changes, edges := Diff(&open, &d)
 	if len(changes) == 0 && edges == 0 && d.Metadata.Name == h.open.Diagram.Metadata.Name {
 		return Proposal{}, errors.New("the proposal changes nothing")
 	}

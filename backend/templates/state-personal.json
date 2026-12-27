@@ -41,11 +41,11 @@
         "name": "strubixstate",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "versioning": true,
           "blob_soft_delete_days": 30,
@@ -61,11 +61,11 @@
         "name": "kv-rubix-state",
         "provider": "azure",
         "canvas": {
-          "x": 240,
-          "y": 40
+          "x": 244,
+          "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "kv_keys": [
             "state"
@@ -73,19 +73,6 @@
         }
       }
     ],
-    "edges": [
-      {
-        "id": "e1",
-        "source": "st",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e2",
-        "source": "kv",
-        "target": "rg",
-        "relationship": "belongs_to"
-      }
-    ]
+    "edges": []
   }
 }

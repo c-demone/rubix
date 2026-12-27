@@ -40,11 +40,13 @@
         "name": "vnet-starter",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 0,
+          "width": 348,
+          "height": 160
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "cidr_block": "10.10.0.0/16"
         }
@@ -55,8 +57,10 @@
         "name": "snet-default",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 24,
+          "y": 56,
+          "width": 300,
+          "height": 80
         },
         "region": "canadacentral",
         "container_id": "vnet",
@@ -74,19 +78,13 @@
           "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg",
+        "resource_group": "rg",
         "properties": {
           "description": "Default subnet: traffic inside the VNet only (Azure's default rules)."
         }
       }
     ],
     "edges": [
-      {
-        "id": "e1",
-        "source": "vnet",
-        "target": "rg",
-        "relationship": "belongs_to"
-      },
       {
         "id": "e2",
         "source": "snet",
@@ -98,12 +96,6 @@
         "source": "snet",
         "target": "nsg-default",
         "relationship": "protected_by"
-      },
-      {
-        "id": "e4",
-        "source": "nsg-default",
-        "target": "rg",
-        "relationship": "belongs_to"
       }
     ]
   }

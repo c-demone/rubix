@@ -102,6 +102,10 @@ type TypeInfo struct {
 	// structural edge follows from the parent: deployed_in for a subnet,
 	// belongs_to otherwise.
 	Parents []ResourceType `json:"parents,omitempty"`
+	// Grouped types deploy into a resource group: the one named in the
+	// resource's resource_group, or its container's when that's left out. One
+	// with no container must name it.
+	Grouped bool `json:"in_resource_group,omitempty"`
 	// NamePrefix starts the name of a new resource ("vm" → vm-1, "st" → st1).
 	NamePrefix string `json:"name_prefix"`
 	// OffCanvas types aren't drawn or in the toolbox: they're edited from
@@ -230,13 +234,12 @@ var (
 )
 
 var (
-	inRG     = []ResourceType{TypeResourceGroup}
 	inSubnet = []ResourceType{TypeSubnet}
 )
 
 var types = []TypeInfo{
 	{Type: TypeResourceGroup, Label: "Resource group", Category: "Management", Container: true, NamePrefix: "rg"},
-	{Type: TypeVPC, Label: "Virtual network", Category: "Networking", Container: true, Parents: inRG, NamePrefix: "vnet", Fields: []Field{
+	{Type: TypeVPC, Label: "Virtual network", Category: "Networking", Container: true, NamePrefix: "vnet", Fields: []Field{
 		{Path: "properties.cidr_block", Label: "Address space", Kind: KindCIDR, Required: true, Placeholder: "10.0.0.0/16"},
 		{Path: "properties.additional_cidrs", Label: "More address spaces", Kind: KindCIDRList, Advanced: true},
 		{Path: "properties.dns_servers", Label: "DNS servers", Kind: KindList, Advanced: true,
@@ -270,21 +273,21 @@ var types = []TypeInfo{
 		{Path: "properties.private_endpoint_network_policies", Label: "Private endpoint network policies", Kind: KindEnum, Advanced: true,
 			Options: opts("Enabled", "Enabled", "Disabled", "Disabled")},
 	}},
-	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", Parents: inRG, NamePrefix: "nsg", OffCanvas: true,
+	{Type: TypeSecurityGroup, Label: "Network security group", Category: "Networking", NamePrefix: "nsg", OffCanvas: true,
 		Defaults: Properties{SecurityGroupDescription: "Network security group"}, Fields: []Field{
 			{Path: "properties.description", Label: "Description", Kind: KindText, Required: true},
 			{Path: "properties.ingress", Label: "Inbound rules", Kind: KindRules,
 				Help: "Azure checks rules in priority order (lowest first); the first match wins."},
 			{Path: "properties.egress", Label: "Outbound rules", Kind: KindRules},
 		}},
-	{Type: TypeNATGateway, Label: "NAT gateway", Category: "Networking", Parents: inRG, NamePrefix: "nat",
+	{Type: TypeNATGateway, Label: "NAT gateway", Category: "Networking", NamePrefix: "nat",
 		Defaults: Properties{IdleTimeoutMinutes: 4}, Fields: []Field{
 			{Path: "properties.idle_timeout_minutes", Label: "Idle timeout (minutes)", Kind: KindNumber, Min: num(4), Max: num(120),
 				Placeholder: "4", Help: "How long an idle outbound connection stays open. Connect subnets to it to give them a fixed outbound address."},
 		}},
 	// NSGs and route tables aren't drawn: reference architectures show them as
 	// a badge on the subnet (or VM) they're attached to.
-	{Type: TypeRouteTable, Label: "Route table", Category: "Networking", Parents: inRG, NamePrefix: "rt", OffCanvas: true, Fields: []Field{
+	{Type: TypeRouteTable, Label: "Route table", Category: "Networking", NamePrefix: "rt", OffCanvas: true, Fields: []Field{
 		{Path: "properties.routes", Label: "Routes", Kind: KindRoutes,
 			Help: "Azure picks the most specific matching route; a route here beats Azure's own route for the same range. Connect subnets to use it."},
 	}},
@@ -306,7 +309,7 @@ var types = []TypeInfo{
 			Placeholder: "/subscriptions/…/providers/Microsoft.Storage/storageAccounts/…",
 			Help:        "The Azure resource ID of an existing storage account or key vault. Leave empty when the target is in the diagram (connect the endpoint to it)."},
 	}},
-	{Type: TypePrivateDNSZone, Label: "Private DNS zone", Category: "Networking", Parents: inRG, NamePrefix: "privatelink", OffCanvas: true, Fields: []Field{}},
+	{Type: TypePrivateDNSZone, Label: "Private DNS zone", Category: "Networking", NamePrefix: "privatelink", OffCanvas: true, Fields: []Field{}},
 	// Bastion sits alone in AzureBastionSubnet; adding one to a virtual
 	// network makes that subnet (a free /26) as well.
 	{Type: TypeBastion, Label: "Azure Bastion", Category: "Networking", Parents: []ResourceType{TypeSubnet, TypeVPC}, NamePrefix: "bas",
@@ -404,7 +407,7 @@ var types = []TypeInfo{
 				Help: "Must be enabled on the subscription first (Microsoft.Compute/EncryptionAtHost)."},
 			{Path: "properties.custom_data", Label: "Custom data (cloud-init)", Kind: KindTextArea, Advanced: true},
 		}},
-	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", Parents: inRG, NamePrefix: "disk",
+	{Type: TypeBlockStorage, Label: "Managed disk", Category: "Storage", NamePrefix: "disk",
 		Defaults: Properties{SizeGB: 128, DiskType: DiskTypePremium}, Fields: []Field{
 			{Path: "properties.size_gb", Label: "Size (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(65536)},
 			{Path: "properties.disk_type", Label: "Disk type", Kind: KindEnum, Required: true, Options: opts(
@@ -415,7 +418,7 @@ var types = []TypeInfo{
 			{Path: "properties.throughput_mbps", Label: "Throughput (MB/s)", Kind: KindNumber, Min: num(1), Advanced: true,
 				Help: "Ultra disks only."},
 		}},
-	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", Parents: inRG, NamePrefix: "st",
+	{Type: TypeObjectStorage, Label: "Storage account", Category: "Storage", NamePrefix: "st",
 		Defaults: Properties{StorageClass: StorageClassStandard, AccountReplication: "LRS", MinTLSVersion: "TLS1_2"}, Fields: []Field{
 			{Path: "properties.storage_class", Label: "Access tier", Kind: KindEnum,
 				Options: azureOptions("storage.access_tier")},
@@ -460,7 +463,7 @@ var types = []TypeInfo{
 			{Path: "properties.lustre_import_prefix", Label: "Import prefix", Kind: KindText, Advanced: true, Placeholder: "/",
 				Help: "Only paths under this prefix are imported when the file system is created."},
 		}},
-	{Type: TypeFileShare, Label: "File share", Category: "Storage", Parents: inRG, NamePrefix: "share",
+	{Type: TypeFileShare, Label: "File share", Category: "Storage", NamePrefix: "share",
 		Defaults: Properties{FileShareSizeGB: 100, FileShareProtocol: FileShareProtocolSMB, FileShareSKU: FileShareSKUStandard}, Fields: []Field{
 			{Path: "properties.file_share_size_gb", Label: "Quota (GB)", Kind: KindNumber, Required: true, Min: num(1), Max: num(102400)},
 			{Path: "properties.file_share_protocol", Label: "Protocol", Kind: KindEnum, Required: true,
@@ -472,8 +475,8 @@ var types = []TypeInfo{
 	// what uses it from uses_identity connections. Not drawn: reference
 	// architectures don't show identities as boxes, so a badge on what uses
 	// one stands for it, and it's managed from that box's Identity section.
-	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", Parents: inRG, NamePrefix: "id", OffCanvas: true, Fields: []Field{}},
-	{Type: TypeLogAnalytics, Label: "Log Analytics workspace", Category: "Management", Parents: inRG, NamePrefix: "log",
+	{Type: TypeManagedIdentity, Label: "Managed identity", Category: "Identity", NamePrefix: "id", OffCanvas: true, Fields: []Field{}},
+	{Type: TypeLogAnalytics, Label: "Log Analytics workspace", Category: "Management", NamePrefix: "log",
 		Defaults: Properties{LogRetentionDays: 30}, Fields: []Field{
 			{Path: "properties.log_collect", Label: "Logs from this diagram", Kind: KindEnum, Placeholder: "Sent here",
 				Options: opts("none", "Not sent here"),
@@ -483,7 +486,7 @@ var types = []TypeInfo{
 			{Path: "properties.log_daily_cap_gb", Label: "Daily cap (GB)", Kind: KindNumber, Min: num(0), Advanced: true, Placeholder: "No cap",
 				Help: "Stops collecting for the rest of the day once reached: a guard against surprise bills, at the cost of missing logs."},
 		}},
-	{Type: TypeKeyVault, Label: "Key vault", Category: "Security", Parents: inRG, NamePrefix: "kv", Fields: []Field{
+	{Type: TypeKeyVault, Label: "Key vault", Category: "Security", NamePrefix: "kv", Fields: []Field{
 		{Path: "properties.kv_network", Label: "Network access", Kind: KindEnum, Placeholder: "All networks",
 			Options: opts("selected", "Selected networks", "private", "Private only"),
 			Help:    "Selected networks lets in the subnets of what reads from the vault, and the IP ranges below. Private only turns public access off: it's reached through private endpoints."},
@@ -506,7 +509,7 @@ var types = []TypeInfo{
 			{Path: "properties.entra_object_id", Label: "Object ID", Kind: KindText, Required: true, Placeholder: "00000000-0000-0000-0000-000000000000",
 				Help: "On its Overview page in Microsoft Entra ID (for an app, under Enterprise applications)."},
 		}},
-	{Type: TypeRoleDefinition, Label: "Custom role", Category: "Identity", Parents: inRG, NamePrefix: "Custom role", OffCanvas: true,
+	{Type: TypeRoleDefinition, Label: "Custom role", Category: "Identity", NamePrefix: "Custom role", OffCanvas: true,
 		Defaults: Properties{RoleDataActions: []string{"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"}},
 		Fields: []Field{
 			{Path: "properties.description", Label: "Description", Kind: KindText, Placeholder: "Read job outputs and submit jobs"},
@@ -549,6 +552,7 @@ func EditorSchema() Schema {
 			t.Fields = append(t.Fields, Field{Path: "properties.tags", Label: "Tags", Kind: KindTags, Advanced: true,
 				Placeholder: "CostCenter = 1234", Help: help})
 		}
+		t.Grouped = HasGroup(t.Type)
 		out[i] = t
 	}
 	return Schema{Version: Version, Types: out, Relationships: Relationships, Roles: Roles, SSHKeyFromConnection: SSHKeyFromConnection}

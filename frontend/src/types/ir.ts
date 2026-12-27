@@ -97,7 +97,10 @@ export interface Resource {
   region?:           string
   properties:        Properties
   canvas:            CanvasPosition
+  /** The network box it's in: a virtual network or a subnet. */
   container_id?:     string
+  /** The resource group it deploys into; unset follows the box around it. Read it with resourceGroupOf (lib/grants.ts). */
+  resource_group?:   string
   provider_override?: Record<string, unknown>
 }
 

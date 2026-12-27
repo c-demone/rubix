@@ -270,12 +270,28 @@ func (v *validator) checkResources() {
 		v.checkResourceProperties(prefix, r)
 	}
 
-	// Second pass: validate ContainerID references now that all IDs are known
+	// Second pass: validate ContainerID and ResourceGroup references now that all IDs are known
 	for i, r := range v.diagram.Resources {
+		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
+		if r.ResourceGroup != "" {
+			t, exists := ids[r.ResourceGroup]
+			switch {
+			case r.Type == TypeSubnet:
+				v.resError(prefix, r.ID, "resource_group", "%s is in its network's resource group; Azure has no other way", r.Name)
+			case !HasGroup(r.Type):
+				v.resError(prefix, r.ID, "resource_group", "%s doesn't go in a resource group", r.Name)
+			case !exists:
+				v.resError(prefix, r.ID, "resource_group", "%s's resource group no longer exists", r.Name)
+			case t != TypeResourceGroup:
+				v.resError(prefix, r.ID, "resource_group", "%s's resource group is %q, which isn't one", r.Name, r.ResourceGroup)
+			}
+		}
+		if r.ResourceGroup == "" && HasGroup(r.Type) && ResourceGroupOf(v.diagram, r.ID) == "" && !v.nested(r.ID) {
+			v.resError(prefix, r.ID, "resource_group", "%s isn't in a resource group: pick one", r.Name)
+		}
 		if r.ContainerID == "" {
 			continue
 		}
-		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
 		containerType, exists := ids[r.ContainerID]
 		if !exists {
 			v.resError(prefix, r.ID, "container_id", "container_id %q references a non-existent resource", r.ContainerID)
@@ -800,7 +816,7 @@ func (v *validator) validateGrants() {
 				v.edgeError(prefix, e.ID, "properties.role_definition", "%s's custom role on %s no longer exists", src.Name, dst.Name)
 			case !CanGrantOn(v.diagram, custom, dst.ID):
 				v.edgeError(prefix, e.ID, "properties.role_definition", "%s can only be granted inside %s, not on %s; make it grantable on the whole subscription, or define it there",
-					custom.Name, byID[custom.ContainerID].Name, dst.Name)
+					custom.Name, byID[ResourceGroupOf(v.diagram, def)].Name, dst.Name)
 			}
 			name = "custom:" + def
 		} else {
@@ -1508,4 +1524,25 @@ func tagProblem(tags map[string]string) string {
 		}
 	}
 	return ""
+}
+
+// nested follows belongs_to and deployed_in edges to a resource group: the
+// oldest files say where a resource lives with edges alone.
+func (v *validator) nested(id string) bool {
+	for seen := 0; seen < 64; seen++ {
+		if ResourceGroupOf(v.diagram, id) != "" {
+			return true
+		}
+		next := ""
+		for _, e := range v.diagram.Edges {
+			if e.Source == id && (e.Relationship == RelBelongsTo || e.Relationship == RelDeployedIn) {
+				next = e.Target
+			}
+		}
+		if next == "" {
+			return false
+		}
+		id = next
+	}
+	return false
 }

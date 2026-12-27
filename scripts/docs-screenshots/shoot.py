@@ -107,6 +107,17 @@ async def run(base: str) -> None:
         await shoot(page, "review-panel")
         await page.locator(".rx-review-badge").click()
 
+        # The resource group view, on a template with two groups
+        await page.get_by_role("button", name="File").click()
+        await page.get_by_role("menuitem", name="New from Template…").click()
+        await page.get_by_text("Secure HPC landing zone").first.click()
+        await page.get_by_role("button", name="Use this template").click()
+        await page.wait_for_timeout(1500)
+        await page.locator(".rx-grants__btn").click()
+        await page.get_by_role("menuitemradio", name="Resource groups").click()
+        await page.wait_for_timeout(900)
+        await shoot(page, "resource-groups")
+
         # HPC template: target picker, canvas, inspector, toolbox
         await page.get_by_role("button", name="File").click()
         await page.get_by_role("menuitem", name="New from Template…").click()

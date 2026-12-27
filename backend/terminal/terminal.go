@@ -94,7 +94,8 @@ func Resolve(d *ir.Diagram, vmID string) (Target, error) {
 	if !bas.Properties.BastionTunneling {
 		return Target{}, fmt.Errorf("turn on Native client for %s (its inspector) so Rubix can open a tunnel", bas.Name)
 	}
-	vmRG, basRG := up(vm, ir.TypeResourceGroup), up(bas, ir.TypeResourceGroup)
+	groupOf := func(r *ir.Resource) *ir.Resource { return byID[ir.ResourceGroupOf(d, r.ID)] }
+	vmRG, basRG := groupOf(vm), groupOf(bas)
 	if vmRG == nil || basRG == nil {
 		return Target{}, errors.New("the VM and the Bastion must be in resource groups")
 	}

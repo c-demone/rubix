@@ -17,6 +17,14 @@ import { accessLook, accessParticipants } from "../../lib/grants"
 import type { MenuAt } from "./ContextMenu"
 import { SelectionBar } from "./SelectionBar"
 
+/** Room around the diagram when it's fitted: titles stand on a box's top edge and badges hang below its bottom one. Give units: React Flow 13 reads a plain number as pixels. */
+export const FIT = { padding: { top: "52px", bottom: "44px", x: "44px" }, maxZoom: 1.5 } as const
+
+/** The resource group under a point in the resource group view. */
+const containerUnder = (nodes: ReturnType<typeof useDiagram.getState>["nodes"], at: { x: number; y: number }) =>
+  nodes.find((n) => n.type === "container" && at.x >= n.position.x && at.y >= n.position.y &&
+    at.x <= n.position.x + Number(n.style?.width ?? 0) && at.y <= n.position.y + Number(n.style?.height ?? 0))?.id
+
 /**
  * The design canvas. On top of showing the diagram it handles:
  *  - drag from one box's handle to another to connect them; only connections
@@ -26,7 +34,7 @@ import { SelectionBar } from "./SelectionBar"
  *  - right-click, double-click and line selection
  */
 export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) => void; onCloseMenu: () => void; children?: ReactNode }) {
-  const { nodes, edges, diagram, onNodesChange, onEdgesChange, select, connect, add, clearSelection } = useDiagram()
+  const { nodes, edges, diagram, view, onNodesChange, onEdgesChange, select, connect, add, clearSelection } = useDiagram()
   const flow = useReactFlow()
   const grantLines = useSettings((s) => s.grantLines)
   const lineLabels = useSettings((s) => s.lineLabels)
@@ -36,7 +44,7 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
   })
   // Role grant lines: the selected box's, every one, or none. The access view
   // shows every grant and hides every other line.
-  const access = grantLines === "access"
+  const access = view === "access"
   const shown = useMemo(() => edges.map((e) => {
     if (access && !e.data?.grant) return e.hidden ? e : { ...e, hidden: true }
     if (e.data?.selectedOnly) {
@@ -50,13 +58,13 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
       return e.label === label ? e : { ...e, label }
     }
     if (!e.data?.grant) return e
-    const hidden = grantLines === "off" || (grantLines === "selected" && e.source !== selectedId && e.target !== selectedId)
+    const hidden = !access && (grantLines === "off" || (grantLines === "selected" && e.source !== selectedId && e.target !== selectedId))
     return e.hidden === hidden ? e : { ...e, hidden }
   }), [edges, grantLines, selectedId, lineLabels, access])
 
   // Access view: boxes that hold or grant access as usual, containers as faint
   // outlines for context, everything else faded. The diagram isn't changed.
-  const participants = useMemo(() => (access ? accessParticipants(edges.filter((e) => e.data?.grant)) : null), [access, edges])
+  const participants = useMemo(() => (access ? accessParticipants(edges.filter((e) => e.data?.grant), diagram) : null), [access, edges, diagram])
   // A selected endpoint outlines the subnet it sits in.
   const host = useMemo(() => {
     const n = selectedId ? nodes.find((x) => x.id === selectedId) : undefined
@@ -128,14 +136,18 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
     e.preventDefault()
     const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })
     const parent = dropTarget(current, schema, type, at)
+    if (view === "groups") {
+      if (info.parents?.length) return tb.say(`${info.label} goes in a network. Add it in the Network view, then move it to a group here.`)
+      return add(schema, type, containerUnder(nodes, at))
+    }
     if (info.parents?.length && !parent) return tb.say(placementHint(info))
     add(schema, type, parent, at)
   }
 
   return (
     <ReactFlow nodes={shownNodes} edges={shown} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
-      key={diagram?.metadata.id} fitView fitViewOptions={{ padding: 0.16 }} proOptions={{ hideAttribution: true }}
-      nodesConnectable connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24} snapToGrid snapGrid={[11, 11]}
+      key={`${diagram?.metadata.id} ${view === "groups"}`} fitView fitViewOptions={FIT} proOptions={{ hideAttribution: true }}
+      nodesConnectable={view !== "groups"} connectionMode={ConnectionMode.Loose} isValidConnection={valid} onConnectEnd={onConnectEnd} connectionRadius={24} snapToGrid snapGrid={[11, 11]}
       // Drag on empty canvas draws a selection box (boxes fully inside it);
       // scroll or two fingers pan, pinch or ⌘/Ctrl+scroll zoom, Space+drag or
       // the middle button pan too. Shift, ⌘ or Ctrl+click adds to the selection.
@@ -146,7 +158,7 @@ export function Canvas({ onMenu, onCloseMenu, children }: { onMenu: (m: MenuAt) 
       onNodeContextMenu={(e, n) => { e.preventDefault(); select(n.id); onMenu({ id: n.id, x: e.clientX, y: e.clientY }) }}
       onPaneContextMenu={(e) => e.preventDefault()} onMoveStart={onCloseMenu}>
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--glass-border-hi)" />
-      <Controls showInteractive={false} />
+      <Controls showInteractive={false} fitViewOptions={FIT} />
       <CategoryLegend />
       <ConnectivityPath />
       <ConnectivityPanel />

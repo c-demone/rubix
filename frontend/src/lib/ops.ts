@@ -1,6 +1,7 @@
 import type { EditorSchema, RelationshipRule } from "./api"
 import { ICON, ICON_GAP, isIcon, LEAF_H, LEAF_W, sizeOf } from "./layout"
-import { resourceGroupOf } from "./grants"
+import { GROUP, hasGroup, resourceGroupOf } from "./grants"
+import { defaultGroup, setGroup } from "./groups"
 import { OFF_CANVAS } from "./offCanvas"
 import { setAt } from "./paths"
 import type { Diagram, Edge, Relationship, Resource } from "../types/ir"
@@ -17,9 +18,16 @@ const HEAD = 56 // container title bar
 
 const byId = (d: Diagram) => new Map(d.resources.map((r) => [r.id, r]))
 
-/** Every resource inside id, at any depth. */
+/** Every resource inside id, at any depth. For a resource group, everything deployed in it and what those hold. */
 export function descendants(d: Diagram, id: string): string[] {
   const out: string[] = []
+  if (d.resources.find((r) => r.id === id)?.type === GROUP) {
+    const all = new Set<string>()
+    for (const r of d.resources) {
+      if (r.id !== id && resourceGroupOf(d, r.id) === id) for (const x of [r.id, ...descendants(d, r.id)]) all.add(x)
+    }
+    return [...all]
+  }
   const walk = (pid: string) => {
     for (const r of d.resources) if (r.container_id === pid) { out.push(r.id); walk(r.id) }
   }
@@ -90,7 +98,7 @@ function fit(d: Diagram, id: string | undefined): Diagram {
     const h = Math.max(oldH, ...kids.map((k) => k.canvas.y + sizeOf(k).h + PAD))
     if (w === oldW && h === oldH) break
     res = res.map((r) => (r.id === id ? { ...r, canvas: { ...r.canvas, width: w, height: h } } : r))
-    if (box.container_id) res = clearAround(res, id)
+    res = clearAround(res, id)
     id = box.container_id
   }
   return { ...d, resources: res }
@@ -106,6 +114,14 @@ function freeSpot(d: Diagram, parentId: string, skip?: string, type?: Resource["
     return { x: last.canvas.x + ICON + ICON_GAP, y: last.canvas.y }
   }
   return { x: PAD, y: Math.max(HEAD, ...siblings.map((s) => s.canvas.y + sizeOf(s).h + PAD)) }
+}
+
+/** The closest place at or below `at` for a box outside any network, clear of the others there. */
+function topSpot(d: Diagram, at: { x: number; y: number }, size: { width: number; height: number }): { x: number; y: number } {
+  const others = d.resources.filter((r) => !r.container_id && !OFF_CANVAS.has(r.type)).map(boxOf)
+  const box = { x: Math.round(at.x), y: Math.round(at.y), w: size.width, h: size.height }
+  for (let hit = others.find((o) => crowds(box, o)), n = 0; hit && n < 1000; hit = others.find((o) => crowds(box, o)), n++) box.y = hit.y + hit.h + PAD
+  return { x: box.x, y: box.y }
 }
 
 /** The edge that ties r to its container: deployed_in for a subnet, belongs_to otherwise. */
@@ -128,7 +144,7 @@ export function duplicate(d: Diagram, id: string): { diagram: Diagram; id: strin
   const copy: Resource = structuredClone(src)
   copy.id = nextName(ids, src.id)
   copy.name = nextName(names, src.name, src.type !== "storage.object")
-  copy.canvas = src.container_id ? { ...src.canvas, ...freeSpot(d, src.container_id, undefined, src.type) } : { ...src.canvas, y: src.canvas.y + LEAF_H + PAD }
+  copy.canvas = src.container_id ? { ...src.canvas, ...freeSpot(d, src.container_id, undefined, src.type) } : { ...src.canvas, ...topSpot(d, { x: src.canvas.x, y: src.canvas.y + LEAF_H + PAD }, { width: LEAF_W, height: LEAF_H }) }
   const edgeIds = new Set(d.edges.map((e) => e.id))
   const edges = d.edges.filter((e) => e.source === id).map((e) => {
     const nid = nextName(edgeIds, `${e.id}-copy`)
@@ -304,6 +320,7 @@ export function moveTo(d: Diagram, id: string, parentId: string, at?: { x: numbe
   const r = all.get(id)
   const parent = all.get(parentId)
   if (!r || !parent) return d
+  if (parent.type === GROUP) return setGroup(d, id, parentId)
   const moved: Resource = { ...r, container_id: parentId, canvas: { ...r.canvas, ...(at ?? freeSpot(d, parentId, id)) } }
   const edges = d.edges.filter((e) => !(e.source === id && STRUCTURAL.includes(e.relationship)))
   const edge = structuralEdge(moved, parent, new Set(edges.map((e) => e.id)))
@@ -389,7 +406,6 @@ export function nextCidr(d: Diagram, type: Resource["type"], parentId?: string):
 
 /** Starting sizes for new containers. */
 const NEW_BOX: Partial<Record<Resource["type"], { width: number; height: number }>> = {
-  "management.resource_group": { width: 640, height: 420 },
   "network.vpc": { width: 520, height: 300 },
   "network.subnet": { width: 300, height: 180 },
 }
@@ -426,9 +442,20 @@ export function dropTarget(d: Diagram, schema: EditorSchema, type: Resource["typ
 /**
  * Adds a new resource of `type` from the schema's defaults. In a container,
  * it goes at `at` (absolute) when given, else in free space; the structural
- * edge is added and the container grows to fit. Returns the new id.
+ * edge is added and the container grows to fit. Outside a network it needs a
+ * resource group: the one passed as `parentId`, else the diagram's usual one,
+ * else a new one made with it. Returns the new id.
  */
-export function addResource(d: Diagram, schema: EditorSchema, type: Resource["type"], parentId?: string, at?: { x: number; y: number }): { diagram: Diagram; id: string } {
+export function addResource(d0: Diagram, schema: EditorSchema, type: Resource["type"], parentId0?: string, at?: { x: number; y: number }): { diagram: Diagram; id: string } {
+  let d = d0
+  let parentId = parentId0
+  let group = ""
+  if (parentId && d.resources.find((r) => r.id === parentId)?.type === GROUP) { group = parentId; parentId = undefined }
+  if (!parentId && !group && hasGroup(type)) {
+    group = defaultGroup(d)
+    if (!group) { const made = addResource(d, schema, GROUP); d = made.diagram; group = made.id }
+  }
+  const grouped = group && hasGroup(type) ? { resource_group: group } : {}
   const info = schema.types.find((t) => t.type === type)
   const prefix = info?.name_prefix ?? "res"
   const ids = new Set(d.resources.map((r) => r.id))
@@ -436,7 +463,7 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
   const hyphen = type !== "storage.object"
   const offCanvas = OFF_CANVAS.has(type)
   // "Custom role 1": an off-canvas name is a display name, with a space.
-  const first = offCanvas ? `${prefix} 1` : hyphen ? `${prefix}-1` : `${prefix}1`
+  const first = offCanvas && type !== GROUP ? `${prefix} 1` : hyphen ? `${prefix}-1` : `${prefix}1`
   const name = names.has(first) ? nextName(names, first, hyphen) : first
   const id = ids.has(name) ? nextName(ids, name) : name
 
@@ -448,7 +475,7 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
   if (offCanvas) {
     // Not a box: no position, and the container doesn't grow for it.
     const base = slug(name)
-    const r: Resource = { id: ids.has(base) ? nextName(ids, base) : base, type, name, provider: d.metadata.provider, properties, canvas: { x: 0, y: 0 },
+    const r: Resource = { id: ids.has(base) ? nextName(ids, base) : base, type, name, provider: d.metadata.provider, properties, canvas: { x: 0, y: 0 }, ...grouped,
       ...(parent ? { container_id: parent.id } : {}) }
     let next: Diagram = { ...d, resources: [...d.resources, r] }
     if (parent) next = { ...next, edges: [...next.edges, structuralEdge(r, parent, new Set(next.edges.map((e) => e.id)))] }
@@ -467,14 +494,16 @@ export function addResource(d: Diagram, schema: EditorSchema, type: Resource["ty
   } else if (parent) {
     pos = freeSpot(d, parent.id, undefined, type)
   } else {
-    const bottom = Math.max(0, ...d.resources.filter((r) => !r.container_id).map((r) => r.canvas.y + sizeOf(r).h + 40))
-    pos = at ? { x: Math.round(at.x), y: Math.round(at.y) } : { x: 0, y: bottom }
+    // Dropped: centred on the pointer. Added by click: below everything, in line with the leftmost box.
+    const top = d.resources.filter((r) => !r.container_id && !OFF_CANVAS.has(r.type))
+    pos = topSpot(d, at ? { x: at.x - size.width / 2, y: at.y - size.height / 2 }
+      : top.length ? { x: Math.min(...top.map((r) => r.canvas.x)), y: Math.max(...top.map((r) => r.canvas.y + sizeOf(r).h + 40)) } : { x: 0, y: 0 }, size)
   }
 
   const r: Resource = {
     id, type, name, provider: d.metadata.provider, properties,
     ...(info?.override_defaults ? { provider_override: structuredClone(info.override_defaults) } : {}),
-    canvas: { ...pos, ...NEW_BOX[type] },
+    canvas: { ...pos, ...NEW_BOX[type] }, ...grouped,
     ...(parent ? { container_id: parent.id } : {}),
   }
   let next: Diagram = { ...d, resources: [...d.resources, r] }
@@ -583,7 +612,7 @@ export function fitToContents(d: Diagram, id: string): Diagram {
   return fit({ ...d, resources }, box.container_id)
 }
 
-/** The innermost container (resource group, VNet, subnet) under a point, if any. */
+/** The innermost container (VNet, subnet) under a point, if any. */
 export function containerAt(d: Diagram, at: { x: number; y: number }): string | undefined {
   let best: { id: string; depth: number } | undefined
   for (const c of d.resources) {

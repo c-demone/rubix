@@ -58,7 +58,7 @@ Things worth trying:
 **Checking**
 
 - Give a VM a managed identity and draw *reads from* to a storage account, then open
-  **Grants › Access view** to see who can reach what.
+  **View › Access** to see who can reach what.
 - Right-click a VM › **Check connectivity…**, then change an NSG rule and watch the answer change.
 - Turn on **Sign in with Entra ID** on a VM and add a person from the directory picker
   (a demo directory stands in for Entra).

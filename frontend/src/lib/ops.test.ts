@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { EditorSchema } from "./api"
+import { flattenGroups } from "./groups"
 import { addBastion, addPrivateEndpoint, addReferenced, addResource, connect, connectOptions, descendants, dropMove, routeAllOptions, routeAllTo, dropTarget, duplicate, fitToContents, linkBetween, moveOptions, moveTo, nextCidr, nextName, remove, reservedProblem } from "./ops"
 import type { Diagram, Resource, ResourceType } from "../types/ir"
 
@@ -7,9 +8,9 @@ const res = (id: string, type: ResourceType, container_id?: string, extra: Parti
   id, type, name: id, provider: "azure", properties: {}, canvas: { x: 24, y: 56 }, ...(container_id ? { container_id } : {}), ...extra,
 })
 
-/** rg > vnet > (snet-a > vm-1, snet-b), plus nsg, disk and a storage account in rg. */
+/** vnet > (snet-a > vm-1, snet-b), beside an nsg, a disk and a storage account, all in rg. */
 function diagram(): Diagram {
-  return {
+  return flattenGroups({
     version: "1.0.0",
     metadata: { id: "d", name: "d", provider: "azure", region: "canadacentral", created_at: "", updated_at: "" },
     resources: [
@@ -29,7 +30,7 @@ function diagram(): Diagram {
       { id: "e4", source: "vm-1", target: "snet-a", relationship: "deployed_in" },
       { id: "e5", source: "vm-1", target: "nsg", relationship: "protected_by" },
     ],
-  }
+  })
 }
 
 const vm: ResourceType = "compute.virtual_machine"
@@ -39,8 +40,8 @@ const schema: EditorSchema = {
   types: [
     { type: vm, label: "VM", category: "Compute", fields: [], parents: ["network.subnet"], name_prefix: "vm", defaults: { size: "small", os: "ubuntu-22.04" } },
     { type: "network.subnet", label: "Subnet", category: "Networking", container: true, fields: [], parents: ["network.vpc"], name_prefix: "snet", defaults: {} },
-    { type: "network.vpc", label: "VNet", category: "Networking", container: true, fields: [], parents: ["management.resource_group"], name_prefix: "vnet", defaults: {} },
-    { type: "storage.object", label: "Storage", category: "Storage", fields: [], parents: ["management.resource_group"], name_prefix: "st", defaults: {} },
+    { type: "network.vpc", label: "VNet", category: "Networking", container: true, fields: [], name_prefix: "vnet", defaults: {} },
+    { type: "storage.object", label: "Storage", category: "Storage", fields: [], name_prefix: "st", defaults: {} },
   ],
   relationships: [
     { relationship: "deployed_in", label: "deployed in", targets: ["network.subnet"], structural: true },
@@ -160,8 +161,8 @@ describe("ops", () => {
   it("finds the innermost container a new box may be dropped in", () => {
     // snet-a spans absolute x 48..348, y 112..312 (rg 0,0 + vnet 24,56 + snet 24,56).
     expect(dropTarget(diagram(), schema, vm, { x: 100, y: 150 })).toBe("snet-a")
-    expect(dropTarget(diagram(), schema, vm, { x: 10, y: 10 })).toBeUndefined() // in the RG, not a subnet
-    expect(dropTarget(diagram(), schema, "storage.object", { x: 100, y: 150 })).toBe("rg") // storage goes in the RG
+    expect(dropTarget(diagram(), schema, vm, { x: 10, y: 10 })).toBeUndefined() // outside any subnet
+    expect(dropTarget(diagram(), schema, "storage.object", { x: 100, y: 150 })).toBeUndefined() // storage doesn't go in a network
   })
 
   it("adds a resource from defaults, with a structural edge and a free name", () => {
@@ -173,7 +174,7 @@ describe("ops", () => {
 
     const s1 = addResource(diagram(), schema, "storage.object", "rg")
     expect(s1.id).toBe("st1")
-    expect(s1.diagram.edges.at(-1)).toMatchObject({ relationship: "belongs_to", target: "rg" })
+    expect(s1.diagram.resources.at(-1)).toMatchObject({ resource_group: "rg" })
 
     // Dropped at a point: centred there. Dropped on vm-1 (snet-a at 48,112; vm-1 at +24,+56): free spot below it.
     const at = addResource(diagram(), schema, vm, "snet-a", { x: 48 + 200, y: 112 + 250 })
@@ -265,13 +266,14 @@ describe("new scale sets", () => {
 
 describe("admin password vaults", () => {
   const s: EditorSchema = { ...schema, types: [...schema.types,
-    { type: "security.key_vault", label: "Key vault", category: "Security", fields: [], parents: ["management.resource_group"], name_prefix: "kv", defaults: {} }] }
+    { type: "security.key_vault", label: "Key vault", category: "Security", fields: [], name_prefix: "kv", defaults: {} }] }
 
   it("New key vault makes one in the VM's resource group and points the VM at it", () => {
     const { diagram: d, id } = addReferenced(diagram(), s, "vm-1", "properties.credential_vault", "security.key_vault")
     const kv = d.resources.find((r) => r.id === id)!
     expect(kv.type).toBe("security.key_vault")
-    expect(kv.container_id).toBe("rg")
+    expect(kv).toMatchObject({ resource_group: "rg" })
+    expect(kv.container_id).toBeUndefined()
     expect(d.resources.find((r) => r.id === "vm-1")!.properties.credential_vault).toBe(id)
   })
 
@@ -390,7 +392,7 @@ describe("Azure Bastion and reserved subnets", () => {
 describe("private endpoints", () => {
   const types = [...schema.types,
     { type: "network.private_endpoint" as ResourceType, label: "Private endpoint", category: "Networking", fields: [], parents: ["network.subnet" as ResourceType], name_prefix: "pe", defaults: { pe_subresource: "blob" as const } },
-    { type: "network.private_dns_zone" as ResourceType, label: "Private DNS zone", category: "Networking", fields: [], parents: ["management.resource_group" as ResourceType], name_prefix: "privatelink", off_canvas: true, defaults: {} }]
+    { type: "network.private_dns_zone" as ResourceType, label: "Private DNS zone", category: "Networking", fields: [], name_prefix: "privatelink", off_canvas: true, defaults: {} }]
   const s2: EditorSchema = { ...schema, types }
 
   it("adds the endpoint, its zone and the zone's link in one go", () => {
@@ -398,7 +400,7 @@ describe("private endpoints", () => {
     const pe = d.resources.find((r) => r.id === id)!
     expect(pe).toMatchObject({ name: "pe-st-file", container_id: "snet-b", properties: { pe_subresource: "file" } })
     const zone = d.resources.find((r) => r.type === "network.private_dns_zone")!
-    expect(zone).toMatchObject({ name: "privatelink.file.core.windows.net", container_id: "rg" })
+    expect(zone).toMatchObject({ name: "privatelink.file.core.windows.net", resource_group: "rg" })
     const rels = d.edges.map((e) => `${e.source} ${e.relationship} ${e.target}`)
     expect(rels).toEqual(expect.arrayContaining([`${id} private_link_to st`, `${id} registers_in ${zone.id}`, `${zone.id} linked_to vnet`]))
   })

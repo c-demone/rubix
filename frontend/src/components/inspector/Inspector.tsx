@@ -1,6 +1,6 @@
 import type { FieldSpec } from "../../lib/api"
 import { getAt, setAt } from "../../lib/paths"
-import { addReferenced } from "../../lib/ops"
+import { addReferenced, descendants } from "../../lib/ops"
 import { resolveSpec, showsFor, snapDependents } from "../../lib/steps"
 import { useDiagram, useSelectedResource } from "../../state/diagram"
 import { issuesFor, useSchema } from "../../state/schema"
@@ -12,6 +12,8 @@ import { AttachEditor, AttachedTo } from "./AttachEditor"
 import { EntraLoginEditor } from "./EntraLoginEditor"
 import { IdentityEditor } from "./IdentityEditor"
 import { OFF_CANVAS } from "../../lib/offCanvas"
+import { GROUP, resourceGroupOf } from "../../lib/grants"
+import { GroupField } from "./GroupField"
 import { FieldControl } from "./FieldControl"
 import { HubSide } from "./HubSide"
 import { BastionSection } from "./BastionSection"
@@ -82,6 +84,9 @@ export function Inspector() {
   // Custom roles and managed identities have no box: their inspector leads back to their resource group.
   const isRole = r.type === "identity.role_definition"
   const offCanvas = OFF_CANVAS.has(r.type)
+  const isGroup = r.type === GROUP
+  const group = diagram.resources.find((x) => x.id === resourceGroupOf(diagram, r.id) && x.id !== r.id)
+  const held = isGroup ? descendants(diagram, r.id).length : 0
 
   return (
     <aside className="rx-insp" aria-label={`Inspector: ${r.name}`} data-rx-undo key={r.id}>
@@ -100,10 +105,12 @@ export function Inspector() {
         {!info && (
           <p className="rx-warn">Editing needs rubixd running. Start it with <code>make demo</code>; until then the inspector is read-only.</p>
         )}
-        {offCanvas && <OffCanvasBar resource={r} rg={parent} />}
+        {offCanvas && <OffCanvasBar resource={r} rg={group} />}
         {loose.map((m) => <p key={m} className="rx-err">{m}</p>)}
 
-        {basic.map(field)}
+        {basic.slice(0, 1).map(field)}
+        <GroupField diagram={diagram} resource={r} schema={schema} />
+        {basic.slice(1).map(field)}
         {advanced.length > 0 && (
           <details className="rx-insp__adv">
             <summary>Advanced <small>{advanced.length}</small></summary>
@@ -132,7 +139,8 @@ export function Inspector() {
         </>}
 
         <h3>Placement</h3>
-        <p className="dim">{r.type === "identity.entra_principal" ? "In your Microsoft Entra ID directory. Rubix grants it roles; it never creates or changes it." : parent ? <>{offCanvas ? "Defined in" : "Inside"} <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : "Top level"}</p>
+        <p className="dim">{r.type === "identity.entra_principal" ? "In your Microsoft Entra ID directory. Rubix grants it roles; it never creates or changes it." : isGroup ? (held ? `${held} resource${held === 1 ? " is" : "s are"} in this group. Azure deletes them with it.` : "Nothing is in this group yet. Pick it in a box's Resource group field, or drag a box into it in the resource group view.")
+          : parent ? <>Inside <b>{parent.name}</b> ({byType[parent.type]?.label.toLowerCase() ?? parent.type})</> : offCanvas && group ? <>In <b>{group.name}</b></> : "Not inside a network"}</p>
 
         {!offCanvas && <><h3>Connections</h3>
         {links.length === 0 && <p className="dim">None. Drag from this box to another to connect them.</p>}

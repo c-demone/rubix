@@ -7,7 +7,7 @@ export const CATEGORY_ORDER = ["Management", "Networking", "Compute", "Storage",
 
 /** One line under each item, so people know what they are adding. */
 export const BLURB: Record<string, string> = {
-  "management.resource_group": "Holds everything else",
+  "management.resource_group": "What's deployed, billed and deleted together",
   "network.vpc": "Address space for subnets",
   "network.subnet": "Where VMs and load balancers live",
   "network.security_group": "Firewall rules for VMs",
@@ -29,7 +29,6 @@ export const BLURB: Record<string, string> = {
 }
 
 const PARENT_WORD: Record<string, string> = {
-  "management.resource_group": "a resource group",
   "network.vpc": "a virtual network",
   "network.subnet": "a subnet",
 }

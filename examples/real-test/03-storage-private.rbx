@@ -27,11 +27,13 @@
       "name": "vnet-rt-03",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 0,
+        "y": 0,
+        "width": 672,
+        "height": 244
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "cidr_block": "10.42.0.0/16"
       }
@@ -42,8 +44,10 @@
       "name": "snet-app",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 24,
+        "y": 56,
+        "width": 300,
+        "height": 164
       },
       "region": "canadacentral",
       "container_id": "vnet",
@@ -61,7 +65,7 @@
         "y": 0
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "App subnet: traffic inside the VNet only (Azure's default rules)."
       }
@@ -72,8 +76,10 @@
       "name": "snet-data",
       "provider": "azure",
       "canvas": {
-        "x": 320,
-        "y": 40
+        "x": 348,
+        "y": 56,
+        "width": 300,
+        "height": 116
       },
       "region": "canadacentral",
       "container_id": "vnet",
@@ -91,7 +97,7 @@
         "y": 0
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Data subnet: traffic inside the VNet only."
       }
@@ -103,10 +109,10 @@
       "provider": "azure",
       "canvas": {
         "x": 0,
-        "y": 0
+        "y": 268
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Outbound for package and extension downloads: new VNets have no default outbound access."
       }
@@ -117,8 +123,8 @@
       "name": "vm-rt-03",
       "provider": "azure",
       "canvas": {
-        "x": 20,
-        "y": 40
+        "x": 24,
+        "y": 56
       },
       "region": "canadacentral",
       "container_id": "snet-app",
@@ -135,11 +141,11 @@
       "name": "strt03data",
       "provider": "azure",
       "canvas": {
-        "x": 0,
-        "y": 0
+        "x": 244,
+        "y": 268
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "storage_class": "standard",
         "account_replication": "LRS",
@@ -152,8 +158,8 @@
       "name": "pe-strt03-blob",
       "provider": "azure",
       "canvas": {
-        "x": 0,
-        "y": 0
+        "x": 24,
+        "y": 56
       },
       "region": "canadacentral",
       "container_id": "snet-data",
@@ -171,7 +177,7 @@
         "y": 0
       },
       "region": "canadacentral",
-      "container_id": "rg"
+      "resource_group": "rg"
     },
     {
       "id": "log",
@@ -180,10 +186,10 @@
       "provider": "azure",
       "canvas": {
         "x": 0,
-        "y": 0
+        "y": 376
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "log_retention_days": 30,
         "log_daily_cap_gb": 1

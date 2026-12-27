@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react"
-import { Canvas } from "./components/canvas/Canvas"
+import { Canvas, FIT } from "./components/canvas/Canvas"
 import { ContextMenu, type MenuAt } from "./components/canvas/ContextMenu"
 import { Toolbox } from "./components/toolbox/Toolbox"
 import { DeploymentsPage } from "./pages/DeploymentsPage"
@@ -23,7 +23,7 @@ import { FileMenu } from "./components/files/FileMenu"
 import { OpeningOverlay } from "./components/files/OpeningOverlay"
 import { useDocument } from "./state/document"
 import { menuAction } from "./lib/menuActions"
-import { GrantsMenu } from "./components/canvas/GrantsMenu"
+import { ViewMenu } from "./components/canvas/ViewMenu"
 import { ReviewBadge } from "./components/review/ReviewBadge"
 import { CostBadge } from "./components/cost/CostBadge"
 import { useCost } from "./state/cost"
@@ -65,7 +65,7 @@ function FocusOnRequest() {
   const { fitView } = useReactFlow()
   const focus = useReview((s) => s.focus)
   useEffect(() => {
-    if (focus) void fitView({ nodes: [{ id: focus.id }], padding: 0.8, maxZoom: 1.2, duration: 400 })
+    if (focus) void fitView({ nodes: [{ id: focus.id }], padding: "22%", maxZoom: 1.2, duration: 400 })
   }, [focus, fitView])
   return null
 }
@@ -74,7 +74,7 @@ function FocusOnRequest() {
 function FitOnResize({ layoutKey }: { layoutKey: string }) {
   const { fitView } = useReactFlow()
   useEffect(() => {
-    const t = setTimeout(() => fitView({ padding: 0.16, duration: 300 }), 60)
+    const t = setTimeout(() => fitView({ ...FIT, duration: 300 }), 60)
     return () => clearTimeout(t)
   }, [layoutKey, fitView])
   return null
@@ -289,7 +289,7 @@ export default function App() {
                   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg>
                 </button>
               </span>
-              <GrantsMenu />
+              <ViewMenu />
               <ReviewBadge />
               <CostBadge fallbackUsd={costUsd} />
               <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>

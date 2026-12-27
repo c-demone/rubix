@@ -229,6 +229,7 @@ var designTools = []tool{
 // report while drafts are left; after MaxDrafts it lets the proposal through
 // with what's still wrong added to its summary.
 func (s *Server) gate(summary string, d *ir.Diagram, flows []Flow, accepts []Accept) (string, *DesignReport, error) {
+	ir.FlattenGroups(d) // a draft may still draw the resource group as a container
 	rep := CheckDesign(s.Reviewer, s.before(), d, flows, accepts)
 	s.mu.Lock()
 	defer s.mu.Unlock()

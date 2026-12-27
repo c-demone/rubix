@@ -16,7 +16,7 @@
       "name": "rg-first-rule",
       "provider": "azure",
       "canvas": {
-        "x": 20,
+        "x": 0,
         "y": 0
       },
       "region": "canadacentral"
@@ -31,7 +31,7 @@
         "y": 40
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -55,7 +55,7 @@
         "y": 110
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -79,7 +79,7 @@
         "y": 180
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example"
       }
@@ -94,7 +94,7 @@
         "y": 250
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -118,7 +118,7 @@
         "y": 320
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -143,7 +143,7 @@
         "y": 390
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -167,7 +167,7 @@
         "y": 460
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -191,7 +191,7 @@
         "y": 530
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -215,7 +215,7 @@
         "y": 600
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -239,7 +239,7 @@
         "y": 670
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [
@@ -263,7 +263,7 @@
         "y": 740
       },
       "region": "canadacentral",
-      "container_id": "rg",
+      "resource_group": "rg",
       "properties": {
         "description": "Test case for the worked example",
         "ingress": [

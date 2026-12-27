@@ -88,7 +88,7 @@ inside it.
 
 When no built-in role fits, define your own with just the permissions a job needs. Custom
 roles aren't boxes on the canvas: select a resource group and use **Custom roles › New
-custom role** in its inspector. A custom role has:
+custom role** in its inspector (click its badge, or **Edit** beside a box's Resource group). A custom role has:
 
 - a **name**, unique in your directory (Azure's rule), and a description;
 - **Actions**: management operations, one per line, in Azure's form
@@ -118,19 +118,23 @@ managed identity it uses. These grants show in the lists marked *from reads from
 identity, Review warns (`identity.reads-without-identity`) and **Fix** turns on its
 system-assigned identity.
 
-**On the canvas**, grants can be drawn as dashed violet lines from who to what, labelled
-with the roles. They're hidden by default, since a real design has many. **Grants** in
-the top bar chooses:
+### On the canvas
+
+Grants can be drawn as dashed violet lines from who to what, labelled with the roles.
+They're hidden by default, since a real design has many. **View** in the top bar chooses:
 
 - **Hide grant lines** (default): none; grants stay in the inspector.
-- **Selected box**: only the selected box's grants.
-- **All grants**: every grant, drawn on top of the diagram.
-- **Access view**: who can reach what, for a security review. Every grant is drawn, all
+- **Show the selected box's**: only the selected box's grants.
+- **Show every grant line**: every grant, drawn on top of the diagram.
+- **Access**: a view of its own, showing who can reach what, for a security review. Every grant is drawn, all
   other lines are hidden, the boxes that hold or are granted a role keep their look,
-  and everything else fades. Resource groups, VNets and subnets stay as faint outlines
+  and everything else fades. VNets and subnets stay as faint outlines
   so you can still see where things are. It only changes the view: the diagram is the
   same, and you can still select and edit any box. Roles given to Azure's own services
   (such as Lustre Blob integration) aren't diagram grants, so they don't show here.
+
+A role on a whole resource group has a line in the **resource group view**, where the group is a
+box to point at.
 
 ## Signing in with Entra ID
 

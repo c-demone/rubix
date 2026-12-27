@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { editBox } from "../../state/edit"
 import { connectOptions, descendants, moveOptions, routeAllOptions, routeAllTo } from "../../lib/ops"
 import { useDiagram } from "../../state/diagram"
+import { hasGroup, resourceGroupOf } from "../../lib/grants"
+import { groups, inheritedGroup } from "../../lib/groups"
 import { useSchema } from "../../state/schema"
 import { useDiagramConnection } from "../../state/connections"
 import { useTerminal } from "../../state/terminal"
@@ -87,7 +89,7 @@ function Panel({ items, x, y, onClose, back, label }: {
  * Connect and Move only list what the schema allows, so every choice is valid.
  */
 export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
-  const { diagram, duplicate, remove, connect, moveTo, edit } = useDiagram()
+  const { diagram, duplicate, remove, connect, moveTo, edit, setGroup, view } = useDiagram()
   const { schema, byType } = useSchema()
 
   useEffect(() => {
@@ -124,6 +126,13 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
   const routeAll = routeAllOptions(diagram, r.id)
   const moves = schema ? moveOptions(diagram, r.id, schema) : []
 
+  // The group it's in now isn't offered; a box in a network can follow it again.
+  const group = resourceGroupOf(diagram, r.id), network = inheritedGroup(diagram, r)
+  const groupItems: Item[] = !hasGroup(r.type) ? [] : [
+    ...(r.container_id && group !== network ? [{ label: `Same as its network (${name(network)})`, run: () => setGroup([r.id], "") }] : []),
+    ...groups(diagram).filter((g) => g.id !== group && !(r.container_id && g.id === network)).map((g) => ({ label: g.name, run: () => setGroup([r.id], g.id) })),
+  ]
+
   const vm = r.type === "compute.virtual_machine"
   const items: Item[] = [
     { label: "Edit…", run: () => editBox(r.id) },
@@ -133,9 +142,9 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
       run: () => { if (conn) void useTerminal.getState().open(r.id, conn.id) },
     }] : []),
     ...(canEnd(r) ? [{ label: "Check connectivity…", run: () => useConnectivity.getState().start(r.id) }] : []),
-    { label: "Duplicate", hint: `${MOD}D`, disabled: container, why: "Containers can't be duplicated yet", run: () => duplicate(r.id) },
+    { label: "Duplicate", hint: `${MOD}D`, disabled: container, why: "Networks and groups can't be duplicated yet", run: () => duplicate(r.id) },
     { label: "-" },
-    {
+    ...(view === "groups" ? [] : [{
       label: "Connect to", disabled: !conns.length && !routeAll.length, why: schema ? "Nothing this can connect to" : noSchema,
       // "Protected by nsg-web" when this box starts the connection;
       // "snet-web · protected by this" when the other box does.
@@ -154,7 +163,8 @@ export function ContextMenu({ at, onClose }: { at: MenuAt; onClose: () => void }
     {
       label: "Move to", disabled: !moves.length, why: schema ? "No other place this can go" : noSchema,
       sub: moves.map((c) => ({ label: `${c.name} · ${typeLabel(c.id)}`, run: () => moveTo(r.id, c.id) })),
-    },
+    }]),
+    ...(hasGroup(r.type) ? [{ label: "Resource group", disabled: !groupItems.length, why: "This diagram has only one resource group", sub: groupItems }] : []),
     { label: "-" },
     { label: inside ? `Delete with ${inside} inside` : "Delete", hint: "⌫", danger: true, run: () => remove(r.id) },
   ]

@@ -18,11 +18,11 @@ describe("the toy and the map", () => {
     }
   })
 
-  it("draws a plate for each container and a tile for each resource inside", () => {
+  it("draws a plate for each network box, not the group, and a tile for each resource inside", () => {
     const d = diagram([r("rg", "management.resource_group"), r("v", "network.vpc", "rg"), r("s", "network.subnet", "v"), r("a", "compute.virtual_machine", "s"), r("b", "storage.object", "rg"), r("n", "network.security_group", "rg")],
       [{ source: "a", target: "b", relationship: "connects_to" }, { source: "a", target: "n", relationship: "connects_to" }])
     const map = mapSvg(d)!.body
-    expect(map.match(/toy-area/g)).toHaveLength(3)
+    expect(map.match(/toy-area/g)).toHaveLength(2)
     expect(map.match(/translate/g)).toHaveLength(2) // the NSG is a badge, not a tile
     expect(map.match(/toy-link/g)).toHaveLength(1)
   })

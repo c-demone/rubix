@@ -7,7 +7,7 @@ const HEAD = 56
 const GAP = 24
 const MAX_ROW = 1000
 
-const CONTAINERS = new Set(["management.resource_group", "network.vpc", "network.subnet"])
+const CONTAINERS = new Set(["network.vpc", "network.subnet"])
 export const isContainer = (type: string) => CONTAINERS.has(type)
 
 export interface Box { x: number; y: number; w: number; h: number }

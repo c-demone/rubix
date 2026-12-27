@@ -181,12 +181,12 @@ func TestRelationshipSources(t *testing.T) {
 	}
 }
 
-// Every non-container type says where it may live, and every parent is a container.
+// Every type says where it lives (in a network box, a resource group, or both), and every parent is a container.
 func TestParentsAreContainers(t *testing.T) {
 	for _, ti := range EditorSchema().Types {
 		// Entra principals belong to the directory, not a resource group.
-		if ti.Type != TypeResourceGroup && ti.Type != TypeExistingVNet && ti.Type != TypeEntraPrincipal && len(ti.Parents) == 0 {
-			t.Errorf("%s has no parents", ti.Type)
+		if ti.Type != TypeResourceGroup && ti.Type != TypeExistingVNet && ti.Type != TypeEntraPrincipal && len(ti.Parents) == 0 && !ti.Grouped {
+			t.Errorf("%s has nowhere to go", ti.Type)
 		}
 		for _, p := range ti.Parents {
 			if !IsContainer(p) {
@@ -223,7 +223,12 @@ func TestDefaultsValidate(t *testing.T) {
 		if ti.NamePrefix == "" {
 			t.Errorf("%s has no name prefix", ti.Type)
 		}
-		d := Diagram{Version: Version, Metadata: Metadata{ID: "d", Name: "d", Provider: ProviderAzure, Region: "r"}, Resources: []Resource{r}}
+		// The editor puts it in a group, unless the box it lands in has one.
+		if ti.Grouped {
+			r.ResourceGroup = "rg"
+		}
+		d := Diagram{Version: Version, Metadata: Metadata{ID: "d", Name: "d", Provider: ProviderAzure, Region: "r"},
+			Resources: []Resource{{ID: "rg", Type: TypeResourceGroup, Name: "rg", Provider: ProviderAzure}, r}}
 		for _, is := range Check(&d) {
 			t.Errorf("%s defaults: %s %s", ti.Type, is.Field, is.Message)
 		}

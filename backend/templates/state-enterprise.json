@@ -44,11 +44,11 @@
         "name": "sttfstateprod",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 40
+          "x": 0,
+          "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg-prod",
+        "resource_group": "rg-prod",
         "properties": {
           "versioning": true,
           "blob_soft_delete_days": 30,
@@ -65,11 +65,11 @@
         "name": "kv-tfstate-prod",
         "provider": "azure",
         "canvas": {
-          "x": 220,
-          "y": 40
+          "x": 244,
+          "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg-prod",
+        "resource_group": "rg-prod",
         "properties": {
           "kv_keys": [
             "team-hpc",
@@ -83,11 +83,11 @@
         "name": "log-tfstate",
         "provider": "azure",
         "canvas": {
-          "x": 20,
-          "y": 200
+          "x": 488,
+          "y": 0
         },
         "region": "canadacentral",
-        "container_id": "rg-prod",
+        "resource_group": "rg-prod",
         "properties": {
           "log_retention_days": 365
         }
@@ -98,7 +98,7 @@
         "name": "rg-terraform-state-nonprod",
         "provider": "azure",
         "canvas": {
-          "x": 420,
+          "x": 0,
           "y": 0
         },
         "region": "canadacentral"
@@ -109,11 +109,11 @@
         "name": "sttfstatenonprod",
         "provider": "azure",
         "canvas": {
-          "x": 440,
-          "y": 40
+          "x": 0,
+          "y": 108
         },
         "region": "canadacentral",
-        "container_id": "rg-nonprod",
+        "resource_group": "rg-nonprod",
         "properties": {
           "versioning": true,
           "blob_soft_delete_days": 30,
@@ -130,11 +130,11 @@
         "name": "kv-tfstate-nonprod",
         "provider": "azure",
         "canvas": {
-          "x": 640,
-          "y": 40
+          "x": 244,
+          "y": 108
         },
         "region": "canadacentral",
-        "container_id": "rg-nonprod",
+        "resource_group": "rg-nonprod",
         "properties": {
           "kv_keys": [
             "team-hpc",
@@ -143,37 +143,6 @@
         }
       }
     ],
-    "edges": [
-      {
-        "id": "e1",
-        "source": "st-prod",
-        "target": "rg-prod",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e2",
-        "source": "kv-prod",
-        "target": "rg-prod",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e3",
-        "source": "log-prod",
-        "target": "rg-prod",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e4",
-        "source": "st-nonprod",
-        "target": "rg-nonprod",
-        "relationship": "belongs_to"
-      },
-      {
-        "id": "e5",
-        "source": "kv-nonprod",
-        "target": "rg-nonprod",
-        "relationship": "belongs_to"
-      }
-    ]
+    "edges": []
   }
 }

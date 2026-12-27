@@ -442,11 +442,12 @@ func TestSubnet_InvalidCIDR(t *testing.T) {
 
 func newNSG() Resource {
 	return Resource{
-		ID:       "nsg-1",
-		Type:     TypeSecurityGroup,
-		Name:     "web-nsg",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{X: 500, Y: 400},
+		ID:            "nsg-1",
+		Type:          TypeSecurityGroup,
+		ResourceGroup: "rg-1",
+		Name:          "web-nsg",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{X: 500, Y: 400},
 		Properties: Properties{
 			SecurityGroupDescription: "Web tier NSG",
 			IngressRules: []SecurityRule{
@@ -510,11 +511,12 @@ func TestSecurityGroup_PlainIPInRule(t *testing.T) {
 
 func newLB(lbType LBType) Resource {
 	return Resource{
-		ID:       "lb-1",
-		Type:     TypeLoadBalancer,
-		Name:     "web-lb",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{X: 600, Y: 200},
+		ID:            "lb-1",
+		Type:          TypeLoadBalancer,
+		ResourceGroup: "rg-1",
+		Name:          "web-lb",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{X: 600, Y: 200},
 		Properties: Properties{
 			LBType: lbType,
 			LBSKU:  LBSKUStandard,
@@ -554,11 +556,12 @@ func TestLoadBalancer_BothTypes(t *testing.T) {
 
 func newDisk(sizeGB int, diskType DiskType) Resource {
 	return Resource{
-		ID:       "disk-1",
-		Type:     TypeBlockStorage,
-		Name:     "data-disk",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{X: 700, Y: 300},
+		ID:            "disk-1",
+		Type:          TypeBlockStorage,
+		ResourceGroup: "rg-1",
+		Name:          "data-disk",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{X: 700, Y: 300},
 		Properties: Properties{
 			SizeGB:   sizeGB,
 			DiskType: diskType,
@@ -596,11 +599,12 @@ func TestBlockStorage_ExplicitDiskSKU(t *testing.T) {
 	// Power user picks explicit Azure SKU - disk_type not required
 	d := validDiagram()
 	d.Resources = append(d.Resources, Resource{
-		ID:       "disk-1",
-		Type:     TypeBlockStorage,
-		Name:     "data-disk",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{},
+		ID:            "disk-1",
+		Type:          TypeBlockStorage,
+		ResourceGroup: "rg-1",
+		Name:          "data-disk",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{},
 		Properties: Properties{
 			SizeGB:  128,
 			DiskSKU: DiskSKUAzurePremiumLRS,
@@ -613,11 +617,12 @@ func TestBlockStorage_UltraRequiresIOPS(t *testing.T) {
 	// IOPS/throughput only valid for ultra - using them with ssd should fail
 	d := validDiagram()
 	d.Resources = append(d.Resources, Resource{
-		ID:       "disk-1",
-		Type:     TypeBlockStorage,
-		Name:     "data-disk",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{},
+		ID:            "disk-1",
+		Type:          TypeBlockStorage,
+		ResourceGroup: "rg-1",
+		Name:          "data-disk",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{},
 		Properties: Properties{
 			SizeGB:   128,
 			DiskType: DiskTypeSSD,
@@ -630,11 +635,12 @@ func TestBlockStorage_UltraRequiresIOPS(t *testing.T) {
 func TestBlockStorage_UltraDiskWithIOPS(t *testing.T) {
 	d := validDiagram()
 	d.Resources = append(d.Resources, Resource{
-		ID:       "disk-1",
-		Type:     TypeBlockStorage,
-		Name:     "ultra-disk",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{},
+		ID:            "disk-1",
+		Type:          TypeBlockStorage,
+		ResourceGroup: "rg-1",
+		Name:          "ultra-disk",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{},
 		Properties: Properties{
 			SizeGB:         1024,
 			DiskType:       DiskTypeUltra,
@@ -657,11 +663,12 @@ func TestBlockStorage_AllAzureSKUs(t *testing.T) {
 	for _, sku := range skus {
 		d := validDiagram()
 		d.Resources = append(d.Resources, Resource{
-			ID:       "disk-1",
-			Type:     TypeBlockStorage,
-			Name:     "disk",
-			Provider: ProviderAzure,
-			Canvas:   CanvasPosition{},
+			ID:            "disk-1",
+			Type:          TypeBlockStorage,
+			ResourceGroup: "rg-1",
+			Name:          "disk",
+			Provider:      ProviderAzure,
+			Canvas:        CanvasPosition{},
 			Properties: Properties{
 				SizeGB:  128,
 				DiskSKU: sku,
@@ -677,11 +684,12 @@ func TestBlockStorage_AllAzureSKUs(t *testing.T) {
 
 func newObjectStorage() Resource {
 	return Resource{
-		ID:       "storage-1",
-		Type:     TypeObjectStorage,
-		Name:     "assets-storage",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{X: 800, Y: 400},
+		ID:            "storage-1",
+		Type:          TypeObjectStorage,
+		ResourceGroup: "rg-1",
+		Name:          "assets-storage",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{X: 800, Y: 400},
 		Properties: Properties{
 			StorageClass:       StorageClassStandard,
 			AccountKind:        StorageKindStorageV2,
@@ -769,11 +777,12 @@ func TestObjectStorage_AllAccountKinds(t *testing.T) {
 
 func newFileShare(protocol FileShareProtocol, sku FileShareSKU) Resource {
 	return Resource{
-		ID:       "fs-1",
-		Type:     TypeFileShare,
-		Name:     "shared-files",
-		Provider: ProviderAzure,
-		Canvas:   CanvasPosition{X: 800, Y: 500},
+		ID:            "fs-1",
+		Type:          TypeFileShare,
+		ResourceGroup: "rg-1",
+		Name:          "shared-files",
+		Provider:      ProviderAzure,
+		Canvas:        CanvasPosition{X: 800, Y: 500},
 		Properties: Properties{
 			FileShareSizeGB:   100,
 			FileShareProtocol: protocol,

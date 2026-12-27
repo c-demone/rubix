@@ -64,13 +64,21 @@ Inline: `code`, **bold**, *italic*.
 - [ ] The Assistant's thinking mark reads in full logo colour at 26 px in light and dark. {#136}
 - [ ] Connections: the cards sit under the page's title. Check connectivity on the canvas still opens top left. Costs: the legend is at the top right of its chart. {#136}
 
+## Resource groups
+- [ ] Open a diagram saved before 0.9, and one deployed: boxes sit where they were, the outer group box is gone, and Plan on the deployed one says no changes. {#145}
+- [ ] In the inspector, put a VM in a **New resource group**: it wears that badge, Plan shows the VM and its network card in the new group, and its network stays. *Same as its network* takes the badge away. {#145}
+- [ ] Click a badge: the resource group view opens with that group selected, and the View button lights up with its name. Drag a box onto another group, go back to Network: only its badge changed. One Undo takes it back. {#145}
+- [ ] On a blank diagram, drop a virtual network: `rg-1` comes with it. Add a second resource group from the toolbox: it shows as an empty box in the resource group view. {#145}
+- [ ] Delete a group in its view: everything in it goes, and one Undo brings it all back. {#145}
+- [ ] Badges read clearly in dark and light, and in an exported PNG, SVG and draw.io file. {#145}
+
 # R3 Identity and access
 ## Identities and grants
 - [ ] VM inspector › **Identity**: turn on its own identity: a small identity badge on the box; hover names it. Make a user-assigned identity from the same section; the resource group's inspector lists it, and opening it shows what uses it and its roles. {v0.5}
-- [ ] Draw **reads from** VM → storage account: it becomes a grant (Storage Blob Data Reader; SMB Share Reader for a share). **Writes to** replaces it with the Contributor role. Grant lines stay hidden until **Grants** in the top bar is on. {v0.5}
+- [ ] Draw **reads from** VM → storage account: it becomes a grant (Storage Blob Data Reader; SMB Share Reader for a share). **Writes to** replaces it with the Contributor role. Grant lines stay hidden until **View** in the top bar shows them. {v0.5}
 - [ ] A role assignment with a built-in role from the picker, and a **custom role** (actions, not-actions, assignable scopes): both appear in the Access and Roles lists. {v0.5}
 - [ ] **Entra principals**: add a role for a user, group or app from the directory search (demo directory), and one by pasted object ID with a typed name. {v0.5}
-- [ ] **Grants › Access view**: every grant drawn, other lines hidden, unrelated boxes faded, containers as faint outlines. {v0.5}
+- [ ] **View › Access**: every grant drawn, other lines hidden, unrelated boxes faded, containers as faint outlines. {v0.5}
 - [ ] Review identity rules: Owner or Contributor on a workload flagged; a Windows VM without a vault for its password flagged (`secrets.password-in-diagram`, `kv.password-vault-closed`). {v0.5}
 ## Key Vault and Windows passwords
 - [ ] Windows VM: the inspector offers the admin password vault (not the SSH key); Plan shows a generated password stored as a Key Vault secret, and the vault RBAC-only. {v0.5}

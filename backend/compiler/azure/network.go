@@ -856,19 +856,12 @@ func (c *compiler) withTags(r ir.Resource, hcl string) string {
 	})
 }
 
-// resourceGroupOf is the resource group r sits in (r itself for a group).
+// resourceGroupOf is the resource group r deploys into (r itself for a group).
 func (c *compiler) resourceGroupOf(r ir.Resource) *ir.Resource {
-	seen := map[string]bool{}
-	cur := &r
-	for cur != nil && !seen[cur.ID] {
-		if cur.Type == ir.TypeResourceGroup {
-			return cur
+	return c.resourceByID(ir.GroupIn(r.ID, func(id string) (ir.Resource, bool) {
+		if x := c.resourceByID(id); x != nil {
+			return *x, true
 		}
-		seen[cur.ID] = true
-		if cur.ContainerID == "" {
-			return nil
-		}
-		cur = c.resourceByID(cur.ContainerID)
-	}
-	return nil
+		return ir.Resource{}, false
+	}))
 }

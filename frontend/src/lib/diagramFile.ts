@@ -1,4 +1,5 @@
 import type { Diagram } from "../types/ir"
+import { flattenGroups } from "./groups"
 import { migrateSizes } from "./vmSizes"
 
 /**
@@ -32,7 +33,7 @@ const ORDER = {
   metadata: ["id", "name", "description", "provider", "region", "environment", "promotes_to", "budget", "target", "created_at", "updated_at"],
   promotes_to: ["id", "name"],
   target: ["connection", "tenant", "scope", "scope_name"],
-  resource: ["id", "type", "name", "provider", "region", "container_id", "properties", "canvas", "provider_override"],
+  resource: ["id", "type", "name", "provider", "region", "resource_group", "container_id", "properties", "canvas", "provider_override"],
   canvas: ["x", "y", "width", "height"],
   edge: ["id", "source", "target", "relationship", "properties"],
 } as const
@@ -80,9 +81,10 @@ export function fromText(text: string, what = "This file"): Diagram {
   }
   // Sizes from before v0.5 (t-shirt sizes, "Exact Azure size") become the exact size.
   // Files written by hand or by other tools may leave out empty properties.
-  return migrateSizes({
+  // Before v0.9 the resource group was a box around everything; now it's a setting.
+  return flattenGroups(migrateSizes({
     ...o, resources: o.resources.map((r) => ({ ...r, properties: r.properties ?? {} })), edges: Array.isArray(o.edges) ? o.edges : [],
-  } as Diagram)
+  } as Diagram))
 }
 
 /** "HPC cluster (Slurm)" → "hpc-cluster-slurm". */

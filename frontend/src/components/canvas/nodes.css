@@ -30,7 +30,7 @@
 /* The header stays inside its box (useHeaderFit.ts): badge names go first, then the subtitle, then the name is cut. */
 .rx-container__label{max-width:calc(100% - 24px);box-sizing:border-box}
 .rx-container__label>*{flex:none}
-.rx-container__label:not([data-fit="full"]) .rx-attach__b span{display:none}
+.rx-container__label:not([data-fit="full"]) :is(.rx-attach__b,.rx-rg) span{display:none}
 .rx-container__label:not([data-fit="full"]) .rx-attach .rx-attach__b{padding:2px}
 .rx-container__label:is([data-fit="name"],[data-fit="short"]) em{display:none}
 .rx-container__label[data-fit="short"] .rx-container__name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -163,3 +163,19 @@ button.rx-tray__cell:focus-visible{outline:1px solid var(--focus);outline-offset
 /* Light theme: the category colours are too pale for small text and thin icons. */
 [data-theme="light"] .rx-container__label{color:color-mix(in srgb,var(--c) 50%,#000)}
 [data-theme="light"] .rx-ico svg{stroke:color-mix(in srgb,var(--c) 58%,#000)}
+
+/* Resource groups: a chip on a box's bottom edge or in a container's header, one colour per group. */
+.rx-tone-0{--g:#7fb2ff}.rx-tone-1{--g:#ffb066}.rx-tone-2{--g:#d9a0ff}.rx-tone-3{--g:#7fe0a8}.rx-tone-4{--g:#ff9bb0}.rx-tone-5{--g:#e6d36a}
+[data-theme="light"] :is(.rx-tone-0){--g:#1c5fc4}[data-theme="light"] .rx-tone-1{--g:#a65300}[data-theme="light"] .rx-tone-2{--g:#8431b8}
+[data-theme="light"] .rx-tone-3{--g:#0b7a43}[data-theme="light"] .rx-tone-4{--g:#b8264a}[data-theme="light"] .rx-tone-5{--g:#7a6500}
+.rx-rg{display:inline-flex;align-items:center;gap:5px;height:18px;padding:0 7px;border-radius:9px;background:var(--bg2);cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--g) 60%,transparent);color:var(--g);font:500 11px var(--font-mono);white-space:nowrap}
+.rx-rg svg{flex:none;width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.rx-rg span{overflow:hidden;text-overflow:ellipsis}
+.rx-rg:hover{border-color:var(--g);background:color-mix(in srgb,var(--g) 14%,var(--bg2))}
+.rx-node>.rx-rg{position:absolute;left:9px;bottom:-10px;z-index:2;max-width:calc(100% - 18px);box-sizing:border-box}
+.rx-container__label .rx-rg{height:17px;pointer-events:auto}
+/* In their own view, groups are solid in colour and stay put; the boxes in them can be dragged. */
+.rx-container[class*="rx-tone-"]{border-color:color-mix(in srgb,var(--g) 65%,transparent);background:color-mix(in srgb,var(--g) 6%,transparent)}
+[data-theme="light"] .rx-container[class*="rx-tone-"] .rx-container__label{color:var(--g)}
+.react-flow__node-container:has(>[class*="rx-tone-"]) .rx-container__label{cursor:pointer}

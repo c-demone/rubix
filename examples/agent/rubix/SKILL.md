@@ -13,8 +13,10 @@ Rubix designs Azure infrastructure as a diagram and compiles it to OpenTofu/Terr
 A diagram (`.rbx`) is JSON: `metadata` (id, name, region, environment), `resources` and `edges`.
 
 - A **resource** has `id` (stable, unique), `type` (such as `compute.virtual_machine`), `name`
-  (the Azure name), `properties`, `container_id` (the box it sits in) and `canvas` {x, y},
-  relative to its container.
+  (the Azure name), `properties`, `container_id` (the virtual network or subnet it sits in), `resource_group`
+  (the id of the group it deploys into) and `canvas` {x, y}, relative to its container.
+- A resource group isn't a container. A resource outside a network must name its `resource_group`;
+  one inside follows its network's unless it names its own. Subnets are always in their network's.
 - An **edge** is a relationship: `source`, `target`, `relationship` (such as `belongs_to`,
   `deployed_in`, `protected_by`), sometimes with `properties`.
 - Containment is drawn and stated: a subnet has `container_id: "vnet"` *and* a `belongs_to`

@@ -88,7 +88,8 @@ reach the network. It can only read the diagram and call the functions below.
 ### What a rule can read
 
 - **`resource`** is the resource being checked, exactly as it appears in an `.rbx` file:
-  `id`, `type`, `name`, `region`, `container_id`, `properties` (for example
+  `id`, `type`, `name`, `region`, `container_id`, `resource_group` (set when it
+  isn't simply its network's: use `group(resource)`), `properties` (for example
   `properties.cidr_block`, `properties.size`, `properties.public_ip`,
   `properties.ingress`) and `canvas`.
 - **`diagram`** is the whole diagram: `name`, `provider`, `region` and `resources`
@@ -135,7 +136,8 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `linked_from(resource, relationship)` | list | The resources connected *to* it that way, e.g. the subnets an NSG protects. |
 | `cidr_within(inner, outer)` | bool | Every address in `inner` is also in `outer`, e.g. `cidr_within(r.cidr, "10.0.0.0/8")`. Each is a range, one address or `*` (everywhere). A service tag as `inner` is never inside a range. |
 | `bastion_nsg_missing(resource)` | list of strings | For an Azure Bastion subnet, the names of the rules Bastion needs that its NSG doesn't have. |
-| `parent(resource)` | map | The box it sits in, such as a VM's subnet, with the same fields as `resource`; `{"type": ""}` at the top level. |
+| `parent(resource)` | map | The box it sits in, such as a VM's subnet, with the same fields as `resource`; `{"type": ""}` outside a network. |
+| `group(resource)` | map | The resource group it deploys into, with the same fields as `resource`: `group(resource).name.startsWith("rg-prod")`. |
 
 `src` and `dst` are a resource (`resource`, or one from `linked(...)` or
 `diagram.resources`), a resource id (`"vm-login"`), or `"internet"`.

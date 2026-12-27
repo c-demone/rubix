@@ -57,7 +57,8 @@ type state struct {
 //	has_identity(resource)             bool    it has a system-assigned identity or uses a managed identity
 //	cidr_within(inner, outer)          bool    every address in inner is also in outer
 //	bastion_nsg_missing(resource)      list    the rules Azure Bastion needs that its subnet's NSG lacks
-//	parent(resource)                   map     the box it sits in (a VM's subnet), or {"type": ""} at the top
+//	parent(resource)                   map     the box it sits in (a VM's subnet), or {"type": ""} outside a network
+//	group(resource)                    map     the resource group it deploys into, or {"type": ""} when it has none
 //
 // src and dst are a resource (as in `resource`), a resource id, or "internet".
 func newEnv(s *state) (*cel.Env, error) {
@@ -243,6 +244,18 @@ func newEnv(s *state) (*cel.Env, error) {
 						if p, ok := s.ix.Resource(res.ContainerID); ok {
 							return types.DefaultTypeAdapter.NativeToValue(toMap(p))
 						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(map[string]any{"type": "", "properties": map[string]any{}})
+				}))),
+		cel.Function("group",
+			cel.Overload("group_dyn", []*cel.Type{cel.DynType}, cel.MapType(cel.StringType, cel.DynType),
+				cel.UnaryBinding(func(r ref.Val) ref.Val {
+					id, err := endpoint(r)
+					if err != nil {
+						return err
+					}
+					if g, ok := s.ix.Resource(ir.GroupIn(id, s.ix.Resource)); ok {
+						return types.DefaultTypeAdapter.NativeToValue(toMap(g))
 					}
 					return types.DefaultTypeAdapter.NativeToValue(map[string]any{"type": "", "properties": map[string]any{}})
 				}))),
