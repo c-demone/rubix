@@ -1,6 +1,8 @@
 {
   "id": "small-business-web-app",
   "name": "Small-business web app",
+  "group": "Start here",
+  "summary": "A website or shop on two servers, private behind the scenes.",
   "description": "A small business's website or online shop, secure by default and cheap to run. A public load balancer sends HTTPS to two web servers in different availability zones; they have no public IPs and reach out through a NAT gateway. Secrets live in Key Vault and files in storage, both private, read by the servers' managed identity without keys. Logs go to Log Analytics, and a monthly budget warns before costs creep up.",
   "tags": [
     "web",

@@ -1,0 +1,74 @@
+/* The start screen: templates on the left, a picture of the picked one on the right. */
+.rx-start-modal{outline:none}
+.rx-modal__card.rx-start{width:min(1140px,95vw);height:min(790px,90vh);max-height:none;padding:0;display:flex;flex-direction:column;overflow:hidden;font-size:14px;background:var(--bg2)}
+.rx-start__head{flex:none;display:flex;align-items:center;gap:10px;padding:18px 20px 16px 26px}
+.rx-start__head h2{flex:1;font-size:21px}
+.rx-start__head .rx-x{height:34px;padding:0 11px}
+.rx-start h3{margin:0 0 6px;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--text-dim)}
+.rx-start p{margin:0}
+.rx-start button:focus-visible{outline:2px solid var(--azure-light);outline-offset:2px}
+.rx-start__recent{flex:none;display:flex;align-items:center;gap:6px;padding:0 20px 12px 26px;min-width:0;color:var(--text-dim);font-size:13px}
+.rx-start__recent button{flex:0 1 auto;min-width:48px;max-width:190px;height:28px;padding:0 10px;border:0;border-radius:8px;background:var(--field);color:var(--text-bright);font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-start__recent button:hover{background:var(--pill)}
+.rx-start .rx-start__error{flex:none;padding:0 26px 12px}
+.rx-start__body{flex:1;min-height:0;display:grid;grid-template-columns:292px minmax(0,1fr);border-top:1px solid var(--glass-border)}
+
+.rx-start__list{min-height:0;overflow:auto;padding:14px 12px 16px;border-right:1px solid var(--glass-border);scrollbar-width:thin}
+.rx-start__list section+section{margin-top:14px}
+.rx-start__list h3{display:flex;align-items:center;justify-content:space-between;min-height:26px;padding:0 10px}
+.rx-start__list h3 .rx-btn{height:26px;padding:0 10px;font-size:12px}
+.rx-start__list p{padding:2px 10px;font-size:13px;line-height:19px}
+.rx-start__row{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:5px 10px;border:0;border-radius:12px;background:none;color:var(--text-bright);font:inherit;text-align:left;cursor:pointer}
+.rx-start__row:hover{background:var(--field)}
+.rx-start__row[aria-current]{background:var(--pill)}
+.rx-start__list .rx-start__row:focus-visible{outline-offset:-2px}
+.rx-start__row svg{flex:none}
+.rx-start__row span{min-width:0}
+.rx-start__row b{display:block;font-weight:500;line-height:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-start__row small{display:block;font:400 12px/17px var(--font-mono);color:var(--text-dim)}
+
+.rx-start__main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.rx-start__stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;padding:20px 24px;background:radial-gradient(closest-side,var(--glow-1),transparent)}
+.rx-start__view{position:absolute;right:16px;top:14px;z-index:1;display:flex;padding:3px;border-radius:10px;background:var(--bg3)}
+.rx-start__view button{height:30px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.rx-start__view button[aria-pressed=true]{background:var(--pill);color:var(--text-bright)}
+.rx-toy{position:absolute;inset:20px 24px;width:calc(100% - 48px);height:calc(100% - 40px);animation:rx-toy-in .28s var(--ease-out) both}
+/* The flat map fills its corners, so it starts below the Toy/Map switch. */
+.rx-toy.is-map{top:56px;height:calc(100% - 72px)}
+@keyframes rx-toy-in{from{opacity:0;transform:translateY(10px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){.rx-toy{animation:none}}
+
+.rx-start__facts{flex:none;max-height:56%;display:flex;gap:32px;padding:18px 26px 20px;border-top:1px solid var(--glass-border);background:var(--field);line-height:21px}
+/* Each side scrolls by itself, so Use this template never leaves the screen. */
+.rx-start__facts>div{flex:1 1 0;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin}
+.rx-start__facts>div:first-child{flex-grow:1.3}
+.rx-start__facts h2{font-size:20px;line-height:26px;overflow-wrap:anywhere}
+.rx-start__facts .rx-start__price{margin:2px 0 10px;font:400 13px/20px var(--font-mono);color:var(--text-dim)}
+.rx-start__price b{font-weight:500;color:var(--ok-text)}
+[data-theme="light"] .rx-start__price b{color:#087a42}
+.rx-start__facts .rx-start__about{margin-top:8px;max-width:62ch}
+.rx-start__facts h3{color:var(--text-bright);font-weight:600}
+.rx-start__facts ul{margin:0;padding:0 0 0 18px;display:grid;gap:4px}
+.rx-start__facts>div:last-child{display:flex;flex-direction:column}
+.rx-start__more{margin:4px 0 0 -8px;padding:0 8px;height:30px;border:0;border-radius:8px;background:none;color:var(--azure-text);font:inherit;font-weight:500;cursor:pointer}
+.rx-start__more:hover{background:var(--field)}
+.rx-start__use{flex:none;height:44px;margin-top:auto;border:0;border-radius:10px;background:var(--azure);color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.rx-start__facts>div:last-child>:nth-last-child(2){margin-bottom:16px}
+.rx-start__use:hover{background:#006cbf}
+.rx-start__own{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rx-start__own input{flex:1;min-width:140px;height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--azure-light);border-radius:8px;background:var(--field);color:var(--text-bright);font:inherit}
+
+/* The toy's table and lines, per theme; the pieces keep one set of colours. */
+.rx-toy{--rg:#323d4c;--rg-side:#1e252e;--rg-edge:#8390a1;--net:#105a6a;--net-side:#0a3640;--net-edge:#4aabbe;--sub:#16889b;--sub-side:#0d525d;--sub-edge:#51c9db;--line:#9fd0ff;--shade:.22}
+[data-theme="light"] .rx-toy{--rg:#d5dde8;--rg-side:#a5b1c2;--rg-edge:#94a2b6;--net:#a9dbe6;--net-side:#6fb0bf;--net-edge:#5aa5b6;--sub:#74cbdb;--sub-side:#4798a7;--sub-edge:#3b8d9d;--line:#1c5fae;--shade:.16}
+.toy-rg{--top:var(--rg);--side:var(--rg-side);--edge:var(--rg-edge)}
+.toy-vnet{--top:var(--net);--side:var(--net-side);--edge:var(--net-edge)}
+.toy-subnet{--top:var(--sub);--side:var(--sub-side);--edge:var(--sub-edge)}
+.toy-top{fill:var(--top);stroke:var(--edge);stroke-width:2}
+.toy-side{fill:var(--side)}
+.toy-shadow{fill:#000;opacity:var(--shade)}
+.toy-line{fill:none;stroke:var(--line);stroke-width:3.5;stroke-dasharray:2 8;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.toy-area{fill:var(--edge);fill-opacity:.1;stroke:var(--edge);stroke-width:2;stroke-dasharray:7 5}
+.toy-link{fill:none;stroke:var(--line);stroke-width:2.5;opacity:.8}
+
+@media (max-height:720px){.rx-start__facts{padding:12px 22px 14px}.rx-start__use{height:38px}}

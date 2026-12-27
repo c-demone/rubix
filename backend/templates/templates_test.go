@@ -19,8 +19,8 @@ func TestEveryTemplateValidatesAndCompiles(t *testing.T) {
 	if err != nil || len(all) < 3 {
 		t.Fatalf("templates: %v (%d)", err, len(all))
 	}
-	if all[0].ID != "hpc-cluster" {
-		t.Fatalf("HPC template should be first, got %s", all[0].ID)
+	if all[0].ID != "network-starter" {
+		t.Fatalf("the simplest template should be first, got %s", all[0].ID)
 	}
 	for _, tp := range all {
 		d := tp.Diagram
@@ -180,6 +180,31 @@ func TestTemplateParentsMatchSchema(t *testing.T) {
 			if !ok {
 				t.Errorf("%s: %s (%s) sits in %s", tpl.ID, r.ID, r.Type, byID[r.ContainerID].Type)
 			}
+		}
+	}
+}
+
+// The start screen lists templates under their group's heading, each with a
+// one-line summary. A new template must say both and take a place in the order.
+func TestEveryTemplateIsListed(t *testing.T) {
+	all, _ := templates.All()
+	seen, last := map[string]bool{}, ""
+	for i, tp := range all {
+		if n := len(tp.Summary); n < 20 || n > 64 {
+			t.Errorf("%s: summary should be one short line, got %d characters", tp.ID, n)
+		}
+		if tp.Group == "" {
+			t.Errorf("%s has no group", tp.ID)
+		}
+		if tp.Group != last && seen[tp.Group] {
+			t.Errorf("%s: group %q is split up; check the order", tp.ID, tp.Group)
+		}
+		if i > 0 && tp.ID == all[i-1].ID {
+			t.Errorf("%s is listed twice", tp.ID)
+		}
+		seen[tp.Group], last = true, tp.Group
+		if !templates.Ordered(tp.ID) {
+			t.Errorf("%s isn't in the start screen's order", tp.ID)
 		}
 	}
 }

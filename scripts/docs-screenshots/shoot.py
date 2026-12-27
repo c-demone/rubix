@@ -98,6 +98,7 @@ async def run(base: str) -> None:
 
         # Web tier: Review with reachability findings
         await page.get_by_text("Web tier").first.click()
+        await page.get_by_role("button", name="Use this template").click()
         await page.wait_for_timeout(2000)
         await page.locator(".rx-review-badge").click()
         await page.wait_for_timeout(800)
@@ -108,6 +109,7 @@ async def run(base: str) -> None:
         await page.get_by_role("button", name="File").click()
         await page.get_by_role("menuitem", name="New from Template…").click()
         await page.get_by_text("HPC cluster (Slurm)").first.click()
+        await page.get_by_role("button", name="Use this template").click()
         await page.wait_for_timeout(1500)
         page_unsaved = page.get_by_role("button", name="Don't Save")
         if await page_unsaved.count():

@@ -1,6 +1,8 @@
 {
   "id": "network-starter",
   "name": "Network starter",
+  "group": "Start here",
+  "summary": "A network and one subnet. A good first deploy.",
   "description": "A resource group, virtual network and subnet. Free to deploy; a good first run.",
   "tags": [
     "network",

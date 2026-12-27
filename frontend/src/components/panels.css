@@ -8,10 +8,6 @@
 .rx-modal__card header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .rx-modal__card h2{margin:0;font:600 18px var(--font-display);color:var(--text-bright)}
 .rx-modal__card h3{margin:16px 0 8px;font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim)}
-.rx-tpl__grid{display:grid;gap:10px}
-.rx-tpl__item{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--field);border:1px solid var(--glass-border);border-radius:12px;padding:12px 14px;color:var(--text);font:inherit;cursor:pointer;transition:border-color .2s,transform .2s var(--spring)}
-.rx-tpl__item:hover,.rx-tpl__item:focus-visible{border-color:var(--azure-light);outline:none;transform:translateY(-2px)}
-.rx-tpl__item b{color:var(--text-bright);font-size:14px}.rx-tpl__item small{color:var(--text-dim)}.rx-tpl__item em{font-style:normal;color:var(--violet-text);font-size:11px}
 .rx-radio{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer}
 .rx-radio span:nth-child(2){display:flex;flex-direction:column}.rx-radio small{color:var(--text-dim)}
 .rx-prev{margin-left:auto;display:flex;gap:6px;color:var(--azure-light)}.rx-prev svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}

@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/c-demone/rubix/backend/ir"
@@ -16,8 +17,12 @@ var files embed.FS
 
 // Template is a ready-made diagram plus what a user must still fill in.
 type Template struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Group is the heading it's listed under on the start screen.
+	Group string `json:"group"`
+	// Summary is one short line; Description is the whole story.
+	Summary     string   `json:"summary"`
 	Description string   `json:"description"`
 	Tags        []string `json:"tags"`
 	// Needs lists values the template cannot know, such as the user's SSH key.
@@ -28,7 +33,15 @@ type Template struct {
 	Diagram          ir.Diagram `json:"diagram"`
 }
 
-// All returns every template, flagship first.
+// order is how the start screen lists them: simplest first, then HPC (what
+// Rubix is built to draw), then what a platform team sets up once.
+var order = []string{
+	"network-starter", "small-business-web-app", "web-tier",
+	"hpc-cluster", "secure-hpc-landing-zone", "cyclecloud",
+	"deployer-role", "state-personal", "state-enterprise",
+}
+
+// All returns every template in the start screen's order.
 func All() ([]Template, error) {
 	ents, err := files.ReadDir(".")
 	if err != nil {
@@ -47,10 +60,7 @@ func All() ([]Template, error) {
 		out = append(out, t)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if (out[i].ID == "hpc-cluster") != (out[j].ID == "hpc-cluster") {
-			return out[i].ID == "hpc-cluster"
-		}
-		return out[i].ID < out[j].ID
+		return slices.Index(order, out[i].ID) < slices.Index(order, out[j].ID)
 	})
 	return out, nil
 }
@@ -65,3 +75,6 @@ func Get(id string) (Template, bool) {
 	}
 	return Template{}, false
 }
+
+// Ordered reports whether a template has a place in the start screen's order.
+func Ordered(id string) bool { return slices.Contains(order, id) }

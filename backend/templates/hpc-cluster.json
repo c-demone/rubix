@@ -1,6 +1,8 @@
 {
   "id": "hpc-cluster",
   "name": "HPC cluster (Slurm)",
+  "group": "HPC",
+  "summary": "Login node, Slurm controller and four compute nodes.",
   "description": "Login node, Slurm controller, four compute nodes on a private network, shared disk, NFS scratch and a dataset account reached only through a private endpoint. Compute nodes use Standard_D8s_v5 so it is cheap to try; switch to HB/HC-series for real jobs.",
   "tags": [
     "HPC",

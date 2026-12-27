@@ -1,6 +1,8 @@
 {
   "id": "cyclecloud",
   "name": "Azure CycleCloud",
+  "group": "HPC",
+  "summary": "The CycleCloud server and network, ready for clusters.",
   "description": "The environment Azure CycleCloud runs in, ready for its clusters. The CycleCloud server boots from Microsoft's Marketplace image with no public IP; you reach its web UI and SSH through Azure Bastion. It runs as a managed identity with Microsoft's CycleCloud Orchestrator role on this resource group, keeps its locker in a private storage account, and creates cluster nodes in snet-compute, which reach out through a NAT gateway. CycleCloud creates and removes the nodes itself, so they aren't in the diagram.",
   "tags": [
     "HPC",

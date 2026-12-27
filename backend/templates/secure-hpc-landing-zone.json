@@ -1,6 +1,8 @@
 {
   "id": "secure-hpc-landing-zone",
   "name": "Secure HPC landing zone",
+  "group": "HPC",
+  "summary": "Hub and spoke with a firewall. Nothing on the internet.",
   "description": "Hub and spoke for an HPC cluster with nothing on the internet. The hub holds Azure Firewall, Azure Bastion and Log Analytics; the spoke holds a login node, a Slurm controller and a compute scale set. No public IPs: SSH only through Bastion, and every subnet's internet traffic goes through the firewall, which allows only the listed domains (OS updates, Azure sign-in). Storage and Key Vault are private, reached through private endpoints.",
   "tags": [
     "HPC",

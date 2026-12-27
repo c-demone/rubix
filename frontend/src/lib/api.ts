@@ -174,6 +174,10 @@ export function watchRun(b: Backend, id: string, onEvent: (e: DeployEvent) => vo
 export interface TemplateInfo {
   id: string
   name: string
+  /** The heading it's listed under on the start screen. */
+  group: string
+  /** One short line. */
+  summary: string
   description: string
   tags: string[]
   /** Things the template cannot know, such as your SSH public key. */
