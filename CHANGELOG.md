@@ -11,6 +11,10 @@ All notable changes to Rubix are recorded here. The format follows
   platform offered first, and an **All versions** page for older ones. Both are filled from GitHub
   Releases; every release rebuilds the site, and each build checks that the links work.
 
+### Changed
+- The rules engine's library, cel-go, moved to `cel.dev/cel-go` and is now 0.33.5 (was 0.30.0).
+  Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added
