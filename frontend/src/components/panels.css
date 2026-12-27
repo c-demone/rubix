@@ -1,3 +1,4 @@
+.rx-link{background:none;border:0;padding:0;color:var(--azure-text);font:inherit;cursor:pointer;text-decoration:underline}
 .dim{color:var(--text-dim)}
 .rx-err{color:#e5484d;font-size:12px}.rx-warn{color:var(--warn-text);font-size:12px}
 .rx-x{background:none;border:1px solid var(--glass-border);color:var(--text-dim);border-radius:8px;padding:2px 9px;cursor:pointer;font:inherit}

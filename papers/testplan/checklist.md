@@ -56,9 +56,9 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Half-type a message, close the Assistant and reopen it: chat and text are still there. Switch tabs mid-answer: the scroll position is kept and the tab shows it's working. {#130}
 - [ ] Shrink a subnet with an NSG and a route table: badge names go first (icon stays, name on hover), then the address range, then the name is cut; nothing runs past the box at any size or zoom, and selecting it doesn't change what shows. Check `snet-endpoints` in the Assistant's web app. {#135}
 - [ ] The top bar stays on one line from 1920 down to 1100 px with a production chip and a long subscription name; both names are whole on hover, and every button is there. {#135}
-- [ ] The dock opened only for the terminal doesn't show the apply step list. {v0.9}
-- [ ] The Assistant's thinking mark reads in full logo colour at 26 px in light and dark. {v0.9}
-- [ ] The unused `ComingSoon` component is gone. {v0.9}
+- [ ] The dock opened only for the terminal doesn't show the apply step list; during a deploy it still does. {#136}
+- [ ] The Assistant's thinking mark reads in full logo colour at 26 px in light and dark. {#136}
+- [ ] Connections: the cards sit under the page's title. Check connectivity on the canvas still opens top left. Costs: the legend is at the top right of its chart. {#136}
 
 # R3 Identity and access
 ## Identities and grants

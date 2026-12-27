@@ -28,6 +28,13 @@ All notable changes to Rubix are recorded here. The format follows
 - The rules engine's library, cel-go, moved to `cel.dev/cel-go` and is now 0.33.5 (was 0.30.0).
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
+### Fixed
+- The Connections page drew its cards on top of the page's title, and the Costs page's legend sat at
+  the bottom of the chart: each shared a style name with a part of the canvas. A test now stops two
+  parts of the app from using the same name.
+- The dock no longer shows deploy steps and progress when it was opened for a terminal.
+- The Assistant's thinking mark keeps the logo's full colours, so it doesn't look grey.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added

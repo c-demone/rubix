@@ -57,12 +57,15 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
 
   if (!s.open) return null
 
+  // The run's steps and progress: not when there was no run (the dock opened for a
+  // terminal), nor beside a terminal unless something is running.
+  const showRun = s.startedAt !== undefined && (tab !== "terminal" || s.active)
   const title = runTitle(s.action)
   const state = s.error ? "failed" : s.ended ? "done" : "running"
 
   return (
-    <section className="rx-dock" aria-label="Deploy progress">
-      <aside className="rx-dock__steps">
+    <section className={"rx-dock" + (showRun ? "" : " no-run")} aria-label={showRun ? "Deploy progress" : "Dock"}>
+      {showRun && <aside className="rx-dock__steps">
         <h4>{title} · {Math.min(finished + (s.active ? 1 : 0), steps.length)} of {steps.length}</h4>
         <ol>
           {steps.map((st) => {
@@ -90,7 +93,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
             <b>{estimatedMonthly}</b> <small>/mo est.</small>
           </div>
         )}
-      </aside>
+      </aside>}
 
       <div className="rx-dock__main">
         <div className="rx-dock__tabs" role="tablist">
@@ -100,7 +103,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
               {t === "errors" && <span className={errors.length ? "bad" : ""}> {errors.length}</span>}
             </button>
           ))}
-          <span className="rx-dock__elapsed">elapsed {clock(elapsed)}</span>
+          {showRun && <span className="rx-dock__elapsed">elapsed {clock(elapsed)}</span>}
           <button className="rx-dock__hide" onClick={() => s.setMinimized(true)} aria-label="Hide dock">▾ Hide</button>
           {s.active ? (
             <button className="rx-dock__cancel" onClick={onCancel}>Cancel</button>
@@ -109,6 +112,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
           )}
         </div>
 
+        {showRun && <>
         <div className="rx-dock__progress">
           <span>
             {state === "failed" ? <b className="bad">● Failed</b>
@@ -124,9 +128,10 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
             <button className="rx-btn" onClick={() => setTab("versions")}>Roll back…</button>
           </div>
         )}
-        <div className="rx-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="rx-bar" role="progressbar" aria-label={`${title} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <i className={state} style={{ width: `${s.ended && !s.error ? 100 : pct}%` }} />
         </div>
+        </>}
 
         {tab === "log" && (
           <div className="rx-log" ref={logRef} onScroll={(e) => {
@@ -138,7 +143,7 @@ export function DeployDock({ target, estimatedMonthly, onCancel, onRetry }: Prop
                 <time>{new Date(l.time).toLocaleTimeString([], { hour12: false })}</time> {colorize(l.message)}
               </div>
             ))}
-            {!s.logs.length && <div className="dim">Waiting for output…</div>}
+            {!s.logs.length && <div className="dim">{s.startedAt === undefined ? "Nothing has run yet. Plan or Deploy shows its log here." : "Waiting for output…"}</div>}
           </div>
         )}
 
