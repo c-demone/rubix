@@ -10,7 +10,7 @@ v0.9.x patches. This plan is that pass. Most of it runs free in demo mode; the l
 short sessions on your own subscription, about CA\$12 in all.]
 
 #stats(
-  ([16], [tests, each with a question, a setup and a rule for passing]),
+  ([17], [tests, each with a question, a setup and a rule for passing]),
   ([#check-total], [boxes to tick, every one from the v0.7 and v0.8 lists kept]),
   ([CA\$0], [for everything in CI, at your desk and in read-only Plans]),
   ([≈ CA\$12], [for all six live sessions, under a CA\$30 budget alert]),
@@ -43,6 +43,7 @@ person, a Mac and a subscription, and it needs a written order so nothing is ski
   [R14], [Do the web app template, your own images and scale-set sign-in work live?], [Live], [#check-counts.at("R14")],
   [R15], [Does the secure HPC landing zone route and block as drawn?], [Live, \$1/h+], [#check-counts.at("R15")],
   [R16], [Does the CycleCloud template run a small Slurm cluster?], [Live, \$1/h+], [#check-counts.at("R16")],
+  [R17], [Is Rubix clear, forgiving and readable for someone new? Runs straight after R2.], [Desk], [#check-counts.at("R17")],
 )
 
 == Where it sits in the road to v1.0

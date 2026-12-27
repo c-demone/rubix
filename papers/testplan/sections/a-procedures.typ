@@ -23,3 +23,4 @@ boxes to tick are in appendix B, under the same test number.]
 #include "procedures/r14.typ"
 #include "procedures/r15.typ"
 #include "procedures/r16.typ"
+#include "procedures/r17.typ"

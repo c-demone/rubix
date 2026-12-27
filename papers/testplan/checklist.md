@@ -318,3 +318,34 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Deploy; the Bastion tunnel to 443 opens the web UI; Add Subscription finds the managed identity; the locker works with `id-cyclecloud-locker`. {#117}
 - [ ] A small Slurm cluster in `snet-compute`: nodes start, reach the locker and the internet through NAT; nothing has a public IP. Note any missing role action. {#117}
 - [ ] Destroy: Rubix removes only what it made; note whether CycleCloud's leftover cluster VMs block the delete. {#117}
+
+# R17 Look, feel and interaction
+## The ten principles, on every screen
+- [ ] **What's happening:** every action answers at once; anything over a second shows progress; a finished, failed or cancelled run can't be mistaken for another. {ux}
+- [ ] **Plain words:** labels use Azure's own terms. The step list and log name the engine in use (OpenTofu, not Terraform, when that's the one). {ux}
+- [ ] **A way back:** every edit undoes in one step; every dialog, menu and panel closes with Esc or ✕; every run can be cancelled. {ux}
+- [ ] **Consistent:** the same action has the same name, place and colour on every page; spacing, corners, type and colours match the design system. {ux}
+- [ ] **Mistakes prevented:** Deploy, Destroy, Delete and closing without saving each say what will happen before it does. The safe choice is the easy one. {ux}
+- [ ] **Nothing to remember:** the diagram, its environment, target and cost are visible while you design; every icon-only button says its name on hover. {ux}
+- [ ] **Quick for experts:** select, duplicate, delete, undo, search, save and open all work from the keyboard, and menus show the shortcut. {ux}
+- [ ] **Quiet:** at a glance the canvas reads as a reference architecture. Opening the inspector, dock or toolbox never hides the box you're working on. {ux}
+- [ ] **Recovery:** every error says what happened and what to do next, beside what caused it. {ux}
+- [ ] **Help:** each field that needs one has a hint; empty pages say how to start; the docs are one click away. {ux}
+## Readable and reachable
+- [ ] axe DevTools finds no critical or serious problem on the 14 screens, in dark and in light. {ux}
+- [ ] Text has 4.5 to 1 contrast and icons 3 to 1, in light too: subnet names, the target, OK pills, Destroy, amber notes. {ux}
+- [ ] No text in the app is smaller than 11 px at 100% zoom, and what you read to make a decision is at least 12 px. {ux}
+- [ ] Buttons, tabs and links are at least 24 by 24 px: dock tabs, Colours, Design doc, Import…, the environment chip. {ux}
+- [ ] A whole design, from blank to Plan, can be made with the keyboard. The focus ring shows on everything, canvas boxes and lines included. {ux}
+- [ ] In greyscale, every state is still clear: errors and warnings, running and done, allowed and blocked. {ux}
+- [ ] With Reduce Motion on, nothing loops or slides. At 200% zoom nothing is cut off. {ux}
+- [ ] VoiceOver names every button, tab and field, and reads out a finished run and a new error. {ux}
+## True and finished
+- [ ] No sample data, "coming soon" or placeholder anywhere: the Costs page shows this diagram's own figures or isn't there. {ux}
+- [ ] Every empty state (no diagram, no connections, no deployments, no chats, offline prices) looks designed and says what to do. {ux}
+- [ ] 1100, 1440 and 2560 px wide, dark and light: nothing overlaps, wraps badly or stretches out of shape. {ux}
+- [ ] Panels, menus and dialogs move the same way and settle in under half a second; dragging and zooming a 40-resource diagram stays smooth. {ux}
+## With people
+- [ ] Five people each try the five tasks; at least four finish each one without help. {ux}
+- [ ] The average questionnaire score is 75 or more out of 100. {ux}
+- [ ] Every place someone stopped, went wrong or asked is in the issue log, with a weight. {ux}
