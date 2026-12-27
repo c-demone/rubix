@@ -47,6 +47,7 @@ import (
 	"github.com/c-demone/rubix/backend/options"
 	"github.com/c-demone/rubix/backend/pricing"
 	"github.com/c-demone/rubix/backend/rules"
+	"github.com/c-demone/rubix/backend/spend"
 	"github.com/c-demone/rubix/backend/state"
 )
 
@@ -172,6 +173,13 @@ func main() {
 	opts.Demo = *demoMode
 	svc.Preflight = opts
 
+	// Actual costs come from Azure Cost Management with the same sign-in
+	// (read-only, asked at most once an hour).
+	spent := &spend.Service{Auth: mgr, Demo: *demoMode}
+	if opts.ARM != nil {
+		spent.BaseURL = opts.ARM.BaseURL
+	}
+
 	// The Entra principal picker searches Microsoft Graph with the chosen
 	// connection (read-only, nothing kept on disk). RUBIX_GRAPH_URL points at
 	// another cloud's Graph or a fake one; demo mode searches a made-up
@@ -188,7 +196,7 @@ func main() {
 	terms := terminal.NewManager()
 	defer terms.CloseAll()
 	h, err := api.New(api.Config{Token: token, Version: version, Origins: origins, Auth: mgr, Deploy: svc, Logger: logger,
-		Prices: prices, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")},
+		Prices: prices, Spend: spent, Options: opts, Directory: dir, Icons: &icons.Store{Dir: filepath.Join(*data, "icons", "azure")},
 		Terminal: terms, TerminalHosts: filepath.Join(*data, "terminal-host-keys.json"), Engine: eng,
 		Packs:  &rules.Packs{Dir: filepath.Join(*data, "packs"), Institution: institutionPacks()},
 		Agents: &agent.Hub{}, AgentToken: agentToken, Secrets: secrets, Chats: &chats.Store{Dir: filepath.Join(*data, "chats")}, AssistantProvider: demoAssistant(*demoMode)})

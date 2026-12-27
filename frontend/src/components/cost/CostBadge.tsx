@@ -94,7 +94,7 @@ export function CostBadge({ fallbackUsd }: { fallbackUsd?: number }) {
  * at 80% and red over it; with an email, Deploy creates an Azure budget with
  * alerts at 80% and 100% of actual spend.
  */
-function BudgetSection({ budget, currency, pct, level }: { budget?: Budget; currency: Budget["currency"]; pct?: number; level?: string }) {
+export function BudgetSection({ budget, currency, pct, level, of = "estimate at" }: { budget?: Budget; currency: Budget["currency"]; pct?: number; level?: string; of?: string }) {
   const [editing, setEditing] = useState(false)
   const [amount, setAmount] = useState("")
   const [cur, setCur] = useState<Budget["currency"]>(currency)
@@ -129,7 +129,7 @@ function BudgetSection({ budget, currency, pct, level }: { budget?: Budget; curr
     return (
       <section className="rx-budget">
         {budget ? (
-          <p><b>Budget {formatAmount(budget.monthly, budget.currency)}</b> a month{pct !== undefined && <> · estimate at <b className={level === "over" ? "over" : level === "near" ? "near" : ""}>{pct}%</b></>}
+          <p><b>Budget {formatAmount(budget.monthly, budget.currency)}</b> a month{pct !== undefined && <> · {of} <b className={level === "over" ? "over" : level === "near" ? "near" : ""}>{pct}%</b></>}
             <br /><small>{budget.emails?.length ? `Azure alerts at 80% and 100%${budget.forecast ? " and forecast over" : ""} to ${budget.emails.join(", ")}` : "No email: warned here only, no Azure budget"}</small></p>
         ) : <p className="dim">No monthly budget.</p>}
         <button className="rx-btn" onClick={start}>{budget ? "Edit" : "Set budget"}</button>

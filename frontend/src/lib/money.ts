@@ -31,6 +31,6 @@ export function useMoney(): (usd: number) => string {
 }
 
 /** Formats an amount that is already in its currency (no conversion). */
-export function formatAmount(amount: number, currency: Currency, cents = false): string {
+export function formatAmount(amount: number, currency: string, cents = false): string {
   return new Intl.NumberFormat("en-CA", { style: "currency", currency, maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 }).format(amount)
 }

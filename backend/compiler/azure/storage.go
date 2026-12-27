@@ -459,3 +459,6 @@ func (c *compiler) storageAuth() string {
 	}
 	return ""
 }
+
+// StorageAccountName is the Azure account name a resource's name becomes.
+func StorageAccountName(name string) string { return storageAccountName(name) }

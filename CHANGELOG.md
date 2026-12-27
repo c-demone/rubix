@@ -7,6 +7,11 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Actual costs.** The Costs page shows what Azure has billed for a deployed diagram beside its
+  estimate: this month so far, what the month is on course for, a bar a day, and each resource's
+  share. A VM's disk and public IP count towards its box, and anything else in the resource group
+  is listed too. It comes from Azure Cost Management with the connection you already use (Reader or
+  Cost Management Reader), and only reads. A diagram that was never deployed is never asked about.
 - **Chat history.** Each diagram keeps its own chats with the Assistant: open it again, even after
   quitting Rubix, and the last chat is back. The clock at the top of the chat lists earlier ones to
   reopen or delete. Settings › Assistant sets how many days to keep them (30 unless you change it; 0
@@ -16,6 +21,8 @@ All notable changes to Rubix are recorded here. The format follows
   Releases; every release rebuilds the site, and each build checks that the links work.
 
 ### Changed
+- **The Costs page has real numbers.** It used to show sample data; now it's the open diagram's own
+  estimate, by category and by resource, with its budget. Click a resource to find it on the canvas.
 - **A new start screen.** Templates are a short list, grouped and simplest first, each with its own
   icon. Picking one shows it as a toy model or a flat map, with one line about it, the price and what
   you fill in; **More info** has the full description. Up and down move through the list, a

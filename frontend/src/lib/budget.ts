@@ -11,6 +11,13 @@ function inCurrency(b: Budget, to: CostEstimate["currency"]): number {
   return to === "CAD" ? b.monthly * USD_TO_CAD : b.monthly / USD_TO_CAD
 }
 
+/** Any monthly amount as a share of the budget. Undefined for a currency Rubix can't compare. */
+export function shareOfBudget(b: Budget | undefined, amount: number | undefined, currency: string | undefined): { pct: number; level: BudgetLevel } | undefined {
+  if (!b || b.monthly <= 0 || amount === undefined || (currency !== "CAD" && currency !== "USD")) return undefined
+  const ratio = amount / inCurrency(b, currency)
+  return { pct: Math.round(ratio * 100), level: ratio > 1 ? "over" : ratio >= 0.8 ? "near" : "ok" }
+}
+
 /** The estimate as a share of the budget. Undefined without a budget or a priced estimate. */
 export function budgetStatus(b: Budget | undefined, e: CostEstimate | null | undefined): { pct: number; level: BudgetLevel; budget: number } | undefined {
   // Nothing priced (offline): no share to show rather than a misleading 0%.

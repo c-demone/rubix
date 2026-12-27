@@ -1,149 +1,201 @@
-import { useState } from "react"
-import { useMoney } from "../lib/money"
+import { useEffect, useState } from "react"
+import { BudgetSection } from "../components/cost/CostBadge"
+import { CATEGORY_COLOR, CATEGORY_LABEL } from "../components/canvas/iconKinds"
+import { ResourceIcon } from "../components/canvas/ResourceIcon"
+import { getBackend, getSpend, type SpendReport } from "../lib/api"
+import { shareOfBudget } from "../lib/budget"
+import { costByCategory, costRows, type CostRow } from "../lib/costRows"
+import { formatAmount } from "../lib/money"
+import { useDiagramConnection } from "../state/connections"
+import { useCost } from "../state/cost"
+import { useDeploy } from "../state/deploy"
+import { useDiagram } from "../state/diagram"
+import { useReview } from "../state/review"
 import "./costs.css"
 
-/*
- * Cost dashboard. The figures below are SAMPLE DATA so the layout and motion can
- * be reviewed; they get replaced by the cost backend (plan estimates, then actual
- * spend from Azure Cost Management) in a later change. Amounts are in USD and
- * shown in the currency chosen in Settings.
- */
+const EST: Record<string, string> = { usage: "by use", missing: "no price", free: "free" }
+/** A billing day (UTC) as people write it: Dec 26. */
+const dayName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" })
 
-type Money = (usd: number) => string
+async function askSpend(connection: string | undefined, refresh: boolean): Promise<SpendReport | undefined> {
+  const diagram = useDiagram.getState().diagram
+  if (!diagram) return undefined
+  try {
+    return await getSpend(await getBackend(), diagram, connection ?? "", refresh)
+  } catch (e) {
+    return { status: "unavailable", message: e instanceof Error ? e.message : String(e), this_month: 0, last_month: 0, fetched: "" }
+  }
+}
 
-const kpis = (m: Money) => [
-  { label: "Monthly estimate", value: m(1344), note: `+${m(560)} since last deploy`, tone: "warn", pct: 90, bar: "azure" },
-  { label: "Month to date", value: m(946), note: "Actual spend", tone: "dim", pct: 63, bar: "teal" },
-  { label: "Next month forecast", value: m(1310), note: "From the last 14 days", tone: "dim", pct: 87, bar: "violet", accent: true },
-  { label: "Budget used", value: "63%", note: `${m(946)} of ${m(1500)}`, tone: "ok", pct: 63, bar: "mint" },
-]
+/** What Azure billed for the diagram, asked when the page opens and after a run. */
+function useSpend(diagramId: string | undefined, connection: string | undefined) {
+  const [got, setGot] = useState<{ key: string; report?: SpendReport }>()
+  const [refreshing, setRefreshing] = useState(false)
+  const ended = useDeploy((s) => s.ended)
+  const key = `${diagramId} ${connection}`
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      const report = await askSpend(connection, false)
+      if (live) setGot({ key, report })
+    })()
+    return () => { live = false }
+  }, [key, connection, ended])
+  const refresh = async () => {
+    setRefreshing(true)
+    const report = await askSpend(connection, true)
+    setGot((now) => (now?.key === key ? { key, report } : now)) // unless another diagram was opened meanwhile
+    setRefreshing(false)
+  }
+  const report = got?.key === key ? got.report : undefined
+  return { report, busy: refreshing || !report, refresh: () => void refresh() }
+}
 
-const MONTHS: [string, number][] = [["Jul", 610], ["Aug", 742], ["Sep", 818], ["Oct", 904], ["Nov", 946], ["Dec", 1310]]
-
-const SERVICES: [string, number, string][] = [["Compute", 1279, "azure"], ["File shares", 41, "teal"], ["Object storage", 24, "violet"], ["Networking", 0, "mint"]]
-
-const TOP: [string, string, number, string, string][] = [
-  ["compute-01", "HB120rs_v3", 560, "VM", "#0078d4"],
-  ["compute-02", "HB120rs_v3", 560, "VM", "#0078d4"],
-  ["slurm-controller", "B4ms", 121, "VM", "#0078d4"],
-  ["home", "Premium NFS", 41, "NFS", "#00a5a8"],
-  ["login-node", "B2s", 38, "VM", "#0078d4"],
-  ["scratch", "Blob Hot LRS", 24, "BLOB", "#7c4dff"],
-]
-
-/** Daily spend intensity 0..1 per resource; compute idles at weekends. */
-const HEAT = (["compute-01", "compute-02", "slurm-controller", "login-node", "home", "scratch"] as const).map((name, r) => ({
-  name,
-  cells: Array.from({ length: 14 }, (_, d) => {
-    const full = r < 2
-    const weekend = (d + 2) % 7 >= 5
-    const base = full ? (weekend ? 0.28 : 0.82) : [0.5, 0.17, 0.2, 0.12][r - 2]
-    return Math.min(0.95, 0.06 + base + ((r * 7 + d * 13) % 9) / 60)
-  }),
-}))
-
-const TABS = ["Estimate", "Actual spend", "By tenant"]
-const TOTAL = 1344
-const delay = (s: number) => ({ animationDelay: `${s.toFixed(2)}s` })
-
-export function CostsPage({ diagramName }: { diagramName?: string }) {
-  const [tab, setTab] = useState(0)
-  const money = useMoney()
-  const max = Math.max(...MONTHS.map((m) => m[1]))
-
+/** The last 30 days, a bar a day. */
+function Daily({ spend, currency }: { spend: SpendReport; currency: string }) {
+  const days = spend.daily ?? []
+  const max = Math.max(...days.map((d) => d.amount), 0)
+  const top = days.find((d) => d.amount === max)
+  if (!top || max <= 0) return <p className="dim">Nothing billed in the last 30 days.</p>
   return (
-    <div className="rx-page">
-      <div className="rx-page__head rx-rise">
-        <div>
-          <h1>Costs</h1>
-          <p>{diagramName ?? "All diagrams"} · <span className="rx-sample">sample data</span> until the cost backend lands</p>
-        </div>
-        <div className="rx-seg glass" role="tablist" style={{ ["--n" as string]: TABS.length }}>
-          <span className="rx-seg__pill" aria-hidden style={{ transform: `translateX(${tab * 100}%)` }} />
-          {TABS.map((t, i) => (
-            <button key={t} role="tab" aria-selected={i === tab} className={i === tab ? "on" : ""} onClick={() => setTab(i)}>{t}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="rx-kpis">
-        {kpis(money).map((k, i) => (
-          <div key={k.label} className="glass rx-card rx-kpi rx-rise" style={delay(0.05 + i * 0.07)}>
-            <span className="rx-kpi__label">{k.label}</span>
-            <b className={k.accent ? "violet" : ""}>{k.value}</b>
-            <span className={"rx-kpi__note " + k.tone}>{k.note}</span>
-            <span className="rx-meter"><i className={"grow-x bar-" + k.bar} style={{ width: `${k.pct}%`, ...delay(0.1 + i * 0.07) }} /></span>
-          </div>
+    <>
+      <div className="rx-days" role="img" aria-label={`Daily spend from ${dayName(days[0].date)} to ${dayName(days[days.length - 1].date)}; the most was ${formatAmount(max, currency, true)} on ${dayName(top.date)}`}>
+        {days.map((d) => (
+          <span key={d.date} title={`${dayName(d.date)}: ${formatAmount(d.amount, currency, true)}${d.date === spend.through ? " so far" : ""}`}>
+            <i className={d.date === spend.through ? "partial" : ""} style={{ height: `${Math.max(0, (d.amount / max) * 100)}%` }} />
+          </span>
         ))}
       </div>
+      <div className="rx-days__axis"><span>{dayName(days[0].date)}</span><span>Most: {formatAmount(max, currency, true)} on {dayName(top.date)}</span><span>{dayName(days[days.length - 1].date)}</span></div>
+    </>
+  )
+}
 
-      <div className="rx-row">
-        <section className="glass rx-card rx-months rx-rise" style={{ flex: "3 1 460px", ...delay(0.2) }} aria-label="Monthly spend">
-          <header>
-            <div><h2>Monthly spend</h2><small>Actual by month; the last bar is the forecast</small></div>
-            <div className="rx-legend"><span><i className="bar-azure" />Actual</span><span><i className="bar-violet" />Forecast</span></div>
-          </header>
-          <div className="rx-bars">
-            {MONTHS.map(([m, v], i) => {
-              const forecast = i === MONTHS.length - 1
-              return (
-                <div key={m} className="rx-bars__col">
-                  <span className="rx-bars__v pop" style={delay(0.9 + i * 0.08)}>{money(v)}</span>
-                  <span className={"rx-bars__bar grow-y " + (forecast ? "forecast" : "")} style={{ height: `${Math.round((v / max) * 82)}%`, ...delay(0.25 + i * 0.08) }} />
-                  <span className="rx-bars__m">{m}</span>
-                </div>
-              )
-            })}
-          </div>
-        </section>
+/**
+ * What the open diagram should cost, and what it has: the estimate from
+ * Azure's price list beside actual spend from Azure Cost Management.
+ */
+export function CostsPage({ onShow }: { onShow: () => void }) {
+  const diagram = useDiagram((s) => s.diagram)
+  const { estimate, loading } = useCost()
+  const connection = useDiagramConnection()?.id
+  const { report, busy, refresh } = useSpend(diagram?.metadata.id, connection)
 
-        <section className="glass rx-card rx-rise" style={{ flex: "2 1 320px", ...delay(0.28) }} aria-label="Cost by service">
-          <header><div><h2>By service</h2><small>Monthly estimate · {money(TOTAL)}</small></div></header>
-          <div className="rx-services">
-            {SERVICES.map(([name, v, c], i) => (
-              <div key={name}>
-                <div className="rx-services__row"><span><i className={"bar-" + c} />{name}</span><span className="mono">{money(v)} <em>{Math.round((v / TOTAL) * 100)}%</em></span></div>
-                <span className="rx-meter thick"><i className={"grow-x bar-" + c} style={{ width: `${Math.max(1, (v / TOTAL) * 100)}%`, ...delay(0.35 + i * 0.1) }} /></span>
-              </div>
-            ))}
-          </div>
-          <p className="rx-tip"><b>Tip</b> · compute nodes that run all month cost the most. Scaling them to zero when the Slurm queue is empty would save most of that.</p>
-        </section>
+  if (!diagram) return <div className="rx-page rx-costs"><h1>Costs</h1><p className="dim">Open a diagram to see what it costs.</p></div>
+
+  const spend = report?.status === "ok" ? report : undefined
+  const cur = spend?.currency || estimate?.currency || "CAD"
+  const billed = !!spend && (spend.this_month > 0 || spend.last_month > 0)
+  const priced = !!estimate?.lines.some((l) => l.kind === "priced")
+  const total = !estimate ? "—" : priced || !estimate.missing ? formatAmount(estimate.monthly, estimate.currency) : "—"
+  const budget = diagram.metadata.budget
+  const share = billed ? shareOfBudget(budget, spend.expected ?? spend.this_month, cur) : shareOfBudget(budget, priced ? estimate?.monthly : undefined, estimate?.currency)
+  const rows = costRows(diagram, estimate, spend)
+  const others = (spend?.others ?? []).filter((o) => o.this_month > 0)
+  const shownOthers = others.slice(0, 5), more = others.slice(5)
+  const categories = costByCategory(diagram, estimate)
+  const show = (r: CostRow) => { useDiagram.getState().select(r.id); useReview.getState().focusOn(r.id); onShow() }
+  const onCanvas = new Set(diagram.resources.map((r) => r.id))
+
+  return (
+    <div className="rx-page rx-costs">
+      <div className="rx-page__head">
+        <div>
+          <h1>Costs</h1>
+          <p>{diagram.metadata.name}{spend?.demo && <> · <span className="rx-costs__demo">demo: the billed figures are made up</span></>}</p>
+        </div>
+        {report && report.status !== "not-deployed" && <button className="rx-btn" disabled={busy} onClick={refresh}>{busy ? "Asking Azure…" : "Refresh"}</button>}
       </div>
 
-      <div className="rx-row">
-        <section className="glass rx-card rx-rise" style={{ flex: "1 1 440px", ...delay(0.36) }} aria-label="Daily spend by resource">
-          <header><div><h2>Daily spend · last 14 days</h2><small>Darker is more spend</small></div></header>
-          <div className="rx-heat">
-            {HEAT.map((row, r) => (
-              <div key={row.name} className="rx-heat__row">
-                <span className="mono">{row.name}</span>
-                {row.cells.map((a, d) => (
-                  <i key={d} className="pop" title={`${row.name} · day ${d + 1}`} style={{ ["--a" as string]: a.toFixed(2), ...delay(0.4 + d * 0.03 + r * 0.04) }} />
-                ))}
-              </div>
-            ))}
-          </div>
+      <div className="rx-costs__top">
+        <section className="glass rx-card rx-kpi" aria-label="Estimate">
+          <h2>Estimate</h2>
+          <b>{total}</b>
+          <p>{!estimate ? (loading ? "Working it out…" : "Not available right now") : estimate.missing ? `a month · ${estimate.missing} without a price` : "a month, at Azure's list prices"}</p>
         </section>
 
-        <section className="glass rx-card rx-rise" style={{ flex: "1 1 400px", ...delay(0.44) }} aria-label="Top resources">
-          <header><div><h2>Top resources</h2><small>Monthly estimate per resource</small></div></header>
+        {billed ? (
+          <>
+            <section className="glass rx-card rx-kpi" aria-label="This month so far">
+              <h2>This month so far</h2>
+              <b>{formatAmount(spend.this_month, cur)}</b>
+              <p>{spend.through ? `billed through ${dayName(spend.through)}` : ""}{spend.last_month > 0 && ` · ${formatAmount(spend.last_month, cur)} last month`}</p>
+            </section>
+            <section className="glass rx-card rx-kpi" aria-label="On course for">
+              <h2>On course for</h2>
+              <b>{spend.expected !== undefined ? formatAmount(spend.expected, cur) : "—"}</b>
+              <p>{spend.expected !== undefined ? "this month, at the last week's pace" : "nothing billed this month yet"}</p>
+            </section>
+          </>
+        ) : (
+          <section className="glass rx-card rx-kpi rx-costs__none" aria-label="Actual spend" aria-live="polite">
+            <h2>Actual spend</h2>
+            <p>{!report ? "Asking Azure…"
+              : report.status === "not-deployed" ? "Not deployed yet. Once it is, what Azure bills shows here, usually within a day."
+              : report.status === "unavailable" ? report.message
+              : "Azure hasn't billed anything yet. New charges usually take up to a day to show."}</p>
+          </section>
+        )}
+
+        <section className="glass rx-card rx-kpi" aria-label="Budget">
+          <h2>Budget</h2>
+          {share && <span className="rx-meter"><i data-level={share.level} style={{ width: `${Math.min(100, share.pct)}%` }} /></span>}
+          <BudgetSection budget={budget} currency={estimate?.currency ?? "CAD"} pct={share?.pct} level={share?.level} of={billed ? "on course for" : undefined} />
+        </section>
+      </div>
+      {spend?.message && <p className="rx-costs__note">{spend.message}</p>}
+
+      <div className="rx-row">
+        {billed && (
+          <section className="glass rx-card" style={{ flex: "3 1 440px" }} aria-label="Daily spend">
+            <h2>Daily spend</h2>
+            <Daily spend={spend} currency={cur} />
+          </section>
+        )}
+        {categories.length > 0 && (
+          <section className="glass rx-card" style={{ flex: "2 1 300px" }} aria-label="Estimate by category">
+            <h2>Estimate by category</h2>
+            <ul className="rx-costs__cats">
+              {categories.map((c) => (
+                <li key={c.category}>
+                  <span>{CATEGORY_LABEL[c.category]}</span><span className="num">{formatAmount(c.monthly, estimate!.currency)}</span>
+                  <span className="rx-meter"><i style={{ width: `${Math.max(1, c.share * 100)}%`, background: CATEGORY_COLOR[c.category] }} /></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      <section className="glass rx-card" aria-label="Resources">
+        <h2>Resources</h2>
+        {rows.length + others.length === 0 ? <p className="dim">{estimate ? "Nothing here costs anything." : "No estimate yet."}</p> : (
           <div className="rx-tablewrap">
             <table className="rx-costtable">
-              <thead><tr><th>Resource</th><th>SKU</th><th className="num">Monthly</th></tr></thead>
+              <thead><tr><th>Resource</th><th className="num">Estimate a month</th>{billed && <th className="num">This month so far</th>}</tr></thead>
               <tbody>
-                {TOP.map(([name, sku, v, badge, color]) => (
-                  <tr key={name}>
-                    <td><span className="rx-badge" style={{ background: color }}>{badge}</span>{name}</td>
-                    <td className="mono dim">{sku}</td>
-                    <td className="mono num ok">{money(v)}</td>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <span className="rx-costtable__name">
+                        {r.kind && <ResourceIcon kind={r.kind} size={26} />}
+                        <span>{onCanvas.has(r.id) ? <button onClick={() => show(r)} title="Show on the canvas">{r.name}</button> : r.name}{r.detail && <small>{r.detail}</small>}</span>
+                      </span>
+                    </td>
+                    <td className="num">{!r.estimate ? "" : r.estimate.kind === "priced" ? formatAmount(r.estimate.monthly, estimate!.currency) : <span className="dim">{EST[r.estimate.kind]}</span>}</td>
+                    {billed && <td className="num">{r.actual ? formatAmount(r.actual, cur, true) : <span className="dim">—</span>}</td>}
                   </tr>
                 ))}
+                {shownOthers.map((o, i) => (
+                  <tr key={`other-${i}`}><td><span className="rx-costtable__name"><span>{o.name}<small>In the resource group, not on the diagram</small></span></span></td><td /><td className="num">{formatAmount(o.this_month, cur, true)}</td></tr>
+                ))}
+                {more.length > 0 && <tr><td className="dim">{more.length} more not on the diagram</td><td /><td className="num">{formatAmount(more.reduce((s, o) => s + o.this_month, 0), cur, true)}</td></tr>}
               </tbody>
             </table>
           </div>
-        </section>
-      </div>
+        )}
+        <p className="rx-costs__note">The estimate leaves out discounts, tax and anything billed by use. {billed && "What Azure bills includes use and your discounts, and runs up to a day behind."}</p>
+      </section>
     </div>
   )
 }

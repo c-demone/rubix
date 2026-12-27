@@ -4,6 +4,33 @@ The top bar shows what the diagram would cost per month on Azure, and updates as
 edit. Click the amount for the breakdown: one line per resource, most expensive first.
 Click a line to find its box on the canvas.
 
+The **Costs** page (the bar chart on the left rail) has the same estimate for the open diagram,
+by category and by resource, with its budget.
+
+## Actual costs
+
+Once a diagram is deployed, the Costs page also shows what Azure has billed for it:
+
+- **This month so far**, and last month's total.
+- **On course for:** this month's total if the last week's daily pace holds. When nothing has been
+  billed for a few days (you destroyed it), it stays at what was billed.
+- **Daily spend** for the last 30 days. The latest day is paler, because Azure is still adding to it.
+- **Each resource**, beside its estimate. A VM includes its OS disk and public IP. Anything else in
+  the diagram's resource groups, such as nodes CycleCloud started, is listed as not on the diagram.
+
+The figures come from [Azure Cost Management](https://learn.microsoft.com/azure/cost-management-billing/costs/overview-cost-management),
+in your subscription's billing currency, and are asked for with the diagram's connection. Rubix
+only reads them.
+
+| | |
+|---|---|
+| **Access** | **Reader** or **Cost Management Reader** on the subscription. With access to the resource groups only, Rubix asks for each one instead, but then can't see groups that have been deleted. On an Enterprise Agreement, an administrator must also turn on *AO view charges*. |
+| **Delay** | Azure usually takes up to a day to show new charges. |
+| **How often** | Rubix keeps an answer for an hour, because Azure limits how often it can be asked. **Refresh** asks again. |
+| **Which design** | The one last deployed from this computer. If the diagram's state is [shared](state.md), the open diagram, since a colleague may have deployed it. A diagram that was never deployed isn't asked about. |
+
+In demo mode the billed figures are made up, and the page says so.
+
 ## Budgets
 
 Each diagram can have a **monthly budget**. Open the cost breakdown and choose **Set
@@ -72,7 +99,7 @@ the amount shows `—` until Azure can be reached.
 |---|---|
 | `RUBIX_NO_PRICE_LOOKUP=1` | rubixd never contacts the price list, for machines that mustn't call out. Cached prices are still used. |
 | `RUBIX_PRICE_URL=https://…` | Use a mirror or proxy of the price list instead of `prices.azure.com`. |
-| `RUBIX_ARM_URL=https://…` | Azure Resource Manager for VM size, disk and region lookups, for another Azure cloud (`https://management.usgovcloudapi.net`) or a fake one in tests. |
+| `RUBIX_ARM_URL=https://…` | Azure Resource Manager for VM size, disk and region lookups and actual costs, for another Azure cloud (`https://management.usgovcloudapi.net`) or a fake one in tests. |
 
 ## Checking the price names
 

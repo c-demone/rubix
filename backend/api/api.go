@@ -34,6 +34,7 @@ import (
 	"github.com/c-demone/rubix/backend/pricing"
 	"github.com/c-demone/rubix/backend/review"
 	"github.com/c-demone/rubix/backend/rules"
+	"github.com/c-demone/rubix/backend/spend"
 	"github.com/c-demone/rubix/backend/templates"
 )
 
@@ -49,6 +50,9 @@ type Config struct {
 	Home string
 	// Prices answers POST /cost. Nil turns cost estimates off.
 	Prices *pricing.Client
+	// Spend answers POST /spend (what a deployed diagram has cost). Nil turns
+	// it off.
+	Spend *spend.Service
 	// Options answers GET /options/{field}. Nil serves the built-in lists.
 	Options *options.Service
 	// Directory answers GET /principals. Nil turns the search off (people
@@ -100,6 +104,7 @@ func New(cfg Config) (http.Handler, error) {
 	s.assistantRoutes(mux)
 	s.docRoutes(mux)
 	mux.HandleFunc("POST /cost", s.cost)
+	mux.HandleFunc("POST /spend", s.spend)
 	mux.HandleFunc("POST /handoff", s.handoff)
 	mux.HandleFunc("GET /options/{field}", s.options)
 	mux.HandleFunc("POST /preflight", s.preflight)
@@ -429,6 +434,49 @@ func (s *server) cost(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	writeJSON(w, 200, pricing.Run(ctx, s.cfg.Prices, &d, cur))
+}
+
+// spend says what a diagram has actually cost, from Azure Cost Management. It
+// looks at the design last deployed from this computer, or at the diagram
+// itself when its state is shared (a colleague may have deployed it). With
+// neither it answers "not-deployed" without asking Azure, since a resource
+// group that happens to have the same name could be anyone's.
+func (s *server) spend(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Spend == nil {
+		writeErr(w, http.StatusServiceUnavailable, "actual costs are turned off")
+		return
+	}
+	var in struct {
+		Diagram    ir.Diagram `json:"diagram"`
+		Connection string     `json:"connection"`
+		Refresh    bool       `json:"refresh"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	req := spend.Request{Connection: in.Connection, Refresh: in.Refresh}
+	id := in.Diagram.Metadata.ID
+	versions, err := s.cfg.Deploy.Versions(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	switch {
+	case len(versions) > 0:
+		if req.Diagram, err = s.cfg.Deploy.VersionDiagram(id, versions[0].Number); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		req.Subscription = versions[0].Subscription
+	case in.Diagram.Metadata.State != nil:
+		req.Diagram = &in.Diagram
+	}
+	if t := in.Diagram.Metadata.Target; req.Subscription == "" && t != nil {
+		req.Subscription = t.Scope
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	writeJSON(w, 200, s.cfg.Spend.Report(ctx, req))
 }
 
 // reviewSources are the checks Review runs on a valid diagram: the built-in
