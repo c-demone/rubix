@@ -42,9 +42,18 @@ theme:
 
 extra_css:
   - assets/stylesheets/rubix.css
+extra_javascript:
+  - assets/javascripts/download.js
+
+# Fills the Download pages from GitHub Releases when the site is built.
+hooks:
+  - scripts/docs-site/downloads.py
 
 nav:
   - Home: index.md
+  - Download:
+      - Download Rubix: download.md
+      - All versions: versions.md
   - Get started:
       - Install: install.md
       - Quickstart: quickstart.md
