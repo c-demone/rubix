@@ -1,0 +1,313 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!--
+The full checklist for the v0.9 test pass, grouped by test. build.py turns it into
+Appendix B (sections/b-checklist.gen.typ). Every check from the v0.7 test plan, the
+running test-and-fix list (#89 to #125) and the v0.8 checklist PDF is here, plus the
+v0.9 items and the baselines. The tag in braces says where a check came from.
+
+Format: "# R1 Title" starts a test, "## Heading" a group, "- [ ] text {source}" a check.
+Inline: `code`, **bold**, *italic*.
+-->
+
+# R1 Build, CI and price names
+## Build on your Mac
+- [ ] `git checkout master && git pull --ff-only`, `cd frontend && npm ci`, then `make test` passes on your Mac. {v0.7 §0}
+- [ ] `make smoke` opens the app in Chrome in demo mode with no page error, and the Assistant reviews the open diagram. {#121}
+- [ ] The CI run for the commit under test is green: backend (Linux and Windows), golden validate, templates with OpenTofu and Terraform, static checks, frontend, smoke. {CI}
+## Price names (live price list, free)
+- [ ] `make price-check` ends with **All N resources priced**. {v0.7 §1}
+- [ ] `make price-check ARGS="-region eastus -currency USD"` ends the same way. Note any candidate names it prints. {v0.7 §1}
+- [ ] Baseline: the hourly prices in section 7 of this booklet agree with the cost pill within 10%, or the booklet's table is corrected. {baseline}
+## Pick lists, screenshots, videos
+- [ ] Optional: `make azure-enums` ends with `ok …/ir` and leaves no git changes. {v0.7 §4}
+- [ ] `make screenshots` regenerates `docs/assets/screenshots/` without errors, including the cost breakdown. {v0.7 §4}
+- [ ] `make demo-videos` records the scenes from demo mode without errors. {#90}
+## Docs
+- [ ] `make docs-build` finishes with no warnings. {part 3}
+- [ ] Read the pages each release touched; screenshots match the UI. {part 3}
+
+# R2 Drawing on the canvas
+## Selecting and moving
+- [ ] Click selects; double-click or Enter opens the inspector, which follows the selection; an empty click closes it. {v0.5}
+- [ ] Drag on empty canvas draws a selection box; Shift-click adds; ⌘A selects all (or everything inside the selected container); the multi-select bar's Move to, Duplicate and Delete work on all of them. {v0.5}
+- [ ] Containers move by their header; resize strips on every edge; double-click an edge (or ⤡) fits to contents; dropping near an edge grows it; grid snap works. {v0.5}
+- [ ] Connect from any edge; lines float to the facing side. Drag a box into another container; an invalid drop snaps back with the reason. {v0.5}
+## Sizes, badges and labels
+- [ ] **VM size picker**: search, family filters, vCPU, memory, GPU and price per row, restricted sizes greyed, Spot-capable only with Spot on. An old diagram with t-shirt sizes opens with the matching Azure size. {v0.5}
+- [ ] NSG and route table **badges** on subnets and VMs open them on click; *Send all traffic to* a firewall on a route table; route lines show only for the selected subnet. {v0.5}
+- [ ] Line labels: ports on traffic lines (`tcp/80`, `443`, `445`, `2049`, Lustre ports); Settings › Line labels switches to names or none. {v0.5}
+## Loader and colours
+- [ ] Open a diagram with 40 resources or more: the animated loader shows over the canvas, then fades; small diagrams don't flash it. {#89}
+- [ ] `?showcase=loader` shows it full screen (outro). {#89}
+- [ ] Boxes show a thin category edge and a faint tint in dark and light; nothing else is added to boxes; containers keep their outline. {#109}
+- [ ] The *Colours* chip bottom-right opens and closes the legend (categories in use only), covers no boxes or controls, and is hidden on an empty canvas. {#109}
+- [ ] Settings › Appearance toggle off: grey boxes, no chip. {#109}
+## Azure icon pack (needs internet)
+- [ ] Settings › Icons › **Download Azure icons**: terms note and link; **Continue** installs "V…". Note any kinds listed with no match. {v0.6}
+- [ ] Azure icon set: Microsoft's icons on boxes and toolbox (Bastion and endpoints included), glyphs for the rest; light and dark. {v0.6}
+- [ ] **Check for update**, **Remove** (back to glyphs), **Import from file…** with the hand-downloaded zip ("(imported)"); a random file is refused. The pack survives a restart. {v0.6}
+## Export
+- [ ] File › Export… and Shift+⌘E: PNG and SVG (light and dark, with and without legend, with and without icons) match the canvas; names with `&` or `<` show correctly; Azure pack icons appear when that set is on. {#110, #124}
+- [ ] Private endpoints show their icon in exports, and long names stop short of the icon. {#124}
+- [ ] The draw.io file opens in draw.io: containers are groups (moving a VNet moves its boxes), lines and port labels kept; it also opens in Visio through draw.io. {#110}
+## The v0.9 UI review (once those changes land)
+- [ ] **One right-side panel with tabs**: Inspector, Review and Assistant share one panel with a tab strip and ✕ per tab. Opening Review while the Assistant is open brings Review to the front; the Assistant stays one tab away. Never two panels side by side over the canvas. {v0.9}
+- [ ] Container header badges (NSG, route table, private endpoint) always fit their box: they shrink with it and become an icon with the name on hover when narrow, at any zoom. Check the NSG badge on `snet-endpoints` in the Assistant's web app. {v0.9}
+- [ ] The top bar doesn't wrap at 1440 px with the environment chip and a long target. {v0.9}
+- [ ] The dock opened only for the terminal doesn't show the apply step list. {v0.9}
+- [ ] The Assistant's thinking mark reads in full logo colour at 26 px in light and dark. {v0.9}
+- [ ] The unused `ComingSoon` component is gone. {v0.9}
+
+# R3 Identity and access
+## Identities and grants
+- [ ] VM inspector › **Identity**: turn on its own identity: a small identity badge on the box; hover names it. Make a user-assigned identity from the same section; the resource group's inspector lists it, and opening it shows what uses it and its roles. {v0.5}
+- [ ] Draw **reads from** VM → storage account: it becomes a grant (Storage Blob Data Reader; SMB Share Reader for a share). **Writes to** replaces it with the Contributor role. Grant lines stay hidden until **Grants** in the top bar is on. {v0.5}
+- [ ] A role assignment with a built-in role from the picker, and a **custom role** (actions, not-actions, assignable scopes): both appear in the Access and Roles lists. {v0.5}
+- [ ] **Entra principals**: add a role for a user, group or app from the directory search (demo directory), and one by pasted object ID with a typed name. {v0.5}
+- [ ] **Grants › Access view**: every grant drawn, other lines hidden, unrelated boxes faded, containers as faint outlines. {v0.5}
+- [ ] Review identity rules: Owner or Contributor on a workload flagged; a Windows VM without a vault for its password flagged (`secrets.password-in-diagram`, `kv.password-vault-closed`). {v0.5}
+## Key Vault and Windows passwords
+- [ ] Windows VM: the inspector offers the admin password vault (not the SSH key); Plan shows a generated password stored as a Key Vault secret, and the vault RBAC-only. {v0.5}
+## Entra sign-in to VMs and scale sets
+- [ ] VM › **Sign in with Entra ID**: the system identity turns on with a note; *Who can sign in* adds VM User or Administrator Login grants. Turn the identity off: `vm.entra-login-no-identity` explains. Grant the login role on a VM with sign-in off: `vm.login-role-without-entra` with a Fix. {v0.5}
+- [ ] A VM behind an Azure Firewall that doesn't allow Entra's endpoints: `vm.entra-login-firewall` with a Fix that adds the application rule. {v0.5}
+- [ ] Scale set inspector shows Sign-in; turning it on sets its identity; the Review checks fire as for VMs. {#118}
+## Lustre Blob integration
+- [ ] Connect Lustre to a storage account (*imports from and exports to*): Plan shows the containers, `hsm_setting` and the HPC Cache Resource Provider roles. {v0.5}
+
+# R4 Private networks and connectivity
+## Azure Bastion
+- [ ] Drop **Azure Bastion** on a VNet (or a VM subnet in it): `AzureBastionSubnet` on a free /26 with Bastion inside; **one undo** removes both. VNet inspector › **Add Bastion** does the same, then shows **Edit**. {v0.6}
+- [ ] Drag a VM into `AzureBastionSubnet` or `AzureFirewallSubnet`: it snaps back with the reason; **Move to** doesn't offer them. {v0.6}
+- [ ] **Developer** SKU must sit in the VNet (error until moved); **Native client** errors on Basic, fine on Standard; two Bastions in one VNet is an error. {v0.6}
+- [ ] Cost: SKU hourly plus a public IP; Developer free. {v0.6}
+- [ ] Attach an NSG to `AzureBastionSubnet`: `bas.nsg-rules` error; **Fix** adds the rules (with `GatewayManager`, `AzureCloud`, `Internet`, `VirtualNetwork`, `AzureLoadBalancer` tags) and it clears. A typed tag is accepted; a typo is refused with the tag list. No `net.subnet-no-nsg` on that subnet. {v0.6}
+## Private endpoints
+- [ ] **HPC cluster** template: endpoint icon in `snet-endpoints`, lock badge on `stdatasets`; Review clean. {v0.6}
+- [ ] Hover the icon (name, `blob of stdatasets`, DNS zone) and the badge ("Private only" and the endpoint). Click the icon or the service: dashed line and subnet outlined; an empty click clears. Click the badge: the endpoint opens. {v0.6}
+- [ ] Storage inspector › **Private endpoints** › subnet and `file` › **Add**: a second icon in the row, the `privatelink.file…` zone created and linked (the VNet inspector lists both zones); one undo removes all. {v0.6}
+- [ ] Key vault **Private only** with no endpoint: `net.private-without-endpoint`; add a `vault` endpoint: it clears. {v0.6}
+- [ ] Endpoint inspector › DNS: **Add zone** and **Link zone** fix `pe.no-zone` and `pe.zone-not-linked`. {v0.6}
+- [ ] A toolbox endpoint with no target: "has no target"; an outside resource ID fixes it; a malformed one is refused. `vault` on a storage account: an error naming what it offers. {v0.6}
+- [ ] Cost: endpoints hourly, zones as usage. Plan shows the endpoint, zone, VNet link and `public_network_access_enabled = false`. {v0.6}
+## Check connectivity
+- [ ] Right-click a VM › Check connectivity… on `hpc-cluster`: `vm-c1` → `vm-login` :22 gets through (`nsg-mgmt` rule `ssh`); the path is outlined green. {#111}
+- [ ] Internet → `vm-login` :22 is blocked (no public IP); a load balancer starts from the internet; ⇄ swaps; ICMP disables the port. {#111}
+- [ ] Edit an NSG rule with the panel open: the answer and the line colour update; Esc closes the panel and clears the path. {#111}
+## Terminal, simulated
+- [ ] A VM and a **Bastion Standard** with *Native client*: right-click the VM › **Open terminal**: a simulated shell (`hostname`, `whoami`, `exit`). {v0.7}
+- [ ] Bastion Basic, Native client off, a Windows VM, or no Bastion: Open terminal explains why. {v0.7}
+
+# R5 Review, rules, tags and costs
+## Rule packs
+- [ ] Settings › Rule packs: add a `.yaml` and a `.zip`; a bad one shows its error and isn't kept; Review updates at once. {#97}
+- [ ] Turn a pack off and remove it; put one in `/Library/Application Support/Rubix/packs` (or `RUBIX_PACKS_DIR`): shown as Institution, can't be turned off. {#97}
+- [ ] `rubixd rules check examples/packs/contoso-standards.yaml examples/real-test/*.rbx` prints findings and exits 0; a pack with a broken expression exits 1. {v0.8}
+## Tags
+- [ ] Settings › Tags: diagram tags and a group's tags are on the Plan's resources; a resource's own tag wins. (Checked in Azure in R11.) {#102}
+- [ ] A required tag missing: a Review error blocks Deploy; Fix adds the first allowed value; a bad value gives `tags.value`. {#102}
+## Budgets
+- [ ] Cost breakdown › **Set budget** below the estimate with an email: the top-bar amount turns red; `cost.over-budget`; **Deploy** asks *Deploy over budget?*. Just above the estimate: amber, `cost.near-budget`. {v0.7}
+- [ ] Remove the email: `cost.budget-no-alerts`; Plan has no budget. With the email: one budget on the resource group (or on the subscription filtered to all groups when there are two). {v0.7}
+- [ ] Save, reopen: `metadata.budget` in the `.rbx`; undo removes it. {v0.7}
+## azurerm 4, keys off, Log Analytics
+- [ ] Plan any template: `azurerm ~> 4.81`; storage accounts `shared_access_key_enabled = false`, provider `storage_use_azuread = true`. {v0.7}
+- [ ] Storage › Advanced › **Allow access keys** on: `storage.shared-key-on`. An SMB share: `storage.smb-keeps-key`; NFS doesn't. {v0.7}
+- [ ] A **Log Analytics workspace** in a resource group: Plan adds a diagnostic setting per storage account, share, key vault, firewall, Bastion and NSG; *Not sent here* removes them; a second collecting workspace is an error. {v0.7}
+## Pick lists and image fields
+- [ ] Storage: access tier Hot, Cool, **Cold** (no Archive); redundancy has **RA-GZRS**; TLS only 1.2. Plan: `access_tier = "Cold"`, `account_replication_type = "RAGZRS"`. {v0.7}
+- [ ] An old diagram with `"storage_class": "archive"` plans as `access_tier = "Cold"`. {v0.7}
+- [ ] Bastion, firewall, load balancer, public IP, disk and key vault lists look as before. {v0.7}
+- [ ] Inspector › Advanced shows the four image fields on a VM and a scale set; a bad ID or URN shows its message on the field. {#116}
+
+# R6 Operate, in demo mode
+## Diagram targets
+- [ ] A new diagram's top bar says **Choose where this deploys** (amber); Plan opens the picker instead of running. {v0.7}
+- [ ] Picker: pick **Demo (simulated)**; three subscriptions listed; **Save**: the top bar shows *Demo production · via Demo (simulated)*. One undo clears it. {v0.7}
+- [ ] Save the diagram, reopen it: the target is kept. The `.rbx`'s `metadata.target` has tenant, subscription, `scope_name` and the connection id, no secrets. {v0.7}
+- [ ] Two diagrams opened one after the other, each with a different subscription: each shows its own, and Plan's log says it signed in to that one. {v0.7}
+- [ ] Edit the `.rbx` to a tenant none of your connections has: the pill turns red (*no connection*), Plan and Deploy off. Change the target back: they work again. {v0.7}
+- [ ] Changing the connection in the picker never changes a diagram's target unless you **Save**. {v0.7}
+- [ ] Connections page: the card of the connection the open diagram uses says *Used by this diagram*; no *Use for deploys* button. {v0.7}
+## Production environments
+- [ ] Next to the diagram's name: a quiet **Development** chip; menu: Development, Test, Production. **Production**: a red chip with a lock, a red *Prod* tag on the target pill; one undo reverts it. {v0.7}
+- [ ] In production, **Destroy** is disabled, and its tooltip says how to get it back. {v0.7}
+- [ ] Choose **Development** again: a dialog asks you to type the diagram's name (paste blocked); Cancel keeps production. {v0.7}
+- [ ] Connections page › *Production* on the demo connection: every diagram using it shows **Production** and Destroy is off. Turn it off again. {v0.7}
+- [ ] Plan a production diagram: `azurerm_management_lock` (`rubix-no-delete`) for each resource group, `prevent_destroy` on storage, disk and key vault. A development diagram has neither. {v0.7}
+- [ ] Save, reopen: `metadata.environment` is `production` in the `.rbx` (left out for development). {v0.7}
+## Safer Destroy and deploys that delete
+- [ ] Deploy then **Destroy** in demo mode: one row per box, data-holding resources first in red; confirming needs the **diagram's name**; pasting is blocked; a wrong name is refused. {v0.5}
+- [ ] Docs › Production and live systems: the change-window diagram renders, light and dark. {v0.7}
+- [ ] After a Destroy in demo mode: `deploy-log.jsonl` has an entry, and `state-backups/<diagram id>/` has a backup if a state existed. {v0.7}
+## Deployed versions and rollback
+- [ ] Deploy a template: the dock's **Versions** tab shows *v1 · deployed now*; the data folder has `deployed/<id>/v0001-<time>.rbx` and `versions.json`. {v0.7}
+- [ ] Deploy again unchanged (or with only boxes moved): no new version. Add a subnet and Deploy: v2. {v0.7}
+- [ ] **Roll back to this** on v1: the subnet disappears as one undoable edit; name, target and environment stay; the note says to Plan then Deploy. Undo brings it back. {v0.7}
+- [ ] Settings › *Deployed versions kept* = 2, deploy three changes: only the newest two remain. {v0.7}
+- [ ] Open a `v000N-….rbx` with File › Open: it's a normal diagram. {v0.7}
+## Dev copies and Promote
+- [ ] Save a diagram, then **File › Make Dev Copy…**: saves `<name> (dev)`, opens with *Development*, no target and a **Dev copy · Promote…** button; the `.rbx` has `metadata.promotes_to`. {v0.7}
+- [ ] In the dev copy, **Make Dev Copy…** again is refused. {v0.7}
+- [ ] Change the dev copy (add a subnet, change a VM size, delete something, move boxes), then **Promote…**: Added, Changed and Removed listed by name; moved boxes aren't. {v0.7}
+- [ ] Remove the production file from the recent list and Promote: it asks for the file; choosing another diagram is refused with its name. {v0.7}
+- [ ] **Promote**, then **Open production diagram**: the design matches the dev copy; name, target and environment unchanged; no `promotes_to`. {v0.7}
+## Deployments page
+- [ ] Plan and Deploy a template, then **Deployments**: both runs under today, newest first, *Done*, `+N`, `v1`, *demo@rubix.local*. Open the deploy: resources and the full log. {v0.7}
+- [ ] **All diagrams** lists other diagrams' runs; a cancelled run says *Cancelled*; production shows *Production* in red. {v0.7}
+- [ ] Restart Rubix: runs and logs are still there. {v0.7}
+## Copy diagnostics
+- [ ] **Help › Copy Diagnostics**: a toast; the pasted JSON has versions, connections, newest runs and the diagram. {v0.7}
+- [ ] No password, SSH key or user data (*(removed)*); GUIDs show their last 4 characters; emails `***@domain`. {v0.7}
+- [ ] Settings › Help › **Copy diagnostics** does the same; Help › Documentation and Report a Problem… open the docs and a new issue. {v0.7}
+
+# R7 Engine, lock files and state on this computer
+## The engine
+- [ ] Without `tofu` installed: a notice over the canvas; Plan refuses with the install message; Settings › Engine shows it. {#92}
+- [ ] `brew install opentofu`, then **Check again**: ✓ OpenTofu version and path; the app opened from the Finder still finds it. {#92}
+- [ ] Plan, Deploy and Destroy `network-starter` with OpenTofu, live (free). {#92}
+- [ ] A diagram deployed with Terraform, switched to OpenTofu: Plan shows **no changes**. {#92}
+- [ ] Terraform selected with an old (below 1.11) or wrong binary path: a clear message, run refused. {#92}
+- [ ] Settings tabs: every old setting is still there, the theme radio works, Copy diagnostics shows `engine`. {#92}
+## Lock files
+- [ ] A Plan with OpenTofu copies the shipped lock file into the run folder; init installs exactly azurerm 4.81.0 (no newer). {#101}
+- [ ] A diagram deployed on azurerm 3 moves to 4 with the shipped lock file in place. {#101}
+## Encrypted state
+- [ ] Upgrade with an existing deployed diagram: the first Plan says the state was encrypted, `terraform.tfstate` is gone from the run folder, Plan shows no changes. {#93}
+- [ ] `state/*.rbxstate` holds no readable secrets; `rubixd state list` and `rubixd state pull <key> --decrypt` work from Terminal (note whether macOS asks for the keychain). {#93}
+- [ ] Old `state-backups/*.tfstate` become `.rbxstate` at start; a Destroy preview backup is `.rbxstate`. {#93}
+- [ ] Cancel a Deploy mid-apply, then run again: no stuck lock. {#93}
+- [ ] Baseline: after each Destroy, `az group exists -n <group>` prints `false`. {baseline}
+
+# R8 Assistant, agents and design doc
+## MCP server and agents
+- [ ] `claude mcp add rubix -- …/rubixd mcp` from the installed app: the tools are listed, and "review ~/x.rbx" uses an installed rule pack. {#112}
+- [ ] The Claude Desktop and VS Code configs in *Using Rubix with your AI agent* work as written (macOS, Windows and .deb paths). {#112}
+- [ ] With Rubix open: the "Claude Code connected" chip appears on the agent's first call and goes when it exits. {#113}
+- [ ] Ask Claude Code to add a node to the open diagram: the card shows +/~ lines and Review counts; Accept applies, Undo reverts; Reject… with a note reaches the agent through `proposal_status`. {#113}
+- [ ] Open another diagram while a proposal is pending: the card goes. Quit Rubix: the tools say Rubix isn't open, and files still work. {#113}
+- [ ] Copy `examples/agent/rubix` to `~/.claude/skills/`: Claude Code uses it (reads `describe_ir`, proposes the whole diagram). {#113}
+## Providers and the chat panel
+- [ ] One real chat per provider (Claude, GPT, Gemini, Copilot through GitHub Models, Ollama locally): each reads the open diagram, runs Review and proposes a small change that shows on the canvas. {#119}
+- [ ] A wrong key shows "refused the key"; deleting a key in Settings removes it from the keychain. {#119}
+- [ ] Settings › Assistant: each provider; a saved key shows "Key saved"; an old Ollama setting shows as Local model. {#120}
+- [ ] Chat: steps appear as they happen, Stop works mid-answer, New chat clears, closing and reopening the panel keeps the chat, the token footer grows. {#120}
+- [ ] A build request ends with a proposal card; Accept and Undo work; a rejected note reaches the model on the next turn. {#120}
+- [ ] Demo mode: the panel works with no setup and reports Review's counts. {#120}
+## Building from a statement
+- [ ] With each real provider: "Build a small web app…" and "Build a Slurm cluster…" end in a proposal; the chat shows any ↺ drafts sent back; no Review errors on the card; a clean layout with no overlaps. {#123}
+- [ ] `go run ./cmd/assistanteval -provider <each> -v` (with `RUBIX_EVAL_KEY`): note pass or fail, drafts and tokens per provider. {#123}
+- [ ] Review › Explain on an error, a warning and a note: the chat opens with it and the answer is about this design. {#123}
+- [ ] Prices and sizes: `estimate_cost` matches the cost pill; `live_options` lists only sizes the subscription allows (connection set); after a Plan, "what would my last plan change?" uses `last_plan`. {#123}
+- [ ] Claude Code through `rubixd mcp`: the same four tools work with the app open, and a flawed `propose_change` comes back with problems. {#123}
+## Design doc
+- [ ] File › Write Design Doc… on a drawn diagram, one opened from a `.rbx`, and one the Assistant built: all three work, with the picture (with icons) and every section. {#124}
+- [ ] Desktop app: the PDF saves (A4, tables don't split rows badly); Word opens without a repair prompt; the Markdown zip renders on GitHub with the picture. {#124}
+- [ ] With a real model: the prose is accurate; "Left out N sentences" shows when the model invents numbers; costs show with the price list reachable. {#124}
+## Chat history (once it lands in v0.9)
+- [ ] Quit and reopen Rubix: each diagram reopens with its last chat; the list of older chats opens them; no key is in the saved files. {v0.9}
+- [ ] Settings › Assistant › *Keep chat history for N days*: set 1, move the clock or wait a day: older chats are removed. {v0.9}
+
+# R9 Install and update on three platforms
+## Installers
+- [ ] macOS: the `.dmg` from the release installs; the first launch needs right-click › Open as the install notes say. {v0.8}
+- [ ] Windows: the `.exe` installs past SmartScreen as the notes say; `tofu.exe` is found on PATH. {#92}
+- [ ] Linux: the AppImage and the `.deb` both start; `rubixd --version` prints the tag. {v0.8}
+## Keychains
+- [ ] Linux: Secret Service is available (`secret-tool`), and Rubix stores its state key there. {#93}
+- [ ] Windows: Credential Manager has the entry `app.rubix:rubix-state/kek-local`. {#93}
+## In-app updates
+- [ ] Tag an `-rc`, install it on Windows and as an AppImage, then tag a newer `-rc`: the banner says it's ready, Restart installs it, and settings, connections and diagrams are kept. {#125}
+- [ ] macOS: the banner says the new version is out; Download opens its release page. {#125}
+- [ ] Settings › General › Updates: turning auto off stops checks; Check now shows "up to date" or the error. {#125}
+
+# R10 Read-only Plans on your subscription
+## Plans that create nothing
+- [ ] Plan the HPC template against your subscription: it succeeds. {v0.7 §5}
+- [ ] Plan a VNet with a Basic Bastion and a Review-fixed Bastion NSG: it succeeds. {v0.7 §5}
+- [ ] Plan a diagram with managed identities, a custom role and an Entra sign-in VM: it succeeds (Contributor and User Access Administrator, or Owner). {v0.7 §5}
+- [ ] With **one** browser sign-in connection, two diagrams targeting two subscriptions: both Plan, each in its own. {v0.7 §5}
+- [ ] Target a subscription you can't reach (edit the `.rbx`): Plan stops at sign-in with a clear error. {v0.7 §5}
+- [ ] Plan a **production** diagram: locks and `prevent_destroy` plan cleanly. {v0.7 §5}
+- [ ] Plan each of the nine templates once: each succeeds, or the failure is logged as an issue. {v0.9}
+- [ ] With the connection set, the VM size picker greys sizes your subscription can't use, and the quota check names the family. {v0.5}
+
+# R11 The live core loop (session A)
+## Each file
+- [ ] Each `.rbx` in `examples/real-test/` 01 to 08 deploys cleanly and looks right in the portal: names, tags (a resource's own tag wins), private access, endpoints approved, zone records. {part 3, #102}
+- [ ] 01: the route table is on `snet-app`. {real-test}
+- [ ] 02: the VM has no public IP; `az ssh vm -n vm-rt-02 -g rg-rt-02` signs in with Entra ID (after granting yourself *Virtual Machine Administrator Login*). {part 3}
+- [ ] 03: from the VM, `nslookup strt03data.blob.core.windows.net` returns a 10.42.x address; reading a blob with the managed identity works; the portal shows key access disabled; the workspace receives `StorageBlobLogs`. {part 3}
+- [ ] 04: connect to the VM through Bastion Developer in the portal, with no public IP. {part 3}
+- [ ] 05: both peerings show *Connected*. {real-test}
+- [ ] 06: the vault's networking shows public access disabled and an approved private endpoint; Access policies is replaced by Azure RBAC. {real-test}
+- [ ] 07: the wrong target is refused before anything runs. {part 3}
+- [ ] 08: the 01 network deploys in a second subscription with the same connection (only if you have one). {real-test}
+## Production and change windows
+- [ ] Production (01): a `rubix-no-delete` lock on the resource group; Destroy off; deleting the group in the portal is refused. {part 3}
+- [ ] Change window (01): delete `snet-data`, Deploy, type the name, **Unlock, deploy, relock**: the subnet is gone and the lock is back; the Versions tab has a new version; `deploy-log.jsonl` says `change_window`. {part 3}
+- [ ] Change window with data (03, production): removing storage needs ticking it; Cancel changes nothing. {part 3}
+- [ ] Failed change (01, production): **Retry** and **Roll back…** shown, locks back; roll back and Deploy restores it. {part 3}
+- [ ] Promote (01): a dev copy in a dev subscription, add a subnet, Promote, Deploy 01: only the subnet is added. {part 3}
+- [ ] Retire (01): back to Development (type the name), Deploy (removes the lock), then Destroy. {part 3}
+## Deletes, budgets, clean-up
+- [ ] A Deploy that deletes (02): it stops with the list; **Deploy and remove** applies; a backup and a log entry are written. {part 3}
+- [ ] Every Destroy lists data first, needs the name, and leaves nothing behind. {part 3}
+- [ ] Budget (01): a USD 5 budget with your email gives a `rubix-<name>` budget with 80% and 100% alerts in Cost Management. {part 3}
+- [ ] Baseline: `az resource list -g <group> -o table` after each Deploy lists exactly the diagram's resources. {baseline}
+- [ ] Baseline: the next day, Cost Management by resource group shows cents, within 25% (or CA\$0.05) of the cost pill's hourly total times the hours each group existed. {baseline}
+
+# R12 Terminal through Bastion (session B)
+## One hour, on its own
+- [ ] Open `09-bastion-terminal.rbx`, choose the subscription, Plan and Deploy; note how long Bastion takes. {real-test}
+- [ ] Right-click `vm-rt-09` › **Open terminal**: the Terminal tab shows `azureuser@vm-rt-09` and the VM's host key (the first time, the CLI adds its bastion extension). {part 3}
+- [ ] `hostname`, `df -h` and `curl -I https://www.microsoft.com` work (outbound through the NAT). {part 3}
+- [ ] Disconnect, then Destroy within the hour. {part 3}
+- [ ] Baseline: `ssh` through `az network bastion ssh` from your Mac reaches the same VM, so a Rubix failure is Rubix's, not Azure's. {baseline}
+
+# R13 Shared state and the deployer role (session C)
+## State storage templates
+- [ ] Deploy *State storage (personal)*: the container, versioning, soft delete and the key `state` are created; use it from a diagram's Settings › State. {#96}
+- [ ] *State storage (enterprise)*: delete locks on both resource groups; logs reach the workspace (blob reads, key unwraps). {#96}
+## Shared state in Azure
+- [ ] Settings › State: set account, container and Key Vault key on a deployed diagram; the next Plan logs "moved … to Azure Storage", the local `.rbxstate` is gone, Plan shows no changes. {#95}
+- [ ] The blob holds ciphertext only; Key Vault logs show the unwrap; without Key Vault Crypto User the run fails with a clear message. {#95}
+- [ ] Two machines deploy the same diagram at once: the second is told who holds the lock; after a killed rubixd the lock lapses within about 60 s. {#95}
+- [ ] Each sign-in method (browser, service principal secret, certificate, OIDC, managed identity) gets Storage and Key Vault tokens. {#95}
+- [ ] Production toggle: on, Deploy is refused on local state and Review shows the error; off, a warning only. {#95}
+- [ ] Settings › State › *State now*: **Restore…** an earlier state (next serial, lineage checked) and **Force unlock…** a stale lock; both need the name and are in the deploy log. {v0.8}
+## State checks
+- [ ] Shared state on a misconfigured account (keys on, no versioning): Review shows the findings; a production Deploy stops, a dev Deploy warns. {#99}
+- [ ] A connection without Reader on the state account: a "can't see" warning, and the run continues. {#99}
+- [ ] Deploy as Owner with a storage account in the diagram: a role warning; as Rubix Deployer: none. Group-based assignments are picked up. {#99}
+## The Rubix Deployer role
+- [ ] Deploy the template as Owner; assign *Rubix Deployer* (with a role-limiting condition) to a test service principal; drop its Contributor. {#94}
+- [ ] With that service principal, deploy a diagram with a blob account and an SMB share: it succeeds, and `rubixd state pull --decrypt` shows **no** `primary_access_key` values. {#94}
+- [ ] Managed identity grants, custom roles and production delete locks still deploy with the role. {#94}
+- [ ] Clean-up: delete the test service principal and its secret. {v0.9}
+
+# R14 Web app, images and scale-set sign-in (session D)
+## Small-business web app
+- [ ] Open the template: the budget pill shows USD 200, cost around USD 140, Review has only the two 443 exposure notes. {#115}
+- [ ] Deploy; a test page with a self-signed certificate on both servers; `https://<lb ip>` answers, `http://` and SSH to the LB address don't. {#115}
+- [ ] Stop one VM: the site stays up. The servers read a Key Vault secret with `az login --identity`. {#115}
+## Your own images
+- [ ] A Compute Gallery version not replicated to the region: a `preflight.image` error and Deploy stops; replicate it and Deploy boots it. {#116}
+- [ ] A Marketplace image with a plan, terms not yet accepted, accept off: an error; accept on: it deploys and creates the agreement; a second diagram with accept on: an error saying turn it off. {#116}
+## Scale set with Entra sign-in
+- [ ] A 1-instance scale set with sign-in on and a group as user; `az ssh vm --ip <instance IP>` from a peered VM or through Bastion signs in with Entra. {#118}
+
+# R15 Secure HPC landing zone (session E)
+## On the canvas
+- [ ] Open the template: hub and spoke laid out sensibly, Review clean, cost pill around USD 1,850 a month. {#114}
+## Live, then straight away Destroy
+- [ ] Plan, then Deploy. The terminal through the hub Bastion reaches `vm-hpc-login` over the peering. {#114}
+- [ ] From the login node, `curl https://archive.ubuntu.com` works and `curl http://example.com` is blocked. {#114}
+- [ ] From the login node, the Key Vault and the storage account resolve to private addresses. {#114}
+- [ ] Destroy within 90 minutes of the Deploy starting; `az group exists` is `false` for both groups. {baseline}
+
+# R16 Azure CycleCloud (session F)
+## Live
+- [ ] Deploy; the Bastion tunnel to 443 opens the web UI; Add Subscription finds the managed identity; the locker works with `id-cyclecloud-locker`. {#117}
+- [ ] A small Slurm cluster in `snet-compute`: nodes start, reach the locker and the internet through NAT; nothing has a public IP. Note any missing role action. {#117}
+- [ ] Destroy: Rubix removes only what it made; note whether CycleCloud's leftover cluster VMs block the delete. {#117}
