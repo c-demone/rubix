@@ -207,10 +207,10 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Desktop app: the PDF saves (A4, tables don't split rows badly); Word opens without a repair prompt; the Markdown zip renders on GitHub with the picture. {#124}
 - [ ] With a real model: the prose is accurate; "Left out N sentences" shows when the model invents numbers; costs show with the price list reachable. {#124}
 ## Chat history
-- [ ] Chat about two diagrams, quit and reopen Rubix: each diagram reopens with its own last chat; a dev copy and a diagram from a template start with none. {#132}
-- [ ] The clock lists earlier chats: reopen one and carry on, delete one (it asks first). Open another diagram mid-answer: the answer stops and never lands in the other chat. {#132}
-- [ ] In `chats/` in the data folder: one file per chat, and searching them for your API key finds nothing. {#132}
-- [ ] Settings › Assistant › *Keep chats for*: set 1 with a chat older than a day (or the clock moved): it goes when you leave the field, not while typing. 0 saves no new chats and keeps old ones; *Delete all chats…* asks, then removes every diagram's. {#132}
+- [ ] Chat about two diagrams, quit and reopen Rubix: each diagram reopens with its own last chat; a dev copy and a diagram from a template start with none. {#134}
+- [ ] The clock lists earlier chats: reopen one and carry on, delete one (it asks first). Open another diagram mid-answer: the answer stops and never lands in the other chat. {#134}
+- [ ] In `chats/` in the data folder: one file per chat, and searching them for your API key finds nothing. {#134}
+- [ ] Settings › Assistant › *Keep chats for*: set 1 with a chat older than a day (or the clock moved): it goes when you leave the field, not while typing. 0 saves no new chats and keeps old ones; *Delete all chats…* asks, then removes every diagram's. {#134}
 
 # R9 Install and update on three platforms
 ## Installers

@@ -161,8 +161,7 @@ func (s *Store) List(diagram string) ([]Summary, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []Summary{}
-	files, _ := filepath.Glob(filepath.Join(escapeGlob(dir), "*.json"))
-	for _, f := range files {
+	for _, f := range chatFiles(dir) {
 		if c, err := read(f); err == nil {
 			out = append(out, Summary{ID: c.ID, Title: c.Title, Updated: c.Updated})
 		}
@@ -171,12 +170,17 @@ func (s *Store) List(diagram string) ([]Summary, error) {
 	return out, nil
 }
 
-// escapeGlob keeps a data folder with [ or * in its path from being a pattern.
-func escapeGlob(p string) string {
-	if filepath.Separator == '\\' {
-		return p // Windows paths can't be escaped, and can't hold * or ?
+// chatFiles lists the chats in a diagram's folder. It reads the folder rather
+// than matching a pattern, since the path to it may hold [ or *.
+func chatFiles(dir string) []string {
+	ents, _ := os.ReadDir(dir)
+	var out []string
+	for _, e := range ents {
+		if !e.IsDir() && filepath.Ext(e.Name()) == ".json" {
+			out = append(out, filepath.Join(dir, e.Name()))
+		}
 	}
-	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(p)
+	return out
 }
 
 // Get reads one chat.
@@ -223,7 +227,13 @@ func (s *Store) Prune(days int) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cut := s.now().AddDate(0, 0, -days)
-	files, _ := filepath.Glob(filepath.Join(escapeGlob(s.Dir), "d-*", "*.json"))
+	var files []string
+	dirs, _ := os.ReadDir(s.Dir)
+	for _, d := range dirs {
+		if d.IsDir() {
+			files = append(files, chatFiles(filepath.Join(s.Dir, d.Name()))...)
+		}
+	}
 	n := 0
 	for _, f := range files {
 		c, err := read(f)

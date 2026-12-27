@@ -15,7 +15,7 @@
     subscription.
 
     It covers Rubix v0.8.0 (tagged 19 December 2026) and the v0.9 changes still to come. It
-    gathers the v0.7 test plan, the running test-and-fix list (every PR from \#89 to \#132)
+    gathers the v0.7 test plan, the running test-and-fix list (every PR from \#89 to \#134)
     and the v0.8 checklist into one booklet; nothing from them is dropped. Nothing here has
     been run yet, and no money has been spent.
   ])

@@ -59,7 +59,7 @@ func TestKeepsChatsPerDiagram(t *testing.T) {
 
 func TestPrune(t *testing.T) {
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	s := &Store{Dir: t.TempDir(), Now: func() time.Time { return now }}
+	s := &Store{Dir: filepath.Join(t.TempDir(), "chats [1]"), Now: func() time.Time { return now }}
 	for _, id := range []string{"old", "used"} {
 		if _, err := s.Save(Chat{ID: id, DiagramID: "x", Items: said("hi")}); err != nil {
 			t.Fatal(err)
