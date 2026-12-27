@@ -24,6 +24,8 @@ All notable changes to Rubix are recorded here. The format follows
   mistakes everyone makes on the way, then a new function for rules to call. It's an appendix in both
   PDF guides. The developer guide also gains the rules reference and a chapter on rules, functions and
   fixes in Go.
+- **Training videos, first lesson.** `scripts/training` films a lesson from the real app, paced by a
+  recorded voice, with captions. Lesson 4, *Catch problems early*, has a practice diagram.
 - **`cidr_within(inner, outer)`** for rules: is one address range inside another, as in "SSH only from
   the company network".
 

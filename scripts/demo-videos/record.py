@@ -290,12 +290,18 @@ def main() -> None:
     unknown = [n for n in names if n not in SCENES and n != "outro"]
     if unknown:
         sys.exit(f"unknown scene: {', '.join(unknown)} (have: {', '.join([*SCENES, 'outro'])})")
+    OUT.mkdir(parents=True, exist_ok=True)
+    print(f"Writing videos to {OUT.relative_to(ROOT)}/")
+    serve(lambda: asyncio.run(record(names)))
+
+
+def serve(run) -> None:
+    """Starts rubixd (demo mode, a throwaway data folder) and Vite, calls run, stops both."""
     if not shutil.which("ffmpeg"):
         sys.exit("ffmpeg is missing (brew install ffmpeg)")
     rubixd = ROOT / "bin" / ("rubixd.exe" if os.name == "nt" else "rubixd")
     if not rubixd.exists():
         sys.exit("bin/rubixd is missing: run `make backend` (or `make demo-videos`)")
-    OUT.mkdir(parents=True, exist_ok=True)
     data = tempfile.mkdtemp(prefix="rubix-videos-")
     env = {**os.environ, "RUBIX_TOKEN": TOKEN, "RUBIX_ORIGINS": f"http://localhost:{WEB_PORT}"}
     api = subprocess.Popen([str(rubixd), "--demo", "--port", str(API_PORT), "--data-dir", data],
@@ -305,8 +311,7 @@ def main() -> None:
                            env=web_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         wait_for(BASE)
-        print(f"Writing videos to {OUT.relative_to(ROOT)}/")
-        asyncio.run(record(names))
+        run()
     finally:
         for proc in (web, api):
             proc.terminate()
