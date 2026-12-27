@@ -10,7 +10,6 @@
 .rx-review-badge b.e{background:var(--danger)}
 .rx-review-badge b.w{background:var(--warn-text);color:#1a1200}
 
-.rx-review__shield{fill:none;stroke:var(--azure-light);stroke-width:1.7;stroke-linejoin:round}
 .rx-review header .rx-btn.small{height:26px;padding:0 10px;font-size:11px}
 .rx-review__notice{padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);
   background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--text-bright)}

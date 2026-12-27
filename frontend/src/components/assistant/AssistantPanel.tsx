@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { TOOL_LABEL, miniMarkdown, tokens } from "../../lib/assistant"
 import { RubixThinking } from "../brand/RubixThinking"
 import { useAgents } from "../../state/agents"
@@ -28,11 +28,9 @@ const EXAMPLES = [
  */
 export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void }) {
   const llm = useSettings((s) => s.llm)
-  const toggle = useSettings((s) => s.toggleAssistant)
   const demo = useEngine((s) => !!s.status?.demo)
-  const { items, busy, usage, send, stop, clear } = useAssistant()
+  const { items, busy, usage, send, stop, clear, draft: text, setDraft: setText } = useAssistant()
   const pending = useAgents((s) => s.proposals)
-  const [text, setText] = useState("")
   const openDoc = useDesignDoc((s) => s.setOpen)
   const hasDiagram = useDiagram((s) => !!s.diagram && s.diagram.resources.length > 0)
   const log = useRef<HTMLDivElement>(null)
@@ -51,14 +49,12 @@ export function AssistantPanel({ onOpenSettings }: { onOpenSettings: () => void 
 
   return (
     <aside className="rx-assist" aria-label="Assistant">
-      <header>
-        <b>Assistant</b>
-        {ready && <button className="rx-assist__model" onClick={onOpenSettings} title="Change the model in Settings › Assistant">{who}</button>}
+      {ready && <header>
+        <button className="rx-assist__model" onClick={onOpenSettings} title="Change the model in Settings › Assistant">{who}</button>
         <span className="sp" />
-        {ready && hasDiagram && <button className="rx-link" onClick={() => openDoc(true)} title="Write a design document for the open diagram">Design doc</button>}
+        {hasDiagram && <button className="rx-link" onClick={() => openDoc(true)} title="Write a design document for the open diagram">Design doc</button>}
         {items.length > 0 && <button className="rx-link" onClick={clear} disabled={busy}>New chat</button>}
-        <button className="rx-x" onClick={() => toggle(false)} aria-label="Close assistant">✕</button>
-      </header>
+      </header>}
 
       {!ready ? (
         <div className="rx-assist__empty">

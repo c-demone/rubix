@@ -33,8 +33,8 @@ Open the chat from the sparkle in the left rail, and ask:
 Each step it takes shows as a line (✓ *Ran Review*, ✓ *Checked connectivity*, ✓ *Priced it*).
 The proposal card on the canvas lists what it adds, removes and changes, and what Review finds.
 **Accept** applies it as one edit (Undo takes it back), and **Reject…** can say why. **Stop** ends a
-long answer, and **New chat** starts over. The chat stays while Rubix is open, even if you close the
-panel.
+long answer, and **New chat** starts over. The chat, and anything half typed, stays while
+Rubix is open, even if you close the Assistant's tab.
 
 ### Build from a statement
 

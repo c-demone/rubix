@@ -11,6 +11,9 @@ export type ChatItem =
 interface State {
   items: ChatItem[]
   busy: boolean
+  /** What's typed but not sent: kept here so closing the panel doesn't lose it. */
+  draft: string
+  setDraft: (text: string) => void
   /** Tokens used by this conversation so far. */
   usage: ChatUsage
   send: (text: string) => Promise<void>
@@ -24,6 +27,8 @@ let abort: AbortController | undefined
 export const useAssistant = create<State>((set, get) => ({
   items: [],
   busy: false,
+  draft: "",
+  setDraft: (draft) => set({ draft }),
   usage: { input: 0, output: 0 },
   send: async (text) => {
     const q = text.trim()

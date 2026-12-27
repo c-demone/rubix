@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import type { LineLabels } from "../lib/lines"
+import { useRightPanel } from "./rightPanel"
 
 export type IconSetId = "generic" | "azure"
 export type Theme = "dark" | "light"
@@ -76,7 +77,11 @@ export const useSettings = create<SettingsState>()(
       setIconSet: (iconSet) => set({ iconSet }),
       setCategoryColours: (categoryColours) => set({ categoryColours }),
       setLlm: (v) => set((s) => ({ llm: { ...s.llm, ...v } })),
-      toggleAssistant: (open) => set((s) => ({ assistantOpen: open ?? !s.assistantOpen })),
+      toggleAssistant: (open) => set((s) => {
+        const next = open ?? !s.assistantOpen
+        if (next) useRightPanel.getState().bring("assistant")
+        return { assistantOpen: next }
+      }),
       setCurrency: (currency) => set({ currency }),
       setGrantLines: (grantLines) => set({ grantLines }),
       setLineLabels: (lineLabels) => set({ lineLabels }),

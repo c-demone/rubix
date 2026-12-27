@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react"
 import type { FieldSpec } from "../../lib/api"
 import { getAt, setAt } from "../../lib/paths"
 import { addReferenced } from "../../lib/ops"
@@ -37,22 +36,9 @@ function fieldErrors(all: Map<string, string[]>, path: string): Map<string, stri
 export function Inspector() {
   const r = useSelectedResource()
   const diagram = useDiagram((s) => s.diagram)
-  const { edit, editResource, removeEdge, closeInspector } = useDiagram()
+  const { edit, editResource, removeEdge } = useDiagram()
   const open = useDiagram((s) => s.inspectorOpen)
   const { byType, schema, issues, validated } = useSchema()
-  const root = useRef<HTMLElement>(null)
-
-  // Escape closes the inspector, unless a field inside it is being edited.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return
-      const t = e.target as HTMLElement
-      if (root.current?.contains(t) && t.matches("input,textarea,select")) return t.blur()
-      closeInspector()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [closeInspector])
 
   if (!r || !diagram || !open) return null
   const info = byType[r.type]
@@ -98,7 +84,7 @@ export function Inspector() {
   const offCanvas = OFF_CANVAS.has(r.type)
 
   return (
-    <aside ref={root} className="rx-insp" aria-label={`Inspector: ${r.name}`} data-rx-undo key={r.id}>
+    <aside className="rx-insp" aria-label={`Inspector: ${r.name}`} data-rx-undo key={r.id}>
       <header>
         <ResourceIcon kind={KIND_BY_TYPE[r.type] ?? "rg"} size={30} />
         <div>
@@ -108,7 +94,6 @@ export function Inspector() {
         <span className="sp" />
         {validated && (count ? <span className="rx-pill err" title="Problems in this resource"><i />{count}</span>
           : <span className="rx-pill ok" title="No problems found"><i />OK</span>)}
-        <button className="rx-x" onClick={closeInspector} aria-label="Close inspector">✕</button>
       </header>
 
       <div className="rx-insp__body">

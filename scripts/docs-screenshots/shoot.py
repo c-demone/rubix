@@ -109,7 +109,7 @@ async def run(base: str) -> None:
         await page.get_by_role("menuitem", name="New from Template…").click()
         await page.get_by_text("HPC cluster (Slurm)").first.click()
         await page.wait_for_timeout(1500)
-        page_unsaved = page.get_by_role("button", name="Discard")
+        page_unsaved = page.get_by_role("button", name="Don't Save")
         if await page_unsaved.count():
             await page_unsaved.first.click()
             await page.wait_for_timeout(1500)

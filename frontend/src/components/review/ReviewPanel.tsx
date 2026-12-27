@@ -1,4 +1,3 @@
-import { useEffect } from "react"
 import type { Finding, Severity } from "../../lib/api"
 import { explainMessage } from "../../lib/assistant"
 import { applyFix } from "../../lib/fix"
@@ -20,28 +19,19 @@ const SECTIONS: { sev: Severity; title: string }[] = [
 ]
 
 /**
- * Review panel (in the inspector's place): every finding, grouped by
+ * Review (a tab of the right-hand panel): every finding, grouped by
  * severity and Well-Architected pillar. Click a finding to zoom to its box;
  * Fix applies the suggested change as one undoable edit.
  */
 export function ReviewPanel() {
-  const { findings, counts, notice, setOpen, focusOn } = useReview()
-  const { diagram, select, edit } = useDiagram()
+  const { findings, counts, notice, focusOn } = useReview()
+  const { diagram, select, edit, openInspector } = useDiagram()
   const toggleAssistant = useSettings((s) => s.toggleAssistant)
   const hasModel = useSettings((s) => s.llm.provider !== "none")
   const demo = useEngine((s) => !!s.status?.demo)
   const assistantReady = hasModel || demo
   const sendToAssistant = useAssistant((s) => s.send)
   const assistantBusy = useAssistant((s) => s.busy)
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement
-      if (e.key === "Escape" && !t.matches("input,textarea,select")) setOpen(false)
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [setOpen])
 
   if (!diagram) return null
   const name = (id?: string) => (id ? diagram.resources.find((r) => r.id === id)?.name ?? id : undefined)
@@ -53,8 +43,8 @@ export function ReviewPanel() {
   }
   const openInInspector = (f: Finding) => {
     if (!f.resource) return
-    setOpen(false)
     select(f.resource)
+    openInspector()
     focusOn(f.resource)
   }
   const fix = (f: Finding) => f.fix && edit(f.fix.label, (d) => applyFix(d, f.fix!))
@@ -76,16 +66,9 @@ export function ReviewPanel() {
   return (
     <aside className="rx-insp rx-review" aria-label="Review">
       <header>
-        <svg className="rx-review__shield" width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-          <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
-        </svg>
-        <div>
-          <b>Review</b>
-          <small>{findings === null ? "waiting for rubixd" : `${plural(counts.error, "error")} · ${plural(counts.warning, "warning")} · ${counts.info} info`}</small>
-        </div>
+        <span className="dim">{findings === null ? "waiting for rubixd" : `${plural(counts.error, "error")} · ${plural(counts.warning, "warning")} · ${counts.info} info`}</span>
         <span className="sp" />
         <button className="rx-btn small" onClick={exportReport} disabled={findings === null} title="Save this review as Markdown">Export</button>
-        <button className="rx-x" onClick={() => setOpen(false)} aria-label="Close Review">✕</button>
       </header>
       <div className="rx-insp__body">
         {notice && <p className="rx-review__notice" role="alert">{notice}</p>}

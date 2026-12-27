@@ -3,7 +3,6 @@ import { ReactFlowProvider, useReactFlow } from "@xyflow/react"
 import { Canvas } from "./components/canvas/Canvas"
 import { ContextMenu, type MenuAt } from "./components/canvas/ContextMenu"
 import { Toolbox } from "./components/toolbox/Toolbox"
-import { AssistantPanel } from "./components/assistant/AssistantPanel"
 import { DeploymentsPage } from "./pages/DeploymentsPage"
 import { ConfirmDestroy } from "./components/deploy/ConfirmDestroy"
 import { ConfirmDeletes } from "./components/deploy/ConfirmDeletes"
@@ -23,13 +22,12 @@ import { FileMenu } from "./components/files/FileMenu"
 import { OpeningOverlay } from "./components/files/OpeningOverlay"
 import { useDocument } from "./state/document"
 import { menuAction } from "./lib/menuActions"
-import { Inspector } from "./components/inspector/Inspector"
 import { GrantsMenu } from "./components/canvas/GrantsMenu"
 import { ReviewBadge } from "./components/review/ReviewBadge"
 import { CostBadge } from "./components/cost/CostBadge"
 import { useCost } from "./state/cost"
 import { formatAmount } from "./lib/money"
-import { ReviewPanel } from "./components/review/ReviewPanel"
+import { RightPanel } from "./components/shell/RightPanel"
 import { usePreflight } from "./state/preflight"
 import { useReview } from "./state/review"
 import { NavRail, type PageId } from "./components/shell/NavRail"
@@ -86,7 +84,7 @@ export default function App() {
   usePreflight()
   const { open: toolboxOpen, toggle: toggleToolbox, hint } = useToolbox()
   const undoLabels = useUndoLabels()
-  const { assistantOpen, toggleAssistant, theme } = useSettings()
+  const { toggleAssistant, theme } = useSettings()
   const money = useMoney()
   const [page, setPage] = useState<PageId>("design")
 
@@ -162,7 +160,6 @@ export default function App() {
     return off
   }, [])
 
-  const reviewOpen = useReview((s) => s.open)
   function run(a: Action, confirmText?: string, expect?: string[], release?: string[]) {
     // Errors would fail the compile anyway; show them instead of starting a run.
     const errors = useReview.getState().counts.error
@@ -289,8 +286,7 @@ export default function App() {
                   </div>
                 ))}
               </div>
-              {reviewOpen ? <ReviewPanel /> : <Inspector />}
-              {assistantOpen && <AssistantPanel onOpenSettings={() => setSettings(true, "assistant")} />}
+              <RightPanel onOpenAssistantSettings={() => setSettings(true, "assistant")} />
             </div>
           )}
           {page === "costs" && <CostsPage diagramName={diagram?.metadata.name} />}

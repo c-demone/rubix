@@ -25,7 +25,6 @@
 .rx-msg.user{background:var(--field);align-self:flex-end;max-width:90%}.rx-msg.assistant{border:1px solid var(--border)}
 .rx-msg.proposal{border:1px solid var(--terraform);display:flex;flex-direction:column;gap:8px}
 .rx-assist__in{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);align-items:flex-end}.rx-assist__in textarea{flex:1;resize:none}
-@media (max-width:900px){.rx-assist{position:absolute;right:0;top:0;bottom:0;z-index:20}}
 .rx-key{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;resize:vertical;min-height:64px;word-break:break-all}
 .rx-key__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rx-key__row .rx-btn{height:28px;padding:0 10px;font-size:12px}
 .rx-ok{color:var(--ok-text);font-size:12px}

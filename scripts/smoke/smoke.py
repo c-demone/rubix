@@ -78,6 +78,42 @@ async def assistant_build(page) -> None:
     await page.get_by_text("sent it back").first.wait_for(timeout=5_000)
 
 
+async def panel_tabs(page) -> None:
+    """Inspector, Review and Assistant share one panel: opening one keeps the others."""
+    tabs = page.locator(".rx-right [role=tab]")
+    front = page.locator(".rx-right [role=tab][aria-selected=true]")
+
+    async def expect(name: str, n: int) -> None:
+        got, count = await front.inner_text(), await tabs.count()
+        if not got.startswith(name) or count != n or await page.locator(".rx-right").count() != 1:
+            raise AssertionError(f"expected {name} in front of {n} tabs, got {got!r} of {count}")
+
+    await page.get_by_label("Message").fill("half a thought")
+    if (await page.locator(".rx-review-badge").get_attribute("aria-pressed")) == "false":
+        await page.locator(".rx-review-badge").click()
+    await expect("Review", 2)
+    await page.locator(".react-flow__controls-fitview").click()
+    await page.wait_for_timeout(900)
+    # The assistant's proposal card may cover part of the canvas, so go straight to the box.
+    await page.locator(".react-flow__node").last.dispatch_event("dblclick")
+    await expect("Inspector", 3)
+    await page.keyboard.press("Escape")  # closes the tab in front only
+    await expect("Review", 2)
+    await page.get_by_label("Close Review").click()
+    await expect("Assistant", 1)
+    await page.keyboard.press("Escape")  # never puts the chat away
+    await page.locator(".rx-canvas").click(position={"x": 5, "y": 5})
+    await page.get_by_label("Close Assistant").click()
+    if await tabs.count():
+        raise AssertionError("the panel is still there with every tab closed")
+    await page.locator("nav[aria-label=Main] [aria-label=Assistant]").click()
+    if await page.get_by_label("Message").input_value() != "half a thought":
+        raise AssertionError("closing the Assistant lost what was typed")
+    if not await page.locator(".rx-msg.user").count():
+        raise AssertionError("closing the Assistant cleared the chat")
+    await page.get_by_label("Message").fill("")
+
+
 async def design_doc(page) -> None:
     await page.get_by_role("button", name="File").click()
     await page.get_by_role("menuitem", name="Write Design Doc…").click()
@@ -107,6 +143,7 @@ async def run(base: str) -> None:
         await step("Review panel", page.locator(".rx-review-badge").click())
         await step("Assistant: Review the open diagram", assistant(page))
         await step("Assistant: build from a statement", assistant_build(page))
+        await step("Side panel tabs", panel_tabs(page))
         await step("Design doc", design_doc(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
