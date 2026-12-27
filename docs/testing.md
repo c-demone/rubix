@@ -1,22 +1,25 @@
 # Testing
 
-Rubix is tested in tiers, from free and instant to real Azure. Every tier up to
-tier 3 runs on every push and pull request, and none of them costs anything.
+Rubix is tested in tiers, from free and instant to real Azure. Everything in this table runs on
+every push and pull request, and none of it costs anything.
 
 | Tier | Question | How | Where |
 |---|---|---|---|
 | 1 | Is the generated Terraform what we meant? | Go unit tests and golden files; `terraform validate` on the golden output | `backend` and `terraform-validate` jobs |
-| 2 | Does every template plan? | `terraform test` with a mocked azurerm provider | `terraform-templates` job |
-| 3 | Would Azure accept it, and is it free of known misconfigurations? | tflint with the azurerm ruleset, and Checkov | `static-checks` job |
+| 2 | Does every template plan, and let through only what it should? | Connectivity tests with the [network model](network-model.md), and `tofu test` and `terraform test` with a mocked azurerm provider | `terraform-templates` job |
+| 3 | Does the app itself work? | `make smoke`: opens the app in Chrome in demo mode, works through the main screens with mouse and keyboard, and fails on any page error | `smoke` job |
+| 4 | Would Azure accept it, and is it free of known misconfigurations? | tflint with the azurerm ruleset, and Checkov | `static-checks` job |
 
-Later tiers (the network model, preflight checks, an Azure emulator, read-only plans and
-test deploys) are described in the roadmap.
+Before a release there is also a pass by hand, with live sessions on a real subscription. The
+**test plan** booklet (`papers/testplan`, one of the PDFs on every release) has its procedures and
+checklist; each pull request adds the checks it needs.
 
 ## Running the tests locally
 
 ```sh
 make test          # Go and frontend tests
 make golden        # regenerate golden files after an intended compiler change
+make smoke         # the app in Chrome, demo mode (needs: pip install playwright)
 make price-check   # check every price name against Azure's live price list (free, reads only)
 make azure-enums   # regenerate the fixed pick lists (ARGS=4.82.0 after an azurerm bump)
 ```
@@ -40,12 +43,12 @@ by Rubix yet*, *azurerm 4.81 accepts only TLS1_2*). `TestAzureEnums` fails when:
 - the list offers a value Azure no longer accepts;
 - a skip names a value Azure doesn't have.
 
-Run it after every azurerm bump ([section 12 of the roadmap](roadmap.md)) and decide the
+Run it after every azurerm bump and decide the
 new values in the same PR. To bind another list, add it to `sources` in
 `backend/cmd/azure-enums/main.go` and to `azureChoices`, then use `azureOptions("key")` in
 `backend/ir/fields.go`.
 
-## Static checks (tier 3)
+## Static checks (tier 4)
 
 The `static-checks` job compiles every template, plus the golden diagram, into
 `tfout/<name>/` and runs two tools over the result:

@@ -96,7 +96,7 @@ blue `--glow-1` and violet `--glow-2`).
 
 | Role | Face | Size and weight |
 |---|---|---|
-| UI and body | **Inter** | 13 px regular; labels 11–12 px; buttons 500 |
+| UI and body | **Inter** | 13 px regular; labels 11–12 px, never smaller; buttons 500 |
 | Display (page titles, KPIs) | **Space Grotesk** | 28–30 px, 600, tight tracking |
 | Code, IDs, CIDRs, prices, logs | **JetBrains Mono** | 11–12 px |
 
@@ -108,8 +108,8 @@ Numbers that sit in columns (costs, CIDRs, ports) are always monospace.
   containers, 10 px for buttons and inputs, fully round for pills.
 - **Containers** (resource group, VNet, subnet) are dashed outlines in their category
   colour, so nesting reads at a glance without heavy fills.
-- **Resource boxes** are 150 px wide with a 2 px accent bar in their category colour along
-  the top and the icon on the right.
+- **Resource boxes** are 150 px wide with a thin left edge and a faint tint in their category
+  colour, and the icon on the right.
 - **Shadows** are soft and low (`--shadow`); the primary button adds an Azure glow.
 
 ## Motion
@@ -119,8 +119,7 @@ Numbers that sit in columns (costs, CIDRs, ports) are always monospace.
 | `--spring` | cubic-bezier(.3, 1.35, .4, 1) | Buttons and boxes lifting on hover (a slight overshoot) |
 | `--ease-out` | cubic-bezier(.2, .8, .2, 1) | Panels and menus appearing |
 | `rx-rise` | 0.4 s | Panels and modals rising into place |
-| `rx-dash` | 1.2 s loop | Connections drawn as marching dashes, so they read as flow |
-| `rx-pulse` | loop | A box glows violet while Terraform works on it |
+| `rx-pulse` | loop | A box glows violet while it's being deployed |
 | `rx-ping` | 1.8 s loop | The dot on a healthy status pill |
 | `rx-drift` | slow loop | The background glows |
 
@@ -135,11 +134,12 @@ from its category:
 
 | Category | Colour | Kinds |
 |---|---|---|
-| Networking | Go cyan | VNet, subnet, NSG, load balancer, NAT gateway, route table, Azure Firewall, application gateway |
-| Compute and management | Azure light | Resource group, VM, AKS |
-| Storage | Cost green | Managed disk, storage account, file share |
-| Data | Terraform violet | Azure SQL |
-| Security | IR amber | Key Vault |
+| Networking | Go cyan | VNet, subnet, NSG, load balancer, NAT gateway, route table, Azure Firewall, Bastion, private endpoint |
+| Compute | Azure light | VM, scale set |
+| Storage | Cost green | Managed disk, storage account, file share, Lustre |
+| Data | Terraform violet | (databases, later) |
+| Security and identity | IR amber | Key Vault, managed identity, custom role, Entra principal |
+| Management | Slate | Resource group, Log Analytics |
 
 ## Status colours
 
@@ -153,7 +153,7 @@ from its category:
 
 ## Brand
 
-- **Mark:** a hexagon of six coloured segments around an isometric cube
+- **Mark:** a hexagonal ring of 30 coloured triangles around an isometric cube
   (`frontend/src/components/brand/RubixMark.tsx`), with the lowercase *rubix* wordmark.
 - **Diagram files:** `.rbx` documents use a dark page with the cube mark and an *RBX*
   label; the label is dropped at 16–32 px.
@@ -167,4 +167,15 @@ from its category:
    used for text on light backgrounds.
 2. Use the variable in components; don't hard-code a colour, radius or duration.
 3. Give any looping animation a `prefers-reduced-motion` override.
-4. Check contrast in both themes, and update this page.
+4. Check contrast in both themes (4.5 to 1 for text, 3 to 1 for icons), and update this page.
+
+## Interaction
+
+- **Keyboard:** everything the mouse can do has a way by keyboard, and whatever has the keyboard
+  shows a ring (`--focus`). Dialogs use `components/shell/Modal.tsx`: Esc is the safe way out, Tab
+  stays inside, and focus returns to where it was.
+- **Targets** are at least 24 by 24 px.
+- **Panels don't rearrange the diagram.** Opening one slides the canvas only as far as it takes to
+  keep the selected box in view, and never changes the zoom.
+- **Plain words:** labels say what happens (*Start OpenTofu*, not `init`), and every error says what
+  to do next.

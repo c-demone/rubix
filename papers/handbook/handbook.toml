@@ -27,7 +27,7 @@ wash = "#f6f8fb"         # --bg2 (light)
 slug = "user-guide"
 title = "User Guide"
 subtitle = "Draw your architecture, see what it costs, deploy it: installing and using Rubix."
-sections = ["Home", "Get started", "User guide"]
+sections = ["Home", "Get started", "Design a diagram", "Check and cost", "Deploy and operate", "Assistant and agents"]
 
 [[book]]
 slug = "developer-guide"

@@ -2,10 +2,11 @@
 
 Rubix is a desktop app in two processes. **Electron** draws the editor. **rubixd**, a
 single Go binary, does everything else: it checks diagrams, prices them, compiles them to
-Terraform and runs the deploys. The two talk over HTTP on `127.0.0.1` only, and nothing
+Terraform code and runs the deploys with OpenTofu (or Terraform). The two talk over HTTP on `127.0.0.1` only, and nothing
 else on the machine can reach rubixd.
 
-Everything except Azure and its price list runs on your computer. This page explains each
+Everything runs on your computer except Azure, its price list, the model you pick for the
+Assistant, and GitHub (for updates). This page explains each
 component, how a diagram moves through them, and where to add
 things. Paths are relative to the repository root.
 
@@ -53,10 +54,15 @@ processes.
 | Canvas | `components/canvas` | React Flow surface: resource boxes, containers (resource group, VNet, subnet) and connections; right-click menu; drag to connect |
 | Toolbox | `components/toolbox` | Resources by category, with search; drag onto the canvas |
 | Inspector | `components/inspector` | Form for the selected box, generated from the schema rubixd serves; inline errors |
+| Side panel | `components/shell/RightPanel.tsx` | The inspector, Review and the Assistant as tabs of one panel |
+| Start screen | `components/templates`, `lib/toy.ts` | Templates, each drawn as a toy model or a map from its diagram |
+| Dialogs | `components/shell/Modal.tsx` | The layer every dialog uses: Esc, Tab and focus |
+| Assistant | `components/assistant`, `state/assistant.ts` | The chat, earlier chats, and proposals on the canvas |
 | Review | `components/review` | Badge with counts, findings panel, Fix buttons, markers on boxes |
-| Cost | `components/cost` | Monthly estimate in the top bar and the per-resource breakdown |
+| Cost | `components/cost`, `pages/CostsPage.tsx` | Monthly estimate in the top bar, its breakdown, and the Costs page (estimate beside actual spend) |
 | Deploy dock | `components/deploy` | Plan, Deploy, Destroy, steps and live logs |
 | Connections | `pages/ConnectionsPage.tsx` | Add, sign in, test and remove connections |
+| Deployments | `pages/DeploymentsPage.tsx` | Every run, with its log |
 | State | `state/` | Zustand stores: `diagram` (with undo/redo), `review`, `cost`, `deploy`, `connections`, `schema`, `settings` |
 | Client | `lib/api.ts`, `lib/events.ts` | Typed calls to rubixd and the deploy event stream |
 
@@ -77,13 +83,20 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `review` | Collects validation errors, network problems and rule findings into one report with hints and Fixes |
 | `compiler/azure` | Turns the IR into Terraform for `azurerm`: one emitter per resource type, written in graph order |
 | `pricing` | Monthly estimate from Azure's public retail price list, cached on disk for a week |
-| `templates` | The starter diagrams (HPC cluster, web tier, network starter) |
+| `spend` | What a deployed diagram has cost, from Azure Cost Management (read-only), matched to its boxes |
+| `templates` | The diagrams the start screen offers, with connectivity tests for each |
 | `auth` | Connections: sign-in methods per cloud, secrets in the OS keychain, an isolated config folder per connection; short-lived lookup tokens for Resource Manager or Microsoft Graph |
 | `options` | Inspector pick lists (VM sizes, disk types, regions) and preflight, from Resource Manager with the chosen connection |
 | `directory` | Searches Microsoft Entra ID (Microsoft Graph, read-only) for the users, groups and apps a diagram grants roles to; a made-up directory in demo mode |
 | `engine` | Settings › Engine: OpenTofu (default) or Terraform, found and version-checked (1.11 or later) at start and before every run |
 | `deploy` | Runs the engine for Plan, Deploy and Destroy and streams events |
 | `state` | Encrypted state: the engine's http backend on 127.0.0.1 for each run, AES-256-GCM with the data key wrapped by an OS-keychain key; `rubixd state` for break-glass |
+| `assistant`, `chats` | The built-in Assistant: model providers, the agent loop, and saved chats ([how it works](assistant-internals.md)) |
+| `mcp`, `agent` | The MCP server (`rubixd mcp`) and the hub that links outside agents to the open app |
+| `docgen` | The design document: facts by code, prose by the model; Markdown, Word and HTML |
+| `terminal` | Shells on VMs through Azure Bastion |
+| `icons` | The Azure icon pack, downloaded or imported by the user |
+| `versions` | Supported engine and provider versions, and the shipped lock files |
 | `api` | The HTTP endpoints below |
 
 #### API
@@ -93,6 +106,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `GET /status`, `GET /schema` | Health, versions; resource types, fields and allowed connections |
 | `POST /validate` | Field errors while editing |
 | `POST /review` | Review panel: errors, network problems, rule findings |
+| `POST /connectivity` | Check connectivity: whether traffic gets from one box to another, and why |
 | `POST /spend` | What the deployed diagram has cost this month and last, by day and resource, from Azure Cost Management (read-only) |
 | `POST /cost?currency=CAD` (or `USD`) | Cost estimate |
 | `POST /compile` | Terraform for a diagram (preview and tests) |
@@ -102,6 +116,15 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `GET /auth/methods`, `/connections…` | Connections page: list, create, delete, sign in, test |
 | `GET /engine`, `PUT /engine` | Settings › Engine: the engine chosen, its path and version check |
 | `POST /runs`, `GET /runs/{id}/events`, `POST /runs/{id}/cancel` | Plan, Deploy, Destroy and their live events (server-sent events) |
+| `GET /runs`, `GET /runs/{id}/record`, `GET /deploy-log` | Deployments page: every run and its log |
+| `GET /deployed/{diagram}`, `GET /deployed/{diagram}/{number}` | Deployed versions, for rolling back |
+| `POST /state/info`, `/state/restore`, `/state/unlock` | Settings › State: versions kept, restore, stuck locks |
+| `/packs…` | Settings › Rule packs: list, add, turn on or off, remove |
+| `/icons/azure…` | The Azure icon pack: download, import, remove |
+| `/terminal…` | A shell on a VM: open, stream, input, resize, close |
+| `/assistant…`, `POST /docs/render` | The Assistant, its keys and chats, and the design document |
+| `/agent…` | Outside agents (`rubixd mcp`), with a token of their own |
+| `POST /diagnostics` | Help › Copy Diagnostics |
 
 ## The diagram (IR)
 
@@ -125,7 +148,7 @@ estimate run side by side; none of them change the diagram.
 ![While you edit: validate, review and cost run in parallel](assets/diagrams/edit-loop-light.svg#only-light)
 ![While you edit: validate, review and cost run in parallel](assets/diagrams/edit-loop-dark.svg#only-dark)
 
-### From diagram to Terraform
+### From diagram to Terraform code
 
 ![How a diagram becomes OpenTofu configuration](assets/diagrams/compile-light.svg#only-light)
 ![How a diagram becomes OpenTofu configuration](assets/diagrams/compile-dark.svg#only-dark)
@@ -134,21 +157,21 @@ Each resource type registers its emitter, its rank and what it needs to exist fi
 (`register(type, rank, needs, gen)`), so there is no central ordering list. Peerings are
 edges, not resources: a ring of them (a hub and spokes peered with each other) would be a
 dependency loop, so they're written after every resource. The address index lets the
-deploy dock light up the right box as Terraform works.
+deploy dock light up the right box as the engine works.
 
-Rubix writes for **Terraform 1.5 or later** and the **azurerm 4** provider (`~> 4.81`;
-`random`, `time` and `azuread` only when a diagram needs them). A diagram first
-deployed with azurerm 3 moves to 4 on its next run: rubixd sees the older version in
-the working folder's lock file and runs `terraform init -upgrade`, which the dock notes.
+Rubix writes for **OpenTofu or Terraform 1.11 or later** and the **azurerm 4** provider
+(`~> 4.81`; `random`, `time` and `azuread` only when a diagram needs them). Every run uses the
+lock file Rubix ships ([supported versions](install.md#the-engine-opentofu-or-terraform)), so a
+diagram first deployed with azurerm 3 moves to 4 on its next run, which the dock notes.
 
 ### Plan, Deploy and Destroy
 
 ![A Deploy run, from the dock to Azure](assets/diagrams/deploy-run-light.svg#only-light)
 ![A Deploy run, from the dock to Azure](assets/diagrams/deploy-run-dark.svg#only-dark)
 
-Credentials reach Terraform only as environment variables for that one run. Logs pass
+Credentials reach the engine only as environment variables for that one run. Logs pass
 through a redactor before they leave rubixd, and plan files are deleted after the run.
-Plan is read-only and free. Destroy runs `terraform plan -destroy` first and shows what
+Plan is read-only and free. Destroy plans the destroy first and shows what
 it would remove; you confirm by typing the diagram's name (not pasted), and rubixd
 checks the name and that the reviewed list still matches before it applies that plan.
 
@@ -156,12 +179,14 @@ checks the name and that the reviewed list still matches before it applies that 
 
 - **Two processes, one door.** The editor has no Node.js and no filesystem; it reaches
   rubixd with a per-launch token, and rubixd listens on loopback only.
+- **Encrypted state.** State holds secrets, so it's never kept in plain text ([Where state lives](state.md)).
+- **Agents can only propose.** The Assistant and outside agents can't plan, deploy or destroy.
 - **No secrets in diagrams.** A diagram names a connection and pins a target. Each machine
   maps the connection to its own identity, so diagrams can be shared safely.
 - **Isolated connections.** Each connection has its own config folder (`AZURE_CONFIG_DIR`)
   and keychain entries. Secret fields go straight to the keychain; `connection.json` is
   readable by your user only.
-- **Checked every time.** Before any Terraform runs, rubixd confirms the signed-in identity
+- **Checked every time.** Before anything runs, rubixd confirms the signed-in identity
   matches the diagram's tenant and subscription.
 - **Sign-in methods ranked.** Browser sign-in and certificates come before long-lived
   secrets; the Connections page marks the weaker ones.
@@ -172,9 +197,10 @@ See [Auth and credentials](auth.md) for the details.
 
 | You want to… | Start in | Then |
 |---|---|---|
-| Add an Azure resource type | `backend/ir` (type, properties, validation, `TypeInfo`) | emitter in `compiler/azure`, network model if it affects traffic, prices in `pricing`, icon in `frontend/src/components/canvas/iconKinds.ts`, docs |
+| Add an Azure resource type | `backend/ir` (type, properties, validation, `TypeInfo`) | emitter in `compiler/azure`, network model if it affects traffic, prices in `pricing`, icon in `frontend/src/components/canvas/iconKinds.ts`, its Azure type in `spend/match.go`, docs |
 | Add a connection kind | `ir.Relationships` | validator rule, compiler, network model, [editing](editing.md) table |
-| Add a built-in rule | `backend/rules/builtin.yaml` | a Go function in `rules/env.go` if CEL needs one; see [Writing rules](rules.md) |
+| Add a built-in rule | `backend/rules/builtin.yaml` | a Go function in `rules/env.go` if CEL needs one, and a row in [Review](review.md#built-in-rules) (a test checks); see [Writing rules](rules.md) |
+| Add a template | `backend/templates/<id>.json` | its place in `templates.go`, an icon in `templateDrawings.ts`, a connectivity test, and [Templates](templates.md) |
 | Add an API endpoint | `backend/api/api.go` | client in `frontend/src/lib/api.ts` |
 | Add a sign-in method | `backend/auth/<cloud>` | see [Auth and credentials](auth.md) |
 

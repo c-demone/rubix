@@ -11,7 +11,7 @@ When Rubix opens (and from **File › New from Template…**, ++cmd+shift+n++ / 
 - **Blank diagram:** an empty canvas. Open the toolbox (++cmd+k++ / ++ctrl+k++) to add a
   resource group first.
 - **Open…:** a `.rbx` file.
-- **Recent:** the last files you opened or saved.
+- **Recent:** the last files you opened or saved, in a row above the templates.
 - **Templates:** the ones that ship with Rubix, simplest first, then **My templates**, your own
   starting points (below). Pick one to see it as a **Toy** or a **Map**, with its price and what
   you fill in; **More info** has the whole description. **Use this template** (or a double-click)
@@ -64,8 +64,8 @@ or choosing **Don't Save** removes the copy.
 a description and tags. Templates appear under **My templates** on the start screen;
 picking one opens a new, unsaved copy, so the template itself never changes.
 
-Pick one there for **Rename**, **Export…** (a `.rbx` file to share) and **Delete…**
-(delete). **Import…** adds a template from a `.rbx` file someone shared with you.
+Pick one there for **Rename**, **Export…** (a `.rbx` file to share) and **Delete…**.
+**Import…** adds a template from a `.rbx` file someone shared with you.
 
 ## The file format
 
@@ -93,6 +93,10 @@ Your diagrams are wherever you save them. Rubix's own files live in its data fol
 | `recent.json` | The last 10 files |
 | `recovery.json` | Unsaved work, until you save or discard it |
 | `templates/` | My templates |
+| `connections/` | [Connections](connections.md#where-things-are-kept), without their secrets |
+| `packs/` | Your [rule packs](rules.md#adding-your-own-packs) |
+| `state/`, `state-backups/` | [State](state.md), encrypted |
+| `deployed/`, `history/`, `deploy-log.jsonl` | [Deployed versions](production.md#where-rubix-keeps-it) and the record of every run |
 | `chats/` | [Chats with the Assistant](assistant.md#earlier-chats), by diagram, until their days run out |
 
 Rubix only writes to files you picked in a dialog, opened, or saved before.

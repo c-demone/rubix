@@ -3,7 +3,7 @@
 The network model (`backend/netmodel`) works out, from the diagram alone, what Azure
 would do with network traffic: which NSG rule decides a flow, which route it takes, how a
 VM reaches the internet and what the internet can reach. It needs no Azure account and
-deploys nothing. The Review rules (v0.3) are built on it, for example
+deploys nothing. The Review rules are built on it, for example
 `reachable("internet", vm, 22)`.
 
 ## What it answers
@@ -144,15 +144,15 @@ The same question is available to scripts as `POST /connectivity` on rubixd:
 
 ## Coverage and known gaps
 
-| Area | Covered | Not yet | When |
-|---|---|---|---|
-| VNets, subnets | Address spaces, subnet inside VNet, overlaps, overlap between peered VNets | — | — |
-| NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above | later |
-| Routes | System routes, VNet peering (not transitive), route tables, virtual appliances (VMs with IP forwarding), Azure Firewall (network, application and DNAT rules) | Gateway routes and BGP (no VPN or ExpressRoute gateways yet); source NAT on a VM appliance; firewall IP groups, deny rules and rule collection priorities | v1.1 |
-| Egress | Route table `0.0.0.0/0` (Azure Firewall, appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer. Asymmetric routing is flagged as a warning, but exposure still counts the way in | v1.1 |
-| Load balancers | Public and internal, one frontend and rule | Several rules, NAT rules, HA ports; routes that point at an internal load balancer (firewall VMs behind it) aren't followed yet | 1.x |
-| Private access | n/a | Private endpoints, private DNS, service public-access flags | v1.1 |
-| Calibration | n/a | Checking the model against Network Watcher on test deploys | v1.1 |
+| Area | Covered | Not yet |
+|---|---|---|
+| VNets, subnets | Address spaces, subnet inside VNet, overlaps, overlap between peered VNets | — |
+| NSGs | Subnet and NIC NSGs (both checked, in Azure's order), priorities, defaults, service tags, port ranges | Application security groups; service tags beyond the three above |
+| Routes | System routes, VNet peering (not transitive), route tables, virtual appliances (VMs with IP forwarding), Azure Firewall (network, application and DNAT rules) | Gateway routes and BGP (no VPN or ExpressRoute gateways yet); source NAT on a VM appliance; firewall IP groups, deny rules and rule collection priorities |
+| Egress | Route table `0.0.0.0/0` (Azure Firewall, appliance or `None`), NAT gateway, VM public IP, default outbound access | Outbound rules on a load balancer. Asymmetric routing is flagged as a warning, but exposure still counts the way in |
+| Load balancers | Public and internal, one frontend and rule | Several rules, NAT rules, HA ports; routes that point at an internal load balancer (firewall VMs behind it) aren't followed yet |
+| Private access | n/a | Private endpoints, private DNS, service public-access flags. Review checks that they're set up, but reachability answers don't follow them yet |
+| Calibration | n/a | Checking the model against Network Watcher on test deploys |
 
 ## Tests
 

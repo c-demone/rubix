@@ -12,9 +12,6 @@ anything starts.
 2. Click **Add connection**.
 3. Choose how to sign in. Methods are listed safest first:
 
-![The Connections page with the demo connection signed in](assets/screenshots/connections-page.png)
-*Each connection is an identity in a tenant; the card shows who it acts as and whether the open diagram uses it.*
-
    | Method | What is stored | When to use it |
    |---|---|---|
    | **Sign in with Azure** (recommended) | nothing secret | Your own account. MFA, Conditional Access and PIM apply. |
@@ -33,6 +30,9 @@ anything starts.
 Secret fields (client secret, certificate, certificate password) are sent once to the
 local Rubix backend, which stores them in the OS keychain. They are never written to
 disk or kept by the app.
+
+![The Connections page with the demo connection signed in](assets/screenshots/connections-page.png)
+*Each connection is an identity in a tenant; the card shows who it acts as and whether the open diagram uses it.*
 
 ## Where a diagram deploys
 
@@ -72,7 +72,7 @@ subscription too.
 | Sign-in needed | Never signed in, or the session expired. Click **Sign in**. |
 | Error | Anything else, such as a tenant or subscription that doesn't match, or a missing Azure CLI. |
 
-**Test** is read-only: it never deploys anything and never runs Terraform.
+**Test** is read-only: it never deploys anything and never runs the engine.
 
 ## SSH key
 
@@ -84,7 +84,7 @@ Only public keys (`.pub`) are ever read.
 
 Rubix also uses the connection, read-only, to fill the inspector's VM size, disk type and
 region choices from your subscription, and to check sizes and vCPU quota before Plan and
-Deploy (see [Choices from Azure](editing.md#choices-from-azure)), and to search your
+Deploy (see [Choices from Azure](compute.md#choices-from-azure)), and to search your
 directory for Entra users, groups and apps. Every Azure sign-in method can do this:
 
 | Method | How Rubix gets a short-lived lookup token |
@@ -103,7 +103,7 @@ what the subscription can use, never anything secret.
 ## What the account needs
 
 The account a connection signs in with (you, a service principal or a managed identity)
-is the one Terraform deploys as. On the subscription, or on the resource groups Rubix
+is the one your diagrams deploy as. On the subscription, or on the resource groups Rubix
 creates, it needs:
 
 - **Contributor**, to create the resources; and
@@ -114,7 +114,8 @@ creates, it needs:
 - **A custom role defined for the whole subscription** also needs permission to create
   roles there (Owner or User Access Administrator on the subscription).
 
-**Plan** works with less: Reader is enough to see what would change.
+**Plan** works with less: Reader is enough to see what would change. Reader also covers
+[actual costs](costs.md#actual-costs).
 
 To **search the directory** when granting roles to Entra users, groups and apps, the
 account also needs to read Microsoft Entra ID:
@@ -129,13 +130,13 @@ account also needs to read Microsoft Entra ID:
 
 Search results are fetched when you type and never stored on disk.
 
-**Lustre Blob integration** needs the same read access at Deploy: Terraform looks up
+**Lustre Blob integration** needs the same read access at Deploy: Rubix looks up
 Azure's HPC Cache Resource Provider in your directory (by its app ID) to grant it roles
 on the storage account. Without it, Plan stops with a Microsoft Graph permission error.
 
 Signing in to VMs with Entra ID is separate: it's for the people who log in to the
 machines, and is granted per VM (Virtual Machine User Login or Administrator Login). See
-[Signing in with Entra ID](editing.md#signing-in-with-entra-id).
+[Signing in with Entra ID](access.md#signing-in-with-entra-id).
 
 ## Where things are kept
 

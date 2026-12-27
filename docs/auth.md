@@ -9,7 +9,7 @@ user's shell (`ARM_*`, `AWS_*`, `GOOGLE_*`) are stripped before every run.
 
 **Fail closed.** Before every plan, apply or destroy the backend checks that the live
 identity matches the diagram's target. A mismatch stops the run before anything compiles.
-Destroy additionally requires typing the target scope.
+Destroy additionally requires typing the diagram's name.
 
 **Check without running.** `POST /connections/{id}/test` reports who a connection acts as
 (`signed_in`), that it is fully configured (`ready`), that it needs a sign-in
@@ -33,11 +33,12 @@ for the Connections page is [connections.md](connections.md).
 
 Adding a cloud: implement `auth.Method` in `auth/<cloud>` and register it in `cmd/rubixd`.
 
+Secrets go to the OS keychain through `auth/keystore`: Keychain on macOS (`security`), Credential
+Manager on Windows, Secret Service on Linux (`secret-tool`).
+
 ## Known gaps
 
-- `keystore` supports macOS (`security`) and Linux (`secret-tool`). Windows is not implemented.
 - `sp-cert` keeps the PFX in the keychain; hardware-bound keys (TPM / Secure Enclave) are future work.
-- Apply re-plans instead of applying the plan the user reviewed. Persisting an encrypted plan is future work.
+- Apply plans again instead of applying the plan the user reviewed. It stops if what would be deleted or replaced differs from what was reviewed. Keeping an encrypted plan is future work.
 - Azure `interactive` and the AWS/GCP CLIs require those CLIs to be installed.
 - AWS/GCP compilers are not implemented; their auth methods are.
-- State is local per diagram and connection, encrypted with a key in the OS keychain (see [Where state lives](state.md)). Shared state in Azure Storage is future work.

@@ -51,9 +51,18 @@ Rubix refuses to load a pack with a mistake in it, and says where: an unknown ke
 type, a duplicate id, or an expression that doesn't compile, for example
 `rule pack Contoso standards, rule contoso.ssh-from-internet: when: ERROR: <input>:1:12: …`.
 
-Resource types: `management.resource_group`, `network.vpc` (VNet), `network.subnet`,
-`network.security_group`, `network.load_balancer`, `compute.virtual_machine`,
-`storage.block` (managed disk), `storage.object` (storage account), `storage.fileshare`.
+Resource types:
+
+| | |
+|---|---|
+| Management | `management.resource_group`, `management.log_analytics` |
+| Compute | `compute.virtual_machine`, `compute.scale_set` |
+| Network | `network.vpc`, `network.subnet`, `network.security_group`, `network.load_balancer`, `network.nat_gateway`, `network.route_table`, `network.firewall`, `network.bastion`, `network.private_endpoint`, `network.private_dns_zone`, `network.existing_vnet` |
+| Storage | `storage.block`, `storage.object`, `storage.fileshare`, `storage.lustre` |
+| Identity | `identity.managed_identity`, `identity.role_definition`, `identity.entra_principal` |
+| Security | `security.key_vault` |
+
+`network.vpc` is a virtual network, `storage.block` a managed disk and `storage.object` a storage account.
 
 ## CEL in five minutes
 
@@ -63,7 +72,7 @@ A `when` expression reads like a condition in most languages.
 |---|---|
 | `resource.name == "vm-login"` | equality; `!=`, `<`, `<=`, `>`, `>=` too |
 | `a && b`, `a \|\| b`, `!a` | and, or, not |
-| `resource.properties.size in ["large", "xlarge"]` | membership in a list (or a key in a map) |
+| `resource.properties.size in ["Standard_D4s_v5", "Standard_D8s_v5"]` | membership in a list (or a key in a map) |
 | `has(resource.properties.public_ip)` | the property is set |
 | `resource.name.startsWith("vm-")` | also `endsWith`, `contains`, `matches("^vm-[a-z]+$")` (regular expression) |
 | `size(resource.properties.ingress) > 10` | length of a list, map or string |
@@ -100,7 +109,7 @@ A rule that errors while running doesn't stop Review: it shows as a warning sayi
 | `reachable(src, dst, port, proto)` | bool | The same for `"tcp"`, `"udp"`, `"icmp"` or `"*"`. |
 | `exposed(resource)` | bool | The internet can reach it on at least one port. |
 | `protected(resource)` | bool | An NSG filters its traffic: for a VM, on its network interface or its subnet; for a subnet, its own. |
-| `has_edge(resource, rel)` | bool | It has a drawn connection of that kind: `"protected_by"`, `"mounts"`, `"reads_from"`, `"routes_to"`, `"peered_with"`, `"belongs_to"`, `"deployed_in"`. A peering counts from both VNets, whichever way it was drawn. |
+| `has_edge(resource, rel)` | bool | It has a drawn connection of that kind: `"protected_by"`, `"mounts"`, `"reads_from"`, `"routes_to"`, `"peered_with"`, `"writes_to"`, `"egress_via"`, `"routed_by"`, `"belongs_to"`, `"deployed_in"` and the others in a `.rbx` file's edges. A peering counts from both VNets, whichever way it was drawn. |
 | `linked(resource, rel)` | list | The resources it connects to that way, each in the same form as `resource`. |
 | `caf_prefix(type)` | string | Azure's naming prefix for a type (`"vm-"`, `"vnet-"`, …), or `""`. |
 | `egress(resource)` | string | How a VM reaches the internet: `"virtual_appliance"` (a VM appliance or an Azure Firewall), `"none"`, `"nat_gateway"`, `"public_ip"` or `"default_outbound"`. |
@@ -135,7 +144,7 @@ when: >-
 
 # Only approved VM sizes.
 applies_to: [compute.virtual_machine]
-when: '!(resource.properties.size in ["small", "medium", "large"])'
+when: '!(resource.properties.size in ["Standard_B2s", "Standard_D2s_v5", "Standard_D4s_v5"])'
 
 # Every VM that mounts a disk mounts a premium one.
 applies_to: [compute.virtual_machine]
@@ -184,7 +193,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version: "1.24" }
+        with: { go-version: "1.26" }
       - name: Build rubixd
         run: go install github.com/c-demone/rubix/backend/cmd/rubixd@latest
       - name: Check every pack against the test diagrams

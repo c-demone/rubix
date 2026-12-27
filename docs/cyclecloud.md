@@ -84,5 +84,5 @@ can reach it.
   [Connecting to your organisation's hub](hub.md)). Then replace the NAT gateway with a route to
   the hub firewall, and allow the domains CycleCloud needs there.
 - **Your own node images.** Build them in a Compute Gallery and use their resource IDs in
-  CycleCloud's cluster templates. Rubix's [image fields](editing.md#your-own-images) are for
+  CycleCloud's cluster templates. Rubix's [image fields](compute.md#your-own-images) are for
   VMs that Rubix itself deploys.
