@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react"
 import type { MethodInfo, MethodParam, Provider } from "../../lib/api"
 import { useConnections } from "../../state/connections"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -76,7 +77,7 @@ export function AddConnectionDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Add connection" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <Modal aria-label="Add connection" onClose={onClose}>
       <form className="rx-modal__card rx-addconn" onSubmit={submit} autoComplete="off">
         <header><h2>Add connection</h2><button type="button" className="rx-x" onClick={onClose} aria-label="Close">✕</button></header>
 
@@ -145,6 +146,6 @@ export function AddConnectionDialog({ onClose }: { onClose: () => void }) {
           </button>
         </footer>
       </form>
-    </div>
+    </Modal>
   )
 }

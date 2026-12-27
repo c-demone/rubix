@@ -7,6 +7,7 @@ import { useDiagram } from "../../state/diagram"
 import { useDocument } from "../../state/document"
 import { useEngine } from "../../state/engine"
 import { useSettings } from "../../state/settings"
+import { Modal } from "../shell/Modal"
 import "./designDoc.css"
 
 /** File › Write Design Doc… and the Assistant's button. */
@@ -68,7 +69,7 @@ function DesignDocForm() {
 
   const who = demo ? "the demo writer" : `${llm.model || llm.provider}`
   return (
-    <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Write the design doc" onKeyDown={(e) => e.key === "Escape" && close()}>
+    <Modal aria-label="Write the design doc" onClose={close}>
       <div className={`rx-modal__card rx-filedlg rx-docdlg${stage.kind === "done" ? " wide" : ""}`}>
         <header><h2>Design doc</h2><button type="button" className="rx-x" onClick={close} aria-label="Close">✕</button></header>
 
@@ -120,6 +121,6 @@ function DesignDocForm() {
           )}
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }

@@ -6,6 +6,7 @@ import type { Opened } from "../../lib/store"
 import { useDiagram } from "../../state/diagram"
 import { useDocument } from "../../state/document"
 import type { Diagram } from "../../types/ir"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 
 /**
@@ -75,7 +76,7 @@ function PromoteDialog({ onClose }: { onClose: () => void }) {
 
   const name = to?.name ?? "the production diagram"
   return (
-    <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Promote">
+    <Modal aria-label="Promote" onClose={onClose}>
       <div className="rx-modal__card rx-confirm rx-promote">
         <header><h2>Promote into {name}</h2></header>
         {step.at === "finding" && <p className="rx-promote__busy"><i aria-hidden /> Looking for {name}…</p>}
@@ -106,7 +107,7 @@ function PromoteDialog({ onClose }: { onClose: () => void }) {
             </>}
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }
 

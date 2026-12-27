@@ -324,6 +324,7 @@
 #check([In greyscale, every state is still clear: errors and warnings, running and done, allowed and blocked.], src: "ux")
 #check([With Reduce Motion on, nothing loops or slides. At 200% zoom nothing is cut off.], src: "ux")
 #check([VoiceOver names every button, tab and field, and reads out a finished run and a new error.], src: "ux")
+#check([Every dialog closes with Esc, keeps Tab inside, and leaves the keyboard on the button that opened it.], src: "ux")
 #check-sub([True and finished])
 #check([No sample data, "coming soon" or placeholder anywhere: the Costs page shows this diagram's own figures or isn't there.], src: "ux")
 #check([Every empty state (no diagram, no connections, no deployments, no chats, offline prices) looks designed and says what to do.], src: "ux")

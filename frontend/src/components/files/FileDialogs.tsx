@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useDiagram } from "../../state/diagram"
 import { useDocument } from "../../state/document"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 import "./files.css"
 
@@ -11,8 +12,7 @@ export function UnsavedDialog() {
   useEffect(() => { save.current?.focus() }, [asking])
   if (!asking) return null
   return (
-    <div className="rx-modal" role="alertdialog" aria-modal="true" aria-labelledby="rx-unsaved-t"
-      onKeyDown={(e) => e.key === "Escape" && asking.resolve("cancel")}>
+    <Modal role="alertdialog" aria-labelledby="rx-unsaved-t" onClose={() => asking.resolve("cancel")}>
       <div className="rx-modal__card rx-filedlg">
         <h2 id="rx-unsaved-t">Save changes to “{asking.name}”?</h2>
         <p className="dim">Your changes will be lost if you don't save them.</p>
@@ -23,7 +23,7 @@ export function UnsavedDialog() {
           <button ref={save} className="rx-btn apply" onClick={() => asking.resolve("save")}>Save…</button>
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -41,7 +41,7 @@ export function RecoveryDialog() {
   const { recovery, restore, discardRecovery } = useDocument()
   if (!recovery) return null
   return (
-    <div className="rx-modal" role="alertdialog" aria-modal="true" aria-labelledby="rx-rec-t">
+    <Modal role="alertdialog" aria-labelledby="rx-rec-t">
       <div className="rx-modal__card rx-filedlg">
         <h2 id="rx-rec-t">Restore unsaved changes?</h2>
         <p>Rubix closed before <b>{recovery.name}</b> was saved. A copy of your work from {ago(recovery.savedAt)} was kept.</p>
@@ -51,7 +51,7 @@ export function RecoveryDialog() {
           <button className="rx-btn apply" autoFocus onClick={restore}>Restore</button>
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -79,7 +79,7 @@ function SaveTemplateForm() {
     if (!ok) setBusy(false)
   }
   return (
-    <div className="rx-modal" role="dialog" aria-modal="true" aria-label="Save as template" onKeyDown={(e) => e.key === "Escape" && close()}>
+    <Modal aria-label="Save as template" onClose={close}>
       <form className="rx-modal__card rx-filedlg" onSubmit={submit}>
         <header><h2>Save as template</h2><button type="button" className="rx-x" onClick={close} aria-label="Close">✕</button></header>
         <p className="dim">Saves this diagram ({count} resources) to <b>My templates</b>, so you can start new diagrams from it.</p>
@@ -98,7 +98,7 @@ function SaveTemplateForm() {
           <button type="submit" className="rx-btn apply" disabled={!name.trim() || busy}>{busy ? "Saving…" : "Save template"}</button>
         </footer>
       </form>
-    </div>
+    </Modal>
   )
 }
 

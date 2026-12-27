@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { groupDestroy, type DestroyRow } from "../../lib/destroyList"
 import type { DestroyItem } from "../../lib/events"
+import { Modal } from "../shell/Modal"
 import "../panels.css"
 
 interface Props {
@@ -39,7 +40,7 @@ export function ConfirmDeletes({ items, boxName, production, name, onConfirm, on
   })
 
   return (
-    <div className="rx-modal" role="alertdialog" aria-modal="true" aria-label={production ? "Change window" : "Confirm deletes"}>
+    <Modal role="alertdialog" aria-label={production ? "Change window" : "Confirm deletes"} onClose={onCancel}>
       <div className="rx-modal__card rx-confirm rx-destroy">
         <header><h2>{production ? `Change window: ${n} resource${n === 1 ? "" : "s"} removed` : `This deploy removes ${n} resource${n === 1 ? "" : "s"}`}</h2></header>
         {production
@@ -78,7 +79,7 @@ export function ConfirmDeletes({ items, boxName, production, name, onConfirm, on
           </button>
         </footer>
       </div>
-    </div>
+    </Modal>
   )
 }
 

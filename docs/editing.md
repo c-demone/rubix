@@ -74,7 +74,7 @@ box near a container's right or bottom edge grows the container to hold it.
 
 ## Select and inspect
 
-Click a box to select it. **Double-click** it (or press **Enter**, or choose **Edit…** in
+Click a box to select it, or reach it with **Tab**: a ring shows where you are. **Double-click** it (or press **Enter**, or choose **Edit…** in
 the right-click menu) to open the **inspector** on the right. Once open, it follows
 whatever you click. **Esc** or its ✕ closes it and keeps the selection; clicking empty
 canvas closes it and clears the selection.

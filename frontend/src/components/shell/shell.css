@@ -22,7 +22,7 @@
 .rx-rail__btn:hover,.rx-rail__btn.on{color:var(--text-bright)}
 .rx-rail__btn svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--spring)}
 .rx-rail__btn:hover svg{transform:scale(1.12)}
-.rx-rail__btn:focus-visible{outline:2px solid var(--azure-light);outline-offset:2px}
+.rx-rail__btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* hover label to the right of the rail */
 .rx-rail__btn::after{content:attr(data-tip);position:absolute;left:54px;top:50%;transform:translate(-6px,-50%);opacity:0;pointer-events:none;white-space:nowrap;
   padding:4px 9px;border-radius:8px;background:var(--glass-strong);border:1px solid var(--glass-border);color:var(--text-bright);font:500 12px Inter,system-ui,sans-serif;

@@ -5,10 +5,10 @@
 .rx-review-badge:hover,.rx-review-badge[aria-pressed="true"]{border-color:var(--azure-light);color:var(--text-bright)}
 .rx-review-badge.ok{color:var(--ok-text)}
 .rx-review-badge.warn{color:var(--warn-text)}
-.rx-review-badge.err{color:var(--danger)}
+.rx-review-badge.err{color:var(--danger-text)}
 .rx-review-badge b{min-width:16px;height:16px;padding:0 4px;border-radius:8px;display:grid;place-items:center;font-size:10px;color:#fff}
 .rx-review-badge b.e{background:var(--danger)}
-.rx-review-badge b.w{background:var(--warn-text);color:#1a1200}
+.rx-review-badge b.w{background:var(--warn-text);color:var(--bg)}
 
 .rx-review header .rx-btn.small{height:26px;padding:0 10px;font-size:11px}
 .rx-review__notice{padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);
@@ -20,7 +20,7 @@
 .rx-review ul>li{padding:8px 10px;border-radius:10px;background:var(--field);border:1px solid var(--glass-border)}
 .rx-review__item{all:unset;display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;width:100%;cursor:pointer;line-height:1.45}
 .rx-review__item:disabled{cursor:default}
-.rx-review__item:focus-visible{outline:2px solid var(--azure-light);outline-offset:3px;border-radius:4px}
+.rx-review__item:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
 .rx-review__item .msg b{color:var(--text-bright);margin-right:6px}
 .rx-review .dot{width:8px;height:8px;border-radius:50%;margin-top:4px}
 .rx-review .dot.error{background:var(--danger)}.rx-review .dot.warning{background:var(--warn-text)}.rx-review .dot.info{background:var(--azure-light)}
@@ -39,4 +39,4 @@
 .rx-mark{position:absolute;top:-7px;left:-7px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;z-index:2;
   font:700 10px Inter,sans-serif;color:#fff;box-shadow:0 0 0 2px var(--bg2)}
 .rx-mark.error{background:var(--danger)}
-.rx-mark.warning{background:var(--warn-text);color:#1a1200;font-size:8px}
+.rx-mark.warning{background:var(--warn-text);color:var(--bg);font-size:8px}

@@ -180,6 +180,34 @@ async def costs_page(page) -> None:
     await page.locator(".react-flow__node.selected").wait_for(timeout=5_000)
 
 
+async def keyboard(page) -> None:
+    """Without the mouse: a box shows a ring and Enter opens it; Enter still presses buttons; dialogs
+    keep Tab inside, close on Esc and give the keyboard back."""
+    await page.locator(".react-flow__node").first.focus()
+    for _ in range(10):  # past the badges inside a box, to the next box
+        await page.keyboard.press("Tab")
+        if await page.evaluate("() => document.activeElement.matches('.react-flow__node')"):
+            break
+    ring = await page.evaluate("""() => { const n = document.activeElement.querySelector(':scope>.rx-node,:scope>.rx-container');
+      return n ? getComputedStyle(n).outlineStyle : 'not on a box' }""")
+    if ring != "solid":
+        raise AssertionError(f"no ring round the box with the keyboard: {ring}")
+    await page.keyboard.press("Enter")
+    await page.locator(".rx-insp").wait_for(timeout=5_000)
+    settings = page.locator("nav[aria-label=Main] [aria-label=Settings]")
+    await settings.focus()
+    await page.keyboard.press("Enter")
+    await page.locator(".rx-settings").wait_for(timeout=5_000)
+    for _ in range(30):
+        await page.keyboard.press("Tab")
+        if not await page.evaluate("() => !!document.activeElement.closest('[aria-modal]')"):
+            raise AssertionError("Tab left the Settings dialog")
+    await page.keyboard.press("Escape")
+    await page.locator(".rx-settings").wait_for(state="detached", timeout=5_000)
+    if await page.evaluate("() => document.activeElement.getAttribute('aria-label')") != "Settings":
+        raise AssertionError("closing Settings didn't give the keyboard back")
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -211,6 +239,7 @@ async def run(base: str) -> None:
         await step("Design doc", design_doc(page))
         await step("Chat history", chat_history(page))
         await step("Costs page", costs_page(page))
+        await step("Keyboard only", keyboard(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()

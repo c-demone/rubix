@@ -25,6 +25,9 @@ const inField = (t: EventTarget | null) => {
   return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
 }
 
+/** True for a button or link, which Enter presses. */
+const onControl = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("button,a[href],summary,[role=tab],[role=menuitem]")
+
 function selectedId(): string | undefined {
   const sel = useDiagram.getState().nodes.filter((n) => n.selected)
   return sel.length === 1 ? sel[0].id : undefined
@@ -34,7 +37,7 @@ function selectedId(): string | undefined {
  * Canvas shortcuts, active while `enabled` (Design page, no dialog open):
  *  - ⌘Z / Ctrl+Z undo; ⇧⌘Z, Ctrl+Shift+Z or Ctrl+Y redo
  *  - ⌘A / Ctrl+A select everything, or everything inside the one selected container
- *  - Enter open the inspector for the selected box
+ *  - Enter open the inspector for the selected box (unless a button has the keyboard: it presses that)
  *  - ⌘D / Ctrl+D duplicate the selected boxes (not containers)
  *  - Delete or Backspace delete the selected boxes (one confirmation for several)
  *  - Shift+F10 or the menu key open the right-click menu for it
@@ -90,6 +93,7 @@ export function useEditKeys(enabled: boolean, openMenu: (id: string) => void) {
       const id = selectedId()
       if (!id) return
       if (e.key === "Enter" && !mod) {
+        if (onControl(e.target)) return
         e.preventDefault()
         editBox(id)
         return

@@ -348,6 +348,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] In greyscale, every state is still clear: errors and warnings, running and done, allowed and blocked. {ux}
 - [ ] With Reduce Motion on, nothing loops or slides. At 200% zoom nothing is cut off. {ux}
 - [ ] VoiceOver names every button, tab and field, and reads out a finished run and a new error. {ux}
+- [ ] Every dialog closes with Esc, keeps Tab inside, and leaves the keyboard on the button that opened it. {ux}
 ## True and finished
 - [ ] No sample data, "coming soon" or placeholder anywhere: the Costs page shows this diagram's own figures or isn't there. {ux}
 - [ ] Every empty state (no diagram, no connections, no deployments, no chats, offline prices) looks designed and says what to do. {ux}

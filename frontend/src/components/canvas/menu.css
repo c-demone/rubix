@@ -7,9 +7,9 @@
   color:var(--text-bright);font:inherit;text-align:left;cursor:pointer}
 .rx-menu button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rx-menu button:hover:not(:disabled),.rx-menu button:focus-visible,.rx-menu button.on{background:var(--field);outline:none}
-.rx-menu button:focus-visible{box-shadow:inset 0 0 0 1px var(--azure-light)}
+.rx-menu button:focus-visible{box-shadow:inset 0 0 0 1px var(--focus)}
 .rx-menu button:disabled{color:var(--text-dim);opacity:.55;cursor:default}
-.rx-menu button.danger{color:var(--danger)}
+.rx-menu button.danger{color:var(--danger-text)}
 .rx-menu button.danger:hover{background:color-mix(in srgb,var(--danger) 12%,transparent)}
 .rx-menu kbd{font:inherit;font-size:11px;color:var(--text-dim)}
 .rx-menu i{font-style:normal;color:var(--text-dim);font-size:14px}

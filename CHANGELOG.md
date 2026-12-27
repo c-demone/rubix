@@ -40,6 +40,12 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
+- **Working by keyboard.** The box or line you've reached with Tab has a ring, as does every button and
+  field. Enter on a button presses it even when a box is selected (it opened the inspector instead).
+  Every dialog closes with Esc, keeps Tab inside and gives the keyboard back when it closes.
+- **Easier to read.** In the light theme, network and subnet names, prices, warnings, *OK* and *Destroy*
+  are darker, and the pale icons too; *Destroy* is brighter in the dark one. The dock's tabs, the
+  environment chip and other small buttons are at least 24 px high.
 - A `.rbx` file or template whose resources leave out empty `properties` opens, instead of failing
   with "Cannot read properties of undefined".
 - The Connections page drew its cards on top of the page's title, and the Costs page's legend sat at
