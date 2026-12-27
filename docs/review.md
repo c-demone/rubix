@@ -73,6 +73,14 @@ The SSH, RDP, default outbound and missing-NSG rules apply to VM scale sets as w
 | `identity.grant-to-user` | info | an Entra user (a person) is granted roles directly instead of through a group | — |
 | `identity.reads-without-identity` | warning | a VM or scale set reads from or writes to a storage account or SMB share but has no identity, so it can't be granted access | Turns its system-assigned identity on |
 | `storage.lustre-large` | info | a Lustre file system is larger than Azure's standard maximum for its tier (needs a support request) | — |
+| `net.private-without-endpoint` | warning | a storage account or key vault is private only but has no private endpoint, so nothing can reach it | — |
+| `pe.zone-not-linked` | warning | a private endpoint's DNS zone isn't linked to its network, so VMs there still get the public address | — (**Link zone** in the endpoint's inspector) |
+| `pe.no-zone` | info | a private endpoint has no DNS zone (fine when your organisation's DNS handles it) | — (**Add zone** in the endpoint's inspector) |
+| `bas.nsg-rules` | error | the NSG on `AzureBastionSubnet` lacks rules Bastion needs | Adds the missing rules |
+| `state.production-local` | warning | a production diagram keeps its [state](state.md) on this computer (an error when Settings › State requires shared state) | — |
+| `preflight.state-storage`, `preflight.state-vault` | warning | the shared state's storage account or key vault isn't set up safely (a production Deploy stops on the serious ones: see [Checked before every run](state.md#checked-before-every-run)) | — |
+| `preflight.state-not-found` | warning | Rubix can't see the shared state's storage account or key vault | — |
+| `preflight.deployer-role` | warning | the connection deploys as Owner or Contributor, so storage keys end up in state | — |
 | `preflight.size` | warning | a VM or scale set size isn't offered in its region or zone, or the connection's subscription can't use it (Deploy stops on this) | — |
 | `preflight.image` | warning | a VM's own image doesn't exist or can't be read, isn't in or replicated to its region, isn't offered there (Marketplace), or its terms aren't accepted (Deploy stops on this) | — |
 | `preflight.quota` | warning | the VMs and scale sets need more vCPUs than the subscription's quota has free in the region (family, regional total or Spot) | — |

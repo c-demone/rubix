@@ -7,8 +7,9 @@ compiles to, and whether traffic gets from one box to another.
 
 With Rubix open, the agent works on **the diagram you have open**, including unsaved edits, and
 can **propose changes**. A proposal appears on the canvas for you to accept or reject. Accepting
-applies it as one edit, so **Undo** takes it back. Every other tool only reads. Nothing is ever
-deployed or sent to Azure, and the agent never gets your Azure sign-in.
+applies it as one edit, so **Undo** takes it back. Every other tool only reads. An agent
+can't plan, deploy or destroy. When it asks for prices or sizes, Rubix looks them up itself, so the
+agent never gets your Azure sign-in.
 
 ## Set it up
 

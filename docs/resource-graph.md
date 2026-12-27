@@ -1,9 +1,8 @@
 # Resource graph
 
 Before writing Terraform, Rubix works out which resources must exist before others:
-the **resource graph**. It lives in `backend/graph` and is used by the compiler today.
-The Review rules, the network model, the impact view before Delete or Destroy, deploy
-waves and auto-layout will build on it.
+the **resource graph**. It lives in `backend/graph`. The compiler, Review and the network
+model all use it.
 
 ## What counts as a dependency
 
@@ -15,8 +14,8 @@ A resource needs another to exist first when:
 | It has a structural edge to it | a VM *deployed in* a subnet, a VNet *belongs to* a resource group | relationships marked `Structural` in `ir.Relationships`, for every type |
 | Its generated code references it | a VM's network interface uses the NSG the VM is *protected by* | declared by the provider's compiler, per type |
 
-Edges that only record intent, such as *reads from*, add no dependency until the
-compiler emits something that uses them (role assignments arrive with batch C).
+Other edges, such as *reads from*, add no dependency of their own. The role assignments they
+turn into are written after every resource.
 
 ## Order
 

@@ -44,15 +44,6 @@ confirm the first launch.
     After that it opens normally. On macOS 14 and earlier, right-clicking **Rubix** in
     Applications and choosing **Open** also works.
 
-    !!! warning "\"Rubix is damaged and can't be opened\""
-        `v0.2.0-rc.1` was built without any signature, which macOS on Apple silicon
-        reports as damaged. Later builds are ad-hoc signed and get the steps above
-        instead. To run rc.1 anyway, after dragging it to Applications:
-
-        ```sh
-        xattr -cr /Applications/Rubix.app
-        ```
-
 === "Windows"
 
     Run the installer. If SmartScreen says *Windows protected your PC*, choose
@@ -81,8 +72,8 @@ Rubix checks GitHub for a new version when it starts and every few hours (turn t
 
 Rubix isn't code-signed yet, which is why macOS can't update in place; signing comes after v1.0.
 Your settings, connections, keys and diagrams live outside the app, so updating keeps them. Pre-release
-builds (`-rc`) are offered newer pre-releases too; releases only releases. Versions before this one
-don't check: install the next version by hand once.
+builds (`-rc`) are offered newer pre-releases too; releases only releases. Versions before 0.8
+don't check: install the next one by hand once.
 
 ## Requirements
 

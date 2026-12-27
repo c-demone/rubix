@@ -21,6 +21,10 @@ All notable changes to Rubix are recorded here. The format follows
   Releases; every release rebuilds the site, and each build checks that the links work.
 
 ### Changed
+- **Docs, reviewed page by page.** The menu follows the work: design, check and cost, deploy and
+  operate, the Assistant. The long editing page is now four (the canvas; compute, storage and logs;
+  networking; identity, access and secrets). Steps, screenshots and version numbers match the app.
+  Tests fail if a rule or template isn't in the docs.
 - **The box you're editing stays in view.** When the side panel opens over it, the canvas slides just
   enough to show it. The zoom and the rest of the diagram stay as you left them.
 - The deploy dock names the engine you use (*Start OpenTofu*) and says in plain words what each step

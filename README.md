@@ -14,27 +14,32 @@
 
 Draw your architecture. See what it costs. Deploy it.
 
-**Documentation: [c-demone.github.io/rubix](https://c-demone.github.io/rubix/)** (live once the repo is public; until then, `make docs` serves it locally)
+**Documentation: [c-demone.github.io/rubix](https://c-demone.github.io/rubix/)**
 
 Rubix is a desktop app (Electron + React) with a Go backend that compiles a visual
-diagram to Terraform and deploys it. Azure first; AWS and GCP plug in behind the same
-interfaces.
+diagram to Terraform code and deploys it with OpenTofu. It reviews the design as you draw, prices
+it, and has an Assistant that proposes changes for you to accept. Azure first; AWS and GCP plug in
+behind the same interfaces.
 
 ```
 backend/
   cmd/rubixd/      entry point; Electron starts it and waits for RUBIX_READY:<port>
   ir/              diagram schema + validation (provider-neutral)
   auth/            connections, auth methods per cloud, OS keychain, deploy preflight
-  compiler/        Compiler interface; compiler/azure generates Terraform
-  deploy/          run pipeline, Terraform -json progress events, redaction
+  compiler/        Compiler interface; compiler/azure generates Terraform code
+  rules/ netmodel/ Review: the rule engine, and the network model it asks
+  pricing/ spend/  the estimate, and what Azure has billed
+  assistant/ mcp/  the built-in Assistant, and the MCP server for other agents
+  deploy/ state/   run pipeline, progress events, redaction; encrypted state
   api/             loopback HTTP + SSE, token-guarded (stdlib only)
 frontend/
-  src/components/canvas/   React Flow nodes with Azure icons in the corner
+  src/components/canvas/   the diagram: boxes, containers and lines (React Flow)
   src/components/deploy/   the deploy dock (steps, progress bar, log)
   src/components/shell/    nav rail, theme toggle, shared glass styles and motion
-  src/pages/               full pages reached from the rail (Costs)
+  src/pages/               full pages reached from the rail (Costs, Deployments, Connections)
   src/state/               Zustand stores
-docs/              architecture, roadmap, auth design
+docs/              the docs site: user guide and developer guide
+papers/            the PDF guides and the test plan (Typst)
 ```
 
 ```sh
@@ -44,22 +49,23 @@ make backend   # builds bin/rubixd
 cd frontend && npm run dev
 ```
 
-See [docs/auth.md](docs/auth.md) for how credentials and tenants are handled.
+`make demo` runs the backend in demo mode, with no Azure account. See
+[Run from source](docs/demo.md) and [Architecture](docs/architecture.md).
 
 ## Install
 
 Download the latest build for your platform from the
 [Download page](https://c-demone.github.io/rubix/download/): a `.dmg` for macOS (Apple
 silicon), an `.exe` installer for Windows, or an `.AppImage` / `.deb` for Linux.
-Builds are not code-signed yet, so macOS asks you to confirm the first launch
-(right-click the app, then Open).
+Builds are not code-signed yet, so macOS and Windows ask you to confirm the
+[first launch](https://c-demone.github.io/rubix/install/#first-launch).
 
 ## Releasing
 
 Versions follow [semver](https://semver.org). Update [CHANGELOG.md](CHANGELOG.md), then:
 
 ```sh
-git tag v0.2.0 && git push origin v0.2.0   # v0.2.0-rc.1 publishes a pre-release
+git tag v1.2.0 && git push origin v1.2.0   # v1.2.0-rc.1 publishes a pre-release
 ```
 
 The `release` workflow runs the full CI suite, builds the app on macOS, Windows and

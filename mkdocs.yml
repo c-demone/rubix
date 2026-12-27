@@ -57,33 +57,40 @@ nav:
   - Get started:
       - Install: install.md
       - Quickstart: quickstart.md
-  - User guide:
-      - Connections: connections.md
-      - Production and live systems: production.md
-      - Where state lives: state.md
-      - "Platform teams: shared state": platform-state.md
-      - Deployments: deployments.md
-      - Terminal through Bastion: terminal.md
-      - Templates: templates.md
-      - Azure CycleCloud: cyclecloud.md
+      - Getting help: help.md
+  - Design a diagram:
       - Editing a diagram: editing.md
+      - Templates: templates.md
+      - "Compute, storage and logs": compute.md
+      - Networking: networking.md
+      - "Identity, access and secrets": access.md
+      - Azure CycleCloud: cyclecloud.md
       - Connecting to your organisation's hub: hub.md
-      - Review: review.md
-      - Writing rules: rules.md
-      - Using Rubix with your AI agent: agents.md
-      - Cost estimates: costs.md
       - Saving and opening: files.md
       - Azure icons: icons.md
-      - Getting help: help.md
+  - Check and cost:
+      - Review: review.md
+      - Writing rules: rules.md
+      - Costs: costs.md
+  - Deploy and operate:
+      - Connections: connections.md
+      - Production and live systems: production.md
+      - Deployments: deployments.md
+      - Terminal through Bastion: terminal.md
+      - Where state lives: state.md
+      - "Platform teams: shared state": platform-state.md
+  - Assistant and agents:
+      - Assistant: assistant.md
+      - Using Rubix with your AI agent: agents.md
   - Develop:
       - Architecture: architecture.md
-      - Design system: design-system.md
       - Run from source: demo.md
+      - Testing: testing.md
+      - Design system: design-system.md
       - Auth and credentials: auth.md
       - Resource graph: resource-graph.md
-      - Testing: testing.md
       - Network model: network-model.md
-      - Assistant: assistant.md
+      - How the Assistant is built: assistant-internals.md
 
 markdown_extensions:
   - admonition

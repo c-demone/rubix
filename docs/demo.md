@@ -40,41 +40,42 @@ Destroy.
 Click the target in the top bar, pick **Demo (simulated)** and one of its made-up
 subscriptions, then click **Plan**, then **Deploy**.
 Demo runs need no account, no sign-in and no OpenTofu: rubixd compiles the diagram as
-usual, then replays realistic Terraform events from the generated `main.tf`. Nothing is
+usual, then replays realistic deploy events from the generated `main.tf`. Nothing is
 created anywhere.
 
-Things worth trying in demo mode (v0.5):
+Things worth trying:
+
+**Designing**
+
+- Pick a template on the start screen and switch between **Toy** and **Map**.
+- Ask the **Assistant** (the sparkle in the rail) to *build a small web app*, and accept its proposal.
+- Drag on empty canvas to select several boxes, then drag them into another subnet.
+- Drop **Azure Bastion** on a virtual network: `AzureBastionSubnet` appears with it.
+- A storage account's inspector › **Private endpoints** › **Add** makes the endpoint, its
+  DNS zone and the zone's link in one step.
+- Open a big diagram (40 resources or more) to see the Rubix loader.
+
+**Checking**
 
 - Give a VM a managed identity and draw *reads from* to a storage account, then open
   **Grants › Access view** to see who can reach what.
+- Right-click a VM › **Check connectivity…**, then change an NSG rule and watch the answer change.
 - Turn on **Sign in with Entra ID** on a VM and add a person from the directory picker
   (a demo directory stands in for Entra).
-- Drag on empty canvas to select several boxes, then drag them into another subnet.
+- Set a monthly **budget** in the cost breakdown and watch the top-bar amount.
+
+**Deploying**
+
+- Deploy, then open **Costs**: made-up billing beside the estimate, and marked as made up.
 - Deploy, then **Destroy**: the preview lists what goes, data first, and you confirm
   with the diagram's name.
-
-Things worth trying in demo mode (v0.6):
-
-- Drop **Azure Bastion** on a virtual network: `AzureBastionSubnet` appears with it.
-- Open the **HPC cluster** template: the dataset account is private, reached through the
-  endpoint icon in `snet-endpoints`; select either end to see the line between them.
-- A storage account's inspector › **Private endpoints** › **Add** makes the endpoint, its
-  DNS zone and the zone's link in one step.
-- **Settings › Appearance › Download Azure icons** (needs internet) for Microsoft's icons.
-
-Things worth trying in demo mode (v0.7):
-
-- Click the target in the top bar to pick a subscription, then set the diagram to
-  **production**: the Destroy button goes off.
-- Delete a box from a deployed production diagram and **Deploy**: the change window asks
-  for the diagram's name and which data to release.
+- Set the diagram to **production** (the Destroy button goes off), delete a box and **Deploy**: the
+  change window asks for the diagram's name and which data to release.
 - **File › Make Dev Copy…**, change something, then **Dev copy · Promote…** back into the
   production diagram.
 - Deploy twice with a change in between, then roll back from the dock's **Versions** tab.
-- Set a monthly **budget** in the cost breakdown and watch the top-bar amount.
 - Right-click a deployed Linux VM › **Open terminal** (a simulated shell in demo mode).
 - **Deployments** in the rail lists every run; **Help › Copy Diagnostics** for bug reports.
-- Open a big diagram (40 resources or more) to see the Rubix loader.
 
 To run the backend on its own in demo mode, for the browser build of the UI
 (`cd frontend && npm run dev`):
@@ -102,7 +103,7 @@ the run stops at the compile step and says where to add one. The Demo connection
 a throwaway key.
 
 Costs come from Azure's public price list, in the currency chosen in **Settings** (see
-[Cost estimates](costs.md)).
+[Costs](costs.md)).
 
 ### From the command line
 
@@ -120,6 +121,7 @@ TENANT=<tenant id> SUB=<subscription id> scripts/demo.sh destroy
 
 ```sh
 make test            # every Go and frontend test
+make smoke           # opens the app in Chrome and works through it (needs: pip install playwright)
 make price-check     # prices one of every resource variant against Azure's live price list
 make docs-build      # builds this site strictly, as CI does
 ```

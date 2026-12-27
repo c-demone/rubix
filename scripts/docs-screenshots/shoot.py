@@ -93,7 +93,9 @@ async def run(base: str) -> None:
 
         top = {"x": 92, "y": 0, "width": 1348, "height": 80}
 
-        # Template picker
+        # Template picker, on one with more to see than the first
+        await page.get_by_text("Small-business web app").first.click()
+        await page.wait_for_timeout(500)
         await shoot(page, "template-picker", page.locator("[aria-label='Start a diagram'] .rx-modal__card"))
 
         # Web tier: Review with reachability findings

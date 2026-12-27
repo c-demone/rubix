@@ -163,8 +163,6 @@ Both are recorded in the deploy log (`deploy-log.jsonl`) with who and when.
 - State on this computer is readable only with **this computer's** keychain key, for
   **your** user. If the keychain entry is lost (a new laptop, a reset keychain), so is the
   state: use shared state for anything that matters.
-- Shared state works with the Azure connection types that can get tokens (all but the
-  AWS and GCP ones).
 - Demo mode keeps no state.
 
 ## Break-glass: reading state without the app

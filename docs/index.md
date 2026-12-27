@@ -12,8 +12,9 @@ hide:
 **Draw your architecture. See what it costs. Deploy it.**
 
 Rubix is a desktop app for designing cloud infrastructure visually and deploying it.
-The diagram *is* the infrastructure: Rubix compiles it to Terraform, shows the plan, and
-deploys it to your own subscription, so the drawing and what's running never drift apart.
+The diagram *is* the infrastructure: Rubix compiles it to Terraform code, shows the plan, and
+deploys it with OpenTofu to your own subscription, so the drawing and the
+deployment come from the same file.
 
 [Download Rubix](download.md){ .md-button .md-button--primary } [Quickstart](quickstart.md){ .md-button }
 
@@ -26,15 +27,26 @@ deploys it to your own subscription, so the drawing and what's running never dri
     Start from a template or a blank canvas. Add resources from the toolbox, nest them in
     resource groups, VNets and subnets, and connect them. Every field is checked as you type.
 
--   **Review the cost**
+-   **Check it**
 
-    See an estimated monthly cost for the diagram, in CAD or USD, before anything is created.
+    [Review](review.md) finds security and reliability problems as you draw, and says exactly what
+    the internet can reach and why. Many come with a one-click fix.
+
+-   **Know the cost**
+
+    See the [monthly estimate](costs.md) before anything is created, set a budget, and compare it
+    with what Azure bills once it's deployed.
 
 -   **Deploy safely**
 
     Plan first (read-only, free), then Deploy and Destroy from the deploy dock. Credentials
     stay in your OS keychain and every run checks it's signed in to the right tenant and
     subscription.
+
+-   **Ask the Assistant**
+
+    Describe what you need and get a checked design to accept or reject, or have a finding
+    explained. [Bring your own model](assistant.md), or a local one.
 
 -   **Try it without a subscription**
 

@@ -36,7 +36,7 @@ for the identity that deploys to your production subscription.
   share or container, Azure Managed Lustre, key vault or vault secret in production
   unless you release that one resource in a change window. While a change window
   applies, everything you didn't release keeps `lifecycle { prevent_destroy = true }`,
-  so Terraform itself refuses to delete it.
+  so OpenTofu itself refuses to delete it.
 
 ![The top bar of a production diagram: a red Production chip, a Prod tag on the target, and Destroy turned off](assets/screenshots/environment-production.png)
 *Production is shown in red; Destroy is off.*
@@ -71,7 +71,7 @@ until you fix it, which is what Retry and Roll back are for.
 
 ### If a change fails
 
-Terraform has no automatic rollback: what finished stays, the rest doesn't happen, and
+There is no automatic rollback: what finished stays, the rest doesn't happen, and
 its state records which is which. The locks still go back (they only block deletes, so
 a fix that creates or updates things deploys straight away). The dock then offers:
 
@@ -113,7 +113,7 @@ All in the Rubix data folder (`~/Library/Application Support/Rubix` on macOS,
 
 Folders are named by the diagram's ID, not its name, so renaming a diagram keeps its
 history. Version numbers are never reused. Versions are for rolling back the design;
-state backups are for recovering Terraform's own records by hand, if it ever comes to
+state backups are for recovering the engine's own records by hand, if it ever comes to
 that.
 
 ## Promote: rehearse in dev, then promote

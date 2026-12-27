@@ -1,4 +1,4 @@
-# Cost estimates
+# Costs
 
 The top bar shows what the diagram would cost per month on Azure, and updates as you
 edit. Click the amount for the breakdown: one line per resource, most expensive first.
