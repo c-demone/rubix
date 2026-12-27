@@ -9,8 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: backend/go.mod }
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
@@ -22,8 +22,8 @@ jobs:
     runs-on: windows-latest
     defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: backend/go.mod }
       - run: go vet ./...
       - run: go test -count=1 ./...
@@ -39,14 +39,14 @@ jobs:
     env:
       TF: ${{ matrix.engine }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: opentofu/setup-opentofu@v1
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
         if: matrix.engine == 'tofu'
         with: { tofu_version: "~1.11.0", tofu_wrapper: false }
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         if: matrix.engine == 'terraform'
         with: { terraform_version: "~1.11.0", terraform_wrapper: false }
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: { go-version-file: backend/go.mod }
       - name: Shipped lock file matches backend/versions
         run: scripts/lockfiles.sh --check
@@ -76,13 +76,13 @@ jobs:
       matrix:
         engine: [tofu, terraform]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: backend/go.mod }
-      - uses: opentofu/setup-opentofu@v1
+      - uses: opentofu/setup-opentofu@v2
         if: matrix.engine == 'tofu'
         with: { tofu_version: "~1.11.0", tofu_wrapper: false }
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         if: matrix.engine == 'terraform'
         with: { terraform_version: "~1.11.0", terraform_wrapper: false }
       - name: Encrypted state backend with the real engine
@@ -113,12 +113,12 @@ jobs:
   static-checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Docs diagrams are up to date
         run: |
           python3 scripts/docs-diagrams/make.py
           git diff --exit-code docs/assets/diagrams || { echo "::error::run make diagrams and commit the SVGs"; exit 1; }
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: { go-version-file: backend/go.mod }
       - name: Generate Terraform
         run: |
@@ -134,7 +134,7 @@ jobs:
           cp backend/compiler/azure/testdata/spoke.providers.tf tfout/spoke/providers.tf
           ls tfout
 
-      - uses: terraform-linters/setup-tflint@v4
+      - uses: terraform-linters/setup-tflint@v6
       - name: tflint
         env: { GITHUB_TOKEN: "${{ github.token }}" } # plugin download without rate limits
         run: |
@@ -146,7 +146,7 @@ jobs:
           done
           exit $status
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - name: Checkov
         run: |
@@ -157,8 +157,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
       - run: npm run lint
@@ -171,10 +171,10 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: backend/go.mod }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: cd frontend && npm ci
       - run: pip install playwright pillow
