@@ -171,6 +171,15 @@ async def chat_history(page) -> None:
     await page.locator(".rx-msg.user", has_text="Review this again").wait_for(state="detached", timeout=5_000)
 
 
+async def costs_page(page) -> None:
+    """The open diagram's own costs: nothing deployed, so no billed figures. A resource leads back to its box."""
+    await open_template(page, "Web tier")
+    await page.locator("nav[aria-label=Main] [aria-label=Costs]").click()
+    await page.get_by_text("Not deployed yet").wait_for(timeout=10_000)
+    await page.locator(".rx-costtable button").first.click()
+    await page.locator(".react-flow__node.selected").wait_for(timeout=5_000)
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -201,6 +210,7 @@ async def run(base: str) -> None:
         await step("Side panel tabs", panel_tabs(page))
         await step("Design doc", design_doc(page))
         await step("Chat history", chat_history(page))
+        await step("Costs page", costs_page(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()

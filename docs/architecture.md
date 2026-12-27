@@ -93,6 +93,7 @@ Bearer token on every request, and allows browser origins only from the dev serv
 | `GET /status`, `GET /schema` | Health, versions; resource types, fields and allowed connections |
 | `POST /validate` | Field errors while editing |
 | `POST /review` | Review panel: errors, network problems, rule findings |
+| `POST /spend` | What the deployed diagram has cost this month and last, by day and resource, from Azure Cost Management (read-only) |
 | `POST /cost?currency=CAD` (or `USD`) | Cost estimate |
 | `POST /compile` | Terraform for a diagram (preview and tests) |
 | `GET /options/{field}`, `POST /preflight` | Choices from Azure in the inspector; size and quota checks before Plan |

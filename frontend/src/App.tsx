@@ -299,7 +299,7 @@ export default function App() {
               <RightPanel onOpenAssistantSettings={() => setSettings(true, "assistant")} />
             </div>
           )}
-          {page === "costs" && <CostsPage diagramName={diagram?.metadata.name} />}
+          {page === "costs" && <CostsPage onShow={() => navigate("design")} />}
           {page === "deployments" && <DeploymentsPage diagramId={diagram?.metadata.id} diagramName={diagram?.metadata.name} />}
           {page === "connections" && <ConnectionsPage />}
         </div>

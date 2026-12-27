@@ -403,6 +403,29 @@ export interface CostEstimate {
 export const estimateCost = (b: Backend, d: Diagram, currency: string) =>
   call<CostEstimate>(b, "POST", `/cost?currency=${encodeURIComponent(currency)}`, d)
 
+/** From POST /spend: what the deployed diagram has cost, from Azure Cost Management. */
+export interface SpendReport {
+  status: "ok" | "not-deployed" | "unavailable"
+  message?: string
+  /** Made-up figures (demo mode). */
+  demo?: boolean
+  /** The subscription's billing currency. */
+  currency?: string
+  this_month: number
+  last_month: number
+  /** This month's total if the last week's pace holds. */
+  expected?: number
+  /** The latest day Azure has charges for. */
+  through?: string
+  daily?: { date: string; amount: number }[]
+  lines?: { resource: string; name: string; this_month: number; last_month: number }[]
+  /** Spend in the diagram's resource groups that belongs to no box. */
+  others?: { name: string; type?: string; this_month: number; last_month: number }[]
+  fetched: string
+}
+export const getSpend = (b: Backend, diagram: Diagram, connection: string, refresh: boolean) =>
+  call<SpendReport>(b, "POST", "/spend", { diagram, connection, refresh })
+
 export const getStatus = (b: Backend) => call<{ status: string; version: string }>(b, "GET", "/status")
 export const listTemplates = (b: Backend) => call<TemplateInfo[]>(b, "GET", "/templates")
 export const listConnections = (b: Backend) => call<Connection[]>(b, "GET", "/connections")

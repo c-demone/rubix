@@ -116,6 +116,9 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Cost breakdown › **Set budget** below the estimate with an email: the top-bar amount turns red; `cost.over-budget`; **Deploy** asks *Deploy over budget?*. Just above the estimate: amber, `cost.near-budget`. {v0.7}
 - [ ] Remove the email: `cost.budget-no-alerts`; Plan has no budget. With the email: one budget on the resource group (or on the subscription filtered to all groups when there are two). {v0.7}
 - [ ] Save, reopen: `metadata.budget` in the `.rbx`; undo removes it. {v0.7}
+## Costs page
+- [ ] A diagram that was never deployed: its own estimate by category and resource, the budget, and *Not deployed yet*. Edit a VM size on the canvas: the page follows. Click a resource: its box is selected on the canvas. {costs}
+- [ ] Deploy in demo mode, then Costs: billed figures marked as made up, daily bars, and each resource beside its estimate. {costs}
 ## azurerm 4, keys off, Log Analytics
 - [ ] Plan any template: `azurerm ~> 4.81`; storage accounts `shared_access_key_enabled = false`, provider `storage_use_azuread = true`. {v0.7}
 - [ ] Storage › Advanced › **Allow access keys** on: `storage.shared-key-on`. An SMB share: `storage.smb-keeps-key`; NFS doesn't. {v0.7}
@@ -267,6 +270,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Budget (01): a USD 5 budget with your email gives a `rubix-<name>` budget with 80% and 100% alerts in Cost Management. {part 3}
 - [ ] Baseline: `az resource list -g <group> -o table` after each Deploy lists exactly the diagram's resources. {baseline}
 - [ ] Baseline: the next day, Cost Management by resource group shows cents, within 25% (or CA\$0.05) of the cost pill's hourly total times the hours each group existed. {baseline}
+- [ ] The next day, the **Costs** page shows the same total as Cost analysis in the portal for the same resource groups, a VM's disk and public IP counted on its box, and still shows it after Destroy. With an identity that has no cost access, it names the role to ask for. {costs}
 
 # R12 Terminal through Bastion (session B)
 ## One hour, on its own
