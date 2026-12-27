@@ -75,10 +75,14 @@ box near a container's right or bottom edge grows the container to hold it.
 ## Select and inspect
 
 Click a box to select it. **Double-click** it (or press **Enter**, or choose **Edit…** in
-the right-click menu) to open the **inspector** on the right; that also brings the
-inspector back when the Review panel is open in its place. Once open, the inspector
-follows whatever you click. **Esc** or the ✕ closes it and keeps the selection; clicking
-empty canvas closes it and clears the selection.
+the right-click menu) to open the **inspector** on the right. Once open, it follows
+whatever you click. **Esc** or its ✕ closes it and keeps the selection; clicking empty
+canvas closes it and clears the selection.
+
+The inspector, [Review](review.md) and the [Assistant](assistant.md) share that panel as
+tabs. Opening one brings it to the front and leaves the others open behind it, so you can
+switch between them; each has its own ✕. **Esc** closes the inspector or Review when it's in
+front, but never the Assistant.
 
 ![The inspector open on the vm-login virtual machine, showing its size, image, SSH key and identity settings](assets/screenshots/inspector-vm.png)
 *Double-click a box to open the inspector.*

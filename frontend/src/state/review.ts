@@ -1,11 +1,12 @@
 import { create } from "zustand"
 import type { Finding, Severity } from "../lib/api"
+import { useRightPanel } from "./rightPanel"
 
 interface ReviewState {
   /** Findings for the current diagram; null until rubixd has answered. */
   findings: Finding[] | null
   counts: Record<Severity, number>
-  /** The Review panel is showing (it takes the inspector's place). */
+  /** Review is open as a tab of the right-hand panel (maybe behind another). */
   open: boolean
   /** Shown at the top of the panel, e.g. why Deploy didn't start. */
   notice: string | null
@@ -49,7 +50,10 @@ export const useReview = create<ReviewState>()((set) => ({
   setReport: (findings) => set((s) => ({ base: findings, ...merge(findings, [...s.preflight, ...s.budget]) })),
   setPreflight: (preflight) => set((s) => ({ preflight, ...merge(s.base, [...preflight, ...s.budget]) })),
   setBudget: (budget) => set((s) => (JSON.stringify(budget) === JSON.stringify(s.budget) ? s : { budget, ...merge(s.base, [...s.preflight, ...budget]) })),
-  setOpen: (open, notice = null) => set({ open, notice }),
+  setOpen: (open, notice = null) => {
+    if (open) useRightPanel.getState().bring("review")
+    set({ open, notice })
+  },
   focusOn: (id) => set((s) => ({ focus: { id, n: (s.focus?.n ?? 0) + 1 } })),
 }))
 

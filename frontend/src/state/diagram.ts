@@ -2,6 +2,7 @@ import type { Edge, Node, OnEdgesChange, OnNodesChange } from "@xyflow/react"
 import type { EditorSchema } from "../lib/api"
 import { create } from "zustand"
 import type { ResourceData } from "../components/canvas/nodes"
+import { useRightPanel } from "./rightPanel"
 import * as hist from "../lib/history"
 import * as ops from "../lib/ops"
 import { applyLayout, toFlow } from "../lib/irConvert"
@@ -210,16 +211,19 @@ export const useDiagram = create<DiagramState>((set, get) => ({
       id = r.id
       return r.diagram
     })
-    if (id) { get().select(id); set({ inspectorOpen: true }) }
+    if (id) { get().select(id); get().openInspector() }
   },
 
-  select: (id) => set((s) => ({
-    editing: id && !s.nodes.some((n) => n.id === id) ? id : null,
-    // An off-canvas resource (a custom role) only shows in the inspector.
-    inspectorOpen: id && !s.nodes.some((n) => n.id === id) ? true : s.inspectorOpen,
-    nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })),
-    edges: s.edges.some((e) => e.selected) ? s.edges.map((e) => ({ ...e, selected: false })) : s.edges,
-  })),
+  select: (id) => {
+    // An off-canvas resource (a custom role) only shows in the inspector, so bring it forward.
+    if (id && !get().nodes.some((n) => n.id === id)) useRightPanel.getState().bring("inspector")
+    set((s) => ({
+      editing: id && !s.nodes.some((n) => n.id === id) ? id : null,
+      inspectorOpen: id && !s.nodes.some((n) => n.id === id) ? true : s.inspectorOpen,
+      nodes: s.nodes.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })),
+      edges: s.edges.some((e) => e.selected) ? s.edges.map((e) => ({ ...e, selected: false })) : s.edges,
+    }))
+  },
 
   selectMany: (ids) => set((s) => {
     const want = new Set(ids)
@@ -230,7 +234,7 @@ export const useDiagram = create<DiagramState>((set, get) => ({
     }
   }),
 
-  openInspector: () => set({ inspectorOpen: true }),
+  openInspector: () => { useRightPanel.getState().bring("inspector"); set({ inspectorOpen: true }) },
   closeInspector: () => set({ inspectorOpen: false, editing: null }),
   clearSelection: () => { get().select(null); set({ inspectorOpen: false }) },
 

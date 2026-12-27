@@ -1,0 +1,22 @@
+/* The one panel right of the canvas; its pages share this glass and drop their own. */
+.rx-right{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--glass);border:1px solid var(--glass-border);
+  border-radius:var(--radius);overflow:hidden;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);animation:rx-rise .35s var(--ease-out) both}
+.rx-right__tabs{flex:none;display:flex;gap:4px;padding:8px 8px 0;border-bottom:1px solid var(--glass-border)}
+.rx-right__tab{display:flex;align-items:center;min-width:0;border-radius:9px 9px 0 0;border-bottom:2px solid transparent;color:var(--text-dim);transition:color .15s,background .15s}
+.rx-right__tab:hover{color:var(--text)}
+.rx-right__tab.on{color:var(--text-bright);background:var(--field);border-bottom-color:var(--azure-light)}
+.rx-right__tab button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.rx-right__tab [role=tab]{display:flex;align-items:center;gap:6px;height:32px;padding:0 2px 0 10px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.rx-right__tab .x{width:24px;height:24px;margin-right:4px;border-radius:6px;font-size:10px;color:var(--text-dim)}
+.rx-right__tab .x:hover{background:var(--field);color:var(--text-bright)}
+.rx-right__tab button:focus-visible{outline:2px solid var(--azure-light);outline-offset:-2px;border-radius:8px}
+.rx-right__tab .n{min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:600;color:#fff}
+.rx-right__tab .n.err{background:var(--danger)}.rx-right__tab .n.warn{background:var(--warn-text);color:#1a1200}
+.rx-right__tab .busy{display:inline-flex;width:16px;height:16px}
+[data-theme="light"] .rx-right__tab .n.warn{color:#fff}
+/* Pages are stacked and hidden without display:none, which would lose their scroll position. */
+.rx-right__body{flex:1;min-height:0;position:relative}
+.rx-right__page{position:absolute;inset:0;display:flex}
+.rx-right__page[inert]{visibility:hidden}
+.rx-right__page>aside{width:100%;border:0;border-radius:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none}
+@media (max-width:1100px){.rx-right{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-12px 0 40px rgba(0,0,0,.3);background:var(--glass-strong)}}

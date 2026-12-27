@@ -14,8 +14,8 @@ The shield in the top bar shows the state of the diagram:
 | Amber count | Warnings: worth a look, but they don't block anything |
 | Grey shield | rubixd isn't running, so nothing has been checked |
 
-Click it to open or close the **Review panel**. It takes the inspector's place on the
-right; press **Esc** or ✕ to close it.
+Click it to show the **Review panel**, a tab of the panel on the right; click again, or press
+**Esc** or its ✕, to close it. The inspector and the Assistant stay open as tabs beside it.
 
 Boxes with problems get a small marker in their top-left corner: red **!** for errors,
 amber **▲** for warnings.

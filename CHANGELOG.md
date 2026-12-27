@@ -6,6 +6,12 @@ All notable changes to Rubix are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **One panel on the right, with tabs.** The inspector, Review and the Assistant share one panel
+  instead of covering the canvas side by side. Opening one brings it to the front and keeps the
+  others behind it, each with its own ✕. Closing the Assistant's tab keeps the chat and what you
+  were typing; the Review tab shows its count and the Assistant tab shows when it's working.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added
