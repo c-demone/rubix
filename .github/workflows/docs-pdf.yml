@@ -80,14 +80,14 @@ jobs:
         run: gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName
 
       - name: Check out the source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.pick.outputs.ref }}
 
       # Releases made before the PDF tooling existed don't have papers/build.py; those
       # are typeset with the tooling from this workflow's own commit.
       - name: Check out the typesetting tools
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: .docs-tools
       - name: Use these tools where the source has none
@@ -102,7 +102,7 @@ jobs:
           done
           rm -rf .docs-tools
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -124,7 +124,7 @@ jobs:
           python3 papers/build.py --version "$VERSION" --ref "$REF" --out dist
           cd dist && sha256sum ./*.pdf | sed 's| \./| |' > docs-SHA256SUMS.txt && cat docs-SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: docs-pdf-${{ steps.pick.outputs.version }}
           path: dist/
