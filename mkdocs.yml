@@ -75,6 +75,7 @@ nav:
       - Costs: costs.md
   - Deploy and operate:
       - Connections: connections.md
+      - Who secures what: who-secures-what.md
       - Production and live systems: production.md
       - Deployments: deployments.md
       - Terminal through Bastion: terminal.md

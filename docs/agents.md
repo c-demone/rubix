@@ -60,6 +60,12 @@ The AppImage has no fixed path: copy `rubixd` out of it first (`./Rubix.AppImage
 Review uses the same rule packs as the app: the ones installed in Settings › Rule packs and your
 organisation's folder. `--data-dir` points it at another Rubix data folder.
 
+## What your agent sees
+
+Your agent reads the diagram as it is, subscription IDs included, and sends what it reads to its own
+model under its own settings. Only the built-in Assistant
+[swaps those for stand-ins](who-secures-what.md#what-the-assistant-sends).
+
 ## Agents in the app
 
 While an agent is connected, a small chip at the canvas's top-right says so, for example

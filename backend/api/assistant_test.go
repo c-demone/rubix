@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,8 +15,11 @@ import (
 	"github.com/c-demone/rubix/backend/api"
 	"github.com/c-demone/rubix/backend/assistant"
 	"github.com/c-demone/rubix/backend/auth/keystore"
+	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/templates"
 )
+
+const privateSub = "12345678-1234-1234-1234-123456789abc"
 
 // renamer reads the open diagram, renames the login VM and proposes it.
 type renamer struct{}
@@ -26,6 +30,9 @@ func (renamer) Turn(_ context.Context, _ string, msgs []assistant.Message, _ []a
 	case last.Role == assistant.User:
 		return assistant.Reply{ToolCalls: []assistant.ToolCall{{ID: "1", Name: "open_diagram", Args: json.RawMessage("{}")}}}, nil
 	case last.ToolResults[0].Name == "open_diagram":
+		if strings.Contains(last.ToolResults[0].Content, privateSub) || strings.Contains(msgs[0].Text, privateSub) {
+			return assistant.Reply{}, errors.New("a subscription ID reached the provider")
+		}
 		var o struct {
 			Diagram map[string]any `json:"diagram"`
 		}
@@ -68,8 +75,9 @@ func TestAssistantChat(t *testing.T) {
 	}
 
 	tp, _ := templates.Get("hpc-cluster")
+	tp.Diagram.Metadata.Target = &ir.Target{Scope: privateSub}
 	hub.SetOpen("HPC", &tp.Diagram)
-	body, _ := json.Marshal(map[string]any{"provider": "anthropic", "messages": []map[string]string{{"role": "user", "text": "rename the login node"}}})
+	body, _ := json.Marshal(map[string]any{"provider": "anthropic", "messages": []map[string]string{{"role": "user", "text": "rename the login node in " + privateSub}}})
 	req, _ := http.NewRequest("POST", ts.URL+"/assistant/chat", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
 	res, err := http.DefaultClient.Do(req)
@@ -92,6 +100,10 @@ func TestAssistantChat(t *testing.T) {
 	st := hub.Snapshot()
 	if len(st.Proposals) != 1 || st.Proposals[0].Client != "Rubix assistant" || len(st.Sessions) != 0 {
 		t.Fatalf("hub: %+v sessions=%v", st.Proposals, st.Sessions)
+	}
+	// Hidden from the provider, but the proposal still deploys to the same place.
+	if tg := st.Proposals[0].Diagram.Metadata.Target; tg == nil || tg.Scope != privateSub {
+		t.Fatalf("the proposal's target: %+v", tg)
 	}
 }
 

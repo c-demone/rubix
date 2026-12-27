@@ -132,13 +132,16 @@ func (s *server) assistantChat(w http.ResponseWriter, r *http.Request) {
 	if len(q.Messages) > maxHistory {
 		q.Messages = q.Messages[len(q.Messages)-maxHistory:]
 	}
+	tools := s.assistantTools()
+	private := tools.private
+	tools.learn()
 	var history []assistant.Message
 	for _, m := range q.Messages {
 		role := assistant.User
 		if m.Role == "assistant" {
 			role = assistant.Assistant
 		}
-		history = append(history, assistant.Message{Role: role, Text: m.Text})
+		history = append(history, assistant.Message{Role: role, Text: private.Hide(m.Text)})
 	}
 	fl, ok := w.(http.Flusher)
 	if !ok {
@@ -149,27 +152,44 @@ func (s *server) assistantChat(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
 	emit := func(e assistant.Event) {
+		e.Text, e.Message = private.Show(e.Text), private.Show(e.Message)
 		b, _ := json.Marshal(e)
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", e.Kind, b)
 		fl.Flush()
 	}
 
-	tools := s.assistantTools()
 	a := &assistant.Agent{Provider: prov, Tools: tools, System: assistant.SystemPrompt}
 	a.Run(r.Context(), history, emit)
 }
 
 // assistantTools are the MCP tools, run in-process against the app's hub.
 type assistantTools struct {
-	srv  *mcp.Server
-	link *inProcess
+	srv     *mcp.Server
+	link    *inProcess
+	private *assistant.Private // IDs and secrets stay here; the provider gets stand-ins
 }
 
 func (s *server) assistantTools() *assistantTools {
 	link := &inProcess{s: s}
 	return &assistantTools{srv: &mcp.Server{Version: s.cfg.Version, App: link, Reviewer: func(d *ir.Diagram) review.Report {
 		return review.Run(d, s.reviewSources()...)
-	}}, link: link}
+	}}, link: link, private: s.private()}
+}
+
+func (s *server) private() *assistant.Private {
+	s.asstMu.Lock()
+	defer s.asstMu.Unlock()
+	if s.asstPrivate == nil {
+		s.asstPrivate = assistant.NewPrivate()
+	}
+	return s.asstPrivate
+}
+
+// learn takes note of the open diagram's secrets, so they can be hidden.
+func (t *assistantTools) learn() {
+	if o, err := t.link.Open(); err == nil {
+		t.private.Learn(&o.Diagram)
+	}
 }
 
 func (t *assistantTools) List() []assistant.Tool {
@@ -181,7 +201,9 @@ func (t *assistantTools) List() []assistant.Tool {
 }
 
 func (t *assistantTools) Call(_ context.Context, name string, args json.RawMessage) (string, bool) {
-	return t.srv.CallTool(name, args)
+	t.learn()
+	out, isErr := t.srv.CallTool(name, t.private.Restore(args))
+	return t.private.Hide(out), isErr
 }
 
 // inProcess is the assistant's link to the app: the hub directly, through

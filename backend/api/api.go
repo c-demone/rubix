@@ -159,6 +159,7 @@ type server struct {
 	// The built-in assistant's hub session, reused across chat turns.
 	asstMu      sync.Mutex
 	asstSession string
+	asstPrivate *assistant.Private // one per launch, so stand-ins mean the same thing all chat
 }
 
 func (s *server) guard(next http.Handler) http.Handler {
