@@ -1,0 +1,36 @@
+# The documentation books that papers/handbook/build.py typesets from docs/.
+# Each [[book]] takes whole sections of the MkDocs nav (mkdocs.yml), in nav order.
+
+[site]
+name = "Rubix"
+short = "rubix"                     # PDF names start with this
+repo = "c-demone/rubix"
+mkdocs = "mkdocs.yml"
+online = "c-demone.github.io/rubix"
+author = "Chris Demone"
+logo = "docs/assets/images/rubix-mark.png"   # drawn on the dark cover
+fonts = ["papers/handbook/fonts"]            # Inter and JetBrains Mono (OFL)
+
+# The Rubix design system (docs/design-system.md): dark canvas, Azure accent.
+[brand]
+text-font = "Inter"
+code-font = "JetBrains Mono"
+ink = "#0a0c10"          # --bg (dark): cover, part pages, code blocks
+text = "#111827"         # --text-bright (light): headings and body
+accent = "#50a8ff"       # --azure-light: rules and marks on the dark pages
+accent-text = "#0067b8"  # --azure-text: links and labels on white
+muted = "#56657a"        # --text-dim (light)
+border = "#d0d8e4"       # --border (light)
+wash = "#f6f8fb"         # --bg2 (light)
+
+[[book]]
+slug = "user-guide"
+title = "User Guide"
+subtitle = "Draw your architecture, see what it costs, deploy it: installing and using Rubix."
+sections = ["Home", "Get started", "User guide"]
+
+[[book]]
+slug = "developer-guide"
+title = "Design and Development"
+subtitle = "How Rubix is built: architecture, the design system, credentials, the resource graph, testing and the assistant."
+sections = ["Develop"]
