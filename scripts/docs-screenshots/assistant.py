@@ -62,6 +62,17 @@ async def run(base: str, only: set[str]) -> None:
         if not only or "assistant-accepted" in only:
             await S.shoot(page, "assistant-accepted")
 
+        # Earlier chats, behind the clock.
+        for ask in ("Can the internet reach the web servers on port 22?", "Review the open diagram and explain the errors"):
+            await page.get_by_role("button", name="New chat").click()
+            await page.get_by_label("Message").fill(ask)
+            await page.keyboard.press("Enter")
+            await page.get_by_role("button", name="Send").wait_for(timeout=15_000)
+        await page.get_by_role("button", name="Earlier chats").click()
+        if not only or "assistant-history" in only:
+            await S.shoot(page, "assistant-history", clip={"x": 1060, "y": 74, "width": 380, "height": 520})
+        await page.keyboard.press("Escape")
+
         # Explain a Review finding.
         await page.get_by_role("button", name="New chat").click()
         await open_template(page, "Web tier")

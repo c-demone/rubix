@@ -3,7 +3,7 @@
 A print-ready booklet for the one full test pass before v1.0: 16 tests (R1 to R16) in four
 tiers, a lab procedure for each, the full checklist to tick, a record sheet and an issue
 log, with live-session costs in CAD. It folds in the v0.7 test plan, the running
-test-and-fix list (#89 to #125) and the v0.8 checklist, and adds the v0.9 UI items and
+test-and-fix list (#89 onward; each PR adds its own checks here) and the v0.8 checklist, and adds the v0.9 UI items and
 baselines against what Azure reports.
 
 ```console

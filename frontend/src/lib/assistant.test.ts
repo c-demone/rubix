@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { readEvents, tokens } from "./assistant"
+import { readEvents, tokens, chatTitle, chatWhen } from "./assistant"
 
 const stream = (...chunks: string[]) => new ReadableStream<Uint8Array>({
   start(c) { for (const s of chunks) c.enqueue(new TextEncoder().encode(s)); c.close() },
@@ -56,5 +56,16 @@ describe("assistant text helpers", () => {
       { kind: "li", parts: [{ t: "text", s: "two" }] },
       { kind: "p", parts: [{ t: "text", s: "<script>x</script>" }] },
     ])
+  })
+})
+
+describe("chat list", () => {
+  it("names a chat by its first question and says when it was used", () => {
+    expect(chatTitle([{ kind: "user", text: " Build\n a  web app " }])).toBe("Build a web app")
+    expect(chatTitle([{ kind: "user", text: "x".repeat(200) }])).toHaveLength(80)
+    const now = new Date(2026, 11, 26, 22, 0)
+    expect(chatWhen(new Date(2026, 11, 26, 9, 5).toISOString(), now)).toMatch(/^Today, /)
+    expect(chatWhen(new Date(2026, 11, 25, 23, 59).toISOString(), now)).toMatch(/^Yesterday, /)
+    expect(chatWhen(new Date(2025, 5, 1).toISOString(), now)).toContain("2025")
   })
 })

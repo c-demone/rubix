@@ -32,6 +32,8 @@ interface SettingsState {
   lineLabels: LineLabels
   /** How many deployed versions of each diagram rubixd keeps for rollback. */
   keepVersions: number
+  /** Days a chat with the assistant is kept after its last message; 0 saves none. */
+  keepChatDays: number
   /** Settings › State: production Deploys need shared state (off: Review warns only). */
   prodSharedState: boolean
   /**
@@ -49,6 +51,7 @@ interface SettingsState {
   setGrantLines: (g: GrantLines) => void
   setLineLabels: (l: LineLabels) => void
   setKeepVersions: (n: number) => void
+  setKeepChatDays: (n: number) => void
   setProdSharedState: (on: boolean) => void
   setSshPublicKey: (k: string) => void
   /** Check for a new Rubix on start and every few hours (desktop app). */
@@ -68,6 +71,7 @@ export const useSettings = create<SettingsState>()(
       grantLines: "off",
       lineLabels: "ports",
       keepVersions: 10,
+      keepChatDays: 30,
       prodSharedState: false,
       sshPublicKey: "",
       autoUpdate: true,
@@ -86,6 +90,7 @@ export const useSettings = create<SettingsState>()(
       setGrantLines: (grantLines) => set({ grantLines }),
       setLineLabels: (lineLabels) => set({ lineLabels }),
       setKeepVersions: (n) => set({ keepVersions: Math.min(100, Math.max(1, Math.round(n) || 10)) }),
+      setKeepChatDays: (n) => set({ keepChatDays: Math.min(3650, Math.max(0, Math.round(n) || 0)) }),
       setProdSharedState: (prodSharedState) => set({ prodSharedState }),
       setSshPublicKey: (sshPublicKey) => set({ sshPublicKey: sshPublicKey.trim() }),
     }),

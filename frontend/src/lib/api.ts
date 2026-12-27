@@ -539,3 +539,16 @@ export interface AssistantProviderInfo {
 export const getAssistantProviders = (b: Backend) => call<AssistantProviderInfo[]>(b, "GET", "/assistant/providers")
 export const setAssistantKey = (b: Backend, provider: string, key: string) => call<void>(b, "PUT", `/assistant/keys/${provider}`, { key })
 export const deleteAssistantKey = (b: Backend, provider: string) => call<void>(b, "DELETE", `/assistant/keys/${provider}`)
+
+/** One line of a saved chat. Mirror of backend/chats.Item. */
+export interface SavedChatItem { kind: string; text?: string; tool?: string; failed?: boolean; proposal?: string; draftProblems?: number }
+export interface ChatSummary { id: string; title: string; updated: string }
+export interface SavedChat extends ChatSummary { items: SavedChatItem[]; usage: { input: number; output: number } }
+const chatPath = (diagram: string, id = "") => `/assistant/chats${id && `/${id}`}?diagram=${encodeURIComponent(diagram)}`
+export const listChats = (b: Backend, diagram: string) => call<ChatSummary[]>(b, "GET", chatPath(diagram))
+export const getChat = (b: Backend, diagram: string, id: string) => call<SavedChat>(b, "GET", chatPath(diagram, id))
+export const saveChat = (b: Backend, diagram: string, id: string, c: Pick<SavedChat, "title" | "items" | "usage">) => call<ChatSummary>(b, "PUT", chatPath(diagram, id), c)
+export const deleteChat = (b: Backend, diagram: string, id: string) => call<void>(b, "DELETE", chatPath(diagram, id))
+export const deleteAllChats = (b: Backend) => call<void>(b, "DELETE", "/assistant/chats")
+/** Removes chats nobody has added to for this many days. */
+export const pruneChats = (b: Backend, days: number) => call<{ removed: number }>(b, "POST", "/assistant/chats/prune", { days })

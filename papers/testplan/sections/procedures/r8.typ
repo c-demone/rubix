@@ -26,6 +26,6 @@ cp -R examples/agent/rubix ~/.claude/skills/
     see: [Both connect with the paths as written.]),
   lab([File › Write Design Doc… on a drawn diagram, a `.rbx` and an Assistant build; save PDF, Word and the Markdown zip.],
     see: [The picture with icons and every section; A4 PDF; Word opens without repair; the zip renders on GitHub; "Left out N sentences" when a number was invented.]),
-  lab([Once chat history lands: chat on two diagrams, quit and reopen; set keep-for to 1 day.],
-    see: [Each diagram reopens with its chat; old chats removed after the period; no key in the saved files.]),
+  lab([Chat on two diagrams, quit and reopen; reopen and delete an earlier chat from the clock; set *Keep chats for* to 1 day.],
+    see: [Each diagram reopens with its own chat; chats older than a day go when you leave the field; no key in `chats/`.]),
 )

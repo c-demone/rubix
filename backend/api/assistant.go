@@ -24,6 +24,7 @@ func (s *server) assistantRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /assistant/keys/{provider}", s.assistantSetKey)
 	mux.HandleFunc("DELETE /assistant/keys/{provider}", s.assistantDeleteKey)
 	mux.HandleFunc("POST /assistant/chat", s.assistantChat)
+	s.chatRoutes(mux)
 }
 
 type providerState struct {
