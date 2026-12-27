@@ -211,3 +211,23 @@ record on a machine with a GPU for smooth motion; the outro (`?showcase=loader`,
 Rubix loader full screen) is stepped frame by frame and is always smooth. Ports are 9167
 and 5193 (`VIDEO_API_PORT` / `VIDEO_WEB_PORT`). Add a scene to `SCENES` in
 `scripts/demo-videos/record.py`.
+
+## Training videos
+
+Lessons are recorded like the demo videos, but paced by a voice: each line of the script has
+its own action on screen, and the pointer moves with the words.
+
+```sh
+python3 scripts/training/training.py script 04          # the lines to read out
+python3 scripts/training/training.py split 04 take.m4a  # one recording, cut into a file a line
+python3 scripts/training/training.py record 04          # the video with its voice, and captions
+```
+
+Read the script in one go with about three seconds between lines; any phone or laptop recording
+works. `split` finds the pauses, evens out the volume and takes off background hum. `record`
+then films the app to that timing. Without a voice you get a silent video, timed as if someone
+were speaking. After a change in the app, run `record` again: the same voice fits.
+
+Everything goes to `build/training/<lesson>/` (not committed): the voice, the MP4 and its
+captions (`.vtt`). Lines about prices are left out when Azure's price list can't be reached.
+Lessons are in `scripts/training/lessons`, their practice diagrams in `examples/training`.
