@@ -73,6 +73,10 @@ func main() {
 	demoMode := flag.Bool("demo", os.Getenv("RUBIX_DEMO") == "1", "simulate deployments: no cloud account or terraform needed")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	// Demo mode's made-up connection and runs never mix with the real ones.
+	if *demoMode && *data == defaultDir() {
+		*data = filepath.Join(*data, "demo")
+	}
 	if *showVersion {
 		fmt.Println("rubixd", version)
 		return

@@ -120,6 +120,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Paste a Virtual WAN hub's ID (`…/virtualHubs/…`): the fields change to *Connection* and *Its firewall takes internet traffic*, the box says *Virtual WAN*, and the request has a `azurerm_virtual_hub_connection`. Plan makes nothing for the hub unless *Rubix* connects it. {#148}
 - [ ] Live, with a Virtual WAN hub: connect from the request, and a VM's effective routes show 0.0.0.0/0 from the hub when it's secured. {#148}
 - [ ] With a target chosen, ask the Assistant *which subscription does this deploy to, and add a tag to every resource*. Its answer and proposal have your real ID, and after Accept the target is unchanged. {#149}
+- [ ] In the installed app with no connections, draw something and click **or try a demo**: it asks about unsaved changes, restarts, and *Demo subscription* can be picked. Plan and Deploy finish. **Leave demo mode** in Settings brings your own connections back, and none of the demo runs are in Deployments. {#150}
 - [ ] Live, if a hub is to hand: the platform team's side works from the copied Terraform or CLI, and an update on the VM goes through their firewall. {#146}
 
 ## Terminal, simulated

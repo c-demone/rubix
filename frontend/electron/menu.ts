@@ -15,7 +15,7 @@ const ISSUES_URL = "https://github.com/c-demone/rubix/issues/new?template=bug.ym
  * edits on the canvas and typing in a text field. Cut, copy, paste and select
  * all stay native.
  */
-export function buildMenu(win: () => BrowserWindow | null, recent: { ref: string; name: string; where?: string }[], dev: boolean) {
+export function buildMenu(win: () => BrowserWindow | null, recent: { ref: string; name: string; where?: string }[], dev: boolean, demo: { on: boolean; restart: (on: boolean) => void }) {
   const send = (a: MenuAction) => () => win()?.webContents.send("rubix:menu", a)
   const mac = process.platform === "darwin"
 
@@ -75,6 +75,7 @@ export function buildMenu(win: () => BrowserWindow | null, recent: { ref: string
         { label: "Rubix Documentation", click: () => void shell.openExternal(DOCS_URL) },
         { label: "Report a Problem…", click: () => void shell.openExternal(ISSUES_URL) },
         { type: "separator" },
+        { label: demo.on ? "Leave Demo Mode" : "Restart in Demo Mode", click: () => demo.restart(!demo.on) },
         { label: "Copy Diagnostics", click: send("diagnostics") },
       ],
     },

@@ -37,6 +37,11 @@ Destroy.
 
 ## Try it without Azure: demo mode
 
+In the app, choose **or try a demo** in the top bar (shown until you add a connection), **Settings › General ›
+Demo mode**, or **Help › Restart in Demo Mode**. Rubix restarts with a simulated backend, and stays in demo mode until
+you close it or leave it the same way. It keeps its own connections, runs and versions (the `demo` folder in Rubix's
+data folder), apart from your real ones. `rubixd --demo` does the same from a terminal.
+
 Click the target in the top bar, pick **Demo (simulated)** and one of its made-up
 subscriptions, then click **Plan**, then **Deploy**.
 Demo runs need no account, no sign-in and no OpenTofu: rubixd compiles the diagram as

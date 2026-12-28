@@ -3,6 +3,7 @@ import { getBackend, getSubscriptions, type SubscriptionList } from "../../lib/a
 import { pickConnection, targetLabel } from "../../lib/target"
 import { STATUS_LABEL, useConnections, useDiagramConnection } from "../../state/connections"
 import { useDiagram } from "../../state/diagram"
+import { useEngine } from "../../state/engine"
 import { useTargetPicker } from "../../state/target"
 import "../../pages/connections.css"
 
@@ -34,9 +35,13 @@ export function TargetPicker({ onManage }: { onManage: () => void }) {
   const prod = ownEnv === "production" || !!conn?.production
   if (!list.length) {
     return (
-      <button className="rx-status warn" onClick={onManage} title="Add a connection to plan and deploy for real">
-        <i />no connection · add one
-      </button>
+      <span className="rx-connpick">
+        <button className="rx-status warn" onClick={onManage} title="Add a connection to plan and deploy for real">
+          <i />no connection · add one
+        </button>
+        {window.rubix?.setDemo && <button className="rx-linkbtn rx-trydemo" onClick={() => window.rubix!.setDemo!(true)}
+          title="Restart Rubix in demo mode: sign-in and deploys are simulated, and nothing is created">or try a demo</button>}
+      </span>
     )
   }
   const s = conn ? status[conn.id] : undefined
@@ -73,6 +78,7 @@ function TargetForm({ reason, onDone, onManage }: { reason?: string; onDone: () 
   const target = useDiagram((s) => s.diagram?.metadata.target)
   const [connId, setConnId] = useState(() => pickConnection(list, target, chosen)?.id ?? list[0]?.id ?? "")
   const conn = list.find((c) => c.id === connId)
+  const demo = useEngine((s) => !!s.status?.demo)
   // The subscription list, for the connection it was fetched for; while
   // that isn't connId it's loading.
   const [got, setGot] = useState<{ for: string; list?: SubscriptionList; error?: string }>({ for: "" })
@@ -132,6 +138,7 @@ function TargetForm({ reason, onDone, onManage }: { reason?: string; onDone: () 
             </select>
           )}
       </label>
+      {demo && <p className="dim">Demo mode: deploys are simulated, and nothing is created.</p>}
       {typeof subs === "object" && subs.note && <p className="dim">{subs.note}</p>}
       <div className="rx-target__actions">
         <button className="rx-linkbtn" onClick={onManage}>Manage connections</button>
