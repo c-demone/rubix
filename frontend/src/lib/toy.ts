@@ -21,7 +21,7 @@ const IDENTITY = new Set<IconKind>(["id", "role", "entra"])
 const HIDDEN_LINES = new Set(["has_role", "uses_identity"])
 
 const HEIGHT: Partial<Record<IconKind, number>> = {
-  vm: 0.62, disk: 0.42, storage: 0.55, fileshare: 0.34, lustre: 0.34, lb: 0.3, nat: 0.3, afw: 0.8, bas: 0.55, keyvault: 0.6, sql: 0.5,
+  vm: 0.62, disk: 0.3, storage: 0.55, fileshare: 0.34, lustre: 0.34, lb: 0.3, nat: 0.3, afw: 0.8, bas: 0.55, keyvault: 0.6, sql: 0.5,
 }
 
 /** Mixes a hex colour with black (amount < 0) or white (amount > 0). */
@@ -149,6 +149,36 @@ function house(x: number, y: number, z: number, w: number, h: number, c: string)
     + face([at(x + w * 0.36, f, z), at(x + w * 0.64, f, z), at(x + w * 0.64, f, z + 0.26), at(x + w * 0.36, f, z + 0.26)], INK)
 }
 
+/** A glyph standing on a front face, the one towards the lower left. */
+function sign(kind: IconKind, x: number, y: number, z: number, size: number): string {
+  const k = size / 24, [ox, oy] = at(x, y, z)
+  const m = [CX * k, CY * k, 0, S * k, ox, oy].map((n) => n.toFixed(4)).join(" ")
+  return `<g transform="matrix(${m})" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${GLYPH[kind]}</g>`
+}
+
+/** A scale set: the same server three times, one behind the other from the lower left to the upper right. */
+function servers(x: number, y: number, z: number, w: number, c: string): string {
+  const deep = w * 0.2, h = 0.74
+  return [0, 1, 2].map((i) => block(x, y + i * w * 0.42, z, w, deep, h, shade(c, i * 0.05))).join("")
+    + sign("vm", x + w * 0.17, y + w * 0.84 + deep, z + h - 0.06, w * 0.66)
+}
+
+/** A flat circle on a top face. */
+const disc = (cx: number, cy: number, z: number, r: number, paint: string) => {
+  const [px, py] = at(cx, cy, z), rx = r * S * 1.2247
+  return `<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${(rx * 0.577).toFixed(1)}" ${paint}/>`
+}
+
+/** A managed disk: a hard drive with its lid off, the platter and the arm that reads it. */
+function drive(x: number, y: number, z: number, w: number, h: number, c: string): string {
+  const cx = x + w * 0.44, cy = y + w * 0.44, t = z + h, ring = `fill="none" stroke="${shade(c, -0.25)}" stroke-width="1.5"`
+  return block(x, y, z, w, w, h, c)
+    + disc(cx, cy, t, w * 0.36, `fill="${shade(c, -0.45)}"`) + disc(cx, cy, t + 0.05, w * 0.35, `fill="${shade(c, 0.75)}"`)
+    + disc(cx, cy, t + 0.05, w * 0.27, ring) + disc(cx, cy, t + 0.05, w * 0.19, ring) + disc(cx, cy, t + 0.05, w * 0.08, `fill="${INK}"`)
+    + stroke([at(x + w * 0.86, y + w * 0.86, t + 0.07), at(cx + w * 0.17, cy + w * 0.12, t + 0.07)], INK, 4.5)
+    + disc(x + w * 0.86, y + w * 0.86, t + 0.07, w * 0.07, `fill="${INK}"`)
+}
+
 /** An existing network: a hexagonal plinth, greyer than the rest because it belongs to someone else, with its firewall when it has one. */
 function hub(x: number, y: number, z: number, w: number, c: string, wall: boolean): string {
   const h = 0.26, grey = "#5f8794"
@@ -172,10 +202,11 @@ function piece(b: Box, x: number, y: number, z: number): string {
   const [sx, sy] = at(x + s / 2, y + s / 2, z)
   const shadow = `<ellipse class="toy-shadow" cx="${(sx + 5).toFixed(1)}" cy="${(sy + 6).toFixed(1)}" rx="66" ry="36"/>`
   switch (kind) {
-    case "disk": case "storage":
+    case "disk": return shadow + drive(x0, y0, z, w, h, c)
+    case "storage":
       return shadow + drum(x0, y0, z, w * 0.92, h, c) + lid(kind, x0 + 0.16, y0 + 0.16, z + h, 0.5)
     case "vmss":
-      return shadow + [0, 1, 2].map((i) => block(x0, y0, z + i * 0.36, w, w, 0.28, shade(c, i * 0.06))).join("") + lid(kind, x0 + 0.13, y0 + 0.13, z + 1, 0.6)
+      return shadow + servers(x0, y0, z, w, c)
     case "afw": return shadow + firewall(x0, y0, z, w, h)
     case "xvnet": return shadow + hub(x0, y0, z, w, c, !!b.firewall)
     case "bas": return shadow + house(x0, y0, z, w, h, c)

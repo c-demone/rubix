@@ -8,6 +8,8 @@ All notable changes to Rubix are recorded here. The format follows
 
 ### Added
 - **A company hub has its own piece** in the toy picture of a diagram, with its firewall on top when it has one.
+- **New marks for scale sets and managed disks**, on the canvas and in the toy: servers layered from the lower left to the
+  upper right, and an open hard drive.
 - **Design system page:** the template icons, every toy piece and how they're chosen, and how someone else's network looks.
 - **Guardrails for your company**: [a docs page](docs/guardrails.md) for security and platform teams, and a
   [starter rule pack](examples/packs/security-baseline.yaml) of nine rules to edit and roll out.

@@ -138,14 +138,18 @@ the user has downloaded or imported the Azure icon pack ([Azure icons](icons.md)
 kept by rubixd and served as SVG text from `GET /icons/azure`) they're used; otherwise Rubix draws its own line glyphs. The box's accent colour comes
 from its category:
 
-| Category | Colour | Kinds |
-|---|---|---|
-| Networking | Go cyan | VNet, existing network (a hub), subnet, NSG, load balancer, NAT gateway, route table, Azure Firewall, Bastion, private endpoint |
-| Compute | Azure light | VM, scale set |
-| Storage | Cost green | Managed disk, storage account, file share, Lustre |
-| Data | Terraform violet | (databases, later) |
-| Security and identity | IR amber | Key Vault, managed identity, custom role, Entra principal |
-| Management | Slate | Resource group, Log Analytics |
+| Category | Colour | On the canvas | In the toy | Kinds |
+|---|---|---|---|---|
+| Networking | Cyan | `--go` #00bcd4 | #00a9c4 | VNet, existing network (a hub), subnet, NSG, load balancer, NAT gateway, route table, Azure Firewall, Bastion, private endpoint, private DNS zone |
+| Compute | Blue | `--azure-light` #50a8ff | #3f9cf5 | VM, scale set |
+| Storage | Green | `--infracost` #69f0ae | #3fcf8e | Managed disk, storage account, file share, Lustre |
+| Data | Violet | `--terraform` #7c4dff | #8b63ff | (databases, later) |
+| Security and identity | Yellow | `--ir` #ffd54f | #f2b91f | Key Vault, managed identity, custom role, Entra principal |
+| Management | Slate | `--text-dim` | #8b9bb0 | Resource group, Log Analytics |
+
+**The category decides the colour, never the resource.** A new resource type picks one of these six and takes its colour
+everywhere: the box, the badge, the toy and the **Colours** key on the canvas. The toy's shades are a little deeper, because
+they fill whole blocks. The mark on a toy piece is always near-black (#0d1420).
 
 ## Templates
 
@@ -168,7 +172,8 @@ diagram, so a template you save gets one too. Each kind of resource has a piece:
 - **Networks and subnets are plates**, and what's inside stands on them.
 - **Colour is the category's**, as on the canvas. Two pieces break the rule on purpose: a firewall is brick, because
   everyone knows what a wall does, and a company hub is grey, because it isn't yours.
-- **Shape comes first, the glyph second.** Storage is round, a scale set is a stack, Bastion is a gatehouse. The rest are
+- **Shape comes first, the glyph second.** A managed disk is a hard drive with its lid off, a scale set is
+  a row of servers one behind the other, Bastion is a gatehouse. The rest are
   blocks with their canvas glyph on top.
 - **Badges stay off.** Resource groups, NSGs, route tables and DNS zones aren't pieces, and identities show only when
   there's nothing else.
