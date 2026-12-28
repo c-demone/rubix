@@ -21,3 +21,11 @@
 .rx-filedlg fieldset{border:0;padding:0;margin:0 0 10px}
 .rx-filedlg legend{font-size:12px;color:var(--text-dim);margin-bottom:2px}
 .rx-filedlg .rx-error{color:var(--danger-text);font-size:13px}
+
+/* Export with a toy or a map: the choices on the left, the picture on the right. */
+.rx-filedlg.rx-export{width:min(940px,94vw);display:grid;grid-template-columns:260px minmax(0,1fr);column-gap:22px}
+.rx-export>header,.rx-export>footer,.rx-export>.rx-error{grid-column:1/-1}
+.rx-export__stage{display:grid;place-items:center;height:min(440px,56vh)}
+.rx-export__preview{max-width:100%;max-height:100%;border:1px solid var(--glass-border);border-radius:12px;box-sizing:border-box}
+.rx-export__preview.is-clear{background:repeating-conic-gradient(#8883 0 25%,transparent 0 50%) 0 0/18px 18px}
+@media (max-width:760px){.rx-filedlg.rx-export{display:block}.rx-export__stage{height:30vh}}

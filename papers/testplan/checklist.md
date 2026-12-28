@@ -49,6 +49,7 @@ Inline: `code`, **bold**, *italic*.
 ## Export
 - [ ] File › Export… and Shift+⌘E: PNG and SVG (light and dark, with and without legend, with and without icons) match the canvas; names with `&` or `<` show correctly; Azure pack icons appear when that set is on. {#110, #124}
 - [ ] Private endpoints show their icon in exports, and long names stop short of the icon. {#124}
+- [ ] File › Export… › Toy model and Map: the preview matches the saved file. Put a PNG and an SVG into PowerPoint or Keynote: colours and names are right, and *No background* lets the slide show through. {#156}
 - [ ] The draw.io file opens in draw.io: containers are groups (moving a VNet moves its boxes), lines and port labels kept; it also opens in Visio through draw.io. {#110}
 ## Start screen
 - [ ] Click each of the nine templates: its toy matches what opens on the canvas, and **Map** shows the same layout from above. {start}
