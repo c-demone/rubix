@@ -25,6 +25,9 @@ class Newest(unittest.TestCase):
         self.assertEqual(self.tags(release("v1.0.0-rc.2", pre=True), release("v1.0.0"), release("v1.0.0-rc.10", pre=True)),
                          ["v1.0.0", "v1.0.0-rc.10", "v1.0.0-rc.2"])
 
+    def test_only_versions_of_rubix(self):
+        self.assertEqual(self.tags(release("v0.9.0"), release("training", pre=True, files=["04-catch-problems.mp4"])), ["v0.9.0"])
+
     def test_pre_releases_and_drafts_are_not_the_default(self):
         rs = d.parse([release("v0.9.0-rc.1", pre=True), release("v0.8.0"), release("v0.9.0", draft=True)])
         self.assertEqual(d.latest(rs).tag, "v0.8.0")

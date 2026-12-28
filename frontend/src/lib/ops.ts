@@ -555,8 +555,8 @@ export function addResource(d0: Diagram, schema: EditorSchema, type: Resource["t
   const names = new Set(d.resources.map((r) => r.name))
   const hyphen = type !== "storage.object"
   const offCanvas = OFF_CANVAS.has(type)
-  // "Custom role 1": an off-canvas name is a display name, with a space.
-  const first = offCanvas && type !== GROUP ? `${prefix} 1` : hyphen ? `${prefix}-1` : `${prefix}1`
+  // "Custom role 1" is a display name. Everything else becomes an Azure name, where a space isn't allowed.
+  const first = type === "identity.role_definition" ? `${prefix} 1` : hyphen ? `${prefix}-1` : `${prefix}1`
   const name = names.has(first) ? nextName(names, first, hyphen) : first
   const id = ids.has(name) ? nextName(ids, name) : name
 

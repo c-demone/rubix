@@ -142,6 +142,9 @@ describe("custom roles", () => {
     const { diagram: d, id } = addResource(before, s, "identity.role_definition", "rg")
     const added = d.resources.find((r) => r.id === id)!
     expect([added.name, added.id]).toEqual(["Custom role 1", "custom-role-1"])
+    // A security group isn't a box either, but its name is an Azure name: no spaces.
+    const nsg = addResource(diagram(), { ...s, types: [{ ...s.types[0], type: "network.security_group", name_prefix: "nsg" }] }, "network.security_group", "rg")
+    expect(nsg.diagram.resources.find((r) => r.id === nsg.id)!.name).toBe("nsg-1")
     expect(d.resources.find((r) => r.id === "rg")!.canvas).toEqual(before.resources.find((r) => r.id === "rg")!.canvas) // no growth
     expect(toFlow(d).nodes.map((n) => n.id)).not.toContain(id)
     const granted = grant(d, "id", "vm", "custom:role")

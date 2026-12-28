@@ -34,6 +34,9 @@ interface State {
   close: () => void
 }
 
+/** Counts questions: an answer to one that has since changed is dropped. */
+let asked = 0
+
 const blank: ConnectivityQuery = { source: "", target: "", port: 22, protocol: "tcp" }
 
 export const useConnectivity = create<State>((set, get) => ({
@@ -50,19 +53,19 @@ export const useConnectivity = create<State>((set, get) => ({
     set({ open: true, query: q, result: null, error: "" })
     void get().run()
   },
-  set: (q) => set((s) => ({ query: { ...s.query, ...q }, result: null })),
-  swap: () => set((s) => ({ query: { ...s.query, source: s.query.target, target: s.query.source }, result: null })),
+  set: (q) => { asked++; set((s) => ({ query: { ...s.query, ...q }, result: null, busy: false })) },
+  swap: () => get().set({ source: get().query.target, target: get().query.source }),
   run: async () => {
     const d = useDiagram.getState().diagram
     const q = get().query
     if (!d || !q.source || !q.target) return
+    const mine = ++asked
     set({ busy: true, error: "" })
     try {
       const result = await checkConnectivity(await getBackend(), d, q)
-      // Ignore an answer to a question that has since changed.
-      if (get().query === q) set({ result, busy: false })
+      if (mine === asked) set({ result, busy: false })
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : String(e), busy: false })
+      if (mine === asked) set({ error: e instanceof Error ? e.message : String(e), busy: false })
     }
   },
   close: () => set({ open: false, result: null, error: "" }),

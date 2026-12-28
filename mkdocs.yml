@@ -44,10 +44,12 @@ extra_css:
   - assets/stylesheets/rubix.css
 extra_javascript:
   - assets/javascripts/download.js
+  - assets/javascripts/learn.js
 
-# Fills the Download pages from GitHub Releases when the site is built.
+# Fills the Download pages from GitHub Releases, and draws the Learn pages, when the site is built.
 hooks:
   - scripts/docs-site/downloads.py
+  - scripts/docs-site/learn.py
 
 nav:
   - Home: index.md
@@ -58,6 +60,16 @@ nav:
       - Install: install.md
       - Quickstart: quickstart.md
       - Getting help: help.md
+  - Learn:
+      - All lessons: learn/index.md
+      - "1. Meet Rubix": learn/meet-rubix.md
+      - "2. Draw your first network": learn/first-network.md
+      - "3. Who can reach what": learn/who-can-reach-what.md
+      - "4. Catch problems early": learn/catch-problems.md
+      - "5. Plan, deploy, destroy": learn/plan-deploy-destroy.md
+      - "6. Ask the Assistant": learn/ask-the-assistant.md
+      - "7. Look after production": learn/look-after-production.md
+      - "8. Your team's own rules": learn/your-own-rules.md
   - Design a diagram:
       - Editing a diagram: editing.md
       - Templates: templates.md
