@@ -15,9 +15,12 @@ vi.mock("../lib/assistant", async (orig) => ({
 type Saved = { id: string; title: string; updated: string; items: unknown[]; usage: { input: number; output: number } }
 const disk = new Map<string, Map<string, Saved>>()
 let clock = 0
+const shared: (string | null)[] = []
 vi.mock("../lib/api", async (orig) => ({
   ...(await orig<typeof import("../lib/api")>()),
   getBackend: async () => ({ baseUrl: "", token: "" }),
+  agentOpen: async (_: unknown, name: string) => void shared.push(name),
+  agentClose: async () => void shared.push(null),
   listChats: async (_: unknown, d: string) => [...(disk.get(d)?.values() ?? [])].sort((a, b) => b.updated.localeCompare(a.updated)),
   getChat: async (_: unknown, d: string, id: string) => disk.get(d)!.get(id)!,
   saveChat: async (_: unknown, d: string, id: string, c: Omit<Saved, "id" | "updated">) => {
@@ -34,6 +37,7 @@ import { useSettings } from "./settings"
 describe("assistant chat", () => {
   beforeEach(async () => {
     calls.length = 0
+    shared.length = 0
     disk.clear()
     useSettings.getState().setKeepChatDays(30)
     useAssistant.getState().clear()
@@ -51,6 +55,7 @@ describe("assistant chat", () => {
     expect(calls[0].model.provider).toBe("gemini")
     expect(s.usage).toEqual({ input: 200, output: 40 })
     expect(s.busy).toBe(false)
+    expect(shared.length).toBeGreaterThanOrEqual(2) // rubixd has the diagram as it is before each answer
   })
 
   const texts = () => useAssistant.getState().items.flatMap((i) => ("text" in i ? [i.text] : []))

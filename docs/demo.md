@@ -236,3 +236,24 @@ were speaking. After a change in the app, run `record` again: the same voice fit
 Everything goes to `build/training/<lesson>/` (not committed): the voice, the MP4 and its
 captions (`.vtt`). Lines about prices are left out when Azure's price list can't be reached.
 Lessons are in `scripts/training/lessons`, their practice diagrams in `examples/training`.
+
+### The Learn pages
+
+The written lessons are in `docs/learn`, one Markdown file each. A lesson's `lesson:` front matter gives its number,
+track and links; `scripts/docs-site/learn.py` draws the map and the player from it when the site is built.
+
+```sh
+python3 scripts/training/walk.py          # does every written step in the app, and takes the pictures
+RUBIX_TRAINING_DIR=build/training make docs   # the site with the films you've just made
+```
+
+**Publishing a film:** upload its `.mp4` and `.vtt` to the GitHub release tagged `training`, then run the *docs* workflow.
+Make the release once, as a pre-release, so it's never offered as a version of Rubix:
+
+```sh
+gh release create training --prerelease --latest=false --title "Training films" --notes "Shown on the Learn pages."
+gh release upload training build/training/04-catch-problems/04-catch-problems.{mp4,vtt} --clobber
+gh workflow run docs.yml
+```
+
+A lesson without a film shows its picture and steps.

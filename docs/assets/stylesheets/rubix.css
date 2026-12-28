@@ -140,3 +140,69 @@
 [data-md-color-scheme="slate"] .md-typeset .md-button--primary { background: #0078d4; border-color: #0078d4; color: #fff; }
 [data-md-color-scheme="slate"] .md-typeset .md-button--primary:hover { background: #006abb; border-color: #006abb; color: #fff; }
 [data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary) { color: var(--md-typeset-a-color); border-color: currentcolor; }
+
+/* ── Learn pages (scripts/docs-site/learn.py): the lessons as a diagram, in the Download page's parts ── */
+.md-typeset .rx-learn > .rx-dl__group { margin-top: 2.2em; }
+.rx-learn .rx-dl__node { overflow: hidden; }
+.rx-learn .rx-dl__node::before { top: 0; }
+.rx-learn .rx-dl__group.inner { flex: 1; margin-top: 16px; padding: 30px 14px 14px; --g: var(--go);
+  border-color: color-mix(in srgb, var(--g) 60%, transparent); background: color-mix(in srgb, var(--g) 6%, transparent); }
+.rx-learn .rx-dl__group.inner.ir { --g: var(--ir); } .rx-learn .rx-dl__group.inner.storage { --g: var(--ok); }
+.rx-learn .rx-dl__group.inner .rx-dl__label b { color: var(--g); }
+.rx-learn .rx-dl__trunk { height: 34px; }
+.rx-learn__n { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; border-radius: 9px; color: var(--c);
+  background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  font: 500 15px var(--md-code-font-family); }
+.md-typeset a.rx-learn__stop { gap: 12px; padding: 17px 14px 15px; color: var(--body); font-size: 14px; line-height: 21px; }
+.rx-learn__stop b, .rx-learn__first b, .rx-learn__next b { display: block; color: var(--bright); font-weight: 600; font-size: 16px; line-height: 23px; }
+.md-typeset a.rx-learn__stop:hover, .md-typeset a.rx-learn__first:hover, .md-typeset a.rx-learn__next:hover { border-color: var(--c); }
+.rx-learn__line { width: 2px; height: 20px; margin: 0 auto; background: var(--line); }
+.md-typeset a.rx-learn__first { max-width: 620px; margin: 0 auto; color: var(--body); }
+.rx-learn__first img { flex: 1 1 52%; width: 52%; min-width: 0; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.rx-learn__first > span { flex: 1 1 48%; padding: 18px 20px; }
+.rx-learn__first b { margin: 2px 0 6px; font-size: 22px; line-height: 28px; }
+.rx-learn small { font: 500 13px/20px var(--md-code-font-family); color: var(--c); }
+.rx-learn .rx-dl__btn small { color: inherit; }
+.rx-learn__b { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 26px; align-items: start; }
+.rx-learn__player { flex-direction: column; }
+.rx-learn__screen { position: relative; }
+.rx-learn__screen > img, .rx-learn__screen > video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #0a0c10; }
+.rx-learn__screen > video:fullscreen { object-fit: contain; }
+.rx-learn__play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 76px; height: 76px;
+  border-radius: 50%; background: #0078d4; box-shadow: 0 8px 28px rgba(0,60,120,.5); cursor: pointer; }
+.rx-learn__play[hidden], .rx-learn .rx-dl__btn[hidden] { display: none; }
+.rx-learn__play:hover { background: #006abb; }
+.rx-learn__play svg { width: 32px; height: 32px; fill: #fff; }
+.rx-learn__bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px; }
+.md-typeset .rx-learn__bar .rx-dl__btn { gap: 14px; min-height: 44px; cursor: pointer; }
+.md-typeset button.rx-dl__btn { display: flex; align-items: center; padding: 0 16px; border-radius: 10px; background: #0078d4; color: #fff; font: 600 15px var(--md-text-font-family); }
+.md-typeset button.rx-dl__btn:hover { background: #006abb; }
+.rx-dl__btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rx-learn button:focus-visible { outline: 2px solid var(--azure); outline-offset: 3px; }
+.md-typeset ol.rx-learn__path { position: relative; margin: 0; padding: 0; list-style: none; }
+.rx-learn__path::before { content: ""; position: absolute; left: 28px; top: 26px; bottom: 26px; width: 2px; background: var(--line); }
+.md-typeset ol.rx-learn__path li { margin: 0; }
+.md-typeset .rx-learn__path a { --c: var(--azure); position: relative; display: flex; align-items: center; gap: 13px; min-height: 52px; box-sizing: border-box; padding: 6px 12px;
+  border: 1px solid transparent; border-radius: 12px; color: var(--body); font-size: 15px; line-height: 21px; }
+.md-typeset .rx-learn__path a.network { --c: var(--go); } .md-typeset .rx-learn__path a.ir { --c: var(--ir); } .md-typeset .rx-learn__path a.storage { --c: var(--ok); }
+.rx-learn__path .rx-learn__n { background: color-mix(in srgb, var(--c) 12%, var(--node)); }
+.md-typeset .rx-learn__path a:hover { border-color: var(--edge); }
+.md-typeset .rx-learn__path a[aria-current] { background: var(--node); border-color: var(--c); color: var(--bright); font-weight: 600; box-shadow: var(--shadow); }
+.rx-learn__read { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 48px; margin-top: 1.2em; }
+.rx-learn__steps { max-width: 44rem; }
+.rx-learn__steps ol > li { margin-bottom: .7em; }
+.rx-learn__aside { padding-top: 2em; }
+.md-typeset a.rx-learn__next { padding: 16px 18px; margin-bottom: 1.6em; }
+@media (max-width: 960px) {
+  .rx-learn__b, .rx-learn__read { grid-template-columns: minmax(0, 1fr); }
+  .rx-learn__aside { padding-top: .6em; }
+}
+@media (max-width: 820px) {
+  .rx-learn .rx-dl__trunk { display: none; }
+  .rx-learn .rx-dl__platforms { margin-top: 34px; gap: 32px; }
+  .rx-learn .rx-dl__group.inner { margin-top: 0; }
+}
+@media (max-width: 520px) {
+  .md-typeset a.rx-learn__first { flex-direction: column; }
+  .rx-learn__first img { width: 100%; }
+}

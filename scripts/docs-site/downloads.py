@@ -66,8 +66,8 @@ def version_key(tag: str) -> tuple:
 
 
 def parse(raw: list[dict]) -> list[Release]:
-    """Published releases, newest version first."""
-    return sorted((Release(r) for r in raw if not r["draft"]), key=lambda r: version_key(r.tag), reverse=True)
+    """Published releases of Rubix, newest version first. (`training` holds the Learn pages' films.)"""
+    return sorted((Release(r) for r in raw if not r["draft"] and re.match(r"v\d", r["tag_name"])), key=lambda r: version_key(r.tag), reverse=True)
 
 
 def latest(releases: list[Release]) -> Release | None:

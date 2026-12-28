@@ -45,17 +45,22 @@ export const useAgents = create<State>((set) => ({
   },
 }))
 
+/** Tells rubixd which diagram is open, as it is right now. */
+export async function shareDiagram() {
+  const d = useDiagram.getState().diagram
+  const b = await getBackend()
+  if (d) await agentOpen(b, useDocument.getState().name, d)
+  else await agentClose(b)
+}
+
 /** Starts sharing the open diagram and watching for agents; returns a stop function. */
 export function startAgents(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
 
   const push = async () => {
-    const d = useDiagram.getState().diagram
     try {
-      const b = await getBackend()
-      if (d) await agentOpen(b, useDocument.getState().name, d)
-      else await agentClose(b)
+      await shareDiagram()
     } catch { /* rubixd not up yet: the next change or poll sends it */ }
   }
   const unsubD = useDiagram.subscribe((s, prev) => {

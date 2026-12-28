@@ -16,7 +16,7 @@ The diagram *is* the infrastructure: Rubix compiles it to Terraform code, shows 
 deploys it with OpenTofu to your own subscription, so the drawing and the
 deployment come from the same file.
 
-[Download Rubix](download.md){ .md-button .md-button--primary } [Quickstart](quickstart.md){ .md-button }
+[Download Rubix](download.md){ .md-button .md-button--primary } [Learn Rubix](learn/index.md){ .md-button }
 
 ![The Rubix design canvas with the HPC cluster template, light theme](assets/screenshots/canvas-hpc-light.png)
 
@@ -59,6 +59,7 @@ deployment come from the same file.
 
 - [Download Rubix](download.md) and [install it](install.md)
 - [Quickstart: plan your first diagram](quickstart.md)
+- [Learn Rubix: eight short lessons](learn/index.md)
 - [Connect your Azure subscription](connections.md)
 - [How Rubix works](architecture.md) and its [design system](design-system.md)
 

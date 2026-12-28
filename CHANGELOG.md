@@ -7,6 +7,9 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **[Learn Rubix](docs/learn/index.md)**: eight short lessons on the docs site, drawn as a diagram, with the steps
+  written out and diagrams to practise on. Each lesson has room for a film, with captions and full screen, which shows
+  once it's published. A script does every step in the real app, so the lessons can't quietly go out of date.
 - **Demo mode in the installed app.** Try everything without an Azure account: **or try a demo** in the top bar,
   **Settings › General**, or the Help menu. Rubix restarts with simulated sign-in and deploys until you close it.
   The docs already described it, but only a copy run from source had it.
@@ -90,6 +93,10 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
+- **New security groups and route tables get a name Azure accepts**: `nsg-1`, not `nsg 1`.
+- The Assistant reads the diagram as it is when you ask. A change made in the half second before was missed.
+- Check connectivity no longer stays on *Checking…* when you change the question while it's working.
+- Esc closes a dialog after a button in it has finished working, such as **Add pack…** in Settings.
 - **The Assistant no longer sends IDs or secrets that are in the diagram.** Subscription, tenant and object
   IDs, email addresses, passwords, SSH keys and VM scripts are swapped for stand-ins before anything goes to
   the AI provider, and swapped back in its answers and proposals. The docs said IDs weren't sent, but the

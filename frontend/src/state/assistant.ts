@@ -1,3 +1,4 @@
+import { shareDiagram } from "./agents"
 import { create } from "zustand"
 import { deleteAllChats, deleteChat, getBackend, getChat, listChats, pruneChats, saveChat, type ChatSummary } from "../lib/api"
 import { chatTitle, stepDetail, streamChat, type ChatMessage, type ChatUsage } from "../lib/assistant"
@@ -89,6 +90,7 @@ export const useAssistant = create<State>((set, get) => {
       const before = get().usage
       abort = new AbortController()
       try {
+        await shareDiagram() // an edit made a moment ago may not have been sent yet
         await streamChat(history, { provider: provider === "none" ? "local" : provider, model, baseUrl }, {
           text: (t) => { here((s) => ({ items: [...s.items, { kind: "assistant", text: t }] })); if (mine === turn) save() },
           tool: (tool, failed, detail) => here((s) => ({ items: [...s.items, { kind: "tool", tool, failed, ...stepDetail(detail) }] })),

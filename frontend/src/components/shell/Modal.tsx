@@ -23,6 +23,19 @@ export function Modal({ onClose, ref, className = "", onKeyDown, children, ...re
     return () => queueMicrotask(() => { if (!el?.isConnected && before instanceof HTMLElement && before.isConnected) before.focus() })
   }, [layer, before])
 
+  // A button that turns itself off while it works drops the focus to the page, where
+  // the dialog can't hear the keyboard: take it back.
+  useEffect(() => {
+    const lost = (e: globalThis.KeyboardEvent) => {
+      const el = layer.current
+      if (!el || document.activeElement !== document.body || [...document.querySelectorAll(".rx-modal")].at(-1) !== el) return
+      el.focus()
+      if (e.key === "Escape" && onClose) { e.stopPropagation(); onClose() }
+    }
+    window.addEventListener("keydown", lost, true)
+    return () => window.removeEventListener("keydown", lost, true)
+  }, [layer, onClose])
+
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(e)
     if (e.defaultPrevented) return
