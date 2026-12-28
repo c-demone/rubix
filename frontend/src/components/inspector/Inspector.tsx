@@ -1,6 +1,6 @@
 import type { FieldSpec } from "../../lib/api"
 import { getAt, setAt } from "../../lib/paths"
-import { addReferenced, descendants } from "../../lib/ops"
+import { addReferenced, descendants, firewallName, isFirewall } from "../../lib/ops"
 import { resolveSpec, showsFor, snapDependents } from "../../lib/steps"
 import { useDiagram, useSelectedResource } from "../../state/diagram"
 import { issuesFor, useSchema } from "../../state/schema"
@@ -15,6 +15,7 @@ import { OFF_CANVAS } from "../../lib/offCanvas"
 import { GROUP, resourceGroupOf } from "../../lib/grants"
 import { GroupField } from "./GroupField"
 import { FieldControl } from "./FieldControl"
+import { HubFirewall } from "./HubFirewall"
 import { HubSide } from "./HubSide"
 import { BastionSection } from "./BastionSection"
 import { PrivateLinkSection } from "./PrivateLinkSection"
@@ -76,7 +77,7 @@ export function Inspector() {
   const field = (f: FieldSpec) => (
     <FieldControl key={f.path} spec={resolveSpec(f, r)} value={getAt(r, f.path)} onChange={change(f)} errors={fieldErrors(errs, f.path)}
       sshFromConnection={schema?.ssh_key_from_connection ?? ""} region={r.region || diagram.metadata.region} spot={r.properties.spot === true}
-      firewalls={diagram.resources.filter((x) => x.type === "network.firewall").map((x) => ({ id: x.id, name: x.name }))} {...refProps(f)} />
+      firewalls={diagram.resources.filter(isFirewall).map((x) => ({ id: x.id, name: firewallName(x) }))} {...refProps(f)} />
   )
   const basic = shown.filter((f) => !f.advanced)
   const advanced = shown.filter((f) => f.advanced)
@@ -119,7 +120,8 @@ export function Inspector() {
         )}
 
         {r.type === "network.existing_vnet" && (<>
-          <h3>Hub side of the peering</h3>
+          <HubFirewall diagram={diagram} hub={r} schema={schema} />
+          <h3>For the platform team</h3>
           <HubSide diagram={diagram} resource={r} />
         </>)}
 

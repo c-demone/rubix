@@ -317,6 +317,8 @@ func (c *compiler) genRouteTable(r ir.Resource) string {
 		if rt.NextHopType == ir.NextHopVirtualAppliance {
 			if fw := c.resourceByID(rt.NextHopFirewall); fw != nil && fw.Type == ir.TypeFirewall {
 				fmt.Fprintf(&b, "    next_hop_in_ip_address = azurerm_firewall.%s.ip_configuration[0].private_ip_address\n", tfName(fw.Name))
+			} else if fw != nil && fw.Type == ir.TypeExistingVNet {
+				fmt.Fprintf(&b, "    next_hop_in_ip_address = %q\n", fw.Properties.HubFirewallIP)
 			} else {
 				fmt.Fprintf(&b, "    next_hop_in_ip_address = %q\n", rt.NextHopIP)
 			}

@@ -287,6 +287,9 @@ var tools = []tool{
 			if r.Firewall != "" {
 				out["firewall"] = r.Firewall
 			}
+			if r.LeavesTo != "" {
+				out["decided_by"] = "a firewall in the existing network " + r.LeavesTo + ", whose rules Rubix can't see: not known to be blocked"
+			}
 			if r.DNAT != "" {
 				out["dnat"] = r.DNAT
 			}

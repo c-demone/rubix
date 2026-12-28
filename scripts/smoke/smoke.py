@@ -259,6 +259,20 @@ async def resource_groups(page) -> None:
     await vm.locator(".rx-rg").wait_for(state="detached", timeout=5_000)
 
 
+async def behind_hub(page) -> None:
+    """A new hub lands in view with its firewall drawn, one button routes to it, and the request lists firewall rules."""
+    await open_template(page, "Web tier")
+    unsaved = page.get_by_role("button", name="Don't Save")
+    if await unsaved.count():
+        await unsaved.first.click()
+    await S.behind_hub(page)
+    hub, canvas = await page.locator(".rx-node.is-existing").bounding_box(), await page.locator(".react-flow").bounding_box()
+    assert canvas["y"] <= hub["y"] and hub["y"] + hub["height"] <= canvas["y"] + canvas["height"], "the new hub is out of view"
+    assert await page.locator(".rx-node__fw", has_text="10.0.1.4").count(), "the hub's firewall isn't drawn"
+    await page.get_by_role("button", name="Copy request for the platform team").click()
+    await page.locator(".rx-hubside pre", has_text="azure.archive.ubuntu.com").wait_for(state="attached", timeout=5_000)
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -271,7 +285,7 @@ async def settings_tabs(page) -> None:
 async def run(base: str) -> None:
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
-        ctx = await browser.new_context(viewport=S.SIZE)
+        ctx = await browser.new_context(viewport=S.SIZE, permissions=["clipboard-read", "clipboard-write"])
         # No system file dialog: Rubix asks for a name instead, and keeps the file in the browser.
         await ctx.add_init_script("delete window.showSaveFilePicker; delete window.showOpenFilePicker;")
         page = await ctx.new_page()
@@ -293,6 +307,7 @@ async def run(base: str) -> None:
         await step("Keyboard only", keyboard(page))
         await step("The box being edited stays in view", stays_in_view(page))
         await step("Resource groups", resource_groups(page))
+        await step("Joining a hub", behind_hub(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()

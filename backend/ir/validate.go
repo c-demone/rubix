@@ -500,6 +500,18 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		default:
 			fail("hub_peering", "peering must be spoke_only, both or managed_elsewhere")
 		}
+		if p.HubFirewallIP != "" {
+			if a, err := netip.ParseAddr(p.HubFirewallIP); err != nil || !a.Is4() {
+				fail("hub_firewall_ip", "the firewall's private IP isn't an IPv4 address like 10.0.1.4")
+			} else if !inSpaces(a, p) {
+				fail("hub_firewall_ip", "%s isn't in this network's address space", a)
+			}
+		}
+		for i, x := range p.FirewallAllow {
+			if _, _, err := ParseAllow(x); err != nil {
+				fail(fmt.Sprintf("firewall_allow[%d]", i), "%q %s", x, err)
+			}
+		}
 		if p.HubSideReady && HubPeering(p) != PeeringSpokeOnly {
 			fail("hub_side_ready", "only applies when Rubix creates the spoke side only")
 		}
@@ -1057,7 +1069,15 @@ func (v *validator) validateFirewalls() {
 				if rt.NextHopFirewall == "" {
 					continue
 				}
-				if fw, ok := byID[rt.NextHopFirewall]; !ok || fw.Type != TypeFirewall {
+				fw, ok := byID[rt.NextHopFirewall]
+				if ok && fw.Type == TypeExistingVNet {
+					if fw.Properties.HubFirewallIP == "" {
+						v.resError(prefix, r.ID, fmt.Sprintf("properties.routes[%d].next_hop_firewall", j),
+							"route %s: enter %s's firewall private IP first", rt.Name, fw.Name)
+					}
+					continue
+				}
+				if !ok || fw.Type != TypeFirewall {
 					v.resError(prefix, r.ID, fmt.Sprintf("properties.routes[%d].next_hop_firewall", j),
 						"route %s: next_hop_firewall %q isn't an Azure Firewall in the diagram", rt.Name, rt.NextHopFirewall)
 				}

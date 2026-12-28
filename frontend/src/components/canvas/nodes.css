@@ -61,6 +61,11 @@
 
 /* Someone else's resource (an existing hub network): dashed, never deployed by Rubix. */
 .rx-node.is-existing{border-style:dashed;background:transparent}
+/* The firewall in it, when its address is known: what routes point at. */
+.rx-node.is-existing{width:216px}
+.rx-node__fw{display:flex;align-items:center;gap:6px;margin:7px -32px 1px 0;padding:4px 7px 4px 5px;border-radius:8px;font-size:11px;color:var(--text);
+  border:1px solid color-mix(in srgb,var(--line-security) 45%,transparent);background:color-mix(in srgb,var(--line-security) 9%,transparent)}
+.rx-node__fw em{margin-left:auto;font:500 10.5px var(--font-mono);font-style:normal;color:var(--text-dim)}
 
 /* arrowheads take the line's colour; derived route lines are dotted and quiet */
 .react-flow__arrowhead polyline{stroke:var(--text-dim);fill:var(--text-dim)}

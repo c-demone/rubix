@@ -113,8 +113,8 @@ The same question is available to scripts as `POST /connectivity` on rubixd:
   creates both, someone else manages the peering, or the owner has confirmed their side.
   Until then there's no `VNetPeering` route to it. Overlaps are still checked, because
   Azure refuses the peering. A route whose next hop is an address in a connected existing
-  network (the hub firewall) is followed into it. The answer then says Rubix can't follow
-  it further, and egress names the hub.
+  network (the hub firewall) is followed into it. The answer is then **Up to the hub's
+  firewall**: not allowed and not blocked, because its rules belong to someone else.
 - **Load balancers** (as Rubix deploys them today): one frontend, one rule where the
   frontend port equals the backend port (default TCP 80), and the backends they *route
   to*. A load balancer forwards only that port, whatever the NSG allows. A **public** one

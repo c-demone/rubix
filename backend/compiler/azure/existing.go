@@ -156,8 +156,8 @@ func (c *compiler) resourceGroupName(r ir.Resource) string {
 	return ""
 }
 
-// Handoff is what the owner of an existing VNet needs to create their half of
-// a spoke-only peering.
+// Handoff is what the owner of an existing VNet has to do for a spoke: create
+// their half of a spoke-only peering, and allow its traffic in their firewall.
 type Handoff struct {
 	Hub      string `json:"hub"`   // existing VNet's diagram id
 	Spoke    string `json:"spoke"` // spoke VNet's diagram id
@@ -165,8 +165,9 @@ type Handoff struct {
 	Markdown string `json:"markdown"`
 }
 
-// Handoffs lists one request per spoke-only peering, for the platform team's
-// ticket: the values they need and the Terraform and CLI for their side.
+// Handoffs lists one request per spoke, for the platform team's ticket: for a
+// spoke-only peering the values they need and the Terraform and CLI for their
+// side, and the firewall rules when the spoke sends its traffic through them.
 func Handoffs(d *ir.Diagram) []Handoff {
 	c := &compiler{diagram: *d, edges: buildEdgeIndex(d.Edges)}
 	// The app fills Target.Scope from the selected connection when the
@@ -179,7 +180,13 @@ func Handoffs(d *ir.Diagram) []Handoff {
 	for _, p := range c.hubPeerings() {
 		spoke, hub := p[0], p[1]
 		id, ok := ir.ParseVNetID(hub.Properties.ExistingID)
-		if !ok || ir.HubPeering(hub.Properties) != ir.PeeringSpokeOnly {
+		if !ok {
+			continue
+		}
+		allowOut, allowIn := c.firewallRequest(spoke, hub)
+		firewall := firewallMarkdown(hub, id.Name, allowOut, allowIn)
+		peering := ir.HubPeering(hub.Properties) == ir.PeeringSpokeOnly
+		if !peering && firewall == "" {
 			continue
 		}
 		rg := c.resourceGroupName(spoke)
@@ -191,8 +198,18 @@ func Handoffs(d *ir.Diagram) []Handoff {
 		gw := hub.Properties.UseRemoteGateways
 		yesNo := map[bool]string{true: "Yes", false: "No"}
 		name := "peer-" + id.Name + "-to-" + spoke.Name
-		title := fmt.Sprintf("Peering request: %s → %s", id.Name, spoke.Name)
+		what := "Peering"
+		if firewall != "" {
+			what = "Peering and firewall"
+		}
+		title := fmt.Sprintf("%s request: %s → %s", what, id.Name, spoke.Name)
 		var b strings.Builder
+		if !peering {
+			title = fmt.Sprintf("Firewall request: %s → %s", id.Name, spoke.Name)
+			fmt.Fprintf(&b, "# %s\n\n| | |\n|---|---|\n| Spoke network | `%s` |\n| Spoke address space | %s |\n%s", title, spokeID, spaces, firewall)
+			out = append(out, Handoff{Hub: hub.ID, Spoke: spoke.ID, Title: title, Markdown: b.String()})
+			continue
+		}
 		fmt.Fprintf(&b, "# %s\n\n", title)
 		fmt.Fprintf(&b, "Please create the hub side of a peering between **%s** and a new spoke network, **%s**. "+
 			"The spoke side is created with the spoke; Azure connects the two once both sides exist.\n\n", id.Name, spoke.Name)
@@ -219,6 +236,7 @@ func Handoffs(d *ir.Diagram) []Handoff {
 			b.WriteString(" --allow-gateway-transit")
 		}
 		b.WriteString("\n```\n")
+		b.WriteString(firewall)
 		out = append(out, Handoff{Hub: hub.ID, Spoke: spoke.ID, Title: title, Markdown: b.String()})
 	}
 	return out

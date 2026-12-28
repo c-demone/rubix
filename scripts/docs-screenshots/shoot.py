@@ -78,6 +78,29 @@ async def fit(page) -> None:
     await page.wait_for_timeout(900)
 
 
+HUB_ID = ("/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-connectivity"
+          "/providers/Microsoft.Network/virtualNetworks/vnet-hub-prod")
+
+
+async def behind_hub(page) -> None:
+    """Joins the open Web tier to a hub someone else owns, by hand as a person would, and routes it through the hub's firewall."""
+    await page.keyboard.press("Control+k")
+    await page.locator(".rx-toolbox__item", has=page.get_by_text("Existing virtual network", exact=True)).click()
+    await page.locator("[aria-label='Close toolbox']").click()
+    hub = page.locator(".rx-node.is-existing")
+    if not await page.locator(".rx-insp").count():
+        await hub.dblclick()
+    for label, value in (("Azure resource ID", HUB_ID), ("Address space", "10.0.0.0/16"), ("Firewall private IP", "10.0.1.4")):
+        box = page.locator(".rx-insp").get_by_label(label).first
+        await box.fill(value)
+        await box.press("Tab")
+    await hub.click(button="right")
+    await page.get_by_role("menuitem", name="Connect to").hover()
+    await page.get_by_role("menuitem", name="vnet-web").first.click()
+    await page.get_by_role("button", name="Send all traffic through the hub firewall").click()
+    await page.get_by_text("goes through it").first.wait_for(timeout=5_000)
+
+
 async def run(base: str) -> None:
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -117,6 +140,20 @@ async def run(base: str) -> None:
         await page.get_by_role("menuitemradio", name="Resource groups").click()
         await page.wait_for_timeout(900)
         await shoot(page, "resource-groups")
+
+        # A web app behind an existing hub with a firewall
+        await page.get_by_role("button", name="File").click()
+        await page.get_by_role("menuitem", name="New from Template…").click()
+        await page.get_by_text("Web tier").first.click()
+        await page.get_by_role("button", name="Use this template").click()
+        await page.wait_for_timeout(1500)
+        await behind_hub(page)
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(300)
+        await page.locator(".rx-node.is-existing").click()
+        await page.locator(".react-flow__controls-fitview").click()
+        await page.wait_for_timeout(700)
+        await shoot(page, "hub")
 
         # HPC template: target picker, canvas, inspector, toolbox
         await page.get_by_role("button", name="File").click()

@@ -984,9 +984,18 @@ func TestExistingHub(t *testing.T) {
 		if e := m.EgressIP("vm"); e.Note != "through the appliance at 10.0.1.4 in hub (an existing network)" {
 			t.Errorf("%+v egress: %+v", p, e)
 		}
-		if r := m.Reachable("vm", Internet, 443, "tcp"); r.Allowed || !strings.Contains(r.Reason, "10.0.1.4 is in hub, an existing network Rubix doesn't model") {
+		if r := m.Reachable("vm", Internet, 443, "tcp"); r.Allowed || !strings.Contains(r.Reason, "it goes to the appliance at 10.0.1.4 in hub") || r.LeavesTo != "hub" {
 			t.Errorf("%+v internet: %+v", p, r)
 		}
+	}
+
+	// With the firewall's address filled in, a route can name the hub, and the answer says who decides.
+	fw := spokeToExisting(ir.Properties{HubSideReady: true, HubFirewallIP: "10.0.1.4"})
+	hop := &fw.Resources[5].Properties.Routes[0]
+	hop.NextHopIP, hop.NextHopFirewall = "", "hub"
+	r := Build(fw).Reachable("vm", Internet, 443, "tcp")
+	if r.Allowed || r.LeavesTo != "hub" || !strings.Contains(r.Reason, "the firewall in hub (10.0.1.4)") || r.Path[len(r.Path)-1].At != "hub" {
+		t.Errorf("through the hub firewall: %+v", r)
 	}
 
 	// An overlap is a problem even before the hub side exists: Azure refuses the peering.

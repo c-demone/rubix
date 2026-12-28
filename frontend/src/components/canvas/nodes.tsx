@@ -35,6 +35,8 @@ export interface ResourceData extends Record<string, unknown> {
   private?: { note: string; open: string }
   /** Its resource group, when the box around it doesn't already say so. */
   group?: Group
+  /** The address of the firewall in a hub someone else owns. */
+  firewall?: string
   /** Drawn in the resource group view, where boxes can be moved between groups but not connected or resized. */
   grouped?: boolean
   /** In that view, a group's own colour. */
@@ -105,7 +107,7 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
   const tint = useSettings((s) => s.categoryColours)
   return (
     <div
-      className={`rx-node ${tint ? "tint" : ""} ${badges.length ? "has-tray" : ""} ${data.kind === "xvnet" ? "is-existing" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
+      className={`rx-node ${tint ? "tint" : ""} ${badges.length ? "has-tray" : ""} ${data.kind === "xvnet" ? "is-existing" : ""} ${data.firewall ? "has-fw" : ""} ${selected ? "is-selected" : ""} ${st ? `is-${st.status}` : ""} ${fit ? `connect-${fit}` : ""}`}
       style={{ ["--c" as string]: boxColour(data.kind, tint) }}
     >
       <ReviewMark id={id} />
@@ -120,6 +122,7 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
         <small>{statusText(st, data.subtitle)}</small>
       </div>
       <span className="rx-node__icon"><ResourceIcon kind={data.kind} /></span>
+      {data.firewall && <div className="rx-node__fw" title={`The hub's firewall, at ${data.firewall}`}><ResourceIcon kind="afw" size={18} /> Firewall <em>{data.firewall}</em></div>}
       <GroupBadge group={data.group} />
     </div>
   )

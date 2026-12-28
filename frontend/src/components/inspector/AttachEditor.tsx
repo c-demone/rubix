@@ -1,6 +1,6 @@
 import type { EditorSchema } from "../../lib/api"
 import { resourceGroupOf } from "../../lib/grants"
-import { addResource, connect, routeAllOptions, routeAllTo } from "../../lib/ops"
+import { addResource, connect, firewallName, routeAllOptions, routeAllTo } from "../../lib/ops"
 import { useDiagram } from "../../state/diagram"
 import type { Diagram, Relationship, Resource, ResourceType } from "../../types/ir"
 
@@ -79,7 +79,7 @@ export function AttachedTo({ diagram, resource: r }: { diagram: Diagram; resourc
       <select className="rx-identity__use" aria-label="Send all traffic through a firewall" value=""
         onChange={(e) => { const fw = firewalls.find((x) => x.id === e.target.value); if (fw) edit(`Route ${r.name} through ${fw.name}`, (d) => routeAllTo(d, r.id, fw.id)) }}>
         <option value="">Send all traffic (0.0.0.0/0) to…</option>
-        {firewalls.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        {firewalls.map((x) => <option key={x.id} value={x.id}>{firewallName(x)}</option>)}
       </select>
     )}
   </>)
