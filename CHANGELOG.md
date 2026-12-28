@@ -90,7 +90,9 @@ All notable changes to Rubix are recorded here. The format follows
 - **The Assistant no longer sends IDs or secrets that are in the diagram.** Subscription, tenant and object
   IDs, email addresses, passwords, SSH keys and VM scripts are swapped for stand-ins before anything goes to
   the AI provider, and swapped back in its answers and proposals. The docs said IDs weren't sent, but the
-  open diagram included them. If you set up the Assistant in an earlier version, treat them as shared.
+  open diagram included them. **Affects v0.8.0 only**, the first version with the Assistant, and only if you
+  set it up with a provider outside your own computer or network. If you did, treat any secrets in those
+  diagrams as shared and change them.
 - Opening a diagram no longer cuts off the title of its outermost box.
 - **Working by keyboard.** The box or line you've reached with Tab has a ring, as does every button and
   field. Enter on a button presses it even when a box is selected (it opened the inspector instead).

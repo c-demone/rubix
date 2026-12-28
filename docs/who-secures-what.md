@@ -85,6 +85,10 @@ anything leaves, and puts the real values back in the answer and in any change i
 - email addresses
 - passwords, SSH keys and VM scripts in the diagram
 
+!!! warning "Version 0.8.0 sent the real values"
+    Later versions use the stand-ins. If you used the Assistant in v0.8.0 with an outside provider, change
+    any passwords or keys that were typed into those diagrams.
+
 Names and address ranges do go. If your organisation doesn't allow that, use a model running on your
 own computer or network, or leave the Assistant off. An
 [AI agent you connect yourself](agents.md), such as Claude Code, reads the diagram as it is, without
