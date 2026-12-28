@@ -1,5 +1,6 @@
 import type { EditorSchema } from "../../lib/api"
 import { hubSubnets, routeThroughHub } from "../../lib/ops"
+import { isVirtualHub } from "../../lib/steps"
 import { useDiagram } from "../../state/diagram"
 import type { Diagram, Resource } from "../../types/ir"
 
@@ -9,6 +10,20 @@ export function HubFirewall({ diagram, hub, schema }: { diagram: Diagram; hub: R
   const subnets = hubSubnets(diagram, hub.id)
   if (!subnets.length) return null
   const ip = hub.properties.hub_firewall_ip
+  if (isVirtualHub(hub)) {
+    const nat = [...new Set(subnets.filter((s) => s.nat).map((s) => s.nat!.name))]
+    return (
+      <>
+        <h3>Traffic through its firewall</h3>
+        {!hub.properties.hub_secured ? <p className="dim">If the hub's firewall takes its networks' internet traffic, tick “Its firewall takes internet traffic” above.</p> : <>
+          <ul className="rx-insp__links">
+            {subnets.map(({ subnet, through }) => <li key={subnet.id}><span><b>{subnet.name}</b> {through ? "goes through it" : "goes out its own way"}</span></li>)}
+          </ul>
+          <p className="dim">The hub gives your network the route: no route table needed.{nat.length > 0 && ` Remove ${nat.join(", ")} so there's one way out.`}</p>
+        </>}
+      </>
+    )
+  }
   const left = subnets.filter((s) => !s.through)
   // Azure sends traffic by the route, so a NAT gateway on the same subnet no longer sees any.
   const nats = [...new Set(subnets.filter((s) => s.through && s.nat).map((s) => s.nat!.name))]

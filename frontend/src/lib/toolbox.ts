@@ -17,7 +17,7 @@ export const BLURB: Record<string, string> = {
   "network.firewall": "Managed firewall for a hub network",
   "network.bastion": "SSH and RDP to VMs without public IPs",
   "network.private_endpoint": "Reach a storage account or key vault privately",
-  "network.existing_vnet": "Your organisation's hub, to peer a spoke with",
+  "network.existing_vnet": "Your organisation's hub, or its Virtual WAN hub",
   "compute.virtual_machine": "Linux or Windows server",
   "compute.scale_set": "Pool of identical VMs (HPC compute, Spot)",
   "storage.block": "Extra disk for a VM",

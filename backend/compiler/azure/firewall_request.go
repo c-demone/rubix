@@ -30,14 +30,21 @@ var updateHosts = map[string]struct {
 
 // routedToHub says whether a subnet's internet traffic goes to a firewall in
 // the hub: its route table's 0.0.0.0/0 route names the hub, or an address in it.
+// A secured Virtual WAN hub gives its networks that route, unless a route table
+// overrides it.
 func (c *compiler) routedToHub(subnet, hub ir.Resource) bool {
+	learned := hub.Properties.HubSecured
 	for _, e := range c.edgesFrom(subnet.ID) {
 		rt := c.resourceByID(e.Target)
 		if e.Relationship != ir.RelRoutedBy || rt == nil {
 			continue
 		}
 		for _, r := range rt.Properties.Routes {
-			if r.AddressPrefix != "0.0.0.0/0" || r.NextHopType != ir.NextHopVirtualAppliance {
+			if r.AddressPrefix != "0.0.0.0/0" {
+				continue
+			}
+			learned = false
+			if r.NextHopType != ir.NextHopVirtualAppliance {
 				continue
 			}
 			if r.NextHopFirewall == hub.ID {
@@ -51,7 +58,7 @@ func (c *compiler) routedToHub(subnet, hub ir.Resource) bool {
 			}
 		}
 	}
-	return false
+	return learned
 }
 
 // subnetOf is the subnet a VM, scale set or load balancer sits in.

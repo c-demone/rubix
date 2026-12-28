@@ -250,7 +250,7 @@ var types = []TypeInfo{
 		Defaults: Properties{HubPeering: PeeringSpokeOnly}, Fields: []Field{
 			{Path: "properties.existing_id", Label: "Azure resource ID", Kind: KindText, Required: true,
 				Placeholder: "/subscriptions/…/resourceGroups/…/providers/Microsoft.Network/virtualNetworks/…",
-				Help:        "The hub network's ID, from its Properties page in the Azure portal. Rubix never creates, changes or deletes it."},
+				Help:        "The hub's ID, from its Properties page in the Azure portal: a virtual network's, or a Virtual WAN hub's (…/virtualHubs/…). Rubix never creates, changes or deletes it."},
 			{Path: "properties.cidr_block", Label: "Address space", Kind: KindCIDR, Required: true, Placeholder: "10.0.0.0/16",
 				Help: "As the network's owner declares it. Rubix checks your networks don't overlap it."},
 			{Path: "properties.additional_cidrs", Label: "More address spaces", Kind: KindCIDRList, Advanced: true},
@@ -265,6 +265,8 @@ var types = []TypeInfo{
 				Help: "Spokes reach on-premises through this network's gateway. It must have one and allow gateway transit."},
 			{Path: "properties.hub_firewall_ip", Label: "Firewall private IP", Kind: KindText, Placeholder: "10.0.1.4",
 				Help: "The address of the firewall in this network, from its owner. Leave blank if it has none."},
+			{Path: "properties.hub_secured", Label: "Its firewall takes internet traffic", Kind: KindBool,
+				Help: "For a Virtual WAN hub with an internet routing policy (a secured hub). It gives your network the route itself."},
 			{Path: "properties.firewall_allow", Label: "Also ask the firewall to allow", Kind: KindLines, Advanced: true, Placeholder: "github.com",
 				Help: "What your software needs beyond what Rubix works out, one per line: a domain (HTTPS), or host:port. Goes in the request for the platform team."},
 			{Path: "properties.hub_dns_zones", Label: "Shared private DNS zones", Kind: KindText, Advanced: true, Placeholder: "/subscriptions/…/resourceGroups/rg-dns",

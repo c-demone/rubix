@@ -483,7 +483,14 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		if strings.TrimSpace(p.ExistingID) == "" {
 			fail("existing_id", "an existing virtual network needs its Azure resource ID")
 		} else if _, ok := ParseVNetID(p.ExistingID); !ok {
-			fail("existing_id", "not a virtual network ID: it looks like /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<name>")
+			fail("existing_id", "not a virtual network ID: it looks like /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<name> (or virtualHubs/<name> for a Virtual WAN hub)")
+		}
+		vhub := IsVirtualHub(p)
+		if p.HubSecured && !vhub {
+			fail("hub_secured", "only a Virtual WAN hub gives out this route; for a virtual network fill in its firewall's private IP")
+		}
+		if p.UseRemoteGateways && vhub {
+			fail("use_remote_gateways", "not needed: networks on a Virtual WAN hub always use its gateways")
 		}
 		if p.CIDRBlock == "" {
 			fail("cidr_block", "enter the network's address space, so Rubix can check yours doesn't overlap it")
@@ -500,7 +507,9 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		default:
 			fail("hub_peering", "peering must be spoke_only, both or managed_elsewhere")
 		}
-		if p.HubFirewallIP != "" {
+		if p.HubFirewallIP != "" && vhub {
+			fail("hub_firewall_ip", "not used with a Virtual WAN hub: tick Its firewall takes internet traffic instead")
+		} else if p.HubFirewallIP != "" {
 			if a, err := netip.ParseAddr(p.HubFirewallIP); err != nil || !a.Is4() {
 				fail("hub_firewall_ip", "the firewall's private IP isn't an IPv4 address like 10.0.1.4")
 			} else if !inSpaces(a, p) {

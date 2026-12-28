@@ -11,6 +11,9 @@ All notable changes to Rubix are recorded here. The format follows
   drawn in the hub's box. One button sends all your subnets' internet traffic through it, and the routes
   follow if its address changes. The request for the platform team now lists the firewall rules your
   design needs too: update servers, sign-in, storage and key vaults, and anything you add.
+- **Virtual WAN hubs.** Paste a Virtual WAN hub's ID on an existing network: Rubix asks its owner for the
+  connection, or creates it if you have rights there, and knows that a secured hub gives your subnets
+  their route to its firewall.
 - **Your organisation's shared private DNS.** Tell the hub which resource group holds the shared
   privatelink zones, and your private endpoints register there instead of in zones Rubix makes. It works
   with an Azure Policy that registers them, sets the organisation's DNS servers on your networks, and the

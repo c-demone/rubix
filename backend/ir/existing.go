@@ -36,18 +36,29 @@ func PeeringConnected(p Properties) bool {
 	return m != PeeringSpokeOnly || p.HubSideReady
 }
 
-var vnetID = regexp.MustCompile(`(?i)^/subscriptions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/resourceGroups/([-\w._()]+)/providers/Microsoft\.Network/virtualNetworks/([-\w._]+)$`)
+var vnetID = regexp.MustCompile(`(?i)^/subscriptions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/resourceGroups/([-\w._()]+)/providers/Microsoft\.Network/(virtualNetworks|virtualHubs)/([-\w._]+)$`)
 
-// VNetID is the parts of a virtual network's Azure resource ID.
-type VNetID struct{ Subscription, ResourceGroup, Name string }
+// VNetID is the parts of an existing network's Azure resource ID: a virtual
+// network, or a Virtual WAN hub, which spokes join by one connection the hub
+// holds instead of a peering with two sides.
+type VNetID struct {
+	Subscription, ResourceGroup, Name string
+	VirtualHub                        bool
+}
 
-// ParseVNetID splits a virtual network's Azure resource ID.
+// ParseVNetID splits a virtual network's or Virtual WAN hub's Azure resource ID.
 func ParseVNetID(id string) (VNetID, bool) {
 	m := vnetID.FindStringSubmatch(strings.TrimSpace(id))
 	if m == nil {
 		return VNetID{}, false
 	}
-	return VNetID{Subscription: strings.ToLower(m[1]), ResourceGroup: m[2], Name: m[3]}, true
+	return VNetID{Subscription: strings.ToLower(m[1]), ResourceGroup: m[2], Name: m[4], VirtualHub: strings.EqualFold(m[3], "virtualHubs")}, true
+}
+
+// IsVirtualHub says whether an existing network is a Virtual WAN hub.
+func IsVirtualHub(p Properties) bool {
+	id, ok := ParseVNetID(p.ExistingID)
+	return ok && id.VirtualHub
 }
 
 // inSpaces says whether an address is in a network's address spaces.

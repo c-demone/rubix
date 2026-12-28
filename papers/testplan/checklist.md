@@ -117,6 +117,8 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Small-business web app joined to a hub: fill in *Shared private DNS zones* and *DNS servers for spokes* under Advanced, click **Use the hub's DNS**. The zones say *the hub's shared zone*, Plan makes none, and the request asks for rights and links. One Undo takes it back. {#147}
 - [ ] Tick *Azure Policy registers endpoints*: Plan's endpoint has no zone group. {#147}
 - [ ] Live, with a zone in another resource group: the endpoint registers there, and its name resolves to the private address from the VM. {#147}
+- [ ] Paste a Virtual WAN hub's ID (`…/virtualHubs/…`): the fields change to *Connection* and *Its firewall takes internet traffic*, the box says *Virtual WAN*, and the request has a `azurerm_virtual_hub_connection`. Plan makes nothing for the hub unless *Rubix* connects it. {#148}
+- [ ] Live, with a Virtual WAN hub: connect from the request, and a VM's effective routes show 0.0.0.0/0 from the hub when it's secured. {#148}
 - [ ] Live, if a hub is to hand: the platform team's side works from the copied Terraform or CLI, and an update on the VM goes through their firewall. {#146}
 
 ## Terminal, simulated

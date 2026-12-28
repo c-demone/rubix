@@ -54,7 +54,7 @@ export function ConnectivityPanel() {
       {error && <p className="rx-reach__error" role="alert">Couldn't check: {error}</p>}
       {result && (
         <div className={`rx-reach__result ${verdict(result)}`} role="status">
-          <p><b>{result.allowed ? "Gets through" : result.leaves_to ? "Up to the hub's firewall" : "Blocked"}</b> · {result.reason}</p>
+          <p><b>{result.allowed ? "Gets through" : result.leaves_to ? result.reason.includes("firewall in") || !result.reason.includes("Virtual WAN") ? "Up to the hub's firewall" : "Up to the hub" : "Blocked"}</b> · {result.reason}</p>
           {result.rule && <p className="dim">Decided by {result.rule}</p>}
           {result.firewall && <p className="dim">Through {result.firewall}{result.dnat ? ` (DNAT rule ${result.dnat})` : ""}</p>}
           {result.path.length > 0 && (

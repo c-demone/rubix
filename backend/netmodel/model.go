@@ -315,12 +315,14 @@ func (h *host) private() addr {
 
 // Route is one entry of a subnet's effective route table.
 type Route struct {
-	Prefix    netip.Prefix
-	NextHop   string // "VnetLocal", "VNetPeering", "Internet", "VirtualAppliance" or "None" (dropped)
+	Prefix  netip.Prefix
+	NextHop string // "VnetLocal", "VNetPeering", "Internet", "VirtualAppliance",
+	// "VirtualNetworkGateway" (learned from a Virtual WAN hub) or "None" (dropped)
 	Source    string // "Default" for Azure's system routes, "User" for a route table's
 	NextHopIP netip.Addr
 	Table     string // the route table's name, for user routes
 	Name      string // the route's name, for user routes
+	Hub       *vnet  // the Virtual WAN hub a route was learned from
 }
 
 func (r Route) String() string {
@@ -389,6 +391,25 @@ func (m *Model) systemRoutes(h *host) []Route {
 		for _, p := range h.subnet.vnet.peers {
 			for _, s := range p.spaces {
 				out = append(out, Route{Prefix: s, NextHop: "VNetPeering", Source: "Default"})
+			}
+			if !p.existing || !ir.IsVirtualHub(p.res.Properties) {
+				continue
+			}
+			// A Virtual WAN hub tells each network about the others on it, and a
+			// secured one takes their internet traffic too. Azure documents what a
+			// NAT gateway does beside a route table, not beside a learned default
+			// route: the subnet is taken to go out its own way until it's removed.
+			for _, q := range p.peers {
+				if q == h.subnet.vnet {
+					continue
+				}
+				for _, s := range q.spaces {
+					out = append(out, Route{Prefix: s, NextHop: "VirtualNetworkGateway", Source: "Default", Hub: p})
+				}
+			}
+			if p.res.Properties.HubSecured && len(h.subnet.nats) == 0 {
+				// With this route Azure drops its own Internet and None routes.
+				return append(out, Route{Prefix: anywhere, NextHop: "VirtualNetworkGateway", Source: "Default", Hub: p})
 			}
 		}
 	}
@@ -467,6 +488,8 @@ func (m *Model) EgressIP(vmID string) Egress {
 				eg.Note = "through " + x.appliance(rt.NextHopIP) + " (an existing network)"
 			}
 			return eg
+		case "VirtualNetworkGateway":
+			return Egress{Kind: "virtual_appliance", Note: "through the firewall in " + rt.Hub.res.Name + " (a Virtual WAN hub)"}
 		case "None", "VnetLocal":
 			return Egress{Kind: "none", Note: "nowhere: " + rt.String() + " keeps it off the internet"}
 		}
@@ -550,7 +573,7 @@ func (m *Model) Reachable(src, dst string, port int, proto string) Result {
 	// routes either deliver it (same or peered VNet) or drop it; then the only
 	// way is the destination's public side.
 	rt := m.route(src, d.private().net)
-	if rt.Source == "User" || rt.NextHop == "VnetLocal" || rt.NextHop == "VNetPeering" {
+	if rt.Source == "User" || rt.NextHop == "VnetLocal" || rt.NextHop == "VNetPeering" || rt.Hub != nil {
 		path := []Step{m.step(src, "")}
 		r, ok := m.filter(h, Outbound, h.private(), d.private(), proto, port)
 		if !ok {
@@ -609,6 +632,9 @@ func (m *Model) deliverTo(at, origin, d *host, proto string, port int, path []St
 			func(app *host, path []Step) Result {
 				return m.deliverTo(app, origin, d, proto, port, path, hops+1, land)
 			})
+	case "VirtualNetworkGateway":
+		return Result{LeavesTo: rt.Hub.res.ID, Path: append(path, hop, m.step(rt.Hub.res.ID, "the hub's routing decides")),
+			Reason: fmt.Sprintf("it goes to %s, a Virtual WAN hub. It passes traffic between its networks unless its routing or firewall says otherwise, which Rubix can't see", rt.Hub.res.Name)}
 	case "Internet":
 		return Result{Reason: fmt.Sprintf("%s sends it to the internet, where %s's private address can't be reached", rt, d.res.Name),
 			Path: append(path, hop)}
@@ -667,6 +693,10 @@ func (m *Model) exit(at, origin *host, proto string, port int, path []Step, hops
 	switch rt.NextHop {
 	case "Internet":
 		return done(at, path)
+	case "VirtualNetworkGateway":
+		hub := rt.Hub.res
+		return Result{LeavesTo: hub.ID, Path: append(path, Step{At: at.subnet.res.ID, Name: at.subnet.res.Name, Note: rt.String() + " (learned from " + hub.Name + ")"}, m.step(hub.ID, "its firewall decides")),
+			Reason: fmt.Sprintf("it goes to the firewall in %s. That hub is someone else's: Rubix can't see its rules, so it can't say whether they allow %s/%s", hub.Name, strings.ToLower(proto), portText(port))}
 	case "VirtualAppliance":
 		hop := Step{At: at.subnet.res.ID, Name: at.subnet.res.Name, Note: rt.String()}
 		return m.viaAppliance(at, origin, rt, publicAny, proto, port, append(path, hop), hops,

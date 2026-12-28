@@ -197,7 +197,16 @@ func (c *compiler) addressIndex() map[string]string {
 				}
 			}
 		case ir.TypeExistingVNet:
-			if ir.HubPeering(r.Properties) == ir.PeeringManagedElsewhere {
+			if !c.readsExisting(r) {
+				break
+			}
+			if ir.IsVirtualHub(r.Properties) {
+				add("data.azurerm_virtual_hub", n)
+				for _, p := range c.hubPeerings() {
+					if p[1].ID == r.ID {
+						add("azurerm_virtual_hub_connection", n+"_to_"+tfName(p[0].Name))
+					}
+				}
 				break
 			}
 			add("data.azurerm_virtual_network", n)
@@ -209,7 +218,7 @@ func (c *compiler) addressIndex() map[string]string {
 		case ir.TypeVPC:
 			add("azurerm_virtual_network", n)
 			for _, p := range c.hubPeerings() {
-				if p[0].ID == r.ID && ir.HubPeering(p[1].Properties) != ir.PeeringManagedElsewhere {
+				if p[0].ID == r.ID && ir.HubPeering(p[1].Properties) != ir.PeeringManagedElsewhere && !ir.IsVirtualHub(p[1].Properties) {
 					add("azurerm_virtual_network_peering", n+"_to_"+tfName(p[1].Name))
 				}
 			}

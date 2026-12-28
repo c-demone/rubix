@@ -370,6 +370,10 @@ type Properties struct {
 	// through it beyond what Rubix works out: "host" or "host:port".
 	HubFirewallIP string   `json:"hub_firewall_ip,omitempty"`
 	FirewallAllow []string `json:"firewall_allow,omitempty"`
+	// HubSecured: a Virtual WAN hub whose firewall takes its networks' internet
+	// traffic (routing intent). The hub hands them that route; they need no
+	// route table.
+	HubSecured bool `json:"hub_secured,omitempty"`
 	// Shared private DNS: the resource group that holds the organisation's
 	// privatelink zones, who registers endpoints in them (Rubix, or an Azure
 	// Policy of theirs), and the DNS servers spokes should use.

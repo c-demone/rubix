@@ -8,6 +8,20 @@ import type { Resource } from "../types/ir"
  * (4 TiB at 500 MB/s, 48 TiB at 40 MB/s).
  */
 
+/** Whether an existing network is a Virtual WAN hub, by its Azure ID (as ir.IsVirtualHub). */
+export const isVirtualHub = (r?: Resource) => /\/providers\/microsoft\.network\/virtualhubs\//i.test(r?.properties.existing_id ?? "")
+
+const VIRTUAL_HUB: Record<string, Partial<FieldSpec>> = {
+  "properties.hub_peering": { label: "Connection", help: "The hub holds the connection; your network has no side of its own.", options: [
+    { value: "spoke_only", label: "Its owner connects your network" },
+    { value: "both", label: "Rubix · you have rights on the hub" },
+    { value: "managed_elsewhere", label: "Managed elsewhere · e.g. a pipeline" },
+  ] },
+  "properties.hub_side_ready": { label: "Owner has connected it", help: "Tick this once the hub's owner confirms your network is connected." },
+}
+/** Fields of an existing network that only one kind of hub has. */
+const HUB_ONLY: Record<string, "vnet" | "vwan"> = { "properties.hub_firewall_ip": "vnet", "properties.use_remote_gateways": "vnet", "properties.hub_secured": "vwan" }
+
 /** The field's range for this resource, or undefined when it has none. */
 export function rangeOf(spec: FieldSpec, r: Resource): NumberRange | undefined {
   if (!spec.steps_by) return undefined
@@ -16,6 +30,8 @@ export function rangeOf(spec: FieldSpec, r: Resource): NumberRange | undefined {
 
 /** The spec with min, max and step filled in from the resource's range. */
 export function resolveSpec(spec: FieldSpec, r: Resource): FieldSpec {
+  // A network joins a Virtual WAN hub by one connection, which the hub holds: there's no spoke side.
+  if (isVirtualHub(r) && VIRTUAL_HUB[spec.path]) spec = { ...spec, ...VIRTUAL_HUB[spec.path] }
   const range = rangeOf(spec, r)
   return range ? { ...spec, min: range.min, max: range.max, step: range.step } : spec
 }
@@ -45,6 +61,8 @@ export function snapDependents(r: Resource, fields: FieldSpec[], changed: string
 
 /** Whether a field applies to r: an OS-specific field only for that OS. */
 export function showsFor(spec: FieldSpec, r: Resource): boolean {
+  // One left over from the other kind still shows, so it can be cleared.
+  if (r.type === "network.existing_vnet" && HUB_ONLY[spec.path]) return (HUB_ONLY[spec.path] === "vwan") === isVirtualHub(r) || !!getAt(r, spec.path)
   if (!spec.os) return true
   const windows = (r.properties?.os ?? "").startsWith("windows")
   return spec.os === "windows" ? windows : !windows

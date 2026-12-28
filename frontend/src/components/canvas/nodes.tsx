@@ -122,7 +122,7 @@ export function ResourceNode({ id, data, selected }: NodeProps<ResourceNodeType>
         <small>{statusText(st, data.subtitle)}</small>
       </div>
       <span className="rx-node__icon"><ResourceIcon kind={data.kind} /></span>
-      {data.firewall && <div className="rx-node__fw" title={`The hub's firewall, at ${data.firewall}`}><ResourceIcon kind="afw" size={18} /> Firewall <em>{data.firewall}</em></div>}
+      {data.firewall && <div className="rx-node__fw" title={/^\d/.test(data.firewall) ? `The hub's firewall, at ${data.firewall}` : "The hub sends its networks' internet traffic through its firewall"}><ResourceIcon kind="afw" size={18} /> Firewall <em>{data.firewall}</em></div>}
       <GroupBadge group={data.group} />
     </div>
   )

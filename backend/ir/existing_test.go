@@ -9,7 +9,7 @@ const testHubID = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceG
 
 func TestParseVNetID(t *testing.T) {
 	id, ok := ParseVNetID("  " + strings.ToUpper(testHubID[:15]) + testHubID[15:] + " ")
-	if !ok || id != (VNetID{"11111111-2222-3333-4444-555555555555", "rg-connectivity", "vnet-hub"}) {
+	if !ok || id != (VNetID{Subscription: "11111111-2222-3333-4444-555555555555", ResourceGroup: "rg-connectivity", Name: "vnet-hub"}) {
 		t.Errorf("%v %+v", ok, id)
 	}
 	for _, bad := range []string{
@@ -81,6 +81,11 @@ func TestExistingVNetValidates(t *testing.T) {
 		{"firewall outside the hub", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "192.168.1.4" }, "hub properties.hub_firewall_ip: 192.168.1.4 isn't in this network's address space"},
 		{"bad firewall ip", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "afw" }, "hub properties.hub_firewall_ip: the firewall's private IP isn't an IPv4 address"},
 		{"a URL to allow", func(d *Diagram) { d.Resources[3].Properties.FirewallAllow = []string{"https://github.com"} }, "hub properties.firewall_allow[0]:"},
+		{"virtual hub with a firewall IP", func(d *Diagram) {
+			d.Resources[3].Properties.ExistingID = strings.Replace(testHubID, "virtualNetworks", "virtualHubs", 1)
+			d.Resources[3].Properties.UseRemoteGateways, d.Resources[3].Properties.HubFirewallIP = false, "10.0.1.4"
+		}, "hub properties.hub_firewall_ip: not used with a Virtual WAN hub"},
+		{"secured needs a virtual hub", func(d *Diagram) { d.Resources[3].Properties.HubSecured = true }, "hub properties.hub_secured: only a Virtual WAN hub"},
 		{"bad mode", func(d *Diagram) { d.Resources[3].Properties.HubPeering = "half" }, "hub properties.hub_peering: peering must be"},
 		{"ready but both", func(d *Diagram) {
 			d.Resources[3].Properties.HubPeering, d.Resources[3].Properties.HubSideReady = PeeringBoth, true

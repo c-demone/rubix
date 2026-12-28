@@ -140,3 +140,51 @@ func TestHubDNS(t *testing.T) {
 		t.Errorf("policy mode:\n%s", md)
 	}
 }
+
+// A Virtual WAN hub: one connection, held by the hub, and a default route it
+// hands out itself.
+func TestVirtualHub(t *testing.T) {
+	vhub := strings.Replace(hubID, "virtualNetworks", "virtualHubs", 1)
+	build := func(mode string) *ir.Diagram {
+		d := webBehindHub()
+		d.Resources = append(d.Resources[:8:8], d.Resources[9:]...)
+		d.Resources[5].Properties = ir.Properties{ExistingID: vhub, CIDRBlock: "10.0.0.0/23", HubPeering: mode, HubSecured: true}
+		d.Resources[4].Properties.Routes = []ir.RouteEntry{{Name: "onprem", AddressPrefix: "192.168.0.0/16", NextHopType: ir.NextHopNone}}
+		return d
+	}
+
+	// The owner connects it: Rubix writes nothing about the hub and needs no rights there.
+	f := compile(t, build("")).Files
+	for _, not := range []string{"azurerm_virtual_hub", "azurerm_virtual_network_peering", "alias"} {
+		if strings.Contains(f["main.tf"]+f["providers.tf"], not) {
+			t.Errorf("owner connects: %q shouldn't be written", not)
+		}
+	}
+	hs := Handoffs(build(""))
+	if len(hs) != 1 || !strings.HasPrefix(hs[0].Title, "Connection and firewall request:") {
+		t.Fatalf("%+v", hs)
+	}
+	for _, want := range []string{
+		`virtual_hub_id            = "` + vhub + `"`, "internet_security_enabled = true",
+		"az network vhub connection create --subscription", "--internet-security true",
+		"| `10.30.1.0/24` | `azure.archive.ubuntu.com` |", "| `10.30.2.0/24` | `deb.debian.org` |", // every subnet learns the route
+	} {
+		if !strings.Contains(hs[0].Markdown, want) {
+			t.Errorf("missing %q in\n%s", want, hs[0].Markdown)
+		}
+	}
+	if strings.Contains(hs[0].Markdown, `\\`) {
+		t.Error("doubled backslash in the CLI command")
+	}
+
+	// Rubix connects it, through a provider for the hub's subscription.
+	r := compile(t, build(ir.PeeringBoth))
+	for _, want := range []string{`resource "azurerm_virtual_hub_connection" "hub_to_vnet_web"`, `data "azurerm_virtual_hub" "hub"`, "internet_security_enabled = true"} {
+		if !strings.Contains(r.Files["main.tf"], want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if !strings.Contains(r.Files["providers.tf"]+r.Files["main.tf"], `alias `) {
+		t.Error("no provider for the hub's subscription")
+	}
+}

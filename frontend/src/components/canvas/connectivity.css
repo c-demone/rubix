@@ -1,5 +1,5 @@
 .rx-reach{position:absolute;left:12px;top:12px;z-index:6;width:330px;display:flex;flex-direction:column;gap:8px;padding:10px 12px;font-size:13px;
-  background:var(--glass);border:1px solid var(--glass-border);border-radius:12px;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+  background:var(--bg2);border:1px solid var(--glass-border);border-radius:12px}
 .rx-reach header{display:flex;align-items:center;justify-content:space-between}
 .rx-reach__row{display:flex;gap:6px;align-items:center}
 .rx-reach__row select{flex:1;min-width:0}

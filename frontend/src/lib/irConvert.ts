@@ -6,6 +6,8 @@ import { grants } from "./grants"
 import { groupBadge } from "./groups"
 import { LINE_KIND, portLabel } from "./lines"
 import { onCanvas } from "./offCanvas"
+import { hubSubnets } from "./ops"
+import { isVirtualHub } from "./steps"
 import { isContainer, isIcon, layout } from "./layout"
 
 /** Relationships that the canvas shows by nesting, not by drawing a line. */
@@ -128,6 +130,17 @@ export function routeEdges(d: Diagram): Edge[] {
       }
     }
   }
+  // A secured Virtual WAN hub gives its networks that route: no table to draw it from.
+  for (const hub of d.resources.filter((r) => r.type === "network.existing_vnet" && r.properties.hub_secured)) {
+    for (const { subnet, through } of hubSubnets(d, hub.id)) {
+      if (!through) continue
+      out.push({
+        id: `route:${subnet.id}:${hub.id}`, source: subnet.id, target: hub.id, label: "0.0.0.0/0", type: "rx", hidden: true,
+        data: { fixedLabel: true, selectedOnly: true, title: `${subnet.name} sends 0.0.0.0/0 to ${hub.name}, which gives it the route` },
+        markerEnd: { ...arrow, color: "var(--line-security)" }, selectable: false, deletable: false, focusable: false, className: "rx-edge--route",
+      })
+    }
+  }
   return out
 }
 
@@ -150,7 +163,7 @@ export function attachments(d: Diagram, r: Resource): Attachment[] | undefined {
 export function boxNote(d: Diagram, r: Resource): Pick<ResourceData, "identity" | "identityId" | "attached" | "private" | "group" | "firewall"> {
   return { identity: identityNote(d, r), identityId: d.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target,
     attached: attachments(d, r), private: privateNote(d, r), group: groupBadge(d, r),
-    firewall: r.type === "network.existing_vnet" ? r.properties.hub_firewall_ip || undefined : undefined }
+    firewall: r.type === "network.existing_vnet" ? r.properties.hub_firewall_ip || (r.properties.hub_secured ? "secured" : undefined) : undefined }
 }
 
 export function subtitle(r: Resource): string {
@@ -169,6 +182,10 @@ export function subtitle(r: Resource): string {
     case "identity.managed_identity": return "user-assigned"
     case "storage.lustre": return `${p.lustre_capacity_tib ?? ""} TiB · ${s("lustre_throughput") ?? "125"} MB/s per TiB`
     case "network.existing_vnet": {
+      if (isVirtualHub(r)) {
+        const how = p.hub_peering === "managed_elsewhere" ? "connected elsewhere" : p.hub_peering === "both" ? "connected by Rubix" : p.hub_side_ready ? "connected" : "pending"
+        return `Virtual WAN · ${how}`
+      }
       const mode = s("hub_peering") ?? "spoke_only"
       const state = mode === "managed_elsewhere" ? "peered elsewhere"
         : mode === "both" ? "both sides by Rubix"
