@@ -108,6 +108,7 @@
 #check([Paste a Virtual WAN hub's ID (#raw("…/virtualHubs/…")): the fields change to #emph[Connection] and #emph[Its firewall takes internet traffic], the box says #emph[Virtual WAN], and the request has a #raw("azurerm_virtual_hub_connection"). Plan makes nothing for the hub unless #emph[Rubix] connects it.], src: "#148")
 #check([Live, with a Virtual WAN hub: connect from the request, and a VM's effective routes show 0.0.0.0\/0 from the hub when it's secured.], src: "#148")
 #check([With a target chosen, ask the Assistant #emph[which subscription does this deploy to, and add a tag to every resource]. Its answer and proposal have your real ID, and after Accept the target is unchanged.], src: "#149")
+#check([In the installed app with no connections, draw something and click #strong[or try a demo]: it asks about unsaved changes, restarts, and #emph[Demo subscription] can be picked. Plan and Deploy finish. #strong[Leave demo mode] in Settings brings your own connections back, and none of the demo runs are in Deployments.], src: "#150")
 #check([Live, if a hub is to hand: the platform team's side works from the copied Terraform or CLI, and an update on the VM goes through their firewall.], src: "#146")
 #check-sub([Terminal, simulated])
 #check([A VM and a #strong[Bastion Standard] with #emph[Native client]: right-click the VM › #strong[Open terminal]: a simulated shell (#raw("hostname"), #raw("whoami"), #raw("exit")).], src: "v0.7")

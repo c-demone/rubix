@@ -78,7 +78,7 @@ don't check: install the next one by hand once.
 ## Requirements
 
 Rubix runs OpenTofu (or Terraform) and the Azure CLI on your machine for real plans and
-deploys. You don't need either to try demo mode.
+deploys. You don't need either for demo mode (**Settings › General › Demo mode**), which simulates them.
 
 | Tool | Needed for | Install |
 |---|---|---|

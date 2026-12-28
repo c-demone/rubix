@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld("rubix", {
       return () => ipcRenderer.removeListener("update:status", h)
     },
   },
+  /** Restarts Rubix in demo mode (simulated deploys), or out of it. Asks about unsaved changes first. */
+  setDemo: (on: boolean) => ipcRenderer.send("rubix:demo", on),
   /** Prints a design document's HTML to PDF bytes (electron/pdf.ts). */
   printPDF: (html: string) => ipcRenderer.invoke("rubix:printPDF", html) as Promise<Uint8Array>,
   /** Tells the main process the page is listening, so files the OS asked to open can follow. */

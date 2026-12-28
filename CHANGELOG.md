@@ -7,6 +7,9 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Demo mode in the installed app.** Try everything without an Azure account: **or try a demo** in the top bar,
+  **Settings › General**, or the Help menu. Rubix restarts with simulated sign-in and deploys until you close it.
+  The docs already described it, but only a copy run from source had it.
 - **[Who secures what](docs/who-secures-what.md)**: a docs page on what your organisation, Rubix and you each
   protect, how to allow Rubix only from company computers, and every address Rubix connects to.
 - **Your organisation's hub firewall.** Fill in the firewall's private IP on an existing network and it's

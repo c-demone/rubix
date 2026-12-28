@@ -29,6 +29,8 @@ declare global {
       }
       /** Prints a design document's HTML to PDF (desktop only). */
       printPDF?: (html: string) => Promise<Uint8Array>
+      /** Restarts Rubix in demo mode, or out of it. */
+      setDemo?: (on: boolean) => void
       /** Call once onMenu is subscribed: files opened from the OS are sent after it. */
       ready?: () => void
     }

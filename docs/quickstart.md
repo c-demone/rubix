@@ -26,9 +26,13 @@ in the inspector on the right.
 
 ## 2. Try a simulated deploy
 
-Click the target at the top, pick **Demo (simulated)** and a demo subscription, **Save**, then click **Plan**, then
+First, restart in **demo mode**: click **or try a demo** in the top bar, or use **Settings › General › Demo
+mode**. Sign-in and deploys are simulated until you close Rubix.
+
+Open the template again, click the target at the top, pick a demo subscription, **Save**, then click **Plan**, then
 **Deploy**. The deploy dock at the bottom shows each step with live progress, and each
 box lights up as it's created. Nothing is created: demo mode replays a scripted run.
+**Leave demo mode** is in the same place in Settings.
 
 ![The deploy dock after a finished simulated deploy: steps on the left, the log on the right](assets/screenshots/deploy-dock.png)
 *The deploy dock: each step on the left, the log on the right.*

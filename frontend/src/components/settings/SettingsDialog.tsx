@@ -6,6 +6,7 @@ import { GLYPH, type IconKind } from "../canvas/iconKinds"
 import { IconPackSection } from "./IconPackSection"
 import { copyDiagnostics } from "../../lib/diagnostics"
 import { useState } from "react"
+import { useEngine } from "../../state/engine"
 import { EngineTab } from "./EngineTab"
 import { PacksTab } from "./PacksTab"
 import { AssistantTab } from "./AssistantTab"
@@ -102,6 +103,22 @@ function Updates() {
   )
 }
 
+/** Demo mode: a restart, because the simulated backend is a separate one with its own data folder. */
+function DemoMode() {
+  const on = useEngine((s) => !!s.status?.demo)
+  const set = window.rubix?.setDemo
+  if (!on && !set) return null
+  return (
+    <>
+      <h3>Demo mode</h3>
+      <p className="dim">{on
+        ? "Rubix is in demo mode: sign-in and deploys are simulated, and nothing is created. Your own connections are back when you leave."
+        : "Try everything without an Azure account. Sign-in and deploys are simulated, and nothing is created. It lasts until you close Rubix."}</p>
+      {set && <button className="rx-btn" onClick={() => set(!on)}>{on ? "Leave demo mode" : "Restart in demo mode"}</button>}
+    </>
+  )
+}
+
 function GeneralTab({ onOpenConnections }: { onOpenConnections: () => void }) {
   const { currency, setCurrency, lineLabels, setLineLabels, keepVersions, setKeepVersions } = useSettings()
   return (
@@ -111,6 +128,8 @@ function GeneralTab({ onOpenConnections }: { onOpenConnections: () => void }) {
       <h3>Deploy</h3>
       <p className="dim">Sign-in, subscriptions and SSH keys are set per connection.</p>
       <button className="rx-btn" onClick={onOpenConnections}>Open Connections</button>
+
+      <DemoMode />
 
       <h3>Currency</h3>
       {CURRENCIES.map((c) => (

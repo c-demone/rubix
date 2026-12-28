@@ -22,6 +22,11 @@ let main: BrowserWindow | null = null
 let backend: ChildProcess | null = null
 let info: { baseUrl: string; token: string } | null = null
 let quitting = false
+// Demo mode simulates sign-in and deploys. It lasts until Rubix closes: opening
+// the app again is always the real thing.
+const demo = process.argv.includes("--demo")
+/** Set while quitting to start again, in or out of demo mode. */
+let restart: { demo: boolean } | null = null
 /** The open diagram, as the renderer last reported it (title, dirty, file). */
 const doc: { state: DocState } = { state: { name: "Untitled", dirty: false } }
 /** Set once the user chose Save or Don't Save, so the next close goes through. */
@@ -58,7 +63,13 @@ app.on("open-file", (e, p) => { e.preventDefault(); openFromOS(p) })
 // Windows and Linux pass the file on the command line at first launch.
 process.argv.slice(1).filter(isDiagramArg).forEach(openFromOS)
 
-const rebuildMenu = () => { recentFiles().then((r) => buildMenu(() => main, r, !!DEV_URL)).catch(() => {}) }
+const rebuildMenu = () => { recentFiles().then((r) => buildMenu(() => main, r, !!DEV_URL, { on: demo, restart: restartIn })).catch(() => {}) }
+
+/** Closes Rubix (asking about unsaved changes) and starts it again. */
+function restartIn(on: boolean) {
+  restart = { demo: on }
+  app.quit()
+}
 
 /** Where the Go sidecar lives: bin/rubixd in dev, next to the app when packaged. */
 function backendPath() {
@@ -84,7 +95,7 @@ function startBackend(): Promise<{ baseUrl: string; token: string }> {
     const fail = (err: Error) => { if (!settled) { settled = true; reject(err) } }
 
     try {
-      backend = spawn(backendPath(), ["--port", "0"], {
+      backend = spawn(backendPath(), ["--port", "0", ...(demo ? ["--demo"] : [])], {
         env: { ...process.env, RUBIX_TOKEN: token, RUBIX_ORIGINS: DEV_URL ?? "" },
         stdio: ["ignore", "pipe", "pipe"],
       })
@@ -146,7 +157,7 @@ function createMain() {
       buttons: ["Save", "Don't Save", "Cancel"],
       defaultId: 0, cancelId: 2, noLink: true,
     })
-    if (choice === 2) return
+    if (choice === 2) { restart = null; return }
     if (choice === 1) {
       closeConfirmed = true
       main.webContents.send("rubix:menu", "discard")
@@ -175,6 +186,7 @@ app.whenReady().then(async () => {
     rendererReady = true
     pendingOpen.splice(0).forEach(openFromOS)
   })
+  ipcMain.on("rubix:demo", (_e, on: unknown) => restartIn(on === true))
   registerFileHandlers(() => main, doc, rebuildMenu)
   registerPDF()
   registerUpdates(() => main)
@@ -198,6 +210,10 @@ app.whenReady().then(async () => {
 function stopBackend() {
   quitting = true
   if (backend && !backend.killed) backend.kill("SIGTERM")
+  if (restart) app.relaunch({
+    execPath: process.env.APPIMAGE || process.execPath, // an AppImage's own path, not where it's unpacked
+    args: [...process.argv.slice(1).filter((a) => a !== "--demo" && !isDiagramArg(a)), ...(restart.demo ? ["--demo"] : [])],
+  })
 }
 // will-quit, not before-quit: a "Save changes?" Cancel can still stop the quit.
 app.on("will-quit", stopBackend)
