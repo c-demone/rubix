@@ -7,6 +7,8 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **A live demo to give yourself**: ten minutes of a web app joining a company hub, as slides with the clips inside, a
+  one-page run sheet and the diagram to start from. [How to build it](docs/demo.md#the-live-demo).
 - **[Learn Rubix](docs/learn/index.md)**: eight short lessons on the docs site, drawn as a diagram, with the steps
   written out and diagrams to practise on. Each lesson has room for a film, with captions and full screen, which shows
   once it's published. A script does every step in the real app, so the lessons can't quietly go out of date.
