@@ -32,7 +32,7 @@ function shade(hex: string, amount: number): string {
 
 // ---- layout ------------------------------------------------------------------
 
-interface Box { kind?: IconKind; id?: string; w: number; h: number; items: { x: number; y: number; box: Box }[] }
+interface Box { kind?: IconKind; id?: string; firewall?: boolean; w: number; h: number; items: { x: number; y: number; box: Box }[] }
 const GAP = 0.42
 
 const kindOf = (r: Resource): IconKind | undefined => (Object.hasOwn(KIND_BY_TYPE, r.type) ? KIND_BY_TYPE[r.type] : undefined)
@@ -54,7 +54,7 @@ function layout(d: Diagram): Box {
   const place = (x?: (typeof shown)[number]): Box => {
     if (x && !(x.kind in PLATES)) {
       const s = x.kind === "pe" ? 0.62 : 1
-      return { kind: x.kind, id: x.r.id, w: s, h: s, items: [] }
+      return { kind: x.kind, id: x.r.id, w: s, h: s, items: [], firewall: x.kind === "xvnet" && !!(x.r.properties?.hub_firewall_ip || x.r.properties?.hub_secured) }
     }
     const kids = (inside.get(x?.r.id) ?? []).map(place)
     const box = { kind: x?.kind, id: x?.r.id }
@@ -149,6 +149,22 @@ function house(x: number, y: number, z: number, w: number, h: number, c: string)
     + face([at(x + w * 0.36, f, z), at(x + w * 0.64, f, z), at(x + w * 0.64, f, z + 0.26), at(x + w * 0.36, f, z + 0.26)], INK)
 }
 
+/** An existing network: a hexagonal plinth, greyer than the rest because it belongs to someone else, with its firewall when it has one. */
+function hub(x: number, y: number, z: number, w: number, c: string, wall: boolean): string {
+  const h = 0.26, grey = "#5f8794"
+  const rim = (r: number, up: number) => [0, 1, 2, 3, 4, 5].map((i): P => {
+    const a = ((i * 60 + 15) * Math.PI) / 180
+    return at(x + w / 2 + r * Math.cos(a), y + w / 2 + r * Math.sin(a), z + up)
+  })
+  const low = rim(w * 0.62, 0), top = rim(w * 0.62, h), inner = rim(w * 0.52, h)
+  // The sides that face the viewer: the ones whose lower edge is nearest.
+  const sides = [0, 1, 2, 3, 4, 5].filter((i) => (low[i][1] + low[(i + 1) % 6][1]) / 2 > at(x + w / 2, y + w / 2, z)[1])
+    .map((i) => { const j = (i + 1) % 6; return face([low[i], low[j], top[j], top[i]], shade(grey, low[i][0] + low[j][0] > 2 * at(x + w / 2, y + w / 2)[0] ? -0.5 : -0.3)) }).join("")
+  return sides + face(top, shade(grey, 0.12))
+    + `<path d="${pts(inner)}Z" fill="none" stroke="${shade(c, 0.35)}" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>`
+    + (wall ? firewall(x + w * 0.16, y + w * 0.1, z + h, w * 0.68, 0.5) : lid("xvnet", x + w * 0.2, y + w * 0.2, z + h, w * 0.6))
+}
+
 function piece(b: Box, x: number, y: number, z: number): string {
   const kind = b.kind!, s = b.w, c = COLOR[KIND_CATEGORY[kind]], h = HEIGHT[kind] ?? 0.5
   const x0 = x + 0.06 * s, y0 = y + 0.06 * s, w = 0.88 * s
@@ -161,6 +177,7 @@ function piece(b: Box, x: number, y: number, z: number): string {
     case "vmss":
       return shadow + [0, 1, 2].map((i) => block(x0, y0, z + i * 0.36, w, w, 0.28, shade(c, i * 0.06))).join("") + lid(kind, x0 + 0.13, y0 + 0.13, z + 1, 0.6)
     case "afw": return shadow + firewall(x0, y0, z, w, h)
+    case "xvnet": return shadow + hub(x0, y0, z, w, c, !!b.firewall)
     case "bas": return shadow + house(x0, y0, z, w, h, c)
     case "log":
       return shadow + block(x0, y0, z, w, w, 0.14, c)

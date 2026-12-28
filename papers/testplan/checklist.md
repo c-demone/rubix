@@ -124,6 +124,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] On the site, open **Learn** on a computer and a phone. The map leads to each lesson, the path beside the player moves between them, and the practice files download and open in Rubix. {#151}
 - [ ] Follow lessons 2, 4 and 7 exactly as written, in demo mode in the installed app. Nothing is unclear or different from the page. {#151}
 - [ ] Put `examples/packs/security-baseline.yaml` in the machine-wide folder as an administrator and restart: Settings shows it as *Institution*, ticked and greyed out, and a server with a public IP address can't be planned. {#154}
+- [ ] Join a diagram to a hub, *File › Save as Template…*, then pick it under *My templates*: the toy shows a grey hub, with a brick firewall once the hub has a firewall address. {#155}
 - [ ] Live, if a hub is to hand: the platform team's side works from the copied Terraform or CLI, and an update on the VM goes through their firewall. {#146}
 
 ## Terminal, simulated

@@ -111,6 +111,9 @@ Numbers that sit in columns (costs, CIDRs, ports) are always monospace.
 - **Resource group badges** are 18 px pills in mono type, on a box's bottom edge or in a container's
   title, in one of six group colours (`.rx-tone-0` to `-5`). Those colours mean "which group" and
   nothing else; in the resource group view they colour the group's outline.
+- **Someone else's network** (a company hub, or any existing network) has a dashed edge and no fill,
+  is 216 px wide, and shows its firewall inside when it has one. Rubix reads it and never changes it, and the
+  box looks that way before anyone reads a label.
 - **Resource boxes** are 150 px wide with a thin left edge and a faint tint in their category
   colour, and the icon on the right.
 - **Shadows** are soft and low (`--shadow`); the primary button adds an Azure glow.
@@ -137,12 +140,48 @@ from its category:
 
 | Category | Colour | Kinds |
 |---|---|---|
-| Networking | Go cyan | VNet, subnet, NSG, load balancer, NAT gateway, route table, Azure Firewall, Bastion, private endpoint |
+| Networking | Go cyan | VNet, existing network (a hub), subnet, NSG, load balancer, NAT gateway, route table, Azure Firewall, Bastion, private endpoint |
 | Compute | Azure light | VM, scale set |
 | Storage | Cost green | Managed disk, storage account, file share, Lustre |
 | Data | Terraform violet | (databases, later) |
 | Security and identity | IR amber | Key Vault, managed identity, custom role, Entra principal |
 | Management | Slate | Resource group, Log Analytics |
+
+## Templates
+
+The start screen shows every template twice: a small icon in the list, and a large picture of what's in it.
+
+### Icons
+
+The logo's ring with one drawing inside, in white, cyan and slate. The drawing reaches 70% of the way to
+the ring, so it never touches it. Your own templates get the logo's cube.
+
+![The icons of the nine built-in templates, and the cube for your own](assets/design/template-icons.svg)
+
+### The toy
+
+The big picture is a toy model of the diagram. Nobody draws it by hand: `frontend/src/lib/toy.ts` builds it from the
+diagram, so a template you save gets one too. Each kind of resource has a piece:
+
+![One piece for each kind of resource](assets/design/toy-pieces.svg)
+
+- **Networks and subnets are plates**, and what's inside stands on them.
+- **Colour is the category's**, as on the canvas. Two pieces break the rule on purpose: a firewall is brick, because
+  everyone knows what a wall does, and a company hub is grey, because it isn't yours.
+- **Shape comes first, the glyph second.** Storage is round, a scale set is a stack, Bastion is a gatehouse. The rest are
+  blocks with their canvas glyph on top.
+- **Badges stay off.** Resource groups, NSGs, route tables and DNS zones aren't pieces, and identities show only when
+  there's nothing else.
+- **Map** shows the same layout flat, from above.
+
+A new resource type gets a glyph in `iconKinds.ts` first, and a piece of its own in `toy.ts` only if its shape
+says something the glyph doesn't. Then run `node scripts/docs-diagrams/pieces.mjs` to redraw this page's pictures.
+
+## Diagrams in the docs
+
+The docs' diagrams use the same boxes: a rounded panel, an edge in the category's colour, a name, and one line under
+it. `scripts/docs-diagrams/make.py` draws each one twice, for the dark and the light theme.
+The lessons' map uses them too.
 
 ## Status colours
 
