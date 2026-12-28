@@ -94,3 +94,13 @@ func TestDemoExplainsRatherThanBuilds(t *testing.T) {
 		t.Fatalf("explain: %+v %v", r, err)
 	}
 }
+
+// A draft let through with problems left must not be reported as clean.
+func TestScriptedSaysWhatIsLeft(t *testing.T) {
+	msgs := []Message{{Role: User, Text: "Build a small web app"}, {Role: ToolTurn, ToolResults: []ToolResult{{Name: "propose_change",
+		Content: `{"checks":{"clean":false,"problems":[{"message":"lb is open to the internet"}],"flows":[],"counts":{"error":1}}}`}}}}
+	r, err := Scripted{}.Turn(context.Background(), "", msgs, nil)
+	if err != nil || strings.Contains(r.Text, "clean") || !strings.Contains(r.Text, "1 problems") {
+		t.Fatalf("%q %v", r.Text, err)
+	}
+}

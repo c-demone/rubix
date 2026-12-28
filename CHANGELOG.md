@@ -11,7 +11,7 @@ All notable changes to Rubix are recorded here. The format follows
   [starter rule pack](examples/packs/security-baseline.yaml) of nine rules to edit and roll out.
 - **[Where Rubix is going](docs/roadmap.md)**: Azure today, AWS next, Google Cloud later, and what moving a design between
   clouds will and won't do.
-- **A live demo to give yourself**: ten minutes of a web app meeting the company's rules and joining its hub, as slides with the clips inside, a
+- **A live demo to give yourself**: fifteen minutes from a template, through the company's rules and into its hub, to a deployment, with the Assistant and an outside agent on the way, as slides with the clips inside, a
   one-page run sheet and the diagram to start from. [How to build it](docs/demo.md#the-live-demo).
 - **[Learn Rubix](docs/learn/index.md)**: eight short lessons on the docs site, drawn as a diagram, with the steps
   written out and diagrams to practise on. Each lesson has room for a film, with captions and full screen, which shows
@@ -101,6 +101,8 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
+- **Explain in demo mode** explains the finding. One that mentioned a hub or a firewall made the demo assistant propose a
+  whole new network. It also no longer says a design is clean when your own rules still object to it.
 - **Review errors stop Plan and Deploy in the backend too**, not only in the window, so a company rule holds however a run is
   started. Destroy still works.
 - **New security groups and route tables get a name Azure accepts**: `nsg-1`, not `nsg 1`.

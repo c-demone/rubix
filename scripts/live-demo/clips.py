@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Films the live demo: a web app meets the company's rules and joins its hub, in one go, as eight clips.
+"""Films the live demo: from a template to a deployed web app in the company's hub, in one go, as nine clips.
 
     python3 scripts/live-demo/clips.py
 
@@ -29,7 +29,6 @@ from shoot import HUB_ID  # noqa: E402
 from playwright.async_api import async_playwright, expect  # noqa: E402
 
 OUT = R.ROOT / "build" / "live-demo"
-APP = R.ROOT / "examples" / "demo" / "web-app.rbx"
 MY_RULE = R.ROOT / "examples" / "demo" / "my-rule.yaml"
 RULES = R.ROOT / "examples" / "demo" / "company-rules.yaml"
 # 1440 × 810 filmed at 1920 × 1080: everything a third bigger, for the back of the room.
@@ -86,10 +85,36 @@ class Demo(R.Director):
         await self.click(self.page.locator(".rx-right [role=tab]", has_text=name).first, s=0.5)
 
 
+async def start(d):
+    """The templates, and the one the rest is about."""
+    p = d.page
+    row = lambda name: p.locator(".rx-start__row", has_text=name).first  # noqa: E731
+    await d.caption("Start from a design that already works", "Or from a blank page, or a file")
+    await d.pause(2.6)
+    for name, about in (("Secure HPC landing zone", "A cluster behind its own hub and firewall"), ("Small-business web app", "Servers, storage and secrets, private by default")):
+        await row(name).scroll_into_view_if_needed()
+        await d.click(row(name), s=0.8)
+        await d.caption(name, about)
+        await d.pause(2.6)
+    own = p.get_by_text("My templates").first
+    await own.scroll_into_view_if_needed()
+    await d.point(own, s=0.8)
+    await d.caption("Your team's own designs go here too", "Save any diagram as a template, and share the file")
+    await d.pause(3)
+    await row("Web tier").scroll_into_view_if_needed()
+    await d.click(row("Web tier"), s=0.8)
+    await d.caption(None)
+    await d.pause(1)
+    await d.still("1-start")
+    await d.pause(1)
+
+
 async def build(d):
     """The Assistant drafts a design, and Rubix's checks send it back until it's right."""
     p = d.page
-    await d.caption("Start with a sentence")
+    await d.caption("Or describe what you need")
+    await d.click(p.get_by_role("button", name="Blank diagram"), s=0.8)
+    await d.pause(0.8)
     await d.click(p.locator("nav[aria-label=Main] [aria-label=Assistant]"), s=0.8)
     await d.click(p.get_by_label("Message"), s=0.5)
     await p.keyboard.type("Build a small web app for my shop behind a load balancer.", delay=38)
@@ -99,13 +124,41 @@ async def build(d):
     await p.get_by_text("checks are clean").wait_for(timeout=30_000)
     await d.caption("Its first draft had four mistakes", "Rubix checked it, and sent it back until it was right")
     await d.pause(4)
-    await d.still("1-build")
+    await d.still("2-build")
     await d.caption("It only proposes. You decide")
     await d.click(p.get_by_role("button", name="Accept", exact=True), s=0.9)
     await p.get_by_label("Close Assistant").click()
     await d.fit()
     await d.caption("Servers, network, security and storage, on the canvas", "Every box is still yours to move and change")
-    await d.pause(3.4)
+    await d.pause(3.2)
+    await d.caption("For today, a simpler one from the templates")
+    await d.click(p.get_by_role("button", name="File"), s=0.7)
+    await d.click(p.get_by_role("menuitem", name="New from Template…"), s=0.5)
+    row = lambda name: p.locator(".rx-start__row", has_text=name).first  # noqa: E731
+    await row("Web tier").wait_for()
+    await row("Web tier").scroll_into_view_if_needed()
+    await d.click(row("Web tier"), s=0.8)
+    await d.caption("Today: a web app", "Two servers behind a load balancer")
+    await d.pause(2.4)
+    await d.click(p.locator(".rx-start__use"), s=0.8)
+    await d.pause(1)
+    discard = p.get_by_role("button", name="Don't Save")
+    if await discard.count():
+        await d.click(discard.first, s=0.5)
+    await p.locator(".rx-node", has_text="lb-web").wait_for()
+    await d.fit()
+    await d.caption("A drawing you can change, check and deploy")
+    await d.pause(1.6)
+    await d.click(p.get_by_text("Choose where this deploys"), s=0.8)
+    await d.pause(0.6)
+    await d.click(p.get_by_role("button", name="Save", exact=True), s=0.6)
+    await d.caption("Choose where it goes")
+    await d.pause(2)
+    await d.fit()
+    await d.caption(None)
+    await p.mouse.move(VIEW["width"] / 2, VIEW["height"] - 6)
+    await d.pause(0.8)
+    await p.screenshot(path=OUT / "0-start.png")
 
 
 async def rules(d):
@@ -119,7 +172,7 @@ async def rules(d):
     for finding in ("isn't connected to the company hub", "without going through the firewall", "lb-web is open to the internet"):
         await expect(d.review).to_contain_text(finding)
     await d.pause(0.4)
-    await d.still("2-rules")
+    await d.still("3-rules")
     await d.caption("Every rule it breaks, on the drawing", "What's wrong, and what to do about it")
     await d.pause(3.6)
     await d.caption("Not sure what one means? Ask the Assistant")
@@ -147,7 +200,7 @@ async def join(d):
     if not await d.insp.count():
         await d.click(d.hub, s=0.6, double=True)
     await d.fill("Azure resource ID", HUB_ID, delay=6)
-    await d.fill("Address space", "10.0.0.0/16")
+    await d.fill("Address space", "10.30.0.0/16")
     await d.pause(0.6)
     await d.caption("Connect the two networks")
     await d.point(d.hub, s=0.7)
@@ -158,11 +211,11 @@ async def join(d):
     await d.open_review()
     await expect(d.review).to_contain_text("their address spaces overlap")
     await d.pause(0.3)
-    await d.still("3-join")
-    await d.caption("Both use 10.0.0.0/16, so Azure would refuse", "Caught on the drawing, not in a failed deployment")
+    await d.still("4-join")
+    await d.caption("Both use 10.30.0.0/16, so Azure would refuse", "Caught on the drawing, not in a failed deployment")
     await d.pause(3.6)
     await d.caption("Move the app to a free range")
-    for box, value in (("vnet-web", "10.30.0.0/16"), ("snet-app", "10.30.1.0/24")):
+    for box, value in (("vnet-web", "10.40.0.0/16"), ("snet-app", "10.40.1.0/24")):
         await d.click(p.locator(".rx-container__name", has_text=box).first, s=0.8, double=True)
         await d.pause(0.4)
         await d.fill(re.compile("^Address"), value)
@@ -178,7 +231,7 @@ async def firewall(d):
     await d.caption("Rule two: traffic leaves through the firewall")
     await d.click(d.hub, s=0.9, double=True)
     await d.pause(0.5)
-    await d.fill("Firewall private IP", "10.0.1.4")
+    await d.fill("Firewall private IP", "10.30.1.4")
     await d.pause(0.8)
     await d.caption("One click routes every subnet to it")
     send = p.get_by_role("button", name="Send all traffic through the hub firewall")
@@ -188,7 +241,7 @@ async def firewall(d):
     await d.tab("Review")
     await expect(d.review).to_contain_text("sends the replies elsewhere")
     await d.pause(0.5)
-    await d.still("4-firewall")
+    await d.still("5-firewall")
     await d.caption("But now the website would stop answering", "Requests arrive directly; the replies leave through the firewall, which drops them")
     await d.pause(4.6)
     await d.caption("Rule three: nothing is published directly", "Make the load balancer internal, and publish through the hub")
@@ -229,7 +282,7 @@ async def own_rule(d):
             await d.pause(0.035)
         await d.pause(1.1 if key in captions else 0.12)
     await d.pause(0.6)
-    await d.still("5-own-rule")
+    await d.still("6-own-rule")
     await d.pause(1.6)
     await p.evaluate("() => document.querySelector('#demo-window').remove()")
     await d.caption("Add it like the first one")
@@ -290,7 +343,7 @@ async def request(d):
     await d.caption("And the firewall rules this design needs", "Only what it really uses")
     await p.evaluate("() => document.querySelector('#ticket div').scrollTo({top: 99999, behavior: 'smooth'})")
     await d.pause(1.5)
-    await d.still("6-request")
+    await d.still("7-request")
     await d.pause(3.5)
     await p.evaluate("() => document.querySelector('#ticket').remove()")
 
@@ -336,11 +389,13 @@ async def plan(d):
     await d.pause(3.6)
     await d.click(p.locator(".rx-dock").get_by_text("Plan diff"), s=0.9)
     await d.pause(3.4)
-    await d.still("7-plan")
+    await d.still("8-plan")
     await d.caption("Deploy", "Checked again, planned again, then created")
     await d.click(p.locator(".rx-btn.deploy, .rx-btn.apply").or_(p.get_by_role("button", name="Deploy", exact=True)).first, s=0.9)
+    await p.locator(".rx-dock").get_by_text("Working on").first.wait_for(timeout=20_000)
     await d.pause(3)
-    await p.screenshot(path=OUT / "debug-deploy.png")
+    await d.caption("Each box lights up as Azure creates it")
+    await d.pause(5)
 
 
 class Agent:
@@ -386,10 +441,12 @@ def third_server(diagram, public):
 async def agent(d):
     """An outside agent changes the open diagram over MCP, under the same rules."""
     p = d.page
+    await p.locator(".rx-dock").get_by_role("button", name=re.compile("Hide")).click()
+    await d.fit()
     await d.caption("Already use an AI agent? Connect it to Rubix", "Claude Code, Copilot, Cursor: anything that speaks MCP")
     a = Agent()
     await a.start()
-    await p.evaluate(WINDOW, ["Your agent", 560, 330, True])
+    await p.evaluate(WINDOW, ["Your agent", 468, 330, True])
 
     async def line(text, cls="", s=0.9):
         await p.evaluate("([t, c]) => window.demoLine(t, c)", [text, cls])
@@ -412,7 +469,7 @@ async def agent(d):
     await accept.wait_for(timeout=10_000)
     await d.caption("It can propose. It can't deploy")
     await d.pause(1.8)
-    await d.still("8-agent")
+    await d.still("9-agent")
     await d.pause(1.4)
     await d.click(accept, s=0.9)
     await expect(p.locator(".rx-node", has_text="vm-web-3")).to_be_visible(timeout=5_000)
@@ -423,29 +480,8 @@ async def agent(d):
     await a.stop()
 
 
-CLIPS = [("1-build", build), ("2-rules", rules), ("3-join", join), ("4-firewall", firewall), ("5-own-rule", own_rule),
-         ("6-request", request), ("7-plan", plan), ("8-agent", agent)]
-
-
-async def open_app(page, d):
-    """The rest is about one app, opened from its file."""
-    await page.goto(R.BASE)
-    await page.wait_for_selector("[aria-label='Start a diagram']")
-    await page.wait_for_timeout(1000)
-    discard = page.locator("[role=alertdialog]").get_by_role("button", name=re.compile("Discard"))  # the first clip's design
-    if await discard.count():
-        await discard.click()
-    async with page.expect_file_chooser() as chooser:
-        await page.get_by_role("button", name="Open…", exact=True).click()
-    await (await chooser.value).set_files(APP)
-    await page.locator(".react-flow__node").first.wait_for()
-    await page.get_by_text("Choose where this deploys").click()
-    await page.wait_for_timeout(600)
-    await page.get_by_role("button", name="Save", exact=True).click()
-    await d.fit()
-    await page.mouse.move(VIEW["width"] / 2, VIEW["height"] - 6)
-    await page.wait_for_timeout(800)
-    await page.screenshot(path=OUT / "0-start.png")
+CLIPS = [("1-start", start), ("2-build", build), ("3-rules", rules), ("4-join", join), ("5-firewall", firewall),
+         ("6-own-rule", own_rule), ("7-request", request), ("8-plan", plan), ("9-agent", agent)]
 
 
 async def film() -> None:
@@ -461,11 +497,9 @@ async def film() -> None:
         await page.wait_for_selector("[aria-label='Start a diagram']")
         await page.wait_for_timeout(1000)
         d = Demo(page)
-        await page.get_by_role("button", name="Blank diagram").click()
-        await page.wait_for_timeout(800)
         for name, scene in CLIPS:
-            if scene is rules:
-                await open_app(page, d)
+            if scene is agent:
+                await page.locator(".rx-dock").get_by_text("Finished").wait_for(timeout=90_000)
             frames = Path(tempfile.mkdtemp(prefix="rubix-live-"))
             cast = R.Screencast(page, frames)
             await cast.start()
@@ -506,6 +540,4 @@ async def film() -> None:
 
 
 if __name__ == "__main__":
-    if not APP.exists():
-        sys.exit(f"{APP} is missing")
     R.serve(lambda: asyncio.run(film()))

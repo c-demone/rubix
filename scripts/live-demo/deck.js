@@ -62,10 +62,10 @@ pres.addSection({ title: "Open" })
   s.addText("The diagram is the deployment", { placeholder: "title" })
   s.addText("Rubix: draw Azure, check it, deploy it", { placeholder: "body" })
   s.addImage({ data: b64(path.join(OUT, "0-start.crop.png"), "image/png"), x: 6.63, y: 0, w: 6.7, h: 7.5, altText: "A small web app drawn in Rubix" })
-  s.addNotes(`BEFORE YOU START: Rubix open in demo mode with web-app.rbx, this deck on slide 1. The run sheet has the full list.
+  s.addNotes(`BEFORE YOU START: Rubix open in demo mode on the Start a diagram page, this deck on slide 1. The run sheet has the full list.
 
 SAY (30 seconds)
-This is Rubix. You draw your Azure architecture, and that drawing is what gets deployed. I'll show you by doing the thing we all have to do: taking an app that works on its own and joining it to the company network.`)
+This is Rubix. You draw your Azure architecture, and that drawing is what gets deployed. I'll take a small web app from a template to a deployment, through the company's rules and onto the company network.`)
 }
 {
   const s = pres.addSlide({ masterName: "Picture", sectionTitle: "Open" })
@@ -97,7 +97,7 @@ CLICK: next.`)
   s.addText("Today: a working app meets the company's rules", { placeholder: "title" })
   container(s, "Hub", 0.6, 1.75, 3.7, 3.4, C.accent5, "Hub · platform team")
   box(s, "Hub firewall", 1.0, 2.65, 2.9, 0.85, C.accent6, "Firewall", "all traffic passes it")
-  box(s, "Hub network", 1.0, 3.85, 2.9, 0.85, C.accent5, "10.0.0.0/16", "their addresses")
+  box(s, "Hub network", 1.0, 3.85, 2.9, 0.85, C.accent5, "10.30.0.0/16", "their addresses")
   line(s, "Peering", 4.3, 3.45, 1.55, 0, WHITE, { dash: "dash", arrow: false })
   text(s, "peering", { objectName: "Peering label", x: 4.3, y: 3.0, w: 1.55, h: 0.35, fontSize: 16, color: DIM, align: "center" })
   container(s, "Spoke", 5.85, 1.75, 6.9, 3.4, C.accent2, "Our web app · us")
@@ -118,11 +118,39 @@ CLICK: next.`)
 Here's the job. Our app works on its own. The company has a hub that a platform team owns, and three rules for anything that wants to run here: join the network, leave through the firewall, and publish nothing directly.
 Usually those rules are in a document, and you hear about them at the security review. Let me show you where they are in Rubix.
 
-CLICK: next, for what a rule looks like.`)
+CLICK: switch to Rubix. Do the next two slides live. If anything fails, come back here and play the clip.`)
 }
 
 // ── Live ────────────────────────────────────────────────────────────────────
 pres.addSection({ title: "Live demo" })
+clip("Live demo", "1-start", "Start from a design that already works",
+  ["Nine built-in templates", "Each one shown as a picture, with its price", "Save your own, and share them with your team"],
+  `LIVE (about 1 minute)
+1. On Start a diagram, click two or three templates: Secure HPC landing zone, then Small-business web app.
+2. Point at My templates.
+
+SAY
+You don't start from nothing. These are working designs, with the network and the security already done, and what each one costs a month.
+Your team can add its own. Draw it once, choose Save as Template, and export the file for everyone else.
+
+IF IT FAILS: click the picture to play the clip. 21 seconds, no sound.`)
+clip("Live demo", "2-build", "Or describe it, and Rubix checks the draft",
+  ["Built in, with your choice of AI model", "Sent back until Rubix's checks pass", "Nothing changes until you accept"],
+  `LIVE (about 1 minute)
+1. Blank diagram. Open the Assistant (the sparkle on the left).
+2. Type: Build a small web app for my shop behind a load balancer.
+3. Read out one of the mistakes Rubix found. Click Accept.
+4. File, New from Template, Web tier, Use this template. Choose Don't Save.
+5. Choose where this deploys, then Save.
+
+SAY
+AI drafts quickly, and it makes mistakes. This first draft had a server open to the internet. Rubix caught it and sent it back before I saw it.
+Then for today, a simpler one: Web tier. A load balancer, two servers, some storage.
+Be straight with them: this is the demo assistant, which has a few designs ready. With your own model it can design anything.
+
+DO THIS BEFORE THE RULES: the demo assistant doesn't know your company's rules, so its design would break them.
+
+IF IT FAILS: play the clip. 36 seconds.`)
 {
   const s = pres.addSlide({ masterName: "Picture", sectionTitle: "Live demo" })
   s.addText("A company rule is a few lines anyone can review", { placeholder: "title" })
@@ -144,29 +172,30 @@ pres.addSection({ title: "Live demo" })
 This is one of them, the firewall rule. It's a text file, so your security team can keep it in git and review a change like code. The "when" line describes the problem, in CEL, the language Kubernetes uses for its own policies.
 Two things to notice. Egress isn't a setting on the server: Rubix works out where the traffic really goes. And the hint is written for the person drawing.
 
-CLICK: switch to Rubix, with web-app.rbx open. Stay there for the next five slides if it's going well. If anything fails, come back here and play the clip.`)
+CLICK: switch to Rubix, with Web tier open. Stay there for the next six slides if it's going well. If anything fails, come back here and play the clip.`)
 }
-clip("Live demo", "1-rules", "The design is checked against your rules as you draw",
-  ["One file from the security team", "Every broken rule, with a reason", "No plan or deploy until they're fixed"],
+clip("Live demo", "3-rules", "The design is checked against your rules as you draw",
+  ["One file from the security team", "The Assistant explains any of them", "No plan or deploy until they're fixed"],
   `LIVE (about 1 minute)
 1. Settings, Rule packs, Add pack. Choose company-rules.yaml.
 2. Close Settings. Click the shield: four errors.
-3. Click Plan. It refuses.
+3. On "vm-web-1 reaches the internet", click Explain. Close the Assistant.
+4. Click Plan. It refuses.
 
 SAY
 A minute ago this design was fine. Now it has the company's rules, and it breaks all three. Nobody had to wait for a review meeting to find that out, and nobody can plan or deploy it until it's put right.
 On a company computer, an administrator installs that file, and it can't be turned off in Rubix.
 So let's put it right.
 
-IF IT FAILS: click the picture to play the clip. 20 seconds, no sound.`)
-clip("Live demo", "2-join", "Rubix catches the address clash while you draw",
+IF IT FAILS: click the picture to play the clip. 25 seconds, no sound.`)
+clip("Live demo", "4-join", "Rubix catches the address clash while you draw",
   ["The hub is read, never changed", "Azure would refuse this peering", "Found on the drawing, not in a failed deploy"],
   `LIVE (about 2 minutes)
 1. Cmd+K (Ctrl+K), click Existing virtual network, close the toolbox.
-2. Double-click it. Paste the hub's ID from the run sheet. Address space: 10.0.0.0/16.
+2. Double-click it. Paste the hub's ID from the run sheet. Address space: 10.30.0.0/16.
 3. Right-click the hub, Connect to, vnet-web.
-4. Click the shield. Read the error out loud: both networks use 10.0.0.0/16.
-5. Double-click vnet-web's name: 10.30.0.0/16. Double-click snet-app's name: 10.30.1.0/24.
+4. Click the shield. Read the error out loud: both networks use 10.30.0.0/16.
+5. Double-click vnet-web's name: 10.40.0.0/16. Double-click snet-app's name: 10.40.1.0/24.
 6. Back to Review: the clash is gone, and so is the first company rule.
 
 SAY
@@ -175,11 +204,11 @@ In Terraform you'd find this out when the deployment fails. Here it's found whil
 
 GOOD TO KNOW: while the clash is there, Review shows only that. It has to be fixed before the other checks mean anything, so the company rules come back once it is.
 
-IF IT FAILS: play the clip. 33 seconds.`)
-clip("Live demo", "3-firewall", "One click sends traffic through the hub's firewall",
+IF IT FAILS: play the clip. 36 seconds.`)
+clip("Live demo", "5-firewall", "One click sends traffic through the hub's firewall",
   ["The route follows the hub if its firewall moves", "Review sees that replies would get lost", "The fix is one tick"],
   `LIVE (about 2 minutes)
-1. Double-click the hub. Firewall private IP: 10.0.1.4. The firewall appears in the box.
+1. Double-click the hub. Firewall private IP: 10.30.1.4. The firewall appears in the box.
 2. Click Send all traffic through the hub firewall.
 3. Open Review. Read the warning: replies go another way.
 4. Double-click lb-web and tick Internal.
@@ -192,7 +221,22 @@ This is the one that costs people a day. The route is right, and the website sti
 So, rule three: we make the load balancer internal, and publish the app through the hub. That fixes both. Every company rule is met.
 
 IF IT FAILS: play the clip. 25 seconds.`)
-clip("Live demo", "4-request", "The platform team gets a request they can act on",
+clip("Live demo", "6-own-rule", "Writing your own rule takes ten lines",
+  ["Say what must not be true", "Say what to do about it", "Checked on every design from then on"],
+  `LIVE (about 2 minutes. In a ten-minute slot, leave it out.)
+1. Open my-rule.yaml in a text editor. Read the "when" line and the hint.
+2. Settings, Rule packs, Add pack. Choose my-rule.yaml.
+3. Review: Nobody owns rg-web. Click Edit.
+4. Open Advanced. Tags: Owner=web-team@example.com
+5. Review: it's gone.
+
+SAY
+Think of the last thing your team agreed on and then forgot. "Everything has an owner tag." It's ten lines: what it's about, what must not be true, and what to tell people.
+Add it, and it's checked on every design, by everyone, from then on. Nobody has to remember it at the next review.
+Start a new rule as a warning. Make it an error once people are used to it.
+
+IF IT FAILS: play the clip. 32 seconds.`)
+clip("Live demo", "7-request", "The platform team gets a request they can act on",
   ["Their half of the peering, as Terraform or CLI", "Only the firewall rules this design needs", "They still decide"],
   `LIVE (about 1 minute)
 1. Double-click the hub. Scroll to For the hub's owner.
@@ -205,18 +249,51 @@ We don't own the hub, so Rubix doesn't pretend we do. It writes the ticket: thei
 If someone asks: when the hub is your own, choose Both sides and Rubix makes the whole connection. There's nobody to ask.
 
 IF IT FAILS: play the clip. The white page in it is the copied request, shown the way a ticket would.`)
-clip("Live demo", "5-plan", "The plan creates our app and leaves the hub alone",
-  ["21 to create, 0 to change, 0 to destroy", "It's ordinary Terraform code underneath", "You can take that code with you"],
-  `LIVE (about 1 minute)
+clip("Live demo", "8-plan", "The plan leaves the hub alone, and the drawing deploys",
+  ["21 to create, 0 to change, 0 to destroy", "Each box shows its progress", "Ordinary Terraform code, yours to keep"],
+  `LIVE (about 2 minutes)
 1. Click Plan. It runs this time.
 2. Point at the line: 21 to create, 0 to change, 0 to destroy.
 3. Open Plan diff.
+4. Click Deploy. It takes about 30 seconds in demo mode: talk over it.
 
 SAY
 Before anything happens, here's exactly what will. Twenty-one things, all ours. The hub isn't in the list.
-Be straight with them: this is demo mode, so the plan is simulated. Against a real subscription, OpenTofu works it out the same way.
+Be straight with them: this is demo mode, so the plan and the deploy are simulated. Against a real subscription, OpenTofu does the work.
+While it deploys: every deploy is kept as a version, so you can roll back to an earlier one.
 
-IF IT FAILS: play the clip. 17 seconds.`)
+IF IT FAILS: play the clip. 24 seconds.`)
+clip("Live demo", "9-agent", "Your own AI agent works under the same rules",
+  ["Claude Code, Copilot, Cursor: anything that speaks MCP", "Its first draft was sent back", "It can propose, never deploy"],
+  `PLAY THE CLIP (20 seconds), or do it live if your agent is already connected.
+LIVE: ask your agent "Add a third web server to the open diagram, behind the load balancer." Then click Accept in Rubix. An agent answers differently each time, so the clip is the safe choice.
+
+SAY
+Some of you already work in an AI agent. Rubix has an MCP server, so your agent can read the open diagram, ask what's wrong with it, and suggest a change.
+Watch the first try: it gave the new server a public address, and Rubix sent it back. The second one is right, and it still waits for me. An agent can't plan, deploy or destroy.
+
+BE STRAIGHT IF ASKED: in the clip a script plays the agent, so it does the same thing every time. The calls and Rubix's answers are real.
+To connect one: docs, Using Rubix with your AI agent. For Claude Code it's one command.`)
+
+{
+  const s = pres.addSlide({ masterName: "Picture", sectionTitle: "Live demo" })
+  s.addText("There's more than fits in one demo", { placeholder: "title" })
+  ;[["Draw", C.accent2, ["HPC clusters, Slurm and CycleCloud", "Export to draw.io, SVG or PNG"]],
+    ["Check", C.accent3, ["Can this reach that, and why", "Settings to match production"]],
+    ["Cost", C.accent4, ["An estimate as you draw", "Budgets, and what you really spent"]],
+    ["Access", C.accent5, ["Who can do what, on the drawing", "Custom roles with only what a job needs"]],
+    ["Run", C.accent1, ["Versions, and rolling back", "A terminal on your servers through Bastion"]],
+    ["Write it up", C.accent6, ["A design document from the diagram", "Word, PDF or Markdown"]]].forEach(([q, c, items], i) => {
+    const x = 0.6 + (i % 3) * 4.1, y = 1.6 + Math.floor(i / 3) * 2.6
+    s.addShape(pres.ShapeType.roundRect, { objectName: `Area ${i + 1}`, x, y, w: 3.9, h: 2.35, rectRadius: 0.1, fill: { color: PANEL }, line: { type: "none" } })
+    text(s, [{ text: q, options: { bold: true, fontSize: 22, color: c, breakLine: true } }, ...items.map((t, j) => ({ text: t, options: { fontSize: 17, breakLine: j < items.length - 1 } }))],
+      { objectName: q, x: x + 0.25, y: y + 0.2, w: 3.4, h: 1.95, valign: "top", paraSpaceAfter: 8 })
+  })
+  s.addNotes(`SAY (30 seconds)
+Don't read them all. Pick the two this room cares about, for example cost for managers, and access for a security team.
+Custom roles: when no built-in Azure role fits, you define one on the diagram with just the permissions a job needs, and it's deployed with everything else.
+If someone asks to see one, it's live in the app: the $ figure at the top for cost, View for access, File then Write Design Doc for the document.`)
+}
 
 // ── Close ───────────────────────────────────────────────────────────────────
 pres.addSection({ title: "Close" })
