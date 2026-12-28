@@ -21,7 +21,7 @@ var ruleRe = regexp.MustCompile("rule `([^`]+)`(?: on `([^`]+)`)?")
 
 func (Demo) Turn(ctx context.Context, sys string, msgs []Message, tools []Tool) (Reply, error) {
 	req, after := since(msgs)
-	if _, ok := PlanFor(req); ok && IsBuildRequest(req) {
+	if _, ok := PlanFor(req); ok && !strings.HasPrefix(req, ExplainPrefix) && IsBuildRequest(req) {
 		return Scripted{}.Turn(ctx, sys, msgs, tools)
 	}
 	if len(after) == 0 {
