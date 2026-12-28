@@ -1,0 +1,75 @@
+This is Rubix. You start from a design that already works: a cluster behind its own firewall, or a small web app. Each one shows what it costs.
+
+Your team can add its own. Draw it once, save it as a template, and share it.
+
+Or describe what you need, and the Assistant drafts it.
+
+The first draft had four mistakes. Rubix found them, and sent it back until they were fixed. And it only proposes. You decide.
+
+For today, we'll use a simpler one: a load balancer, two servers and some storage.
+
+It works on its own. We choose which Azure subscription it goes to, and we're ready.
+
+But is it allowed to run here? Every company has rules, and they usually live in a document. In Rubix, they're checked on the drawing.
+
+The security team gives us one text file. We add it, and Rubix checks the design straight away.
+
+It breaks all three rules. It isn't on the company network, its traffic goes around the firewall, and it's open to the internet.
+
+Not sure what one means? Ask the Assistant to explain it.
+
+And until they're fixed, there's no plan, and no deploy. So let's fix them.
+
+Rule one: join the company network. The company already has a hub, and someone else owns it. So we add it as an existing network, and paste in its ID. Rubix reads the hub. It never changes it.
+
+Next, we connect the two networks.
+
+And straight away, there's a problem. Both networks use the same addresses, so Azure would refuse to connect them. We found that on the drawing, not in a failed deployment.
+
+So we move the app to a range that's free.
+
+And the clash is gone.
+
+Rule two: everything leaves through the hub's firewall. We give Rubix the firewall's address, and it appears inside the hub.
+
+Then one click sends all of the app's traffic through it.
+
+But look at this warning. The website would stop answering. Requests come straight in, but the replies go out through the firewall, which never saw the request, so it drops them. That mistake can cost you a day.
+
+Rule three: nothing is published directly. So we make the load balancer internal, and the app gets published through the hub. That fixes both.
+
+The NAT gateway has nothing left to do, so we remove it.
+
+Every company rule is met. One warning remains, and it isn't ours to fix.
+
+Now a rule of your own. It takes about ten lines, in any text editor.
+
+You say what it's about, what must not be true, and what to tell people. This one says every resource group needs an owner.
+
+Add it like the first one, and it's checked straight away.
+
+Nobody owns this group. So we go to it and add an owner.
+
+Now it's fixed. And nobody has to remember it again.
+
+The hub's owner has to connect their side.
+
+So Rubix writes the request for them. Copy it, and paste it into their ticket.
+
+It has their half of the connection, ready to run, as Terraform or as a command.
+
+And it lists the firewall rules this design needs. Not everything, just what it really uses.
+
+Now, the plan. Nothing has been created yet.
+
+Twenty-one things to create. Nothing to change, and nothing to destroy. And the hub isn't on the list.
+
+Then deploy. Rubix checks it again, plans it again, and creates it, box by box.
+
+Already use an AI agent? Connect it to Rubix, and it works on the same drawing.
+
+The rules hold for the agent too. Its first draft gave the new server a public address, so Rubix sent it back. The second one is right.
+
+It can propose. It can't deploy. That's up to you.
+
+Drawn by hand, by the Assistant, or by your own agent. One drawing, one set of rules, and one button to deploy it. That's Rubix.
