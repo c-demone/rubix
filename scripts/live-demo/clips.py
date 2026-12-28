@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "demo-videos"), str(HERE.parent / "docs-screenshots")]
 import qrcode  # noqa: E402
 import record as R  # noqa: E402
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
 from shoot import HUB_ID  # noqa: E402
 from playwright.async_api import async_playwright, expect  # noqa: E402
 
@@ -147,7 +147,7 @@ async def request(d):
     await d.caption("The hub's owner has to do their half")
     await d.click(d.hub, s=0.9, double=True)
     await d.pause(0.5)
-    copy = p.get_by_role("button", name="Copy request for the platform team")
+    copy = p.get_by_role("button", name="Copy request for the hub's owner")
     await copy.scroll_into_view_if_needed()
     await d.pause(0.4)
     await d.click(copy, s=0.8)
@@ -259,6 +259,17 @@ async def film() -> None:
             await d.caption(None)
             await d.pause(0.5)
         await browser.close()
+    # A slide shows a clip's still until it's clicked: a play button says there's more.
+    for name, _ in CLIPS:
+        with Image.open(OUT / f"{name}.png") as im:
+            im = im.convert("RGBA")
+            big = Image.new("RGBA", (880, 880))  # drawn at four times the size, for smooth edges
+            pen = ImageDraw.Draw(big)
+            pen.ellipse((8, 8, 872, 872), fill=(0, 120, 212, 240), outline=(255, 255, 255, 255), width=20)
+            pen.polygon([(340, 250), (340, 630), (660, 440)], fill="white")
+            button = big.resize((220, 220), Image.LANCZOS)
+            im.alpha_composite(button, ((im.width - 220) // 2, (im.height - 220) // 2))
+            im.convert("RGB").save(OUT / f"{name}.png")
     # For the first slide: the app, close up. For the last: the site's address as a code to scan.
     with Image.open(OUT / "0-start.png") as im:
         w, h = im.size

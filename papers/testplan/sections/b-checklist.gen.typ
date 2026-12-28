@@ -100,7 +100,7 @@
 #check([Web tier: add an #emph[Existing virtual network] from the toolbox. It lands above the design, in view. Give it an overlapping address space: Review shows the error; fix it and the error goes.], src: "#146")
 #check([Fill in its firewall's private IP and peer it: the firewall shows in the box. #strong[Send all traffic through the hub firewall] adds #raw("rt-to-hub"), a dotted line shows, and Review warns that replies go back another way until #raw("lb-web") is internal. One Undo takes the routing back.], src: "#146")
 #check([Change the firewall's IP on the hub: Plan shows the new next hop.], src: "#146")
-#check([#strong[Copy request for the platform team], paste it into a ticket: the peering and a firewall table with update servers and the storage account; a domain added under Advanced is in it.], src: "#146")
+#check([#strong[Copy request for the hub's owner], paste it into a ticket: the peering and a firewall table with update servers and the storage account; a domain added under Advanced is in it.], src: "#146")
 #check([Check connectivity, VM → internet: #emph[Up to the hub's firewall], with the path drawn to the hub.], src: "#146")
 #check([Small-business web app joined to a hub: fill in #emph[Shared private DNS zones] and #emph[DNS servers for spokes] under Advanced, click #strong[Use the hub's DNS]. The zones say #emph[the hub's shared zone], Plan makes none, and the request asks for rights and links. One Undo takes it back.], src: "#147")
 #check([Tick #emph[Azure Policy registers endpoints]: Plan's endpoint has no zone group.], src: "#147")

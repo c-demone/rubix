@@ -60,6 +60,8 @@ All notable changes to Rubix are recorded here. The format follows
   the company network".
 
 ### Changed
+- **Joining a hub makes sense when you work alone.** The app now says "the hub's owner", not "the platform team", and
+  the docs start with whose hub it is: one you draw, one you own already, or someone else's.
 - Check connectivity says **Up to the hub's firewall** when traffic goes to a firewall someone else owns.
   It said "Blocked", which Rubix can't know.
 - A box added out of sight slides into view, and a new existing network lands above the design.

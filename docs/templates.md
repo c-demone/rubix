@@ -95,5 +95,5 @@ Check these yourself with right-click › [Check connectivity](network-model.md#
   `kv-hpc-spoke`.
 
 **Already have a hub?** Delete the hub resource group and connect the spoke to your organisation's
-hub instead (see [Connecting to your organisation's hub](hub.md)). Then point the route table's
+hub instead (see [Joining a hub](hub.md)). Then point the route table's
 next hop at your hub firewall's address.

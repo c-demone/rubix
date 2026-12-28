@@ -39,7 +39,7 @@ Ten minutes, for cloud architects. The words to say are in the slides' speaker n
     3. Double-click *lb-web*, tick *Internal*
     4. Click *nat-web*, press Delete
   ], [The firewall appears in the hub's box. \ Two warnings about replies, gone after step 3. One left: the hub's side is pending.]),
-  ..row([6–7], [6: the request], [Double-click the hub › *Copy request for the platform team*. Paste it.], [_Copied_. Four outbound firewall rules in the request.]),
+  ..row([6–7], [6: the request], [Double-click the hub › *Copy request for the hub's owner*. Paste it.], [_Copied_. Four outbound firewall rules in the request.]),
   ..row([7–8], [7: the plan], [*Plan*, then *Plan diff*], [21 to create, 0 to change, 0 to destroy.]),
   ..row([8–10], [8 and 9, then questions], [Slides. Slide 10 only if someone asks.], []))
 

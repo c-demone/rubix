@@ -269,7 +269,7 @@ async def behind_hub(page) -> None:
     hub, canvas = await page.locator(".rx-node.is-existing").bounding_box(), await page.locator(".react-flow").bounding_box()
     assert canvas["y"] <= hub["y"] and hub["y"] + hub["height"] <= canvas["y"] + canvas["height"], "the new hub is out of view"
     assert await page.locator(".rx-node__fw", has_text="10.0.1.4").count(), "the hub's firewall isn't drawn"
-    await page.get_by_role("button", name="Copy request for the platform team").click()
+    await page.get_by_role("button", name="Copy request for the hub's owner").click()
     await page.locator(".rx-hubside pre", has_text="azure.archive.ubuntu.com").wait_for(state="attached", timeout=5_000)
 
 
