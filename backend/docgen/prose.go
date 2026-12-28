@@ -41,11 +41,12 @@ Rules: use only what the facts say; never invent resources, settings, ports or p
 // Write asks the model for the prose and checks it.
 func Write(ctx context.Context, p assistant.Provider, f Facts) (Doc, error) {
 	b, _ := json.Marshal(f)
-	r, err := p.Turn(ctx, system, []assistant.Message{{Role: assistant.User, Text: "Design facts:\n" + string(b)}}, nil)
+	private := assistant.NewPrivate() // IDs and email addresses don't go to the provider
+	r, err := p.Turn(ctx, system, []assistant.Message{{Role: assistant.User, Text: "Design facts:\n" + private.Hide(string(b))}}, nil)
 	if err != nil {
 		return Doc{}, err
 	}
-	prose, err := parse(r.Text)
+	prose, err := parse(string(private.Restore([]byte(r.Text))))
 	if err != nil {
 		return Doc{}, err
 	}

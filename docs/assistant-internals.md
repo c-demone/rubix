@@ -10,7 +10,11 @@ For people working on Rubix. To use the Assistant, see [Assistant](assistant.md)
 - **Proposals are validated before the user sees them.** The backend runs `ir.Validate` and a dry compile on every
   proposed diagram and feeds errors back to the model to fix, so the user is never offered a broken diagram.
 - **Nothing is applied automatically.** Changes are proposals on the canvas; the person accepts or rejects them.
-- Only the diagram (names, sizes, CIDRs) is sent to the model, never connections, tenant or subscription ids.
+- Only the diagram (names, sizes, CIDRs) and the chat are sent to the model, never connections. `assistant.Private`
+  swaps GUIDs (subscription, tenant and object ids, also inside resource ids), email addresses and secret
+  properties for stand-ins in every tool result and message on the way out, and swaps them back in tool
+  arguments and the model's words. A stand-in GUID is a valid GUID, so drafts still validate. A new property
+  that can hold a secret goes in `privateKeys` and `Learn`.
 
 ## Backend (built)
 

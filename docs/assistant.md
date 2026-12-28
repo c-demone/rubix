@@ -107,8 +107,10 @@ writes plain prose from the facts.
 ### What it sends
 
 Your messages and the open diagram's design (names, sizes, address ranges, rules)
-go to the provider you picked. Your cloud sign-in, subscription IDs, keys and Terraform state never
-do. Prices and pick lists are looked up by Rubix, not the model. The assistant can't plan, deploy or
+go to the provider you picked. Your cloud sign-in, API keys and Terraform state never do.
+Subscription, tenant and object IDs, email addresses, and any passwords, SSH keys or VM scripts in the
+diagram are swapped for stand-ins first, and swapped back in what it answers and proposes.
+[Who secures what](who-secures-what.md#what-the-assistant-sends) has the whole list. Prices and pick lists are looked up by Rubix, not the model. The assistant can't plan, deploy or
 destroy: you do that in Rubix, as always.
 
 In **demo mode** a demo assistant answers without any setup. It runs Review, explains findings from

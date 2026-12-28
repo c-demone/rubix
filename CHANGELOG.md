@@ -7,6 +7,8 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **[Who secures what](docs/who-secures-what.md)**: a docs page on what your organisation, Rubix and you each
+  protect, how to allow Rubix only from company computers, and every address Rubix connects to.
 - **Your organisation's hub firewall.** Fill in the firewall's private IP on an existing network and it's
   drawn in the hub's box. One button sends all your subnets' internet traffic through it, and the routes
   follow if its address changes. The request for the platform team now lists the firewall rules your
@@ -85,6 +87,12 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
+- **The Assistant no longer sends IDs or secrets that are in the diagram.** Subscription, tenant and object
+  IDs, email addresses, passwords, SSH keys and VM scripts are swapped for stand-ins before anything goes to
+  the AI provider, and swapped back in its answers and proposals. The docs said IDs weren't sent, but the
+  open diagram included them. **Affects v0.8.0 only**, the first version with the Assistant, and only if you
+  set it up with a provider outside your own computer or network. If you did, treat any secrets in those
+  diagrams as shared and change them.
 - Opening a diagram no longer cuts off the title of its outermost box.
 - **Working by keyboard.** The box or line you've reached with Tab has a ring, as does every button and
   field. Enter on a button presses it even when a box is selected (it opened the inspector instead).
