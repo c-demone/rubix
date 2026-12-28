@@ -466,6 +466,7 @@ rules:
     applies_to: [network.private_endpoint]
     when: >-
       linked(resource, "registers_in").exists(z,
+        !(has(z.properties.zone_hub) && z.properties.zone_hub != "") &&
         !linked(z, "linked_to").exists(v, v.id == parent(parent(resource)).id))
     message: "{name} registers in a private DNS zone its virtual network isn't linked to"
     hint: >-
@@ -473,6 +474,22 @@ rules:
       zones linked to that network. Without the link, the name still resolves
       to the public address, which a private-only service refuses. In the
       endpoint's inspector, DNS › Link zone adds the link.
+
+  - id: pe.hub-zone-link
+    title: The shared DNS zone has to be linked to this network
+    severity: info
+    pillar: reliability
+    applies_to: [network.private_endpoint]
+    when: >-
+      linked(resource, "registers_in").exists(z, has(z.properties.zone_hub) && z.properties.zone_hub != "") &&
+      !(has(parent(parent(resource)).properties.dns_servers) && parent(parent(resource)).properties.dns_servers.size() > 0)
+    message: "{name}'s name resolves here only once your organisation links its shared DNS zone to this network"
+    hint: >-
+      The zone belongs to the hub's owner. VMs in this network find the
+      endpoint through it if the zone is linked to the network, or if the
+      network uses the organisation's DNS servers. The request for the platform
+      team asks for the link. If they gave you DNS servers instead, fill them
+      in on the hub and click Use the hub's DNS.
 
   - id: pe.no-zone
     title: Private endpoint without a DNS zone

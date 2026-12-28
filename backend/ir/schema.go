@@ -370,6 +370,17 @@ type Properties struct {
 	// through it beyond what Rubix works out: "host" or "host:port".
 	HubFirewallIP string   `json:"hub_firewall_ip,omitempty"`
 	FirewallAllow []string `json:"firewall_allow,omitempty"`
+	// Shared private DNS: the resource group that holds the organisation's
+	// privatelink zones, who registers endpoints in them (Rubix, or an Azure
+	// Policy of theirs), and the DNS servers spokes should use.
+	HubDNSZones    string   `json:"hub_dns_zones,omitempty"`
+	HubDNSByPolicy bool     `json:"hub_dns_by_policy,omitempty"`
+	HubDNSServers  []string `json:"hub_dns_servers,omitempty"`
+
+	// ── Networking: Private DNS zone ───────────────────────────────────────
+	// ZoneHub is the existing network whose owner has this zone (among its
+	// hub_dns_zones). Rubix then uses it and never creates or links it.
+	ZoneHub string `json:"zone_hub,omitempty"`
 
 	// ── Networking: Subnet ─────────────────────────────────────────────────
 	// CIDRBlock is reused from VPC section above

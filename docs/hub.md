@@ -113,6 +113,31 @@ are the addresses your own software calls. Add those to **Also ask the firewall 
 
 It's a request to talk through with the platform team, not a promise that nothing is missing.
 
+## Shared private DNS
+
+A private endpoint is found through a private DNS zone, such as
+`privatelink.blob.core.windows.net`. Most organisations keep one set of those zones with the hub,
+and an endpoint has to be registered there for everyone else to find it. By default Rubix makes
+zones of its own, which only your network uses.
+
+To use the organisation's, select the hub and open **Advanced**:
+
+- **Shared private DNS zones**: the ID of the resource group that holds them.
+- **Azure Policy registers endpoints**: tick it if their policy adds new endpoints to the zones.
+  Rubix then leaves the registration to it.
+- **DNS servers for spokes**: their DNS resolver's address, if spokes use one.
+
+Then click **Use the hub's DNS**. Your endpoints use the shared zones, Rubix stops making its own, and
+your networks get those DNS servers. Endpoints you add later use the shared zones from the start.
+
+**Copy request for the platform team** then asks for what the zones need: rights for whoever deploys
+to register endpoints (*Private DNS Zone Contributor*, or a role with
+`Microsoft.Network/privateDnsZones/join/action`), unless a policy does it, and the zones linked to
+your network, unless you use their DNS servers.
+
+If the diagram is already deployed, Plan shows the zones Rubix made being removed. Names resolve again
+once the shared zones are linked, so agree the moment with the platform team.
+
 ## Permissions
 
 Both sides of a peering need *Microsoft.Network/virtualNetworks/peer/action* on the

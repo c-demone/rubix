@@ -15,6 +15,7 @@ import { OFF_CANVAS } from "../../lib/offCanvas"
 import { GROUP, resourceGroupOf } from "../../lib/grants"
 import { GroupField } from "./GroupField"
 import { FieldControl } from "./FieldControl"
+import { HubDns } from "./HubDns"
 import { HubFirewall } from "./HubFirewall"
 import { HubSide } from "./HubSide"
 import { BastionSection } from "./BastionSection"
@@ -121,6 +122,7 @@ export function Inspector() {
 
         {r.type === "network.existing_vnet" && (<>
           <HubFirewall diagram={diagram} hub={r} schema={schema} />
+          <HubDns diagram={diagram} hub={r} />
           <h3>For the platform team</h3>
           <HubSide diagram={diagram} resource={r} />
         </>)}

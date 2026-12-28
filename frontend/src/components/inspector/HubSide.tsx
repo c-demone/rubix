@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react"
 import { getBackend, getHandoffs, type Handoff } from "../../lib/api"
 import { useDiagramConnection } from "../../state/connections"
-import { hubSubnets } from "../../lib/ops"
+import { hubSubnets, hubZones } from "../../lib/ops"
 import type { Diagram, Resource } from "../../types/ir"
 
 /**
  * For an existing network: what its owner still has to do, and the request to
  * send them, copied as Markdown: their side of the peering (values, Terraform
- * and CLI) and the firewall rules the design needs.
+ * and CLI) the firewall rules the design needs, and
+ * what its shared DNS zones need.
  */
 export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: Resource }) {
   const [got, setGot] = useState<Handoff[] | null>(null)
@@ -25,6 +26,7 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
   if (!peered) return <p className="dim">Connect a virtual network to this one to peer them.</p>
   // The firewall part of the request needs traffic to go through it.
   const firewall = hubSubnets(diagram, r.id).some((s) => s.through)
+  const dns = hubZones(diagram, r.id).some((z) => z.shared)
 
   const copy = async () => {
     setMsg("")
@@ -52,8 +54,8 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
         ? "The owner has created their side: the networks are connected."
         : <>Rubix creates your side of the peering. <b>No traffic flows until the owner creates theirs.</b> Send them the request, then tick “Owner has created their side”.</>}
       </p>
-      {firewall && <p>The request also lists the firewall rules your design needs. Add more under Advanced.</p>}
-      {(mode === "spoke_only" || firewall) && <button className={"rx-btn" + (copied ? " is-copied" : "")} onClick={copy} aria-live="polite">
+      {(firewall || dns) && <p>The request also covers {[firewall && "the firewall rules your design needs (add more under Advanced)", dns && "access to the shared DNS zones"].filter(Boolean).join(" and ")}.</p>}
+      {(mode === "spoke_only" || firewall || dns) && <button className={"rx-btn" + (copied ? " is-copied" : "")} onClick={copy} aria-live="polite">
         {copied ? "✓ Copied" : "Copy request for the platform team"}
       </button>}
       {msg && <p className="dim" role="status">{msg}</p>}

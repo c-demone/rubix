@@ -512,6 +512,18 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 				fail(fmt.Sprintf("firewall_allow[%d]", i), "%q %s", x, err)
 			}
 		}
+		if p.HubDNSZones != "" {
+			if _, ok := ParseGroupID(p.HubDNSZones); !ok {
+				fail("hub_dns_zones", "not a resource group ID: it looks like /subscriptions/<id>/resourceGroups/<group>")
+			}
+		} else if p.HubDNSByPolicy {
+			fail("hub_dns_by_policy", "fill in the shared private DNS zones first")
+		}
+		for i, x := range p.HubDNSServers {
+			if a, err := netip.ParseAddr(x); err != nil || !a.Is4() {
+				fail(fmt.Sprintf("hub_dns_servers[%d]", i), "%q isn't an IPv4 address", x)
+			}
+		}
 		if p.HubSideReady && HubPeering(p) != PeeringSpokeOnly {
 			fail("hub_side_ready", "only applies when Rubix creates the spoke side only")
 		}
@@ -1201,6 +1213,17 @@ func (v *validator) validateExisting() {
 				v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.existing_id", "%s already refers to this network", other)
 			}
 			ids[k] = r.Name
+		}
+	}
+	for i, r := range v.diagram.Resources {
+		if r.Type != TypePrivateDNSZone || r.Properties.ZoneHub == "" {
+			continue
+		}
+		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
+		if hub, ok := byID[r.Properties.ZoneHub]; !ok || hub.Type != TypeExistingVNet {
+			v.resError(prefix, r.ID, "properties.zone_hub", "%s's hub isn't in the diagram any more", r.Name)
+		} else if hub.Properties.HubDNSZones == "" {
+			v.resError(prefix, r.ID, "properties.zone_hub", "fill in %s's shared private DNS zones first", hub.Name)
 		}
 	}
 	gateways := map[string]string{}

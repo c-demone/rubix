@@ -20,6 +20,9 @@ func init() {
 // network that resolves names through it. Links don't register VMs' names:
 // privatelink zones only hold endpoints, which register through their group.
 func (c *compiler) genPrivateDNSZone(r ir.Resource) string {
+	if r.Properties.ZoneHub != "" {
+		return fmt.Sprintf("# %s: the organisation's own zone. Rubix uses it and never changes it.\n", r.Name)
+	}
 	n := tfName(r.Name)
 	rg := c.resolveResourceGroup(r)
 	var b strings.Builder
@@ -61,6 +64,7 @@ func (c *compiler) genPrivateEndpoint(r ir.Resource) string {
 	p := r.Properties
 	target := fmt.Sprintf("%q", p.PETargetID)
 	var zones []string
+	byPolicy := false // the organisation's Azure Policy adds the zone group
 	for _, e := range c.edgesFrom(r.ID) {
 		t := c.resourceByID(e.Target)
 		if t == nil {
@@ -75,6 +79,14 @@ func (c *compiler) genPrivateEndpoint(r ir.Resource) string {
 				target = "azurerm_key_vault." + tfName(t.Name) + ".id"
 			}
 		case ir.RelRegistersIn:
+			if hub := c.resourceByID(t.Properties.ZoneHub); hub != nil {
+				if hub.Properties.HubDNSByPolicy {
+					byPolicy = true
+				} else if id := ir.HubZoneID(*t, *hub); id != "" {
+					zones = append(zones, fmt.Sprintf("%q", id))
+				}
+				continue
+			}
 			zones = append(zones, "azurerm_private_dns_zone."+tfName(t.Name)+".id")
 		}
 	}
@@ -100,6 +112,15 @@ func (c *compiler) genPrivateEndpoint(r ir.Resource) string {
   }
 `, strings.Join(zones, ", "))
 	}
-	b.WriteString("\n  tags = local.common_tags\n}\n")
+	b.WriteString("\n  tags = local.common_tags\n")
+	if byPolicy {
+		b.WriteString(`
+  # The organisation's Azure Policy registers the endpoint in its shared zone.
+  lifecycle {
+    ignore_changes = [private_dns_zone_group]
+  }
+`)
+	}
+	b.WriteString("}\n")
 	return b.String()
 }
