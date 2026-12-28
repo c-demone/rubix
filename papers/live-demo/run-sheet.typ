@@ -1,9 +1,9 @@
 // The live demo on one page. Build: python3 papers/live-demo/build.py
 #set page(paper: "us-letter", margin: (x: 1.5cm, y: 1.25cm))
-#set text(font: "Inter", size: 9.8pt, fill: rgb("#111827"))
+#set text(font: "Inter", size: 9.6pt, fill: rgb("#111827"))
 #set par(leading: 0.55em)
 #let azure = rgb("#0067b8")
-#let mono(x) = text(font: "JetBrains Mono", size: 8.6pt, x)
+#let mono(x) = text(font: "JetBrains Mono", size: 8.2pt, x)
 #show heading.where(level: 1): it => block(below: 0.6em, text(size: 18pt, weight: "bold", it.body))
 #show heading.where(level: 2): it => block(above: 1.05em, below: 0.55em, text(size: 11.5pt, weight: "bold", fill: azure, it.body))
 #let tick = box(width: 8pt, height: 8pt, stroke: 0.7pt + rgb("#56657a"), radius: 1.5pt, baseline: 1pt)
