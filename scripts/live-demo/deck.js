@@ -155,13 +155,14 @@ IF IT FAILS: play the clip. 24 seconds.`)
 clip("Live demo", "3-request", "The platform team gets a request they can act on",
   ["Their half of the peering, as Terraform or CLI", "Only the firewall rules this design needs", "They still decide"],
   `LIVE (about 1 minute)
-1. Double-click the hub. Scroll to For the platform team.
-2. Click Copy request for the platform team.
+1. Double-click the hub. Scroll to For the hub's owner.
+2. Click Copy request for the hub's owner.
 3. Paste it into a ticket, an email or any Markdown editor.
 4. Scroll to the firewall rules.
 
 SAY
 We don't own the hub, so Rubix doesn't pretend we do. It writes the ticket: their half of the peering, ready to run, and the firewall rules, worked out from what's on the diagram. No "please open everything while we test".
+If someone asks: when the hub is your own, choose Both sides and Rubix makes the whole connection. There's nobody to ask.
 
 IF IT FAILS: play the clip. The white page in it is the copied request, shown the way a ticket would.`)
 clip("Live demo", "4-plan", "The plan creates our app and leaves the hub alone",
@@ -223,15 +224,16 @@ pres.addSection({ title: "Spare" })
   ;[["Our hub is Virtual WAN", "Paste the virtual hub's ID instead. Rubix writes its connection and knows about the secured hub's routes.", C.accent5],
     ["Our private DNS is shared", "Point the hub at the zones' resource group. Endpoints register there, or through your Azure Policy.", C.accent2],
     ["Where does the state live?", "Encrypted on the computer, or in your own Azure Storage with a key in your Key Vault.", C.accent4],
-    ["Can we add our own rules?", "Yes: a small YAML file with rules in CEL. They run on every diagram, beside the built-in ones.", C.accent3]].forEach(([q, a, c], i) => {
+    ["What if the hub is ours?", "Choose Both sides, and Rubix makes the whole connection. Or draw the hub too, and deploy it all.", C.accent3]].forEach(([q, a, c], i) => {
     const x = 0.6 + (i % 2) * 6.2, y = 1.65 + Math.floor(i / 2) * 2.5
     s.addShape(pres.ShapeType.roundRect, { objectName: `Card ${i + 1}`, x, y, w: 5.9, h: 2.2, rectRadius: 0.1, fill: { color: PANEL }, line: { type: "none" } })
     text(s, [{ text: q, options: { bold: true, fontSize: 20, color: c, breakLine: true } }, { text: a, options: { fontSize: 18 } }], { objectName: q, x: x + 0.3, y: y + 0.2, w: 5.3, h: 1.8, valign: "top", paraSpaceAfter: 6 })
   })
   s.addNotes(`SPARE: only if asked.
-Virtual WAN and shared private DNS: docs, Connecting to your organisation's hub. Both are built, but haven't been tried against a real Virtual WAN or shared zone yet. Say so.
+Virtual WAN and shared private DNS: docs, Joining a hub. Both are built, but haven't been tried against a real Virtual WAN or shared zone yet. Say so.
+The hub is ours: docs, Joining a hub, the first section.
 State: docs, Where state lives.
-Rules: docs, Your first rule, or lesson 8.
+Can we add our own rules? Yes, a small YAML file with rules in CEL: docs, Your first rule, or lesson 8.
 Does it do AWS or Google Cloud? Not today. Azure first.`)
 }
 

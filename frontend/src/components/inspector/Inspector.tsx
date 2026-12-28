@@ -123,7 +123,7 @@ export function Inspector() {
         {r.type === "network.existing_vnet" && (<>
           <HubFirewall diagram={diagram} hub={r} schema={schema} />
           <HubDns diagram={diagram} hub={r} />
-          <h3>For the platform team</h3>
+          <h3>For the hub's owner</h3>
           <HubSide diagram={diagram} resource={r} />
         </>)}
 

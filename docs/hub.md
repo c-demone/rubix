@@ -1,12 +1,25 @@
-# Connecting to your organisation's hub
+# Joining a hub
 
-In most organisations a new environment is a **spoke**: it lives in a subscription the
-platform team handed out and joins a **hub** network they own, which holds the firewall,
-the VPN or ExpressRoute gateway and the shared DNS. You can't change the hub, but your
-spoke has to be peered with it.
+A **hub** is a network that others connect to. It holds what they share: the firewall, the VPN or ExpressRoute
+gateway, the DNS. A network that joins it is a **spoke**.
 
-Rubix models the hub as an **existing virtual network**: a network it reads but never
-creates, changes or deletes.
+## Is the hub yours?
+
+Rubix can't tell who owns a hub, so you say. It decides what you draw and whether there's anyone to ask.
+
+| | What to do | Who changes the hub |
+|---|---|---|
+| **There's no hub yet, and it's all yours** | Draw the hub as an ordinary virtual network, with an **Azure Firewall** in it, and connect your other networks to it. The [Secure HPC landing zone](templates.md) template is a complete one. | Rubix creates it, with everything else |
+| **There's a hub, and it's yours** (or you have peer rights on it) | Add it as an **Existing virtual network**, and set *Peering* to **Both sides** | Rubix adds the connection. Firewall rules are yours to add |
+| **Someone else owns it**, such as a platform team | Add it as an **Existing virtual network**, and leave *Peering* on **Spoke side only** | Its owner. Rubix writes [the request](#choose-who-creates-the-peering) to send them |
+
+!!! tip "Do you need one?"
+    A hub pays off when several networks share it. An Azure Firewall costs money every hour, used or not. For one
+    small app, a single network with [security groups](networking.md) is usually enough.
+
+The rest of this page is about a hub that already exists. Rubix models it as an **existing virtual network**: it reads
+the network, and never creates, changes or deletes it. The one thing it can add is the hub's side of the connection,
+if you choose **Both sides**.
 
 ## Add the hub
 
@@ -15,7 +28,7 @@ creates, changes or deletes.
 2. Paste the hub's **Azure resource ID**. In the Azure portal it's on the network's
    *Properties* page, and it looks like
    `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<name>`.
-3. Enter its **address space** as the platform team gives it. Rubix uses it to check that
+3. Enter its **address space** as its owner gives it. Rubix uses it to check that
    your networks don't overlap the hub, and to follow routes into it.
 4. Connect your virtual network to it (*peered with*).
 
@@ -33,13 +46,13 @@ exist**. *Peering* in the inspector says who creates which side:
 
 | Peering | Rubix creates | Use it when |
 |---|---|---|
-| **Spoke side only** (default) | your side | the platform team creates the hub side for you |
-| **Both sides** | your side and the hub's | the identity that deploys has peer rights on the hub |
+| **Spoke side only** (default) | your side | the hub's owner creates their side for you |
+| **Both sides** | your side and the hub's | the hub is yours, or the identity that deploys has peer rights on it |
 | **Managed elsewhere** | nothing | Azure Virtual Network Manager or a subscription-vending pipeline peers new spokes |
 
 With **spoke side only**, Review warns that the hub side is pending
 (`net.hub-side-pending`) and treats the two networks as not connected. To ask for the hub
-side, select the hub and click **Copy request for the platform team**. The button shows
+side, select the hub and click **Copy request for the hub's owner**. The button shows
 **✓ Copied** for a moment. This copies Markdown for their ticket with the [firewall rules](#ask-for-the-firewall-rules)
 your design needs, and:
 
@@ -77,7 +90,7 @@ hub firewall**. Every subnet in the networks peered with it gets a route for `0.
 firewall: in the route table it already has, or in a new one, `rt-to-hub`. Azure's own subnets
 (for a firewall or Bastion) are left alone. One Undo takes it all back.
 
-The route names the hub, not an address. If the platform team moves the firewall, change its
+The route names the hub, not an address. If its owner moves the firewall, change its
 address on the hub and every route follows. To route only some subnets, do it by hand: in a route
 table, set a route's next hop to **Firewall** and pick the hub's.
 
@@ -95,7 +108,7 @@ say whether they let the traffic out.
 
 ## Ask for the firewall rules
 
-Once a subnet's traffic goes through the hub firewall, **Copy request for the platform team** also
+Once a subnet's traffic goes through the hub firewall, **Copy request for the hub's owner** also
 lists what it has to allow, with the source range, destination, port and reason for each:
 
 | Rubix sees | It asks for |
@@ -111,7 +124,7 @@ are the addresses your own software calls. Add those to **Also ask the firewall 
 (Advanced), one per line: a domain such as `github.com` (HTTPS), or an address with a port such as
 `10.0.2.5:1433`.
 
-It's a request to talk through with the platform team, not a promise that nothing is missing.
+It's a request to talk through with the hub's owner, not a promise that nothing is missing.
 
 ## Shared private DNS
 
@@ -130,13 +143,13 @@ To use the organisation's, select the hub and open **Advanced**:
 Then click **Use the hub's DNS**. Your endpoints use the shared zones, Rubix stops making its own, and
 your networks get those DNS servers. Endpoints you add later use the shared zones from the start.
 
-**Copy request for the platform team** then asks for what the zones need: rights for whoever deploys
+**Copy request for the hub's owner** then asks for what the zones need: rights for whoever deploys
 to register endpoints (*Private DNS Zone Contributor*, or a role with
 `Microsoft.Network/privateDnsZones/join/action`), unless a policy does it, and the zones linked to
 your network, unless you use their DNS servers.
 
 If the diagram is already deployed, Plan shows the zones Rubix made being removed. Names resolve again
-once the shared zones are linked, so agree the moment with the platform team.
+once the shared zones are linked, so agree the moment with the hub's owner.
 
 ## Virtual WAN
 
@@ -145,7 +158,7 @@ network's: it has `/virtualHubs/` in it. Rubix then follows how Virtual WAN work
 
 - **One connection, held by the hub.** Your network has no side of its own. By default its owner
   makes the connection: Rubix creates nothing for it, needs no rights on the hub, and **Copy request
-  for the platform team** has the Terraform and Azure CLI command for them. If you have rights on the
+  for the hub's owner** has the Terraform and Azure CLI command for them. If you have rights on the
   hub, set *Connection* to **Rubix** and Rubix creates it.
 - **The hub gives out the route to its firewall.** In a *secured* hub with an internet routing policy,
   tick **Its firewall takes internet traffic**. Your subnets then need no route table, and the request
@@ -164,4 +177,4 @@ same way.
 A Virtual WAN connection needs rights on the hub, and peer rights on your network for whoever
 makes it. Both sides of a peering need *Microsoft.Network/virtualNetworks/peer/action* on the
 remote network (Network Contributor includes it). For **Spoke side only**, ask the
-platform team for read and peer rights on the hub, or for a custom role with just those.
+hub's owner for read and peer rights on the hub, or for a custom role with just those.

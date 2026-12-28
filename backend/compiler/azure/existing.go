@@ -199,7 +199,7 @@ type Handoff struct {
 	Markdown string `json:"markdown"`
 }
 
-// Handoffs lists one request per spoke, for the platform team's ticket: for a
+// Handoffs lists one request per spoke, for the hub's owner: for a
 // spoke-only peering the values they need and the Terraform and CLI for their
 // side, and the firewall rules when the spoke sends its traffic through them.
 func Handoffs(d *ir.Diagram) []Handoff {

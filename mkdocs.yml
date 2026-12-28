@@ -77,7 +77,7 @@ nav:
       - Networking: networking.md
       - "Identity, access and secrets": access.md
       - Azure CycleCloud: cyclecloud.md
-      - Connecting to your organisation's hub: hub.md
+      - Joining a hub: hub.md
       - Saving and opening: files.md
       - Azure icons: icons.md
   - Check and cost:

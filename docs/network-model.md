@@ -108,7 +108,7 @@ The same question is available to scripts as `POST /connectivity` on rubixd:
   a route table sends that traffic through a firewall in the hub.
   Peered VNets can't have overlapping address spaces.
 - **Existing networks** (a hub someone else owns, see
-  [Connecting to your organisation's hub](hub.md)) are address spaces with nothing
+  [Joining a hub](hub.md)) are address spaces with nothing
   inside them. A peering with one counts as connected only when both sides exist: Rubix
   creates both, someone else manages the peering, or the owner has confirmed their side.
   Until then there's no `VNetPeering` route to it. Overlaps are still checked, because

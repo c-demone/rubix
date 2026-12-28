@@ -81,7 +81,7 @@ can reach it.
 - **Scratch storage.** Drag in **Azure Managed Lustre** with its own subnet (a /24 or larger)
   and mount it from your cluster templates. Review checks the Lustre ports and subnet size.
 - **Your organisation's hub.** Peer `vnet-cyclecloud` with the hub (see
-  [Connecting to your organisation's hub](hub.md)). Then replace the NAT gateway with a route to
+  [Joining a hub](hub.md)). Then replace the NAT gateway with a route to
   the hub firewall, and allow the domains CycleCloud needs there.
 - **Your own node images.** Build them in a Compute Gallery and use their resource IDs in
   CycleCloud's cluster templates. Rubix's [image fields](compute.md#your-own-images) are for

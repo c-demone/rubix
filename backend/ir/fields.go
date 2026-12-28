@@ -256,7 +256,7 @@ var types = []TypeInfo{
 			{Path: "properties.additional_cidrs", Label: "More address spaces", Kind: KindCIDRList, Advanced: true},
 			{Path: "properties.hub_peering", Label: "Peering", Kind: KindEnum, Required: true, Options: opts(
 				PeeringSpokeOnly, "Spoke side only · the owner creates theirs",
-				PeeringBoth, "Both sides · you have peer rights on it",
+				PeeringBoth, "Both sides · it's yours, or you have peer rights on it",
 				PeeringManagedElsewhere, "Managed elsewhere · e.g. Virtual Network Manager"),
 				Help: "Azure connects a peering only once both sides exist."},
 			{Path: "properties.hub_side_ready", Label: "Owner has created their side", Kind: KindBool,
@@ -268,7 +268,7 @@ var types = []TypeInfo{
 			{Path: "properties.hub_secured", Label: "Its firewall takes internet traffic", Kind: KindBool,
 				Help: "For a Virtual WAN hub with an internet routing policy (a secured hub). It gives your network the route itself."},
 			{Path: "properties.firewall_allow", Label: "Also ask the firewall to allow", Kind: KindLines, Advanced: true, Placeholder: "github.com",
-				Help: "What your software needs beyond what Rubix works out, one per line: a domain (HTTPS), or host:port. Goes in the request for the platform team."},
+				Help: "What your software needs beyond what Rubix works out, one per line: a domain (HTTPS), or host:port. Goes in the request for the hub's owner."},
 			{Path: "properties.hub_dns_zones", Label: "Shared private DNS zones", Kind: KindText, Advanced: true, Placeholder: "/subscriptions/…/resourceGroups/rg-dns",
 				Help: "The ID of the resource group that holds the organisation's privatelink zones. Your private endpoints can then use them instead of zones of their own."},
 			{Path: "properties.hub_dns_by_policy", Label: "Azure Policy registers endpoints", Kind: KindBool, Advanced: true,

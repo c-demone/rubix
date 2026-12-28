@@ -60,9 +60,10 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
         ? "The owner has created their side: the networks are connected."
         : <>Rubix creates your side of the peering. <b>No traffic flows until the owner creates theirs.</b> Send them the request, then tick “Owner has created their side”.</>}
       </p>
-      {(firewall || dns) && <p>The request also covers {[firewall && "the firewall rules your design needs (add more under Advanced)", dns && "access to the shared DNS zones"].filter(Boolean).join(" and ")}.</p>}
+      {(firewall || dns) && <p>The request also covers {[firewall && "the firewall rules your design needs (add more under Advanced)", dns && "access to the shared DNS zones"].filter(Boolean).join(" and ")}.
+        {mode === "both" && " If the hub is yours, that's your own list of what to change in it."}</p>}
       {(mode === "spoke_only" || firewall || dns) && <button className={"rx-btn" + (copied ? " is-copied" : "")} onClick={copy} aria-live="polite">
-        {copied ? "✓ Copied" : "Copy request for the platform team"}
+        {copied ? "✓ Copied" : "Copy request for the hub's owner"}
       </button>}
       {msg && <p className="dim" role="status">{msg}</p>}
       {got && got.length > 0 && (
