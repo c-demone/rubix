@@ -489,7 +489,44 @@ def cyclecloud():
     d.write()
 
 
-DIAGRAMS = [architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state, secure_hpc, small_business, cyclecloud]
+def guardrails():
+    d = D("guardrails", 980, 300, "Where company rules are checked")
+    d.group(20, 30, 610, 200, "In Rubix: while it's still a drawing", "rules")
+    d.box("draw", 45, 95, 150, 64, "Draw", "the architect", "you")
+    d.box("rev", 240, 95, 170, 64, "Review", "your rules, every edit", "rules")
+    d.box("dep", 455, 95, 150, 64, "Plan · Deploy", "stopped on an error", "warn")
+    d.arrow("draw", "rev")
+    d.arrow("rev", "dep")
+    d.group(680, 30, 280, 200, "In Azure: whatever tool is used", "azure")
+    d.box("pol", 725, 95, 190, 64, "Azure Policy", "refuses what breaks it", "azure")
+    d.arrow("dep", "pol")
+    d.note(45, 200, "Early, with a reason and a way to fix it")
+    d.note(705, 200, "Always, for the portal and scripts too")
+    d.note(20, 270, "Write the important rules in both: Rubix explains them, Azure enforces them.")
+    d.write()
+
+
+def clouds():
+    d = D("clouds", 980, 330, "One design, a compiler for each cloud")
+    d.box("draw", 20, 125, 170, 72, "Your diagram", "boxes and connections", "you")
+    d.box("ir", 250, 125, 190, 72, "Rubix's own model", "what you want, not code", "app")
+    d.box("chk", 250, 235, 190, 64, "Rules · network · cost", "read the same model", "rules")
+    d.arrow("draw", "ir")
+    d.arrow("ir", "chk", side=("b", "t"), both=True)
+    d.box("az", 540, 30, 190, 64, "Azure compiler", "today", "azure")
+    d.box("aws", 540, 129, 190, 64, "AWS compiler", "next", "muted")
+    d.box("gcp", 540, 228, 190, 64, "Google Cloud compiler", "later", "muted")
+    d.arrow("ir", "az", side=("r", "l"), via=[(490, 161), (490, 62)])
+    d.arrow("ir", "aws", dashed=True)
+    d.arrow("ir", "gcp", side=("r", "l"), via=[(490, 161), (490, 260)], dashed=True)
+    d.box("tf", 810, 125, 150, 72, "OpenTofu", "deploys it", "engine")
+    d.arrow("az", "tf", side=("r", "l"), via=[(770, 62), (770, 161)])
+    d.arrow("aws", "tf", dashed=True)
+    d.arrow("gcp", "tf", side=("r", "l"), via=[(770, 260), (770, 161)], dashed=True)
+    d.write()
+
+
+DIAGRAMS = [guardrails, clouds, architecture, edit_loop, compile_pipeline, deploy_run, production, terminal, rule_packs, rule_anatomy, state, secure_hpc, small_business, cyclecloud]
 
 if __name__ == "__main__":
     for f in DIAGRAMS:

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 300" width="980" role="img" aria-label="Where company rules are checked" font-family="Inter, -apple-system, &#x27;Segoe UI&#x27;, system-ui, sans-serif">
+<title>Where company rules are checked</title>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#8796a8"/></marker>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(0,0,0,.35)"/></filter>
+</defs>
+<rect x="20" y="30" width="610" height="200" rx="16" fill="#0d141f" stroke="#24303f" stroke-dasharray="5 4"/><text x="36" y="52" font-size="12.5" font-weight="700" letter-spacing=".06em" fill="#b05cf0">IN RUBIX: WHILE IT&#x27;S STILL A DRAWING</text>
+<g filter="url(#sh)"><rect x="45" y="95" width="150" height="64" rx="12" fill="#141c2a" stroke="#2a3648"/></g><rect x="45" y="105" width="4" height="44" rx="2" fill="#e69500"/><text x="122.0" y="123.0" text-anchor="middle" font-size="15.5" font-weight="600" fill="#e8f0f8">Draw</text><text x="122.0" y="142.0" text-anchor="middle" font-size="13" font-family="Inter, -apple-system, &#x27;Segoe UI&#x27;, system-ui, sans-serif" fill="#93a3b8">the architect</text>
+<g filter="url(#sh)"><rect x="240" y="95" width="170" height="64" rx="12" fill="#141c2a" stroke="#2a3648"/></g><rect x="240" y="105" width="4" height="44" rx="2" fill="#b05cf0"/><text x="327.0" y="123.0" text-anchor="middle" font-size="15.5" font-weight="600" fill="#e8f0f8">Review</text><text x="327.0" y="142.0" text-anchor="middle" font-size="13" font-family="Inter, -apple-system, &#x27;Segoe UI&#x27;, system-ui, sans-serif" fill="#93a3b8">your rules, every edit</text>
+<g filter="url(#sh)"><rect x="455" y="95" width="150" height="64" rx="12" fill="#141c2a" stroke="#2a3648"/></g><rect x="455" y="105" width="4" height="44" rx="2" fill="#e5484d"/><text x="532.0" y="123.0" text-anchor="middle" font-size="15.5" font-weight="600" fill="#e8f0f8">Plan · Deploy</text><text x="532.0" y="142.0" text-anchor="middle" font-size="13" font-family="Inter, -apple-system, &#x27;Segoe UI&#x27;, system-ui, sans-serif" fill="#93a3b8">stopped on an error</text>
+<path d="M195.0,127.0 L240.0,127.0" fill="none" stroke="#8796a8" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M410.0,127.0 L455.0,127.0" fill="none" stroke="#8796a8" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="680" y="30" width="280" height="200" rx="16" fill="#0d141f" stroke="#24303f" stroke-dasharray="5 4"/><text x="696" y="52" font-size="12.5" font-weight="700" letter-spacing=".06em" fill="#2f8fe6">IN AZURE: WHATEVER TOOL IS USED</text>
+<g filter="url(#sh)"><rect x="725" y="95" width="190" height="64" rx="12" fill="#141c2a" stroke="#2a3648"/></g><rect x="725" y="105" width="4" height="44" rx="2" fill="#2f8fe6"/><text x="822.0" y="123.0" text-anchor="middle" font-size="15.5" font-weight="600" fill="#e8f0f8">Azure Policy</text><text x="822.0" y="142.0" text-anchor="middle" font-size="13" font-family="Inter, -apple-system, &#x27;Segoe UI&#x27;, system-ui, sans-serif" fill="#93a3b8">refuses what breaks it</text>
+<path d="M605.0,127.0 L725.0,127.0" fill="none" stroke="#8796a8" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="45" y="200" text-anchor="start" font-size="13" fill="#93a3b8">Early, with a reason and a way to fix it</text>
+<text x="705" y="200" text-anchor="start" font-size="13" fill="#93a3b8">Always, for the portal and scripts too</text>
+<text x="20" y="270" text-anchor="start" font-size="13" fill="#93a3b8">Write the important rules in both: Rubix explains them, Azure enforces them.</text>
+</svg>

@@ -10,7 +10,6 @@ docs_dir: docs
 # Older planning notes kept in the repo but not published.
 exclude_docs: |
   rubix_context.md
-  roadmap.md
   rubix_architecture.html
   examples/
 
@@ -60,6 +59,7 @@ nav:
       - Install: install.md
       - Quickstart: quickstart.md
       - Getting help: help.md
+      - Where Rubix is going: roadmap.md
   - Learn:
       - All lessons: learn/index.md
       - "1. Meet Rubix": learn/meet-rubix.md
@@ -84,6 +84,7 @@ nav:
       - Review: review.md
       - Writing rules: rules.md
       - Your first rule: first-rule.md
+      - Guardrails for your company: guardrails.md
       - Costs: costs.md
   - Deploy and operate:
       - Connections: connections.md

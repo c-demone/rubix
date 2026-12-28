@@ -41,7 +41,7 @@ a token. Microsoft's guide:
 | Control | What it does with Rubix |
 |---|---|
 | **Azure roles** | Plan and Deploy fail if the signed-in person lacks the role. Give people the smallest scope they need, such as one subscription. |
-| **Azure Policy** | Azure refuses a deployment that breaks a deny policy. You can write the same rule [as a Rubix rule](rules.md), so it shows on the canvas first. |
+| **Azure Policy** | Azure refuses a deployment that breaks a deny policy. You can write the same rule [as a Rubix rule](guardrails.md), so it shows on the canvas first. |
 | **Privileged Identity Management** | Rubix works with a role that's activated for a few hours. When it ends, so does the ability to deploy. |
 | **Hub ownership** | Rubix never edits a hub that someone else owns. It writes [a request](hub.md) for its owner. |
 | **Activity log** | Azure records each change with the identity that made it. Rubix's own log on the computer is a convenience, not an audit trail. |

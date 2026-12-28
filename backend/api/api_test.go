@@ -254,6 +254,24 @@ func TestRunStreamsEventsOverSSE(t *testing.T) {
 	}
 }
 
+// The editor won't start a run while Review has errors, and neither does rubixd.
+func TestRunStoppedByReviewErrors(t *testing.T) {
+	ts, _ := server(t)
+	d := ir.Diagram{Version: ir.Version, Metadata: ir.Metadata{ID: "d", Name: "d", Provider: ir.ProviderAzure, Region: "canadacentral",
+		RequiredTags: []ir.RequiredTag{{Name: "Owner"}}, Target: &ir.Target{Tenant: "t", Scope: "s"}},
+		Resources: []ir.Resource{{ID: "rg", Type: ir.TypeResourceGroup, Provider: ir.ProviderAzure, Name: "rg-x", Region: "canadacentral"}}}
+	for _, action := range []string{"plan", "apply"} {
+		resp, b := do(t, "POST", ts.URL+"/runs", map[string]any{"diagram": d, "connection": "none", "action": action}, token)
+		if resp.StatusCode != 422 || !strings.Contains(string(b), "Owner") {
+			t.Errorf("%s: %d %s", action, resp.StatusCode, b)
+		}
+	}
+	// Destroy isn't held up by a rule: it gets as far as looking for the connection.
+	if resp, b := do(t, "POST", ts.URL+"/runs", map[string]any{"diagram": d, "connection": "none", "action": "destroy"}, token); resp.StatusCode == 422 {
+		t.Errorf("destroy was stopped: %s", b)
+	}
+}
+
 func TestUnknownRun(t *testing.T) {
 	ts, _ := server(t)
 	if r, _ := do(t, "GET", ts.URL+"/runs/nope/events", nil, token); r.StatusCode != 404 {

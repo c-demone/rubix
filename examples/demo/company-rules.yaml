@@ -1,0 +1,34 @@
+# The company rules in the live demo: three guardrails a network team often has.
+# Add them with Settings › Rule packs › Add pack…. For a fuller set to start your own
+# from, see examples/packs/security-baseline.yaml.
+name: Company guardrails
+version: "1.0"
+description: What every application needs before it can run here.
+
+rules:
+  - id: company.joined-to-hub
+    title: Networks join the hub
+    severity: error
+    pillar: security
+    applies_to: [network.vpc]
+    when: '!has_edge(resource, "peered_with")'
+    message: "{name} isn't connected to the company hub"
+    hint: Add the hub as an existing virtual network, and connect to it.
+
+  - id: company.egress-through-firewall
+    title: Traffic leaves through the firewall
+    severity: error
+    pillar: security
+    applies_to: [compute.virtual_machine]
+    when: '!(egress(resource) in ["virtual_appliance", "none"])'
+    message: "{name} reaches the internet without going through the firewall"
+    hint: Send the subnet's traffic through the hub firewall.
+
+  - id: company.no-public-entry
+    title: Nothing is published directly
+    severity: error
+    pillar: security
+    applies_to: [network.load_balancer]
+    when: '!has(resource.properties.internal) || !resource.properties.internal'
+    message: "{name} is open to the internet"
+    hint: Make it internal. The app is published through the hub.

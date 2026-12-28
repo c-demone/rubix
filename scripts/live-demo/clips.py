@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Films the live demo: a web app joins the company's hub, in one go, as four clips.
+"""Films the live demo: a web app meets the company's rules and joins its hub, in one go, as five clips.
 
     python3 scripts/live-demo/clips.py
 
@@ -28,6 +28,7 @@ from playwright.async_api import async_playwright, expect  # noqa: E402
 
 OUT = R.ROOT / "build" / "live-demo"
 APP = R.ROOT / "examples" / "demo" / "web-app.rbx"
+RULES = R.ROOT / "examples" / "demo" / "company-rules.yaml"
 # 1440 × 810 filmed at 1920 × 1080: everything a third bigger, for the back of the room.
 VIEW, SCALE = {"width": 1440, "height": 810}, 4 / 3
 
@@ -67,11 +68,41 @@ class Demo(R.Director):
         await self.click(self.page.locator(".rx-right [role=tab]", has_text=name).first, s=0.5)
 
 
+async def rules(d):
+    """The company's rules are added, and stop the plan."""
+    p = d.page
+    await d.caption("The app works. But is it allowed to run here?")
+    await d.pause(2.4)
+    await d.click(p.locator("nav[aria-label=Main] [aria-label=Settings]"), s=0.9)
+    await d.click(p.get_by_role("tab", name="Rule packs"), s=0.6)
+    await d.caption("Add the company's rules", "One text file, from the security team")
+    await d.pause(1)
+    add = p.get_by_role("button", name="Add pack…")
+    await d.point(add, s=0.7)
+    async with p.expect_file_chooser() as chooser:
+        await add.click()
+    await (await chooser.value).set_files(RULES)
+    await p.locator(".rx-settings").get_by_text("Company guardrails").wait_for(timeout=5_000)
+    await d.pause(2)
+    await p.keyboard.press("Escape")
+    await d.open_review()
+    for finding in ("isn't connected to the company hub", "without going through the firewall", "lb-web is open to the internet"):
+        await expect(d.review).to_contain_text(finding)
+    await d.pause(0.4)
+    await d.still("1-rules")
+    await d.caption("Every rule it breaks, on the drawing", "What's wrong, and what to do about it")
+    await d.pause(3.6)
+    await d.caption("Until they're fixed, there's no plan and no deploy")
+    await d.click(p.locator(".rx-btn.plan"), s=0.9)
+    await expect(d.review).to_contain_text("before Plan")
+    await d.pause(3.2)
+
+
 async def join(d):
     """The hub is added and peered; the ranges clash; it's put right."""
     p = d.page
-    await d.caption("The app works. Now it has to join the company network")
-    await d.pause(2.2)
+    await d.caption("Rule one: join the company network")
+    await d.pause(2)
     await p.keyboard.press("Control+k")
     await d.pause(0.5)
     await d.click(p.locator(".rx-toolbox__item", has=p.get_by_text("Existing virtual network", exact=True)), s=0.9)
@@ -91,7 +122,7 @@ async def join(d):
     await d.open_review()
     await expect(d.review).to_contain_text("their address spaces overlap")
     await d.pause(0.3)
-    await d.still("1-join")
+    await d.still("2-join")
     await d.caption("Both use 10.0.0.0/16, so Azure would refuse", "Caught on the drawing, not in a failed deployment")
     await d.pause(3.6)
     await d.caption("Move the app to a free range")
@@ -108,7 +139,7 @@ async def join(d):
 async def firewall(d):
     """Everything goes through the hub's firewall; Review explains what that breaks."""
     p = d.page
-    await d.caption("Company rule: traffic leaves through the hub's firewall")
+    await d.caption("Rule two: traffic leaves through the firewall")
     await d.click(d.hub, s=0.9, double=True)
     await d.pause(0.5)
     await d.fill("Firewall private IP", "10.0.1.4")
@@ -121,10 +152,10 @@ async def firewall(d):
     await d.tab("Review")
     await expect(d.review).to_contain_text("sends the replies elsewhere")
     await d.pause(0.5)
-    await d.still("2-firewall")
+    await d.still("3-firewall")
     await d.caption("But now the website would stop answering", "Requests arrive directly; the replies leave through the firewall, which drops them")
     await d.pause(4.6)
-    await d.caption("Make the load balancer internal", "The app is published through the hub instead")
+    await d.caption("Rule three: nothing is published directly", "Make the load balancer internal, and publish through the hub")
     await d.click(p.locator(".rx-node", has_text="lb-web"), s=0.9, double=True)
     await d.pause(0.4)
     await d.click(d.insp.get_by_text("Internal", exact=True).first, s=0.8)
@@ -137,7 +168,8 @@ async def firewall(d):
     await d.tab("Review")
     await expect(d.review).not_to_contain_text("sends the replies elsewhere")
     await expect(d.review).to_contain_text("side of the peering is pending")
-    await d.caption("One thing left, and it isn't ours to fix")
+    await expect(d.review).to_contain_text("0 errors")
+    await d.caption("Every company rule is met", "One thing left, and it isn't ours to fix")
     await d.pause(3)
 
 
@@ -164,7 +196,7 @@ async def request(d):
     await d.caption("And the firewall rules this design needs", "Only what it really uses")
     await p.evaluate("() => document.querySelector('#ticket div').scrollTo({top: 99999, behavior: 'smooth'})")
     await d.pause(1.5)
-    await d.still("3-request")
+    await d.still("4-request")
     await d.pause(3.5)
     await p.evaluate("() => document.querySelector('#ticket').remove()")
 
@@ -210,12 +242,12 @@ async def plan(d):
     await d.pause(3.6)
     await d.click(p.locator(".rx-dock").get_by_text("Plan diff"), s=0.9)
     await d.pause(3.4)
-    await d.still("4-plan")
+    await d.still("5-plan")
     await d.caption("The same file is the drawing and the deployment")
     await d.pause(3)
 
 
-CLIPS = [("1-join", join), ("2-firewall", firewall), ("3-request", request), ("4-plan", plan)]
+CLIPS = [("1-rules", rules), ("2-join", join), ("3-firewall", firewall), ("4-request", request), ("5-plan", plan)]
 
 
 async def film() -> None:
