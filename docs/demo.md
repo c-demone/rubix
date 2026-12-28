@@ -237,6 +237,21 @@ Everything goes to `build/training/<lesson>/` (not committed): the voice, the MP
 captions (`.vtt`). Lines about prices are left out when Azure's price list can't be reached.
 Lessons are in `scripts/training/lessons`, their practice diagrams in `examples/training`.
 
+### The live demo
+
+Ten minutes in front of other architects: a web app joins the company's hub. The slides have the clips inside, so
+they work without internet, and the words to say are in the speaker notes.
+
+```sh
+pip install pillow qrcode typst && npm install --no-save pptxgenjs   # once
+python3 scripts/live-demo/clips.py       # films the four steps from the real app
+node scripts/live-demo/deck.js           # build/live-demo/rubix-live-demo.pptx
+python3 papers/live-demo/build.py        # the one-page run sheet
+```
+
+It starts from `examples/demo/web-app.rbx`. `clips.py` checks what the app says at each step, so run it before a demo to
+know the steps still work.
+
 ### The Learn pages
 
 The written lessons are in `docs/learn`, one Markdown file each. A lesson's `lesson:` front matter gives its number,
