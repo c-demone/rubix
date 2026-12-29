@@ -7,6 +7,8 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Your architecture as a toy model, for presentations.** **File › Export…** now offers the toy picture and the flat map of
+  your own diagram, as PNG or SVG: light or dark, with or without names, a colour legend and a background.
 - **A company hub has its own piece** in the toy picture of a diagram, with its firewall on top when it has one.
 - **New marks for scale sets and managed disks**, on the canvas and in the toy: servers layered from the lower left to the
   upper right, and an open hard drive.

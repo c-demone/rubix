@@ -233,14 +233,19 @@ use **Move to** to change them.
 
 ## Export a picture
 
-**File › Export…** (++shift+ctrl+e++, ++shift+cmd+e++ on a Mac) saves the whole diagram, as it's
-laid out, in one of three formats:
+**File › Export…** (++shift+ctrl+e++, ++shift+cmd+e++ on a Mac) saves one of three pictures:
+
+- **Diagram:** the whole diagram, as it's laid out.
+- **Toy model:** the picture the start screen shows, made from your own diagram. See [below](#a-toy-for-your-slides).
+- **Map:** the same thing flat, from above.
+
+The formats:
 
 | Format | Good for |
 |---|---|
 | **PNG** | Slides, wiki pages and tickets. Drawn at twice screen size so it stays sharp. |
 | **SVG** | Docs sites and print: sharp at any size, and small. |
-| **draw.io** | Carrying on in draw.io (or Visio, through draw.io). Containers become groups holding their boxes, so moving a VNet moves what's in it. |
+| **draw.io** | The diagram only. Carrying on in draw.io (or Visio, through draw.io). Containers become groups holding their boxes, so moving a VNet moves what's in it. |
 
 For pictures you pick **Light** or **Dark** (it starts with the app's look), and whether to add
 the colour legend under the diagram. The legend is off unless you tick it, and it's only offered
@@ -248,6 +253,21 @@ while boxes are coloured by category. Selection, Review marks and the canvas gri
 
 The export is drawn from the diagram itself rather than captured from the screen, so it looks the
 same on every computer, whatever you've zoomed or scrolled to.
+
+### A toy for your slides
+
+For a presentation, choose **Toy model** or **Map**. A preview shows what you'll get.
+
+![A landing zone as a toy model, with the names of its networks and servers](assets/screenshots/export-toy.png)
+
+- **Include the names** writes each resource's name beside it. Long names are cut short, and Rubix spreads the
+  pieces out to make room. Turn it off for a cleaner picture, or when the names shouldn't be shown.
+- **No background** lets your slide's own colour show through. Choose **Light** for a light slide and **Dark**
+  for a dark one, so the names stay readable.
+- **Include the colour legend** says which colour is networking, compute, storage and so on.
+
+Rubix arranges the pieces itself, so the toy doesn't follow your layout on the canvas. Resource groups, NSGs, route
+tables and DNS zones aren't drawn.
 
 ## Undo and redo
 

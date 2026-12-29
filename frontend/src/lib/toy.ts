@@ -6,11 +6,22 @@ import type { Diagram, Resource } from "../types/ir"
  * (`mapSvg`). Both lay the resources out themselves, so they work for diagrams
  * without a saved layout. The markup holds only numbers and the constants in
  * this file, never text from the diagram, so an imported template can't put
- * anything into the page. Plates and lines take their colours from toy.css.
+ * anything into the page. Names go in `labels`, for the export to escape and
+ * draw. Plates and lines take their colours from templates.css.
  */
-export interface Picture { viewBox: string; body: string }
+export interface Picture {
+  viewBox: string
+  body: string
+  labels: Label[]
+  /** What's drawn, for a legend. */
+  kinds: IconKind[]
+  /** The tightest box around the drawing: left, top, right, bottom. */
+  crop: [number, number, number, number]
+}
+/** Where a resource's name goes: under a piece, or beside a plate's front edge (`along`: an SVG matrix). */
+export interface Label { text: string; kind: IconKind; x: number; y: number; room: number; along?: string }
 
-const COLOR: Record<Category, string> = {
+export const TOY_COLOUR: Record<Category, string> = {
   networking: "#00a9c4", compute: "#3f9cf5", storage: "#3fcf8e", data: "#8b63ff", security: "#f2b91f", management: "#8b9bb0",
 }
 const INK = "#0d1420"
@@ -32,13 +43,16 @@ function shade(hex: string, amount: number): string {
 
 // ---- layout ------------------------------------------------------------------
 
-interface Box { kind?: IconKind; id?: string; firewall?: boolean; w: number; h: number; items: { x: number; y: number; box: Box }[] }
+interface Box { kind?: IconKind; id?: string; name?: string; firewall?: boolean; w: number; h: number; items: { x: number; y: number; box: Box }[] }
 const GAP = 0.42
+/** The space after a plate and after a piece; both grow when names need room. */
+interface Space { plate: number; piece: number }
+const CLOSE: Space = { plate: GAP, piece: GAP }
 
 const kindOf = (r: Resource): IconKind | undefined => (Object.hasOwn(KIND_BY_TYPE, r.type) ? KIND_BY_TYPE[r.type] : undefined)
 const isPlate = (b: Box) => !!b.kind && b.kind in PLATES
 
-function layout(d: Diagram): Box {
+function layout(d: Diagram, space: Space): Box {
   const all = d.resources.map((r) => ({ r, kind: kindOf(r) })).filter((x): x is { r: Resource; kind: IconKind } => !!x.kind && !BADGES.has(x.kind))
   const things = all.filter((x) => !(x.kind in PLATES))
   // Identities are lines and badges on the canvas; show them only when there's nothing else to show.
@@ -54,31 +68,33 @@ function layout(d: Diagram): Box {
   const place = (x?: (typeof shown)[number]): Box => {
     if (x && !(x.kind in PLATES)) {
       const s = x.kind === "pe" ? 0.62 : 1
-      return { kind: x.kind, id: x.r.id, w: s, h: s, items: [], firewall: x.kind === "xvnet" && !!(x.r.properties?.hub_firewall_ip || x.r.properties?.hub_secured) }
+      return { kind: x.kind, id: x.r.id, name: x.r.name, w: s, h: s, items: [], firewall: x.kind === "xvnet" && !!(x.r.properties?.hub_firewall_ip || x.r.properties?.hub_secured) }
     }
     const kids = (inside.get(x?.r.id) ?? []).map(place)
-    const box = { kind: x?.kind, id: x?.r.id }
+    const box = { kind: x?.kind, id: x?.r.id, name: x?.r.name }
     if (!kids.length) return { ...box, ...(x?.kind === "subnet" ? { w: 1.9, h: 1.5 } : { w: 2.2, h: 1.6 }), items: [] }
 
     const plates = kids.filter(isPlate).sort((a, b) => b.w * b.h - a.w * a.h)
     const leaves = kids.filter((k) => !isPlate(k))
     const pad = x ? GAP : 0
     const items: Box["items"] = []
-    let w = 0, y = pad
+    let w = 0, y = pad, last = GAP
     const row = (boxes: Box[], rowHeight: number) => {
       let at = pad
-      for (const b of boxes) { items.push({ x: at, y, box: b }); at += b.w + GAP }
-      w = Math.max(w, at - GAP + pad)
-      y += rowHeight + GAP
+      const gap = isPlate(boxes[0]) ? space.plate : space.piece
+      for (const b of boxes) { items.push({ x: at, y, box: b }); at += b.w + gap }
+      w = Math.max(w, at - gap + pad)
+      y += rowHeight + gap
+      last = gap
     }
     const across = plates.length < 2 ? 1 : plates.length <= 4 ? 2 : Math.ceil(Math.sqrt(plates.length))
     for (let i = 0; i < plates.length; i += across) {
       const r = plates.slice(i, i + across)
       row(r, Math.max(...r.map((b) => b.h)))
     }
-    const cols = plates.length ? Math.max(1, Math.floor((w - 2 * pad + GAP) / (1 + GAP))) : Math.ceil(Math.sqrt(leaves.length))
+    const cols = plates.length ? Math.max(1, Math.floor((w - 2 * pad + space.piece) / (1 + space.piece))) : Math.ceil(Math.sqrt(leaves.length))
     for (let i = 0; i < leaves.length; i += cols) row(leaves.slice(i, i + cols), 1)
-    return { ...box, w, h: y - GAP + pad, items }
+    return { ...box, w, h: y - last + pad, items }
   }
   return place()
 }
@@ -196,7 +212,7 @@ function hub(x: number, y: number, z: number, w: number, c: string, wall: boolea
 }
 
 function piece(b: Box, x: number, y: number, z: number): string {
-  const kind = b.kind!, s = b.w, c = COLOR[KIND_CATEGORY[kind]], h = HEIGHT[kind] ?? 0.5
+  const kind = b.kind!, s = b.w, c = TOY_COLOUR[KIND_CATEGORY[kind]], h = HEIGHT[kind] ?? 0.5
   const x0 = x + 0.06 * s, y0 = y + 0.06 * s, w = 0.88 * s
   if (kind === "pe") return drum(x0, y0, z, w, 0.16, c)
   const [sx, sy] = at(x + s / 2, y + s / 2, z)
@@ -212,7 +228,7 @@ function piece(b: Box, x: number, y: number, z: number): string {
     case "bas": return shadow + house(x0, y0, z, w, h, c)
     case "log":
       return shadow + block(x0, y0, z, w, w, 0.14, c)
-        + ([[0.25, COLOR.compute], [0.5, COLOR.storage], [0.36, COLOR.security]] as const).map(([bar, col], i) => block(x0 + 0.1 + i * 0.24, y0 + 0.3, z + 0.14, 0.17, 0.3, bar, col)).join("")
+        + ([[0.25, TOY_COLOUR.compute], [0.5, TOY_COLOUR.storage], [0.36, TOY_COLOUR.security]] as const).map(([bar, col], i) => block(x0 + 0.1 + i * 0.24, y0 + 0.3, z + 0.14, 0.17, 0.3, bar, col)).join("")
     case "vm": {
       const slots = [0.62, 0.3].map((u) => {
         const [lx, ly] = at(x0 + w - 0.13, y0 + w, z + h * u)
@@ -225,11 +241,14 @@ function piece(b: Box, x: number, y: number, z: number): string {
   }
 }
 
-/** The diagram as a toy model on a table. Undefined when there's nothing to draw. */
-export function toySvg(d: Diagram): Picture | undefined {
-  const root = layout(d)
+const extent = (p: P[]): Picture["crop"] => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))]
+
+/** The diagram as a toy model on a table, with room for names if they'll be drawn. Undefined when there's nothing to draw. */
+export function toySvg(d: Diagram, named = false): Picture | undefined {
+  const root = layout(d, named ? { plate: 0.85, piece: GAP } : CLOSE)
   if (!root.items.length) return undefined
-  const plates: string[] = [], pieces: { depth: number; svg: string }[] = [], spot = new Map<string, [number, number, number]>()
+  const plates: string[] = [], pieces: { depth: number; svg: string }[] = [], spot = new Map<string, [number, number, number]>(), labels: Label[] = []
+  const seen: P[] = []
   let tall = 0
   const walk = (b: Box, x: number, y: number, z: number) => {
     if (b.kind && isPlate(b)) {
@@ -237,9 +256,16 @@ export function toySvg(d: Diagram): Picture | undefined {
       const side = [0, 1, 2, 3, 4].map((i) => `<path class="toy-side" d="${pts(rounded(x, y, b.w, b.h, z + (t * i) / 5))}Z"/>`).join("")
       plates.push(`<g class="toy-${b.kind}">${side}<path class="toy-top" d="${pts(rounded(x, y, b.w, b.h, z + t))}Z"/></g>`)
       z += t
+      // Beside the plate, on whatever it stands on, so the pieces inside never cover it.
+      const [lx, ly] = at(x + 0.14, y + b.h + 0.25, z - t), m = [CX / S, CY / S, -CX / S, CY / S, lx, ly].map((n) => n.toFixed(3)).join(" ")
+      labels.push({ text: b.name ?? "", kind: b.kind, x: 0, y: 0, room: (b.w - 0.2) * S, along: m })
+      seen.push(at(x, y, z), at(x + b.w, y, z), at(x + b.w, y + b.h, z - t), at(x, y + b.h, z - t), at(x, y + b.h + 0.3, z - t))
     } else if (b.kind) {
       pieces.push({ depth: x + y, svg: piece(b, x, y, z) })
       spot.set(b.id!, [x + b.w / 2, y + b.h / 2, z])
+      const [lx, ly] = at(x + b.w * 0.94, y + b.h * 0.94, z)
+      labels.push({ text: b.name ?? "", kind: b.kind, x: lx, y: ly + 13, room: 118 })
+      seen.push([lx - 58, ly + 22], [lx + 58, ly - 90])
       // How far this piece rises above the back corner of the table.
       tall = Math.max(tall, -at(x, y, z + 1.3)[1])
       return
@@ -253,7 +279,7 @@ export function toySvg(d: Diagram): Picture | undefined {
   })
   pieces.sort((a, b) => a.depth - b.depth)
   const left = at(0, root.h)[0] - 16, right = at(root.w, 0)[0] + 16, top = -Math.max(tall, 0.42 * S) - 16, bottom = at(root.w, root.h)[1] + 30
-  return { viewBox: [left, top, right - left, bottom - top].map(Math.round).join(" "), body: plates.join("") + links.join("") + pieces.map((p) => p.svg).join("") }
+  return { viewBox: [left, top, right - left, bottom - top].map(Math.round).join(" "), body: plates.join("") + links.join("") + pieces.map((p) => p.svg).join(""), labels, kinds: labels.map((l) => l.kind), crop: extent(seen) }
 }
 
 // ---- flat map ----------------------------------------------------------------
@@ -261,16 +287,20 @@ export function toySvg(d: Diagram): Picture | undefined {
 const M = 56
 
 /** The same layout from above, like a small reference architecture. */
-export function mapSvg(d: Diagram): Picture | undefined {
-  const root = layout(d)
+export function mapSvg(d: Diagram, named = false): Picture | undefined {
+  const space = named ? { plate: GAP, piece: 0.85 } : CLOSE, root = layout(d, space)
   if (!root.items.length) return undefined
-  const plates: string[] = [], tiles: string[] = [], spot = new Map<string, P>()
+  const plates: string[] = [], tiles: string[] = [], spot = new Map<string, P>(), labels: Label[] = []
   const walk = (b: Box, x: number, y: number) => {
     const px = Math.round(x * M), py = Math.round(y * M), w = Math.round(b.w * M), h = Math.round(b.h * M)
-    if (b.kind && isPlate(b)) plates.push(`<rect class="toy-area toy-${b.kind}" x="${px}" y="${py}" width="${w}" height="${h}" rx="12"/>`)
+    if (b.kind && isPlate(b)) {
+      plates.push(`<rect class="toy-area toy-${b.kind}" x="${px}" y="${py}" width="${w}" height="${h}" rx="12"/>`)
+      labels.push({ text: b.name ?? "", kind: b.kind, x: px + 12, y: py + 16, room: w - 24, along: `1 0 0 1 ${px + 12} ${py + 16}` })
+    }
     else if (b.kind) {
-      const c = COLOR[KIND_CATEGORY[b.kind]], r = Math.round(w * 0.24)
+      const c = TOY_COLOUR[KIND_CATEGORY[b.kind]], r = Math.round(w * 0.24)
       spot.set(b.id!, [px + w / 2, py + h / 2])
+      labels.push({ text: b.name ?? "", kind: b.kind, x: px + w / 2, y: py + w + 14, room: w + space.piece * M - 4 })
       tiles.push(`<rect x="${px}" y="${py + 4}" width="${w}" height="${w}" rx="${r}" fill="${shade(c, -0.5)}"/><rect x="${px}" y="${py}" width="${w}" height="${w}" rx="${r}" fill="${c}"/>`
         + `<g transform="translate(${(px + w * 0.22).toFixed(1)} ${(py + w * 0.22).toFixed(1)}) scale(${((w * 0.56) / 24).toFixed(3)})" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${GLYPH[b.kind]}</g>`)
       return
@@ -282,5 +312,5 @@ export function mapSvg(d: Diagram): Picture | undefined {
     const a = spot.get(e.source)!, b = spot.get(e.target)!, mid = (a[1] + b[1]) / 2
     return `<path class="toy-link" d="M${a[0]} ${a[1]}C${a[0]} ${mid} ${b[0]} ${mid} ${b[0]} ${b[1]}"/>`
   })
-  return { viewBox: `-6 -6 ${Math.round(root.w * M) + 12} ${Math.round(root.h * M) + 18}`, body: plates.join("") + links.join("") + tiles.join("") }
+  return { viewBox: `-6 -6 ${Math.round(root.w * M) + 12} ${Math.round(root.h * M) + 18}`, body: plates.join("") + links.join("") + tiles.join(""), labels, kinds: labels.map((l) => l.kind), crop: [-6, -6, Math.round(root.w * M) + 6, Math.round(root.h * M) + 18] }
 }

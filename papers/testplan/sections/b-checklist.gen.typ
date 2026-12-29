@@ -40,6 +40,7 @@
 #check-sub([Export])
 #check([File › Export… and Shift+⌘E: PNG and SVG (light and dark, with and without legend, with and without icons) match the canvas; names with #raw("&") or #raw("<") show correctly; Azure pack icons appear when that set is on.], src: "#110, #124")
 #check([Private endpoints show their icon in exports, and long names stop short of the icon.], src: "#124")
+#check([File › Export… › Toy model and Map: the preview matches the saved file. Put a PNG and an SVG into PowerPoint or Keynote: colours and names are right, and #emph[No background] lets the slide show through.], src: "#156")
 #check([The draw.io file opens in draw.io: containers are groups (moving a VNet moves its boxes), lines and port labels kept; it also opens in Visio through draw.io.], src: "#110")
 #check-sub([Start screen])
 #check([Click each of the nine templates: its toy matches what opens on the canvas, and #strong[Map] shows the same layout from above.], src: "start")
