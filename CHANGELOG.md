@@ -7,6 +7,9 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **The lessons keep themselves up to date.** CI does all eight in the app on every pull request, and a new *Film the lessons*
+  workflow makes the films again and puts them on the docs site: with a button, and after every release.
+  [Making lessons](docs/lessons.md) explains how to re-make, change and add them.
 - **Films for all eight lessons**, one to two minutes each, narrated, with captions. They show on the Learn pages once
   they're published.
 - **The guides as booklets, on the docs site.** Learn links the newest user and developer guides (PDF), and All versions has

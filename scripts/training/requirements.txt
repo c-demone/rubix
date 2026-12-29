@@ -1,0 +1,10 @@
+# What voice.py needs: Python 3.12 or older. The voice's own two files are downloaded separately (docs/lessons.md).
+# misaki without its [en] extra: that one also brings PyTorch, two gigabytes this voice never uses.
+kokoro-onnx==0.7.0
+misaki==0.9.4
+num2words==0.5.14
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
+soundfile==0.14.0
+spacy==3.8.21
+https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

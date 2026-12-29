@@ -12,9 +12,9 @@ name: docs
 on:
   push:
     branches: [master]
-    paths: ["docs/**", "examples/**", "mkdocs.yml", "scripts/docs-site/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "examples/**", "mkdocs.yml", "scripts/docs-site/**", "scripts/training/**", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", "examples/**", "mkdocs.yml", "scripts/docs-site/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "examples/**", "mkdocs.yml", "scripts/docs-site/**", "scripts/training/**", ".github/workflows/docs.yml"]
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:

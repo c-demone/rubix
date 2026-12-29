@@ -219,31 +219,9 @@ and 5193 (`VIDEO_API_PORT` / `VIDEO_WEB_PORT`). Add a scene to `SCENES` in
 
 ## Training videos
 
-Lessons are recorded like the demo videos, but paced by a voice: each line of the script has
-its own action on screen, and the pointer moves with the words.
+The films on the Learn pages have [a page of their own](lessons.md): making them again, changing one and adding a new one.
 
-```sh
-python3 scripts/training/voice.py 04                    # reads the lines in a free voice
-python3 scripts/training/training.py record 04          # the video with its voice, and captions
-```
-
-The waits in a deploy play eight times as fast. To use your own voice instead:
-
-```sh
-python3 scripts/training/training.py script 04          # the lines to read out
-python3 scripts/training/training.py split 04 take.m4a  # one recording, cut into a file a line
-```
-
-Read the script in one go with about three seconds between lines; any phone or laptop recording
-works. `split` finds the pauses, evens out the volume and takes off background hum. `record`
-then films the app to that timing. Without a voice you get a silent video, timed as if someone
-were speaking. After a change in the app, run `record` again: the same voice fits.
-
-Everything goes to `build/training/<lesson>/` (not committed): the voice, the MP4 and its
-captions (`.vtt`). Lines about prices are left out when Azure's price list can't be reached.
-Lessons are in `scripts/training/lessons`, their practice diagrams in `examples/training`.
-
-### The live demo
+## The live demo
 
 Fifteen minutes in front of other architects: a web app goes from a template, through the company's rules and into its hub, to a deployment. The slides have the clips inside, so
 they work without internet, and the words to say are in the speaker notes.
@@ -269,27 +247,4 @@ python3 scripts/live-demo/clips.py --narrated VOICE_DIR      # build/live-demo/r
 person's recording works the same way. The words aren't in the picture: they're a subtitle track in the file, which the
 player turns on or off, and an `.srt` beside it. For the slides' clips, `--captions off` leaves the captions out.
 
-The voice is [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), whose Apache 2.0 licence allows public and
-commercial use. The top of `scripts/training/voice.py` says what to install. It reads from Kokoro's own pronunciation
-dictionary, misaki, which needs Python 3.12 or older; a word it gets wrong goes in `SAY` in that file.
-
-### The Learn pages
-
-The written lessons are in `docs/learn`, one Markdown file each. A lesson's `lesson:` front matter gives its number,
-track and links; `scripts/docs-site/learn.py` draws the map and the player from it when the site is built.
-
-```sh
-python3 scripts/training/walk.py          # does every written step in the app, and takes the pictures
-RUBIX_TRAINING_DIR=build/training make docs   # the site with the films you've just made
-```
-
-**Publishing a film:** upload its `.mp4` and `.vtt` to the GitHub release tagged `training`, then run the *docs* workflow.
-Make the release once, as a pre-release, so it's never offered as a version of Rubix:
-
-```sh
-gh release create training --prerelease --latest=false --title "Training films" --notes "Shown on the Learn pages."
-gh release upload training build/training/0*/0?-*.{mp4,vtt} --clobber
-gh workflow run docs.yml
-```
-
-A lesson without a film shows its picture and steps.
+The voice is the lessons' own: [how to install it](lessons.md#on-your-own-computer).

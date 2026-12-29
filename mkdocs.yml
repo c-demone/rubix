@@ -100,6 +100,7 @@ nav:
   - Develop:
       - Architecture: architecture.md
       - Run from source: demo.md
+      - Making lessons: lessons.md
       - Testing: testing.md
       - Design system: design-system.md
       - Auth and credentials: auth.md

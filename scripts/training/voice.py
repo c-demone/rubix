@@ -9,10 +9,10 @@ Writes 01.wav, 02.wav… one a line, which clips.py --narrated and training.py r
 recording works just as well: same names, any sound format. The voice is af_heart unless you name one, and the
 files go to build/training/<lesson>/voice or build/live-demo/voice.
 
-Needs Python 3.12 or older, `pip install kokoro-onnx soundfile "misaki[en]"`, spaCy's en_core_web_sm model, and the
-files kokoro-v1.0.onnx and voices-v1.0.bin from github.com/thewh1teagle/kokoro-onnx (releases), in the folder KOKORO
-points to. misaki matters: it writes words the way this voice was taught them. With another pronouncer it says "yoos"
-for "use" and drops its Rs.
+Needs Python 3.12 or older, `pip install -r scripts/training/requirements.txt`, ffmpeg, and the files
+kokoro-v1.0.onnx and voices-v1.0.bin from github.com/thewh1teagle/kokoro-onnx (release model-files-v1.0), in the
+folder KOKORO points to. misaki, in the requirements, writes words the way this voice was taught them. With another
+pronouncer it says "yoos" for "use" and drops its Rs.
 """
 import ast
 import os
