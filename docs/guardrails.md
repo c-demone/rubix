@@ -69,7 +69,8 @@ The general mistakes, such as SSH open to the internet or public blobs, are cove
 3. **Start with warnings.** Give teams a few weeks to see a new rule before it stops them. Then make it an error.
 4. **Install it for everyone.** An administrator puts the file in
    [the machine-wide folder](rules.md#institution-packs) with Intune, Jamf or whatever manages your computers. Packs there
-   are always on, and can't be turned off, replaced or removed in the app.
+   are always on, and can't be turned off, replaced or removed in the app. Someone working on their own has no such folder:
+   they choose their own packs.
 5. **Write hints for people.** The hint is what an architect reads at the moment they need it. Say what to do, and who
    to ask.
 

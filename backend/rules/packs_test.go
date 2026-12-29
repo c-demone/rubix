@@ -99,11 +99,23 @@ func TestInstallRefusesBadPacks(t *testing.T) {
 	}
 }
 
+// A second folder can add rules, and can't replace the company's.
+func TestTheFirstInstitutionFolderWins(t *testing.T) {
+	company, other := t.TempDir(), t.TempDir()
+	_ = os.WriteFile(filepath.Join(company, "contoso.yaml"), []byte(contoso), 0o644)
+	_ = os.WriteFile(filepath.Join(other, "contoso.yaml"), []byte(strings.ReplaceAll(contoso, "severity: error", "severity: info")), 0o644)
+	p := &Packs{Dir: t.TempDir(), Institution: []string{company, other}}
+	list, err := p.List()
+	if err != nil || len(list) != 3 || list[1].Error != "" || list[2].Error == "" {
+		t.Fatalf("%+v %v", list, err)
+	}
+}
+
 func TestInstitutionPacksAreLockedAndBrokenPacksSkipped(t *testing.T) {
 	inst, user := t.TempDir(), t.TempDir()
 	_ = os.WriteFile(filepath.Join(inst, "contoso.yaml"), []byte(contoso), 0o644)
 	_ = os.WriteFile(filepath.Join(user, "broken.yaml"), []byte("name: x\nrules: []\n"), 0o600)
-	p := &Packs{Dir: user, Institution: inst}
+	p := &Packs{Dir: user, Institution: []string{inst}}
 	list, err := p.List()
 	if err != nil || len(list) != 3 {
 		t.Fatalf("%+v %v", list, err)

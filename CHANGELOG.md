@@ -147,6 +147,8 @@ All notable changes to Rubix are recorded here. The format follows
   parts of the app from using the same name.
 - The dock no longer shows deploy steps and progress when it was opened for a terminal.
 - The Assistant's thinking mark keeps the logo's full colours, so it doesn't look grey.
+- **A company's rule packs can't be skipped with an environment variable.** `RUBIX_PACKS_DIR` replaced the machine-wide
+  folder; now it adds to it. On your own computer, with no company packs, nothing changes.
 
 ## [0.8.0] - 2026-12-19
 
