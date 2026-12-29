@@ -123,6 +123,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] In the installed app with no connections, draw something and click **or try a demo**: it asks about unsaved changes, restarts, and *Demo subscription* can be picked. Plan and Deploy finish. **Leave demo mode** in Settings brings your own connections back, and none of the demo runs are in Deployments. {#150}
 - [ ] On the site, open **Learn** on a computer and a phone. The map leads to each lesson, the path beside the player moves between them, and the practice files download and open in Rubix. {#151}
 - [ ] Follow lessons 2, 4 and 7 exactly as written, in demo mode in the installed app. Nothing is unclear or different from the page. {#151}
+- [ ] Put `examples/packs/security-baseline.yaml` in the machine-wide folder as an administrator and restart: Settings shows it as *Institution*, ticked and greyed out, and a server with a public IP address can't be planned. {#154}
 - [ ] Live, if a hub is to hand: the platform team's side works from the copied Terraform or CLI, and an update on the VM goes through their firewall. {#146}
 
 ## Terminal, simulated

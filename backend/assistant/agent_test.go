@@ -85,3 +85,22 @@ func TestDemo(t *testing.T) {
 		t.Fatalf("demo: %+v", evs)
 	}
 }
+
+// A finding's own words ("add", "hub", "firewall") must not read as "build me a hub".
+func TestDemoExplainsRatherThanBuilds(t *testing.T) {
+	req := ExplainPrefix + " (rule `company.egress` on `vm`): add a route through the firewall"
+	r, err := Demo{}.Turn(context.Background(), "", []Message{{Role: "user", Text: req}}, nil)
+	if err != nil || len(r.ToolCalls) != 1 || r.ToolCalls[0].Name != "review" {
+		t.Fatalf("explain: %+v %v", r, err)
+	}
+}
+
+// A draft let through with problems left must not be reported as clean.
+func TestScriptedSaysWhatIsLeft(t *testing.T) {
+	msgs := []Message{{Role: User, Text: "Build a small web app"}, {Role: ToolTurn, ToolResults: []ToolResult{{Name: "propose_change",
+		Content: `{"checks":{"clean":false,"problems":[{"message":"lb is open to the internet"}],"flows":[],"counts":{"error":1}}}`}}}}
+	r, err := Scripted{}.Turn(context.Background(), "", msgs, nil)
+	if err != nil || strings.Contains(r.Text, "clean") || !strings.Contains(r.Text, "1 problems") {
+		t.Fatalf("%q %v", r.Text, err)
+	}
+}

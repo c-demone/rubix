@@ -295,14 +295,18 @@ def main() -> None:
     serve(lambda: asyncio.run(record(names)))
 
 
+DATA = None  # rubixd's data folder while serve runs, for an agent to find the app by
+
+
 def serve(run) -> None:
+    global DATA
     """Starts rubixd (demo mode, a throwaway data folder) and Vite, calls run, stops both."""
     if not shutil.which("ffmpeg"):
         sys.exit("ffmpeg is missing (brew install ffmpeg)")
     rubixd = ROOT / "bin" / ("rubixd.exe" if os.name == "nt" else "rubixd")
     if not rubixd.exists():
         sys.exit("bin/rubixd is missing: run `make backend` (or `make demo-videos`)")
-    data = tempfile.mkdtemp(prefix="rubix-videos-")
+    DATA = data = tempfile.mkdtemp(prefix="rubix-videos-")
     env = {**os.environ, "RUBIX_TOKEN": TOKEN, "RUBIX_ORIGINS": f"http://localhost:{WEB_PORT}"}
     api = subprocess.Popen([str(rubixd), "--demo", "--port", str(API_PORT), "--data-dir", data],
                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

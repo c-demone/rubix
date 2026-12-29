@@ -61,7 +61,8 @@ deployment come from the same file.
 - [Quickstart: plan your first diagram](quickstart.md)
 - [Learn Rubix: eight short lessons](learn/index.md)
 - [Connect your Azure subscription](connections.md)
+- [Put your company's rules on the drawing](guardrails.md)
 - [How Rubix works](architecture.md) and its [design system](design-system.md)
 
-Rubix targets Azure today, with AWS and GCP behind the same interfaces later. It is open
+Rubix deploys to Azure today. [Where Rubix is going](roadmap.md) says what comes next. It is open
 source: [github.com/c-demone/rubix](https://github.com/c-demone/rubix).

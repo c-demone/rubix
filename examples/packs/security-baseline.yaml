@@ -1,0 +1,101 @@
+# A starting point for your own guardrails: copy it, change the marked lines, and
+# take out what you don't need. How to roll it out: docs/guardrails.md.
+#
+# Rubix's built-in rules already cover the general mistakes (SSH open to the internet,
+# public blobs, purge protection…). These are the choices only a company can make.
+# CI checks every rule here on a small diagram (backend/rules/example_test.go).
+name: Security baseline
+version: "1.0"
+description: What a design must meet before it can be deployed.
+
+rules:
+  # ── Network ─────────────────────────────────────────────────────────────
+  - id: baseline.joined-to-hub
+    title: Networks join the hub
+    severity: warning
+    pillar: security
+    applies_to: [network.vpc]
+    when: '!has_edge(resource, "peered_with")'
+    message: "{name} isn't connected to the hub"
+    hint: Add the hub as an existing virtual network, and connect to it.
+
+  - id: baseline.egress-through-firewall
+    title: Traffic leaves through the firewall
+    severity: error
+    pillar: security
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    # Follows the real path: route tables, NAT gateways, public IPs, the hub.
+    when: '!(egress(resource) in ["virtual_appliance", "none"])'
+    message: "{name} reaches the internet without going through the firewall"
+    hint: Send the subnet's traffic through the hub firewall.
+
+  - id: baseline.no-public-ip
+    title: Servers have no public IP address
+    severity: error
+    pillar: security
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: has(resource.properties.public_ip) && resource.properties.public_ip
+    message: "{name} has a public IP address"
+    hint: Reach it through Azure Bastion, or publish the app through the hub.
+
+  - id: baseline.internet-https-only
+    title: The internet may only use HTTPS
+    severity: error
+    pillar: security
+    applies_to: [network.security_group]
+    # CHANGE: the ports you allow from anywhere.
+    # A rule with no action allows, and one with no from_port means just its to_port.
+    when: >-
+      has(resource.properties.ingress) && resource.properties.ingress.exists(r,
+      (!has(r.action) || r.action != "deny") && r.cidr in ["*", "0.0.0.0/0", "Internet"]
+      && !(has(r.to_port) && r.to_port == 443 && (!has(r.from_port) || r.from_port in [0, 443])))
+    message: "{name} lets the internet in on something other than HTTPS"
+    hint: Allow port 443 only, and narrow the rest to your own ranges.
+
+  # ── Data ────────────────────────────────────────────────────────────────
+  - id: baseline.storage-private
+    title: Storage is private
+    severity: error
+    pillar: security
+    applies_to: [storage.object]
+    when: '!has(resource.properties.storage_network) || resource.properties.storage_network != "private"'
+    message: "{name} accepts connections from outside your networks"
+    hint: Set its network access to private, and add a private endpoint.
+
+  - id: baseline.vault-private
+    title: Key vaults are private
+    severity: error
+    pillar: security
+    applies_to: [security.key_vault]
+    when: '!has(resource.properties.kv_network) || resource.properties.kv_network != "private"'
+    message: "{name} accepts connections from outside your networks"
+    hint: Set its network access to private, and add a private endpoint.
+
+  # ── Where, who and how much ─────────────────────────────────────────────
+  - id: baseline.approved-regions
+    title: Only approved regions
+    severity: error
+    pillar: operations
+    # CHANGE: your regions.
+    when: has(resource.region) && resource.region != "" && !(resource.region in ["canadacentral", "canadaeast"])
+    message: "{name} is in {region}, which isn't an approved region"
+    hint: Use canadacentral, or canadaeast for disaster recovery.
+
+  - id: baseline.owner-tag
+    title: Resource groups say who owns them
+    severity: warning
+    pillar: operations
+    applies_to: [management.resource_group]
+    # CHANGE: the tag names you use.
+    when: '!has(resource.properties.tags) || !("Owner" in resource.properties.tags)'
+    message: "{name} has no Owner tag"
+    hint: Add an Owner tag with a team's address, not a person's.
+
+  - id: baseline.gpu-sizes
+    title: GPU servers need a second look
+    severity: warning
+    pillar: cost
+    applies_to: [compute.virtual_machine, compute.scale_set]
+    when: has(resource.properties.size) && resource.properties.size.startsWith("Standard_N")
+    message: "{name} uses a GPU size"
+    hint: Check the budget with your cloud team before deploying.

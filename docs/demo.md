@@ -239,17 +239,17 @@ Lessons are in `scripts/training/lessons`, their practice diagrams in `examples/
 
 ### The live demo
 
-Ten minutes in front of other architects: a web app joins the company's hub. The slides have the clips inside, so
+Fifteen minutes in front of other architects: a web app goes from a template, through the company's rules and into its hub, to a deployment. The slides have the clips inside, so
 they work without internet, and the words to say are in the speaker notes.
 
 ```sh
 pip install pillow qrcode typst && npm install --no-save pptxgenjs   # once
-python3 scripts/live-demo/clips.py       # films the four steps from the real app
+python3 scripts/live-demo/clips.py       # films the nine steps from the real app
 node scripts/live-demo/deck.js           # build/live-demo/rubix-live-demo.pptx
-python3 papers/live-demo/build.py        # the one-page run sheet
+python3 papers/live-demo/build.py        # the run sheet
 ```
 
-It starts from `examples/demo/web-app.rbx`. `clips.py` checks what the app says at each step, so run it before a demo to
+It starts from the Web tier template, and adds the rules in `examples/demo/company-rules.yaml` and `my-rule.yaml`. `clips.py` checks what the app says at each step, so run it before a demo to
 know the steps still work.
 
 ### The Learn pages

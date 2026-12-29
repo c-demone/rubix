@@ -12,6 +12,8 @@ exactly the format described here
 so anything a built-in rule does, your own rule can do. Go adds the two things YAML
 can't: the **functions** rules call and **one-click fixes**.
 
+**Setting rules for a whole company?** Start with [Guardrails for your company](guardrails.md).
+
 **New to this?** [Your first rule](first-rule.md) builds one from scratch, a step at a
 time, with the mistakes everyone makes along the way. This page is the reference.
 

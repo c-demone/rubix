@@ -214,7 +214,11 @@ func (Scripted) Turn(_ context.Context, _ string, msgs []Message, _ []Tool) (Rep
 		}
 		_ = json.Unmarshal([]byte(res.Content), &out)
 		var b strings.Builder
-		b.WriteString("The design is on the canvas as a proposal. Rubix's checks are clean:")
+		if n := len(out.Checks.Problems); n > 0 && !out.Checks.Clean {
+			fmt.Fprintf(&b, "The design is on the canvas as a proposal, but Rubix still finds %d problems that the demo assistant can't fix, such as your company's own rules. They're marked in Review. The flows:", n)
+		} else {
+			b.WriteString("The design is on the canvas as a proposal. Rubix's checks are clean:")
+		}
 		for _, f := range out.Checks.Flows {
 			fmt.Fprintf(&b, "\n- %s → %s :%d is %s", f.Source, f.Target, f.Port, map[bool]string{true: "allowed", false: "blocked"}[f.Allowed])
 			if f.Rule != "" {

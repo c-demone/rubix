@@ -607,10 +607,35 @@ type runRequest struct {
 	SharedStateForProduction bool `json:"shared_state_for_production"`
 }
 
+// blockedBy names the Review errors that stop a diagram from being planned or
+// deployed, or "". Company rule packs count like the built-in rules.
+func (s *server) blockedBy(d *ir.Diagram) string {
+	var errs []string
+	for _, f := range review.Run(d, s.reviewSources()...).Findings {
+		if f.Severity == review.Error {
+			errs = append(errs, f.Message)
+		}
+	}
+	switch len(errs) {
+	case 0:
+		return ""
+	case 1:
+		return "Review found an error to fix first: " + errs[0]
+	}
+	return fmt.Sprintf("Review found %d errors to fix first, starting with: %s", len(errs), errs[0])
+}
+
 func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
 	var in runRequest
 	if !decode(w, r, &in) {
 		return
+	}
+	// The editor stops these too. Here it holds for anything that asks for a run.
+	if in.Action == deploy.ActionPlan || in.Action == deploy.ActionApply {
+		if msg := s.blockedBy(&in.Diagram); msg != "" {
+			writeErr(w, http.StatusUnprocessableEntity, msg)
+			return
+		}
 	}
 	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm, Expect: in.Expect, Release: in.Release, KeepVersions: in.KeepVersions, SSHPublicKey: in.SSHPublicKey,
 		SharedStateForProduction: in.SharedStateForProduction})
