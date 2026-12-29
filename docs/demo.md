@@ -252,6 +252,20 @@ python3 papers/live-demo/build.py        # the run sheet
 It starts from the Web tier template, and adds the rules in `examples/demo/company-rules.yaml` and `my-rule.yaml`. `clips.py` checks what the app says at each step, so run it before a demo to
 know the steps still work.
 
+**A narrated version** for people who can't be in the room is one film, paced by a voice:
+
+```sh
+python3 scripts/training/voice.py demo af_heart VOICE_DIR    # a free voice that runs on your computer
+python3 scripts/live-demo/clips.py --narrated VOICE_DIR      # build/live-demo/rubix-live-demo-narrated.mp4
+```
+
+`VOICE_DIR` holds one sound file a paragraph of `scripts/live-demo/narration.txt`: `01.wav`, `02.wav` and so on. A
+person's recording works the same way. The words aren't in the picture: they're a subtitle track in the file, which the
+player turns on or off, and an `.srt` beside it. For the slides' clips, `--captions off` leaves the captions out.
+
+`voice.py 04 af_heart build/training/04-catch-problems/voice` reads a lesson instead. The voice is
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), whose Apache 2.0 licence allows public and commercial use.
+
 ### The Learn pages
 
 The written lessons are in `docs/learn`, one Markdown file each. A lesson's `lesson:` front matter gives its number,
