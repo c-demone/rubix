@@ -6,6 +6,7 @@
 #check([#raw("git checkout master && git pull --ff-only"), #raw("cd frontend && npm ci"), then #raw("make test") passes on your Mac.], src: "v0.7 §0")
 #check([#raw("make smoke") opens the app in Chrome in demo mode with no page error, and the Assistant reviews the open diagram.], src: "#121")
 #check([The CI run for the commit under test is green: backend (Linux and Windows), golden validate, templates with OpenTofu and Terraform, static checks, frontend, smoke.], src: "CI")
+#check([Open a bug report with too little in it: within minutes it has labels and a question back. Answer it: it turns #raw("ready").], src: "#167")
 #check-sub([Price names (live price list, free)])
 #check([#raw("make price-check") ends with #strong[All N resources priced].], src: "v0.7 §1")
 #check([#raw("make price-check ARGS=\"-region eastus -currency USD\"") ends the same way. Note any candidate names it prints.], src: "v0.7 §1")

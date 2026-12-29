@@ -8,6 +8,9 @@
   or [a new Azure service](https://github.com/c-demone/rubix/issues/new?template=azure-service.yml).
 - **A security problem:** privately, see [SECURITY.md](SECURITY.md).
 
+New issues get a first reply within minutes from an automatic helper: it labels them, asks for anything
+missing and points out duplicates. It reads only the issue, and a person decides what happens next.
+
 Rubix is maintained by one person in their own time; replies may take a few days.
 
 ## Supported versions

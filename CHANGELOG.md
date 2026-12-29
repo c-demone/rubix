@@ -80,6 +80,9 @@ All notable changes to Rubix are recorded here. The format follows
 - **`cidr_within(inner, outer)`** for rules: is one address range inside another, as in "SSH only from
   the company network".
 
+- **A quick first answer on issues.** New bug reports and requests are sorted automatically within minutes, and you're asked
+  for anything that's missing. A person decides what happens next.
+
 ### Changed
 - **Diagram files are ready for a second cloud (format 2).** What only Azure has now sits under `azure` in a resource's
   properties, apart from what every cloud shares. Older files are upgraded when you open them, and deploy exactly the same.

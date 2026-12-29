@@ -14,6 +14,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] `git checkout master && git pull --ff-only`, `cd frontend && npm ci`, then `make test` passes on your Mac. {v0.7 §0}
 - [ ] `make smoke` opens the app in Chrome in demo mode with no page error, and the Assistant reviews the open diagram. {#121}
 - [ ] The CI run for the commit under test is green: backend (Linux and Windows), golden validate, templates with OpenTofu and Terraform, static checks, frontend, smoke. {CI}
+- [ ] Open a bug report with too little in it: within minutes it has labels and a question back. Answer it: it turns `ready`. {#167}
 ## Price names (live price list, free)
 - [ ] `make price-check` ends with **All N resources priced**. {v0.7 §1}
 - [ ] `make price-check ARGS="-region eastus -currency USD"` ends the same way. Note any candidate names it prints. {v0.7 §1}
