@@ -1,0 +1,160 @@
+name: Film the lessons
+
+# Makes the Learn pages' films again: reads the scripts aloud, films each lesson in the
+# real app (demo mode), and puts the films on the docs site. How it all works: docs/lessons.md.
+#
+#   - Run it yourself: Actions > Film the lessons > Run workflow. Untick "Publish" to look first:
+#     the films are kept with the run for two weeks either way.
+#   - The release workflow starts it after each release, so the films show the new version.
+#   - On a pull request that touches the lessons it films them as a check, and publishes nothing.
+#
+# Films are published only from master, and only when every one asked for was made.
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: Which ones? "all", or numbers such as "02 05", or "demo" for the narrated demo
+        required: true
+        type: string
+        default: all
+      publish:
+        description: Publish the lessons on the docs site (from master only; the demo is never published)
+        type: boolean
+        default: true
+  pull_request:
+    paths: ["scripts/training/**", "scripts/demo-videos/**", "scripts/live-demo/**", "examples/training/**", ".github/workflows/films.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: films-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The voice, Kokoro (Apache 2.0): pinned, and checked against these checksums.
+  KOKORO_FILES: https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+  KOKORO_SHA256: |
+    7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5  kokoro-v1.0.onnx
+    bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      films: ${{ steps.pick.outputs.films }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Work out which films to make
+        id: pick
+        env:
+          WHAT: ${{ inputs.what || 'all' }}
+        run: |
+          films=$(python3 scripts/training/films.py "$WHAT")
+          echo "films=$films" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/training/requirements.txt
+      - run: pip install -r scripts/training/requirements.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg
+      - uses: actions/cache@v5
+        id: kokoro
+        with:
+          path: ~/kokoro
+          key: kokoro-v1.0
+      - name: Download the voice
+        if: steps.kokoro.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/kokoro && cd ~/kokoro
+          curl -fsSLO "$KOKORO_FILES/kokoro-v1.0.onnx" && curl -fsSLO "$KOKORO_FILES/voices-v1.0.bin"
+      - run: cd ~/kokoro && printf '%s' "$KOKORO_SHA256" | sha256sum -c -
+      - name: Read the scripts aloud
+        env:
+          FILMS: ${{ steps.pick.outputs.films }}
+        run: |
+          export KOKORO=~/kokoro
+          for f in $(jq -r '.[]' <<< "$FILMS"); do echo "== $f"; python3 scripts/training/voice.py "$f"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voice
+          path: build/
+          retention-days: 14
+
+  film:
+    needs: voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        film: ${{ fromJSON(needs.voice.outputs.films) }}
+    name: film (${{ matrix.film }})
+    env:
+      FILM: ${{ matrix.film }}
+      TRAINING_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: backend/go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: cd frontend && npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg
+      - run: pip install playwright pillow qrcode
+      - run: make backend
+      - uses: actions/download-artifact@v8
+        with: { name: voice, path: build/ }
+      - name: Film it
+        run: |
+          if [ "$FILM" = demo ]; then
+            python3 scripts/live-demo/clips.py --narrated build/live-demo/voice
+          else
+            python3 scripts/training/training.py record "$FILM"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: film-${{ matrix.film }}
+          # failed.png is the screen where it stopped, when it did
+          path: |
+            build/training/*/[0-9][0-9]-*.mp4
+            build/training/*/*.vtt
+            build/training/*/failed.png
+            build/live-demo/rubix-live-demo-narrated.*
+          retention-days: 14
+
+  publish:
+    needs: [voice, film]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/master' && needs.voice.outputs.films != '["demo"]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the films are files on the release tagged "training"
+      actions: write    # to start the docs workflow
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: "film-[0-9]*", path: films/ }
+      - name: Put the films on the "training" release
+        run: |
+          set -euo pipefail
+          shopt -s globstar nullglob
+          mkdir new && cp films/**/[0-9][0-9]-*.{mp4,vtt} new/ && ls -l new
+          # Not a version of Rubix: a pre-release that is never "latest", where the docs site finds the films.
+          gh release view training --json tagName > /dev/null 2>&1 ||
+            gh release create training --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Training films" --notes "The films on the Learn pages. This isn't a version of Rubix."
+          gh release upload training new/* --clobber
+          # A lesson that was renamed leaves its old film behind.
+          gh release view training --json assets --jq '.assets[].name' | while read -r old; do
+            if compgen -G "new/${old:0:2}-*" > /dev/null && [ ! -e "new/$old" ]; then
+              gh release delete-asset training "$old" --yes
+            fi
+          done
+      - name: Rebuild the docs site
+        run: gh workflow run docs.yml --ref master

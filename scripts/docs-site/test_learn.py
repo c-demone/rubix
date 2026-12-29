@@ -1,8 +1,14 @@
 """python3 -m unittest discover scripts/docs-site"""
+import ast
 import re
+import sys
 import unittest
 
 import learn as m
+
+TRAINING = m.ROOT / "scripts" / "training"
+sys.path.append(str(TRAINING))
+import films  # noqa: E402
 
 DOCS = m.ROOT / "docs"
 LESSONS = m.load(DOCS)
@@ -18,6 +24,22 @@ class Lessons(unittest.TestCase):
         for x in LESSONS:
             self.assertEqual(drawn.count(f'href="{x.slug}/"'), 1, x.slug)
             self.assertIn(f'"{x.n}. {x.title}": {x.src}', menu)
+
+    def test_each_has_a_film_script_and_is_walked_through(self):
+        self.assertEqual([int(n) for n in films.LESSONS], [x.n for x in LESSONS], "one scripts/training/lessons/lNN.py a page")
+        for x in LESSONS:
+            tree = ast.parse((TRAINING / "lessons" / f"l{x.n:02}.py").read_text(encoding="utf-8"))
+            said = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+                    for t in n.targets if isinstance(t, ast.Name)}
+            self.assertEqual((said["NUMBER"], said["SLUG"], said["TITLE"]), (f"{x.n:02}", x.slug, x.title))
+        walked = re.search(r"^LESSONS = \[(.+)\]", (TRAINING / "walk.py").read_text(encoding="utf-8"), re.M)[1].split(", ")
+        self.assertEqual(len(walked), len(LESSONS), "one function a lesson in walk.py")
+
+    def test_picking_films(self):
+        self.assertEqual(films.pick("all"), [*films.LESSONS, "demo"])
+        self.assertEqual(films.pick("5, 02 demo"), ["02", "05", "demo"])
+        for bad in ("", "99", "all 02", "$(id)"):
+            self.assertRaises(ValueError, films.pick, bad)
 
     def test_pictures_and_practice_files_are_there(self):
         for x in LESSONS:
