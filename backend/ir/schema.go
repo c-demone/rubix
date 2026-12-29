@@ -545,7 +545,7 @@ type AzureProperties struct {
 	// A parallel file system in its own subnet. Throughput is per TiB, and
 	// each tier has its own minimum size and step (see LustreTiers).
 	// AvailabilityZone (above) picks its zone; "1" when blank.
-	LustreThroughput string `json:"lustre_throughput,omitempty"`
+	LustreThroughput string `json:"lustre_throughput,omitempty"` // MB/s per TiB: "40", "125", "250" or "500"
 
 	// ── Security: Key Vault ────────────────────────────────────────────────
 	LogDailyCapGB float64 `json:"log_daily_cap_gb,omitempty"` // 0: no cap
@@ -563,7 +563,7 @@ type AzureProperties struct {
 	// reads from it, and KeyVaultAllowedIPs) or "private" (no public access:
 	// needs private endpoints, which come with private networking).
 	KeyVaultNetwork    string   `json:"kv_network,omitempty"`
-	KeyVaultAllowedIPs []string `json:"kv_allowed_ips,omitempty"`       // MB/s per TiB: "40", "125", "250" or "500"
+	KeyVaultAllowedIPs []string `json:"kv_allowed_ips,omitempty"`
 	LustreCapacityTiB  int      `json:"lustre_capacity_tib,omitempty"`  // a multiple of the tier's step
 	MaintenanceDay     string   `json:"maintenance_day,omitempty"`      // Sunday..Saturday; Saturday when blank
 	MaintenanceTimeUTC string   `json:"maintenance_time_utc,omitempty"` // HH:MM; 22:00 when blank
