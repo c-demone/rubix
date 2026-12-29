@@ -40,6 +40,21 @@ describe("the toy and the map", () => {
     expect(mapSvg(d)!.body.match(/translate/g)).toHaveLength(1)
   })
 
+  it("gives a company hub its own piece, with its firewall when it has one", () => {
+    const hub = (properties: object) => toySvg(diagram([{ ...r("h", "network.existing_vnet"), properties }]))!.body
+    expect(hub({})).toContain("stroke-dasharray")
+    expect(hub({})).not.toContain("#7d2b12") // the firewall's mortar
+    expect(hub({ hub_firewall_ip: "10.0.1.4" })).toContain("#7d2b12")
+    expect(hub({ hub_secured: true })).toContain("#7d2b12")
+  })
+
+  it("draws a scale set as three servers in a row, and a disk as an open hard drive", () => {
+    const body = (type: string) => toySvg(diagram([r("a", type)]))!.body
+    const faces = (svg: string) => svg.match(/<path d="[^"]*Z" fill/g)!.length
+    expect(faces(body("compute.scale_set"))).toBe(9) // three blocks of three faces
+    expect(body("storage.block").match(/<ellipse/g)!.length).toBeGreaterThan(5) // shadow, platter, its tracks, the arm
+  })
+
   it("has nothing to draw for an empty diagram", () => {
     expect(toySvg(diagram([]))).toBeUndefined()
     expect(mapSvg(diagram([]))).toBeUndefined()

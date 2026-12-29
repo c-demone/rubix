@@ -112,6 +112,7 @@
 #check([On the site, open #strong[Learn] on a computer and a phone. The map leads to each lesson, the path beside the player moves between them, and the practice files download and open in Rubix.], src: "#151")
 #check([Follow lessons 2, 4 and 7 exactly as written, in demo mode in the installed app. Nothing is unclear or different from the page.], src: "#151")
 #check([Put #raw("examples/packs/security-baseline.yaml") in the machine-wide folder as an administrator and restart: Settings shows it as #emph[Institution], ticked and greyed out, and a server with a public IP address can't be planned.], src: "#154")
+#check([Join a diagram to a hub, #emph[File › Save as Template…], then pick it under #emph[My templates]: the toy shows a grey hub, with a brick firewall once the hub has a firewall address.], src: "#155")
 #check([Live, if a hub is to hand: the platform team's side works from the copied Terraform or CLI, and an update on the VM goes through their firewall.], src: "#146")
 #check-sub([Terminal, simulated])
 #check([A VM and a #strong[Bastion Standard] with #emph[Native client]: right-click the VM › #strong[Open terminal]: a simulated shell (#raw("hostname"), #raw("whoami"), #raw("exit")).], src: "v0.7")
