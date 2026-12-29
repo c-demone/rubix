@@ -128,6 +128,9 @@ func TestBuiltinRulesOnADiagram(t *testing.T) {
 		ssh.Message != "vm-web accepts SSH (port 22) from the internet" {
 		t.Errorf("ssh finding: %+v", ssh)
 	}
+	if !ssh.Acceptable {
+		t.Error("SSH from the internet is the deployer's call")
+	}
 	var hops []string
 	for _, h := range ssh.Path {
 		hops = append(hops, h.Name)

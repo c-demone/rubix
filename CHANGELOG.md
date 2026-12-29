@@ -113,6 +113,8 @@ All notable changes to Rubix are recorded here. The format follows
   hover), then the address range goes, then the name is shortened.
 - **The top bar stays on one line** down to a 1080 px window. Long diagram and subscription names
   are shortened, whole on hover.
+- **SSH or RDP open to the internet is your call.** It still shows red in Review, but outside production **Deploy anyway**
+  is offered once you've been told the risk. A rule from a pack still stops everyone. See [Review](docs/review.md#plan-and-deploy).
 - **One panel on the right, with tabs.** The inspector, Review and the Assistant share one panel
   instead of covering the canvas side by side. Opening one brings it to the front and keeps the
   others behind it, each with its own ✕. Closing the Assistant's tab keeps the chat and what you

@@ -18,6 +18,7 @@ import (
 	"github.com/c-demone/rubix/backend/terminal"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -605,24 +606,36 @@ type runRequest struct {
 	SSHPublicKey string `json:"ssh_public_key"`
 	// SharedStateForProduction: Settings › State.
 	SharedStateForProduction bool `json:"shared_state_for_production"`
+	// Accept lists the findings (review.Finding.Key) the person was shown and
+	// chose to deploy with anyway.
+	Accept []string `json:"accept"`
 }
 
 // blockedBy names the Review errors that stop a diagram from being planned or
-// deployed, or "". Company rule packs count like the built-in rules.
-func (s *server) blockedBy(d *ir.Diagram) string {
-	var errs []string
-	for _, f := range review.Run(d, s.reviewSources()...).Findings {
-		if f.Severity == review.Error {
+// deployed, or "". Company rule packs count like the built-in rules. It also
+// returns the errors the person accepted, which don't stop it.
+func (s *server) blockedBy(in *runRequest) (string, []string) {
+	production := in.Diagram.Metadata.IsProduction()
+	if c, err := s.cfg.Auth.Get(in.Connection); err == nil && c.Production {
+		production = true
+	}
+	var errs, accepted []string
+	for _, f := range review.Run(&in.Diagram, s.reviewSources()...).Findings {
+		switch {
+		case f.Severity != review.Error:
+		case f.Acceptable && !production && slices.Contains(in.Accept, f.Key()):
+			accepted = append(accepted, f.Message)
+		default:
 			errs = append(errs, f.Message)
 		}
 	}
 	switch len(errs) {
 	case 0:
-		return ""
+		return "", accepted
 	case 1:
-		return "Review found an error to fix first: " + errs[0]
+		return "Review found an error to fix first: " + errs[0], nil
 	}
-	return fmt.Sprintf("Review found %d errors to fix first, starting with: %s", len(errs), errs[0])
+	return fmt.Sprintf("Review found %d errors to fix first, starting with: %s", len(errs), errs[0]), nil
 }
 
 func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
@@ -631,14 +644,16 @@ func (s *server) startRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The editor stops these too. Here it holds for anything that asks for a run.
+	var accepted []string
 	if in.Action == deploy.ActionPlan || in.Action == deploy.ActionApply {
-		if msg := s.blockedBy(&in.Diagram); msg != "" {
+		var msg string
+		if msg, accepted = s.blockedBy(&in); msg != "" {
 			writeErr(w, http.StatusUnprocessableEntity, msg)
 			return
 		}
 	}
 	run, err := s.cfg.Deploy.Start(deploy.Request{Diagram: &in.Diagram, Connection: in.Connection, Action: in.Action, Confirm: in.Confirm, Expect: in.Expect, Release: in.Release, KeepVersions: in.KeepVersions, SSHPublicKey: in.SSHPublicKey,
-		SharedStateForProduction: in.SharedStateForProduction})
+		SharedStateForProduction: in.SharedStateForProduction, Accepted: accepted})
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

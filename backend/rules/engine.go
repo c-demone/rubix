@@ -107,6 +107,12 @@ func (e *Engine) Rules() []Rule {
 // Source plugs the engine into Review.
 func (e *Engine) Source() review.Source { return e.Check }
 
+// acceptable are Rubix's own errors a person may deploy with anyway: a risk
+// they can choose to take on something of their own. Not here: what Azure
+// refuses (Bastion's rules), and anything from a pack, whose rule ids can't
+// repeat a built-in one.
+var acceptable = map[string]bool{"net.ssh-from-internet": true, "net.rdp-from-internet": true}
+
 // Check runs every rule on every resource it applies to, in diagram order.
 // A rule that fails at run time (say it reads a property a resource doesn't
 // have without has()) becomes a warning that names it, instead of stopping
@@ -142,6 +148,7 @@ func (e *Engine) Check(d *ir.Diagram) []review.Finding {
 			f := review.Finding{
 				Rule: c.rule.ID, Severity: c.rule.Severity, Pillar: c.rule.Pillar, Source: c.pack,
 				Message: message(c.rule.Message, r), Hint: c.rule.Hint, Resource: r.ID,
+				Acceptable: acceptable[c.rule.ID],
 			}
 			if res := e.st.reached; res != nil {
 				for _, s := range res.Path {

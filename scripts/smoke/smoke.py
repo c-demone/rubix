@@ -273,6 +273,32 @@ async def behind_hub(page) -> None:
     await page.locator(".rx-hubside pre", has_text="azure.archive.ubuntu.com").wait_for(state="attached", timeout=5_000)
 
 
+async def deploy_anyway(page) -> None:
+    """Remote Desktop open to the internet stops Plan with a question. The way back opens Review; going on runs. """
+    unsaved = page.get_by_role("button", name="Don't Save")
+    await page.get_by_role("button", name="File").click()
+    async with page.expect_file_chooser() as chooser:
+        await page.get_by_role("menuitem", name="Open…").click()
+        await page.wait_for_timeout(500)
+        if await unsaved.count():
+            await unsaved.first.click()
+    await (await chooser.value).set_files(ROOT / "examples" / "training" / "lesson-04-exercise.rbx")
+    await page.locator(".rx-crumbs b", has_text="lesson-04-exercise").wait_for(timeout=5_000)
+    await page.locator(".rx-review-badge.err").wait_for(timeout=10_000)
+    plan, ask = page.locator(".rx-btn.plan"), page.get_by_role("alertdialog")
+    await plan.click()
+    await ask.get_by_text("accepts Remote Desktop (port 3389) from the internet").wait_for(timeout=5_000)
+    if os.environ.get("SMOKE_SHOTS"):
+        await page.wait_for_timeout(500)
+        await page.screenshot(path=Path(os.environ["SMOKE_SHOTS"]) / "deploy-anyway.png")
+    await ask.get_by_role("button", name="Show me the fix").click()
+    await page.locator(".rx-review").wait_for(timeout=5_000)
+    await plan.click()
+    await ask.get_by_role("button", name="Plan anyway").click()
+    await page.get_by_text("Choose the subscription this diagram deploys to.").wait_for(timeout=5_000)
+    await page.keyboard.press("Escape")
+
+
 async def settings_tabs(page) -> None:
     await page.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     tabs = page.locator(".rx-settings__tabs [role=tab]")
@@ -308,6 +334,7 @@ async def run(base: str) -> None:
         await step("The box being edited stays in view", stays_in_view(page))
         await step("Resource groups", resource_groups(page))
         await step("Joining a hub", behind_hub(page))
+        await step("Plan anyway", deploy_anyway(page))
         await step("Settings tabs", settings_tabs(page))
         await page.wait_for_timeout(2500)  # agent polling, autosave
         await browser.close()
