@@ -194,7 +194,7 @@ func spotSizes(d *ir.Diagram) []ir.Issue {
 		if !strings.HasPrefix(strings.ToLower(size), "standard_b") {
 			continue
 		}
-		out = append(out, ir.Issue{Rule: "compute.spot-burstable", Resource: r.ID, Field: "properties.size",
+		out = append(out, ir.Issue{Rule: "compute.spot-burstable", Resource: r.ID, Field: "properties.azure.size",
 			Message: fmt.Sprintf("%s: %s is a burstable (B-series) size, which Azure doesn't offer as Spot", r.Name, size)})
 	}
 	return out

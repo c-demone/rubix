@@ -16,7 +16,7 @@
   ],
   "approx_monthly_usd": 140,
   "diagram": {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "metadata": {
       "id": "tpl-small-business",
       "name": "Small-business web app",
@@ -179,10 +179,12 @@
         "region": "canadacentral",
         "container_id": "snet-web",
         "properties": {
-          "size": "Standard_B2s",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
-          "availability_zone": "1"
+          "availability_zone": "1",
+          "azure": {
+            "size": "Standard_B2s"
+          }
         }
       },
       {
@@ -197,10 +199,12 @@
         "region": "canadacentral",
         "container_id": "snet-web",
         "properties": {
-          "size": "Standard_B2s",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
-          "availability_zone": "2"
+          "availability_zone": "2",
+          "azure": {
+            "size": "Standard_B2s"
+          }
         }
       },
       {
@@ -228,8 +232,10 @@
         "resource_group": "rg",
         "properties": {
           "storage_class": "standard",
-          "account_replication": "ZRS",
-          "storage_network": "private"
+          "azure": {
+            "account_replication": "ZRS",
+            "storage_network": "private"
+          }
         }
       },
       {
@@ -244,7 +250,9 @@
         "region": "canadacentral",
         "resource_group": "rg",
         "properties": {
-          "kv_network": "private"
+          "azure": {
+            "kv_network": "private"
+          }
         }
       },
       {
@@ -258,7 +266,9 @@
         },
         "container_id": "snet-pe",
         "properties": {
-          "pe_subresource": "blob"
+          "azure": {
+            "pe_subresource": "blob"
+          }
         }
       },
       {
@@ -272,7 +282,9 @@
         },
         "container_id": "snet-pe",
         "properties": {
-          "pe_subresource": "vault"
+          "azure": {
+            "pe_subresource": "vault"
+          }
         }
       },
       {

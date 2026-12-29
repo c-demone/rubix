@@ -58,10 +58,10 @@ func (v *validator) validateBastions() {
 		switch p.BastionSKU {
 		case "", BastionDeveloper, BastionBasic, BastionStandard, BastionPremium:
 		default:
-			v.resError(prefix, r.ID, "properties.bastion_sku", "SKU must be developer, basic, standard or premium")
+			v.resError(prefix, r.ID, "properties.azure.bastion_sku", "SKU must be developer, basic, standard or premium")
 		}
 		if p.BastionTunneling && !BastionTunnels(bastionSKU(p)) {
-			v.resError(prefix, r.ID, "properties.bastion_tunneling", "the native client needs the Standard or Premium SKU")
+			v.resError(prefix, r.ID, "properties.azure.bastion_tunneling", "the native client needs the Standard or Premium SKU")
 		}
 		c, ok := byID[r.ContainerID]
 		if ok {

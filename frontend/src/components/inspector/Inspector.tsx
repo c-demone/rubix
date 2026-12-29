@@ -50,7 +50,7 @@ export function Inspector() {
   // identity_type is shown by the Identity section, not a form field.
   // Fields for the other OS are hidden; problems with them still show below the form.
   const shown = info?.fields.filter((f) => showsFor(f, r)) ?? []
-  const fieldPaths = new Set([...shown.map((f) => f.path), "properties.identity_type"])
+  const fieldPaths = new Set([...shown.map((f) => f.path), "properties.azure.identity_type"])
   // Problems that belong to no field in the form (e.g. container_id).
   const loose = [...errs.entries()].filter(([k]) => !fieldPaths.has(k) && ![...fieldPaths].some((p) => k.startsWith(p + "["))).flatMap(([, m]) => m)
   const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id
@@ -131,7 +131,7 @@ export function Inspector() {
         {schema && <PrivateLinkSection diagram={diagram} resource={r} schema={schema} />}
         <AttachEditor diagram={diagram} resource={r} schema={schema} />
         <AttachedTo diagram={diagram} resource={r} />
-        <IdentityEditor diagram={diagram} resource={r} schema={schema} errors={errs.get("properties.identity_type") ?? []} />
+        <IdentityEditor diagram={diagram} resource={r} schema={schema} errors={errs.get("properties.azure.identity_type") ?? []} />
         <EntraLoginEditor diagram={diagram} resource={r} schema={schema} />
         {r.type === "identity.managed_identity" && <IdentityUsers diagram={diagram} identity={r} />}
         {isRole ? <CustomRoleGrants diagram={diagram} role={r} /> : <AccessEditor diagram={diagram} resource={r} schema={schema} issues={issues} />}

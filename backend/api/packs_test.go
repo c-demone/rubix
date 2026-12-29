@@ -16,7 +16,7 @@ rules:
     severity: error
     pillar: security
     applies_to: [storage.object]
-    when: 'has(resource.properties.allow_blob_public_access) && resource.properties.allow_blob_public_access'
+    when: 'has(resource.properties.azure.allow_blob_public_access) && resource.properties.azure.allow_blob_public_access'
     message: "{name} allows public blobs"
 `
 

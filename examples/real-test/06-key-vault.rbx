@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-06-key-vault",
     "name": "rt-06-key-vault",
@@ -114,7 +114,9 @@
       "region": "canadacentral",
       "resource_group": "rg",
       "properties": {
-        "kv_network": "private"
+        "azure": {
+          "kv_network": "private"
+        }
       }
     },
     {
@@ -129,7 +131,9 @@
       "region": "canadacentral",
       "container_id": "snet-data",
       "properties": {
-        "pe_subresource": "vault"
+        "azure": {
+          "pe_subresource": "vault"
+        }
       }
     },
     {
@@ -156,8 +160,10 @@
       "region": "canadacentral",
       "resource_group": "rg",
       "properties": {
-        "log_retention_days": 30,
-        "log_daily_cap_gb": 1
+        "azure": {
+          "log_daily_cap_gb": 1
+        },
+        "log_retention_days": 30
       }
     }
   ],

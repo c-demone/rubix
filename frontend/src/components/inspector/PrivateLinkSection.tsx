@@ -27,9 +27,9 @@ export function PrivateLinkSection({ diagram, resource: r, schema }: { diagram: 
     const pickSub = sub || subs[0]
     return (<>
       <h3>Private endpoints</h3>
-      {endpoints.length === 0 && <p className="dim">None: reached over its public address{r.properties.kv_network || r.properties.storage_network ? " (limited by Network access above)" : ""}.</p>}
+      {endpoints.length === 0 && <p className="dim">None: reached over its public address{r.properties.azure?.kv_network || r.properties.azure?.storage_network ? " (limited by Network access above)" : ""}.</p>}
       <ul className="rx-insp__links">
-        {endpoints.map((pe) => <li key={pe.id}><span>{pe.name} · {pe.properties.pe_subresource} · {byId.get(pe.container_id ?? "")?.name}</span>
+        {endpoints.map((pe) => <li key={pe.id}><span>{pe.name} · {pe.properties.azure?.pe_subresource} · {byId.get(pe.container_id ?? "")?.name}</span>
           <button className="rx-btn" onClick={() => select(pe.id)}>Edit</button></li>)}
       </ul>
       {subnets.length === 0 ? <p className="dim">Add a subnet for the endpoint first.</p> : (
@@ -49,14 +49,14 @@ export function PrivateLinkSection({ diagram, resource: r, schema }: { diagram: 
   if (r.type === "network.private_endpoint") {
     const zoneEdge = diagram.edges.find((e) => e.source === r.id && e.relationship === "registers_in")
     const zone = zoneEdge && byId.get(zoneEdge.target)
-    const hub = byId.get(zone?.properties.zone_hub ?? "")
+    const hub = byId.get(zone?.properties.azure?.zone_hub ?? "")
     const vnet = byId.get(byId.get(r.container_id ?? "")?.container_id ?? "")
     const linked = zone && vnet && diagram.edges.some((e) => e.source === zone.id && e.target === vnet.id && e.relationship === "linked_to")
     const fix = () => edit(`Set up DNS for ${r.name}`, (d) => ensureZone(d, schema, r.id))
     return (<>
       <h3>DNS</h3>
-      {!zone && <><p className="dim">Registers in no private DNS zone.</p><button className="rx-btn" onClick={fix}>Add {PRIVATE_DNS_ZONES[r.properties.pe_subresource ?? ""] ?? "zone"}</button></>}
-      {zone && hub && <p className="dim">Uses <b>{zone.name}</b>, your organisation's shared zone in {hub.name}. {hub.properties.hub_dns_by_policy ? "Their Azure Policy registers it." : "Rubix registers it there."}</p>}
+      {!zone && <><p className="dim">Registers in no private DNS zone.</p><button className="rx-btn" onClick={fix}>Add {PRIVATE_DNS_ZONES[r.properties.azure?.pe_subresource ?? ""] ?? "zone"}</button></>}
+      {zone && hub && <p className="dim">Uses <b>{zone.name}</b>, your organisation's shared zone in {hub.name}. {hub.properties.azure?.hub_dns_by_policy ? "Their Azure Policy registers it." : "Rubix registers it there."}</p>}
       {zone && !hub && <p className="dim">Registers in <b>{zone.name}</b>{linked ? <>, linked to {vnet!.name}</> : ""}.</p>}
       {zone && !hub && !linked && vnet && <button className="rx-btn" onClick={fix}>Link zone to {vnet.name}</button>}
     </>)

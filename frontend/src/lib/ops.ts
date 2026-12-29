@@ -1,10 +1,11 @@
+import { withAzure } from "./clouds"
 import type { EditorSchema, RelationshipRule } from "./api"
 import { ICON, ICON_GAP, isIcon, LEAF_H, LEAF_W, sizeOf } from "./layout"
 import { GROUP, hasGroup, resourceGroupOf } from "./grants"
 import { defaultGroup, setGroup } from "./groups"
 import { OFF_CANVAS } from "./offCanvas"
 import { setAt } from "./paths"
-import type { Diagram, Edge, Relationship, Resource } from "../types/ir"
+import type { AzureProperties, Diagram, Edge, Relationship, Resource } from "../types/ir"
 
 /**
  * Diagram edits behind the right-click menu and shortcuts. Each takes a
@@ -224,7 +225,7 @@ export function connect(d: Diagram, source: string, target: string, relationship
  * What a route can name as its firewall: an Azure Firewall in the diagram, or
  * an existing network (the hub) whose firewall address is filled in.
  */
-export const isFirewall = (r: Resource) => r.type === "network.firewall" || (r.type === "network.existing_vnet" && !!r.properties.hub_firewall_ip)
+export const isFirewall = (r: Resource) => r.type === "network.firewall" || (r.type === "network.existing_vnet" && !!r.properties.azure?.hub_firewall_ip)
 
 /** How a firewall is named in menus. */
 export const firewallName = (r: Resource) => (r.type === "network.firewall" ? r.name : `${r.name}'s firewall`)
@@ -266,9 +267,9 @@ export function hubSubnets(d: Diagram, hub: string): HubSubnet[] {
   const target = (id: string, rel: Relationship) => all.get(d.edges.find((e) => e.source === id && e.relationship === rel)?.target ?? "")
   return d.resources.filter((r) => r.type === "network.subnet" && peers.has(r.container_id ?? "") && !RESERVED[r.name]).map((subnet) => {
     const route = (target(subnet.id, "routed_by")?.properties.routes ?? []).find((x) => x.address_prefix === "0.0.0.0/0")
-    const ip = all.get(hub)?.properties.hub_firewall_ip
+    const ip = all.get(hub)?.properties.azure?.hub_firewall_ip
     // A secured Virtual WAN hub gives its networks the route itself, unless theirs says otherwise.
-    if (all.get(hub)?.properties.hub_secured) {
+    if (all.get(hub)?.properties.azure?.hub_secured) {
       const nat = target(subnet.id, "egress_via")
       return { subnet, through: !route && !nat, nat }
     }
@@ -312,12 +313,12 @@ export function hubZones(d: Diagram, hub: string): { zone: Resource; shared: boo
   const all = byId(d)
   const peers = peersOf(d, hub)
   const used = new Set(d.edges.filter((e) => e.relationship === "registers_in" && peers.has(all.get(all.get(e.source)?.container_id ?? "")?.container_id ?? "")).map((e) => e.target))
-  return d.resources.filter((r) => used.has(r.id)).map((zone) => ({ zone, shared: zone.properties.zone_hub === hub }))
+  return d.resources.filter((r) => used.has(r.id)).map((zone) => ({ zone, shared: zone.properties.azure?.zone_hub === hub }))
 }
 
 /** Whether the hub's DNS servers are filled in but a peered network doesn't use them yet. */
 export const hubDnsServersUnused = (d: Diagram, hub: string): boolean => {
-  const want = d.resources.find((r) => r.id === hub)?.properties.hub_dns_servers ?? []
+  const want = d.resources.find((r) => r.id === hub)?.properties.azure?.hub_dns_servers ?? []
   const peers = peersOf(d, hub)
   return want.length > 0 && d.resources.some((r) => r.type === "network.vpc" && peers.has(r.id) && (r.properties.dns_servers ?? []).join() !== want.join())
 }
@@ -329,13 +330,13 @@ export const hubDnsServersUnused = (d: Diagram, hub: string): boolean => {
  */
 export function withHubDns(d: Diagram, hub: string): Diagram {
   const h = d.resources.find((r) => r.id === hub)
-  const zones = new Set(h?.properties.hub_dns_zones ? hubZones(d, hub).map((z) => z.zone.id) : [])
-  const servers = h?.properties.hub_dns_servers ?? []
+  const zones = new Set(h?.properties.azure?.hub_dns_zones ? hubZones(d, hub).map((z) => z.zone.id) : [])
+  const servers = h?.properties.azure?.hub_dns_servers ?? []
   const peers = peersOf(d, hub)
   return {
     ...d,
     edges: d.edges.filter((e) => !(e.relationship === "linked_to" && zones.has(e.source))),
-    resources: d.resources.map((r) => zones.has(r.id) ? { ...r, properties: { ...r.properties, zone_hub: hub } }
+    resources: d.resources.map((r) => zones.has(r.id) ? withAzure(r, { zone_hub: hub })
       : r.type === "network.vpc" && peers.has(r.id) && servers.length ? { ...r, properties: { ...r.properties, dns_servers: servers } } : r),
   }
 }
@@ -372,7 +373,7 @@ export function reservedProblem(r: Pick<Resource, "type" | "properties">, parent
     if (owner && owner !== r.type) return `${parent.name} is only for ${SERVICE[owner]}.`
     if (home && parent.name !== home) return `${SERVICE[r.type]} goes in a subnet named ${home}, not ${parent.name}.`
   }
-  if (r.type === "network.bastion" && parent.type === "network.vpc" && r.properties.bastion_sku !== "developer") {
+  if (r.type === "network.bastion" && parent.type === "network.vpc" && r.properties.azure?.bastion_sku !== "developer") {
     return `Only the Developer SKU of Azure Bastion sits in the virtual network directly; others go in ${home}.`
   }
   return null
@@ -749,7 +750,7 @@ export function addPrivateEndpoint(d: Diagram, schema: EditorSchema, targetId: s
   const base = `pe-${target?.name ?? targetId}-${sub}`
   const name = names.has(base) ? nextName(names, base) : base
   let out: Diagram = { ...made.diagram, resources: made.diagram.resources.map((r) => r.id !== made.id ? r
-    : { ...r, name, properties: { ...r.properties, pe_subresource: sub as Resource["properties"]["pe_subresource"] } }) }
+    : withAzure({ ...r, name }, { pe_subresource: sub as AzureProperties["pe_subresource"] })) }
   out = connect(out, made.id, targetId, "private_link_to")
   return { diagram: ensureZone(out, schema, made.id), id: made.id }
 }
@@ -763,22 +764,22 @@ export function addPrivateEndpoint(d: Diagram, schema: EditorSchema, targetId: s
 export function ensureZone(d: Diagram, schema: EditorSchema, peId: string): Diagram {
   const all = byId(d)
   const pe = all.get(peId)
-  const zoneName = PRIVATE_DNS_ZONES[pe?.properties.pe_subresource ?? ""]
+  const zoneName = PRIVATE_DNS_ZONES[pe?.properties.azure?.pe_subresource ?? ""]
   if (!pe || !zoneName) return d
   let out = d
   let zone = d.resources.find((r) => r.type === "network.private_dns_zone" && r.name === zoneName)
   if (!zone) {
     const made = addResource(out, schema, "network.private_dns_zone", resourceGroupOf(out, peId) || undefined)
     const spoke = all.get(all.get(pe.container_id ?? "")?.container_id ?? "")?.id ?? ""
-    const hub = d.resources.find((r) => r.type === "network.existing_vnet" && r.properties.hub_dns_zones && peersOf(d, r.id).has(spoke))
+    const hub = d.resources.find((r) => r.type === "network.existing_vnet" && r.properties.azure?.hub_dns_zones && peersOf(d, r.id).has(spoke))
     out = { ...made.diagram, resources: made.diagram.resources.map((r) => (r.id === made.id
-      ? { ...r, name: zoneName, properties: { ...r.properties, ...(hub ? { zone_hub: hub.id } : {}) } } : r)) }
+      ? withAzure({ ...r, name: zoneName }, hub ? { zone_hub: hub.id } : {}) : r)) }
     zone = out.resources.find((r) => r.id === made.id)!
   }
   const has = (s: string, t: string, rel: Relationship) => out.edges.some((e) => e.source === s && e.target === t && e.relationship === rel)
   const z = zone.id
   if (!out.edges.some((e) => e.source === peId && e.relationship === "registers_in")) out = connect(out, peId, z, "registers_in")
   const vnet = all.get(all.get(pe.container_id ?? "")?.container_id ?? "")
-  if (vnet?.type === "network.vpc" && !zone.properties.zone_hub && !has(z, vnet.id, "linked_to")) out = connect(out, z, vnet.id, "linked_to")
+  if (vnet?.type === "network.vpc" && !zone.properties.azure?.zone_hub && !has(z, vnet.id, "linked_to")) out = connect(out, z, vnet.id, "linked_to")
   return out
 }

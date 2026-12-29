@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "lesson-08-exercise",
     "name": "lesson-08-exercise",
@@ -70,12 +70,12 @@
         "description": "SSH from the office",
         "ingress": [
           {
+            "action": "allow",
+            "cidr": "10.20.0.0/16",
+            "from_port": 22,
             "name": "ssh",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "10.20.0.0/16",
-            "action": "allow"
+            "to_port": 22
           }
         ]
       }
@@ -92,7 +92,9 @@
       "region": "canadacentral",
       "container_id": "snet-office",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
         "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
@@ -129,12 +131,12 @@
         "description": "SSH for the supplier who looks after billing",
         "ingress": [
           {
+            "action": "allow",
+            "cidr": "203.0.113.0/24",
+            "from_port": 22,
             "name": "ssh",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "203.0.113.0/24",
-            "action": "allow"
+            "to_port": 22
           }
         ]
       }
@@ -151,7 +153,9 @@
       "region": "canadacentral",
       "container_id": "snet-partner",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
         "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
@@ -188,12 +192,12 @@
         "description": "HTTPS from the internet",
         "ingress": [
           {
+            "action": "allow",
+            "cidr": "0.0.0.0/0",
+            "from_port": 443,
             "name": "https",
             "protocol": "tcp",
-            "from_port": 443,
-            "to_port": 443,
-            "cidr": "0.0.0.0/0",
-            "action": "allow"
+            "to_port": 443
           }
         ]
       }
@@ -210,7 +214,9 @@
       "region": "canadacentral",
       "container_id": "snet-web",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
         "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }

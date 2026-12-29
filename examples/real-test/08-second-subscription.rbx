@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-08-second-subscription",
     "name": "rt-08-second-sub",

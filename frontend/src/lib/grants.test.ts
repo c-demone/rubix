@@ -63,7 +63,7 @@ describe("grants", () => {
 
   it("prefers the reader's own identity, and grants nothing without one", () => {
     const d = diagram()
-    d.resources[1].properties.identity_type = "system_assigned"
+    d.resources[1].properties.azure = { identity_type: "system_assigned" }
     expect(grants(d).filter((g) => g.from).map((g) => g.principal)).toEqual(["vm", "vm"])
     const none = diagram()
     none.edges = none.edges.filter((e) => e.relationship !== "uses_identity")
@@ -113,7 +113,7 @@ describe("grants", () => {
 describe("custom roles", () => {
   const withRole = (assignable?: "subscription") => {
     const d = diagram()
-    d.resources.push({ ...res("role", "identity.role_definition", { role_actions: ["Microsoft.Compute/virtualMachines/read"], ...(assignable ? { role_assignable_at: assignable } : {}) }), name: "Job runner", container_id: "rg" })
+    d.resources.push({ ...res("role", "identity.role_definition", { azure: { role_actions: ["Microsoft.Compute/virtualMachines/read"], ...(assignable ? { role_assignable_at: assignable } : {}) } }), name: "Job runner", container_id: "rg" })
     d.resources.push(res("rg2", "management.resource_group"), { ...res("st2", "storage.object"), container_id: "rg2" })
     for (const r of d.resources) if (!r.container_id && r.type !== "management.resource_group") r.container_id = "rg"
     return d
@@ -158,7 +158,7 @@ describe("managed identities on the canvas", () => {
     const { nodes } = toFlow(d)
     expect(nodes.map((n) => n.id)).not.toContain("id")
     expect(nodes.find((n) => n.id === "vm")!.data.identity).toBe("Runs as id")
-    d.resources[1].properties.identity_type = "system_assigned"
+    d.resources[1].properties.azure = { identity_type: "system_assigned" }
     expect(identityNote(d, d.resources[1])).toBe("Runs as id and its own identity")
     expect(identityNote(d, d.resources[3])).toBeUndefined() // the storage account has none
     // uses_identity lines aren't drawn: one end is off the canvas.
@@ -178,7 +178,7 @@ describe("Entra users, groups and apps", () => {
   it("are added with their first grant, outside any resource group", () => {
     const d = grantToNewEntra(diagram(), ops, "rg", "Reader")
     const p = d.resources.find((r) => r.type === "identity.entra_principal")!
-    expect(p).toMatchObject({ id: "entra-hpc-ops", name: "HPC ops", properties: { entra_kind: "group", entra_object_id: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30" } })
+    expect(p).toMatchObject({ id: "entra-hpc-ops", name: "HPC ops", properties: { azure: { entra_kind: "group", entra_object_id: "0f9c3c4e-7d1a-4c55-9b0e-2a7d6c1e8f30" } } })
     expect(p.container_id).toBeUndefined()
     expect(grantsOf(grants(d), p.id)).toEqual([expect.objectContaining({ principal: p.id, scope: "rg", role: "Reader" })])
     // A second one with the same name gets its own id.
@@ -221,11 +221,11 @@ describe("Entra users, groups and apps", () => {
 describe("Entra sign-in to VMs", () => {
   it("turns on the VM's own identity with it, and leaves it on when turned off", () => {
     let d = setEntraLogin(diagram(), "vm", true)
-    expect(d.resources.find((r) => r.id === "vm")!.properties).toMatchObject({ entra_login: true, identity_type: "system_assigned" })
+    expect(d.resources.find((r) => r.id === "vm")!.properties).toMatchObject({ azure: { entra_login: true, identity_type: "system_assigned" } })
     d = setEntraLogin(d, "vm", false)
     const p = d.resources.find((r) => r.id === "vm")!.properties
-    expect(p.entra_login).toBeUndefined()
-    expect(p.identity_type).toBe("system_assigned")
+    expect(p.azure?.entra_login).toBeUndefined()
+    expect(p.azure?.identity_type).toBe("system_assigned")
   })
 
   it("lists who can sign in: the sign-in roles granted on the VM only", () => {

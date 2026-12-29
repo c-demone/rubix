@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-02-one-vm-entra",
     "name": "rt-02-vm-entra",
@@ -97,11 +97,13 @@
       "region": "canadacentral",
       "container_id": "snet-app",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "entra_login": true,
+          "identity_type": "system_assigned",
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
-        "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
-        "entra_login": true,
-        "identity_type": "system_assigned"
+        "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
     }
   ],

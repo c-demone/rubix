@@ -15,7 +15,7 @@
   ],
   "approx_monthly_usd": 1,
   "diagram": {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "metadata": {
       "id": "tpl-state-enterprise",
       "name": "State storage (enterprise)",
@@ -51,12 +51,14 @@
         "resource_group": "rg-prod",
         "properties": {
           "versioning": true,
-          "blob_soft_delete_days": 30,
-          "blob_containers": [
-            "team-hpc",
-            "team-web"
-          ],
-          "account_replication": "ZRS"
+          "azure": {
+            "blob_soft_delete_days": 30,
+            "blob_containers": [
+              "team-hpc",
+              "team-web"
+            ],
+            "account_replication": "ZRS"
+          }
         }
       },
       {
@@ -71,10 +73,12 @@
         "region": "canadacentral",
         "resource_group": "rg-prod",
         "properties": {
-          "kv_keys": [
-            "team-hpc",
-            "team-web"
-          ]
+          "azure": {
+            "kv_keys": [
+              "team-hpc",
+              "team-web"
+            ]
+          }
         }
       },
       {
@@ -116,12 +120,14 @@
         "resource_group": "rg-nonprod",
         "properties": {
           "versioning": true,
-          "blob_soft_delete_days": 30,
-          "blob_containers": [
-            "team-hpc",
-            "team-web"
-          ],
-          "account_replication": "ZRS"
+          "azure": {
+            "blob_soft_delete_days": 30,
+            "blob_containers": [
+              "team-hpc",
+              "team-web"
+            ],
+            "account_replication": "ZRS"
+          }
         }
       },
       {
@@ -136,10 +142,12 @@
         "region": "canadacentral",
         "resource_group": "rg-nonprod",
         "properties": {
-          "kv_keys": [
-            "team-hpc",
-            "team-web"
-          ]
+          "azure": {
+            "kv_keys": [
+              "team-hpc",
+              "team-web"
+            ]
+          }
         }
       }
     ],

@@ -4,7 +4,7 @@
 // Keep these in sync. When schema.go changes, update here too.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const IR_VERSION = "1.0.0"
+export const IR_VERSION = "2.0.0"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TOP LEVEL
@@ -188,19 +188,14 @@ export interface CanvasPosition {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface Properties {
+  /** Settings only Azure has, or whose values are Azure's own names. */
+  azure?: AzureProperties
 
   // ── Management: Resource Group ───────────────────────────────────────────
   tags?: Record<string, string>
 
   // ── Compute: Virtual Machine ─────────────────────────────────────────────
-  size?:                     VMSize
   os?:                       string
-  /** Own image: a managed or Compute Gallery image by resource ID… */
-  image_id?:                 string
-  /** …or a Marketplace image, publisher:offer:sku:version. */
-  image_urn?:                string
-  image_plan?:               boolean
-  image_accept_terms?:       boolean
   os_arch?:                  string
   admin_username?:           string
   admin_password?:           string
@@ -208,29 +203,17 @@ export interface Properties {
   credential_vault?:         string
   ssh_key?:                  string
   public_ip?:                boolean
-  public_ip_sku?:            PublicIPSKU
   user_data?:                string
   custom_data?:              string
   root_volume_gb?:           number
-  root_volume_sku?:          DiskSKU
   availability_zone?:        string
-  availability_set?:         string
-  ultra_ssd_enabled?:        boolean
-  accelerated_networking?:   boolean
   private_ip?:               string
+
   // ── Compute: scale set (plus the VM fields above) ────────────────────────
   instances?:      number
   spot?:           boolean
-  spot_eviction?:  "Delete" | "Deallocate"
   spot_max_price?: number
   ip_forwarding?:            boolean
-  boot_diagnostics?:         boolean
-  encryption_at_host?:       boolean
-  proximity_placement_group?: string
-  identity_type?:            VMIdentityType
-  /** People sign in with Microsoft Entra ID (VMs). Azure needs the VM's own identity for it. */
-  entra_login?:              boolean
-  vm_extensions?:            VMExtension[]
   data_disks?:               DataDiskRef[]
 
   // ── Networking: VPC / VNet ───────────────────────────────────────────────
@@ -239,6 +222,89 @@ export interface Properties {
   dns_support?:              boolean
   dns_hostnames?:            boolean
   dns_servers?:              string[]
+
+  // ── Networking: Subnet ───────────────────────────────────────────────────
+  // cidr_block reused from VPC above
+  public?:                            boolean
+  nat_gateway?:                       string
+
+  // ── Security: Key Vault ─────────────────────────────────────────────────
+  /** Log Analytics workspace: retention (30–730 days), daily cap, "none" to not collect the diagram's logs. */
+  log_retention_days?:      number
+  log_collect?:             "none"
+
+  // ── Networking: Security Group ───────────────────────────────────────────
+  description?:   string
+  ingress?:       SecurityRule[]
+  egress?:        SecurityRule[]
+
+  // ── Networking: Load Balancer ────────────────────────────────────────────
+  lb_type?:          LBType
+  internal?:         boolean
+  protocol?:         string
+  port?:             number
+  health_check_path?: string
+
+  // ── Networking: route table ──────────────────────────────────────────────
+  routes?: RouteEntry[]
+
+  // ── Networking: Azure Firewall ───────────────────────────────────────────
+  firewall_rules?:    FirewallRule[]
+
+  // ── Storage: Block ───────────────────────────────────────────────────────
+  size_gb?:          number
+  disk_type?:        DiskType
+  iops?:             number
+  throughput_mbps?:  number
+  encrypted?:        boolean
+  multi_attach?:     boolean
+
+  // ── Storage: Object ──────────────────────────────────────────────────────
+  storage_class?:           StorageClass
+  versioning?:              boolean
+  public_access?:           boolean
+  object_replication?:      boolean
+  static_website?:          boolean
+
+  // ── Storage: File Share ──────────────────────────────────────────────────
+  file_share_size_gb?:    number
+
+  // ── Storage: Azure Managed Lustre ────────────────────────────────────────
+  file_share_protocol?:   FileShareProtocol
+  backup_enabled?:        boolean
+}
+
+/**
+ * The settings under properties.azure. A setting is shared (in Properties) when
+ * it means the same, with the same values, on at least two of Azure, AWS and
+ * Google Cloud; otherwise it goes here.
+ */
+export interface AzureProperties {
+  // ── Compute: Virtual Machine ─────────────────────────────────────────────
+  size?:                     VMSize
+  /** Own image: a managed or Compute Gallery image by resource ID… */
+  image_id?:                 string
+  /** …or a Marketplace image, publisher:offer:sku:version. */
+  image_urn?:                string
+  image_plan?:               boolean
+  image_accept_terms?:       boolean
+  public_ip_sku?:            PublicIPSKU
+  root_volume_sku?:          DiskSKU
+  availability_set?:         string
+  ultra_ssd_enabled?:        boolean
+  accelerated_networking?:   boolean
+
+  // ── Compute: scale set (plus the VM fields above) ────────────────────────
+  spot_eviction?:  "Delete" | "Deallocate"
+  boot_diagnostics?:         boolean
+  encryption_at_host?:       boolean
+  proximity_placement_group?: string
+  identity_type?:            VMIdentityType
+  /** People sign in with Microsoft Entra ID (VMs). Azure needs the VM's own identity for it. */
+  entra_login?:              boolean
+  vm_extensions?:            VMExtension[]
+
+  // ── Networking: VPC / VNet ───────────────────────────────────────────────
   enable_ddos_protection?:   boolean
 
   // ── Networking: Existing VNet ────────────────────────────────────────────
@@ -261,11 +327,8 @@ export interface Properties {
   zone_hub?:            string
 
   // ── Networking: Subnet ───────────────────────────────────────────────────
-  // cidr_block reused from VPC above
-  public?:                            boolean
   service_endpoints?:                 string[]
   private_endpoint_network_policies?: string
-  nat_gateway?:                       string
 
   // ── Identity: custom role (description is shared with security groups) ─
   /** Permissions in Azure's form, e.g. Microsoft.Storage/storageAccounts/read; * is a wildcard. */
@@ -280,10 +343,7 @@ export interface Properties {
   entra_kind?:            EntraKind
 
   // ── Security: Key Vault ─────────────────────────────────────────────────
-  /** Log Analytics workspace: retention (30–730 days), daily cap, "none" to not collect the diagram's logs. */
-  log_retention_days?:      number
   log_daily_cap_gb?:        number
-  log_collect?:             "none"
   kv_sku?:                  "standard" | "premium"
   /** Days deleted items can be recovered: 7–90, 90 when unset. */
   kv_soft_delete_days?:     number
@@ -295,29 +355,15 @@ export interface Properties {
   kv_network?:              "selected" | "private"
   kv_allowed_ips?:          string[]
 
-  // ── Networking: Security Group ───────────────────────────────────────────
-  description?:   string
-  ingress?:       SecurityRule[]
-  egress?:        SecurityRule[]
-
   // ── Networking: Load Balancer ────────────────────────────────────────────
-  lb_type?:          LBType
-  internal?:         boolean
-  protocol?:         string
-  port?:             number
-  health_check_path?: string
   lb_sku?:           LBSKU
 
   // ── Networking: NAT gateway ──────────────────────────────────────────────
   idle_timeout_minutes?: number
 
-  // ── Networking: route table ──────────────────────────────────────────────
-  routes?: RouteEntry[]
-
   // ── Networking: Azure Firewall ───────────────────────────────────────────
   firewall_tier?:     "basic" | "standard" | "premium"
   threat_intel_mode?: "Alert" | "Deny" | "Off"
-  firewall_rules?:    FirewallRule[]
 
   // ── Networking: Azure Bastion (in AzureBastionSubnet; Developer in the VNet) ─
   bastion_sku?:       "developer" | "basic" | "standard" | "premium"
@@ -328,38 +374,24 @@ export interface Properties {
   pe_target_id?:      string
 
   // ── Storage: Block ───────────────────────────────────────────────────────
-  size_gb?:          number
-  disk_type?:        DiskType
   disk_sku?:         DiskSKU
-  iops?:             number
-  throughput_mbps?:  number
-  encrypted?:        boolean
   encryption_key_id?: string
   snapshot_id?:      string
-  multi_attach?:     boolean
   caching_mode?:     DiskCachingMode
 
   // ── Storage: Object ──────────────────────────────────────────────────────
-  storage_class?:           StorageClass
-  versioning?:              boolean
   /** Deleted blobs and containers recoverable this many days (1-365). */
   blob_soft_delete_days?:   number
   /** Private blob containers created in the account. */
   blob_containers?:         string[]
-  public_access?:           boolean
   allow_blob_public_access?: boolean
   /** Keep the access keys working (off: Entra ID only). */
   shared_key_access?:       boolean
   storage_network?:          "private"
-  object_replication?:      boolean
-  static_website?:          boolean
   account_kind?:            StorageAccountKind
   account_replication?:     StorageReplication
   min_tls_version?:         string
   large_file_share_enabled?: boolean
-
-  // ── Storage: File Share ──────────────────────────────────────────────────
-  file_share_size_gb?:    number
 
   // ── Storage: Azure Managed Lustre ────────────────────────────────────────
   lustre_throughput?:    "40" | "125" | "250" | "500"
@@ -370,10 +402,8 @@ export interface Properties {
   lustre_blob_container?: string
   lustre_logs_container?: string
   lustre_import_prefix?: string
-  file_share_protocol?:   FileShareProtocol
   file_share_sku?:        FileShareSKU
   file_share_access_tier?: FileShareAccessTier
-  backup_enabled?:        boolean
   backup_policy_id?:      string
 }
 

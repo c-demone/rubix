@@ -23,6 +23,12 @@ func jsonFields(t reflect.Type) map[string]bool {
 // can never write a field the backend silently drops.
 func TestSchemaPathsExist(t *testing.T) {
 	props := jsonFields(reflect.TypeOf(Properties{}))
+	for k := range jsonFields(reflect.TypeOf(AzureProperties{})) {
+		if props[k] {
+			t.Errorf("%s is both shared and Azure's", k)
+		}
+		props["azure."+k] = true
+	}
 	top := jsonFields(reflect.TypeOf(Resource{}))
 	for _, ti := range EditorSchema().Types {
 		seen := map[string]bool{}
@@ -80,12 +86,12 @@ func TestSchemaCoversEveryType(t *testing.T) {
 // Every enum option the editor offers is accepted by the validator.
 func TestEnumOptionsValidate(t *testing.T) {
 	check := map[string]func(string) bool{
-		"properties.size":                func(s string) bool { return isValidVMSize(VMSize(s)) },
-		"properties.lb_type":             func(s string) bool { return isValidLBType(LBType(s)) },
-		"properties.disk_type":           func(s string) bool { return isValidDiskType(DiskType(s)) },
-		"properties.storage_class":       func(s string) bool { return isValidStorageClass(StorageClass(s)) },
-		"properties.account_replication": func(s string) bool { return isValidStorageReplication(StorageReplication(s)) },
-		"properties.file_share_protocol": func(s string) bool { return isValidFileShareProtocol(FileShareProtocol(s)) },
+		"properties.azure.size":                func(s string) bool { return isValidVMSize(VMSize(s)) },
+		"properties.lb_type":                   func(s string) bool { return isValidLBType(LBType(s)) },
+		"properties.disk_type":                 func(s string) bool { return isValidDiskType(DiskType(s)) },
+		"properties.storage_class":             func(s string) bool { return isValidStorageClass(StorageClass(s)) },
+		"properties.azure.account_replication": func(s string) bool { return isValidStorageReplication(StorageReplication(s)) },
+		"properties.file_share_protocol":       func(s string) bool { return isValidFileShareProtocol(FileShareProtocol(s)) },
 	}
 	for _, ti := range EditorSchema().Types {
 		for _, f := range ti.Fields {
@@ -129,7 +135,7 @@ func TestCheckLocatesIssues(t *testing.T) {
 		"vnet properties.cidr_block":        false,
 		"nsg properties.ingress[0].to_port": false,
 		"vm name":                           false,
-		"vm properties.size":                false,
+		"vm properties.azure.size":          false,
 		"e1 target":                         false,
 	}
 	for _, is := range Check(&d) {
@@ -239,12 +245,12 @@ func TestLustreCapacityStepsByTier(t *testing.T) {
 	var f *Field
 	for _, ti := range EditorSchema().Types {
 		for i := range ti.Fields {
-			if ti.Fields[i].Path == "properties.lustre_capacity_tib" {
+			if ti.Fields[i].Path == "properties.azure.lustre_capacity_tib" {
 				f = &ti.Fields[i]
 			}
 		}
 	}
-	if f == nil || f.StepsBy == nil || f.StepsBy.On != "properties.lustre_throughput" {
+	if f == nil || f.StepsBy == nil || f.StepsBy.On != "properties.azure.lustre_throughput" {
 		t.Fatalf("%+v", f)
 	}
 	for k, tier := range LustreTiers {

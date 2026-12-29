@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-03-storage-private",
     "name": "rt-03-storage",
@@ -129,10 +129,12 @@
       "region": "canadacentral",
       "container_id": "snet-app",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "identity_type": "system_assigned",
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
-        "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
-        "identity_type": "system_assigned"
+        "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
     },
     {
@@ -147,9 +149,11 @@
       "region": "canadacentral",
       "resource_group": "rg",
       "properties": {
-        "storage_class": "standard",
-        "account_replication": "LRS",
-        "storage_network": "private"
+        "azure": {
+          "account_replication": "LRS",
+          "storage_network": "private"
+        },
+        "storage_class": "standard"
       }
     },
     {
@@ -164,7 +168,9 @@
       "region": "canadacentral",
       "container_id": "snet-data",
       "properties": {
-        "pe_subresource": "blob"
+        "azure": {
+          "pe_subresource": "blob"
+        }
       }
     },
     {
@@ -191,8 +197,10 @@
       "region": "canadacentral",
       "resource_group": "rg",
       "properties": {
-        "log_retention_days": 30,
-        "log_daily_cap_gb": 1
+        "azure": {
+          "log_daily_cap_gb": 1
+        },
+        "log_retention_days": 30
       }
     }
   ],

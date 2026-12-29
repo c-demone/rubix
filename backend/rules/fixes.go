@@ -23,11 +23,11 @@ var fixers = map[string]Fixer{
 	"storage.public-blob-access": blockPublicBlobs,
 	"fw.threat-intel-off": func(_ *ir.Diagram, _ *graph.Index, fw ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Use the default threat intelligence mode for " + fw.Name,
-			Ops: []review.Op{{Op: "set", Resource: fw.ID, Path: "properties.threat_intel_mode"}}}
+			Ops: []review.Op{{Op: "set", Resource: fw.ID, Path: "properties.azure.threat_intel_mode"}}}
 	},
 	"identity.reads-without-identity": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on " + vm.Name + "'s system-assigned identity",
-			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.identity_type", Value: string(ir.VMIdentitySystemAssigned)}}}
+			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.azure.identity_type", Value: string(ir.VMIdentitySystemAssigned)}}}
 	},
 	"kv.subnet-no-endpoint": func(d *ir.Diagram, ix *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		subnet, ok := ix.Resource(vm.ContainerID)
@@ -36,17 +36,17 @@ var fixers = map[string]Fixer{
 		}
 		eps := append(append([]string{}, subnet.Properties.ServiceEndpoints...), ir.KeyVaultEndpoint)
 		return &review.Fix{Label: "Add the Microsoft.KeyVault endpoint to " + subnet.Name,
-			Ops: []review.Op{{Op: "set", Resource: subnet.ID, Path: "properties.service_endpoints", Value: eps}}}
+			Ops: []review.Op{{Op: "set", Resource: subnet.ID, Path: "properties.azure.service_endpoints", Value: eps}}}
 	},
 	"secrets.password-in-diagram": passwordToVault,
 	"vm.entra-login-no-identity": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
 		return &review.Fix{Label: "Turn on " + vm.Name + "'s own identity",
-			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.identity_type", Value: string(ir.VMIdentitySystemAssigned)}}}
+			Ops: []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.azure.identity_type", Value: string(ir.VMIdentitySystemAssigned)}}}
 	},
 	"vm.login-role-without-entra": func(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.Result) *review.Fix {
-		ops := []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.entra_login", Value: true}}
+		ops := []review.Op{{Op: "set", Resource: vm.ID, Path: "properties.azure.entra_login", Value: true}}
 		if !ir.HasSystemIdentity(vm) {
-			ops = append(ops, review.Op{Op: "set", Resource: vm.ID, Path: "properties.identity_type", Value: string(ir.VMIdentitySystemAssigned)})
+			ops = append(ops, review.Op{Op: "set", Resource: vm.ID, Path: "properties.azure.identity_type", Value: string(ir.VMIdentitySystemAssigned)})
 		}
 		return &review.Fix{Label: "Turn on Entra sign-in for " + vm.Name, Ops: ops}
 	},
@@ -149,7 +149,7 @@ func removePublicIP(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.R
 		Label: "Remove the public IP from " + vm.Name,
 		Ops: []review.Op{
 			{Op: "set", Resource: vm.ID, Path: "properties.public_ip"},
-			{Op: "set", Resource: vm.ID, Path: "properties.public_ip_sku"},
+			{Op: "set", Resource: vm.ID, Path: "properties.azure.public_ip_sku"},
 		},
 	}
 }
@@ -158,7 +158,7 @@ func blockPublicBlobs(_ *ir.Diagram, _ *graph.Index, st ir.Resource, _ *netmodel
 	return &review.Fix{
 		Label: "Block anonymous access to " + st.Name,
 		Ops: []review.Op{
-			{Op: "set", Resource: st.ID, Path: "properties.allow_blob_public_access"},
+			{Op: "set", Resource: st.ID, Path: "properties.azure.allow_blob_public_access"},
 			{Op: "set", Resource: st.ID, Path: "properties.public_access"},
 		},
 	}

@@ -1,3 +1,4 @@
+import { withAzure } from "./clouds"
 import type { EditorSchema, Role } from "./api"
 import type { Diagram, Edge, EntraKind, Resource, ResourceType } from "../types/ir"
 
@@ -54,13 +55,13 @@ export function resourceGroupOf(d: Diagram, id: string): string {
 /** Custom roles that can be granted on a scope: subscription-wide ones, and ones defined in its resource group. */
 export const customRolesFor = (d: Diagram, scope: string): Resource[] =>
   d.resources.filter((r) => r.type === "identity.role_definition" &&
-    (r.properties.role_assignable_at === "subscription" || (!!resourceGroupOf(d, r.id) && resourceGroupOf(d, scope) === resourceGroupOf(d, r.id))))
+    (r.properties.azure?.role_assignable_at === "subscription" || (!!resourceGroupOf(d, r.id) && resourceGroupOf(d, scope) === resourceGroupOf(d, r.id))))
 
 /** The value a role picker uses: a built-in role's name, or "custom:<id>". */
 export const roleValue = (g: Pick<Grant, "role" | "roleDef">) => (g.roleDef ? `custom:${g.roleDef}` : g.role)
 const roleProps = (value: string): Record<string, unknown> =>
   value.startsWith("custom:") ? { role_definition: value.slice(7) } : { role: value }
-export const hasSystemIdentity = (r: Resource) => r.properties.identity_type === "system_assigned"
+export const hasSystemIdentity = (r: Resource) => r.properties.azure?.identity_type === "system_assigned"
 
 /** The role "reads from" grants on a target; "" when it's reached over the network (NFS, Lustre). */
 export function readRole(target: Resource): string {
@@ -183,14 +184,14 @@ export function grantToNewEntra(d: Diagram, p: { name: string; kind: EntraKind; 
   let id = base
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
   const r: Resource = { id, type: ENTRA, name: p.name.trim(), provider: d.metadata.provider, canvas: { x: 0, y: 0 },
-    properties: { entra_kind: p.kind, entra_object_id: p.objectId.trim().toLowerCase() } }
+    properties: { azure: { entra_kind: p.kind, entra_object_id: p.objectId.trim().toLowerCase() } } }
   return grant({ ...d, resources: [...d.resources, r] }, id, scope, role)
 }
 
 /** The Entra principal in the diagram with this object ID, if there is one. */
 export function entraByObjectId(d: Diagram, objectId: string): Resource | undefined {
   const oid = objectId.trim().toLowerCase()
-  return d.resources.find((r) => r.type === ENTRA && String(r.properties.entra_object_id ?? "").toLowerCase() === oid)
+  return d.resources.find((r) => r.type === ENTRA && String(r.properties.azure?.entra_object_id ?? "").toLowerCase() === oid)
 }
 
 /**
@@ -216,15 +217,8 @@ export const signInGrants = (d: Diagram, vm: string): Grant[] =>
  * which Azure needs; off leaves the identity alone (other things may use it).
  */
 export function setEntraLogin(d: Diagram, vm: string, on: boolean): Diagram {
-  return { ...d, resources: d.resources.map((r) => {
-    if (r.id !== vm) return r
-    const properties = { ...r.properties }
-    if (on) {
-      properties.entra_login = true
-      properties.identity_type = "system_assigned"
-    } else delete properties.entra_login
-    return { ...r, properties }
-  }) }
+  return { ...d, resources: d.resources.map((r) => r.id !== vm ? r
+    : withAzure(r, on ? { entra_login: true, identity_type: "system_assigned" } : { entra_login: undefined })) }
 }
 
 /** Whether s looks like an Entra object ID (a GUID). */

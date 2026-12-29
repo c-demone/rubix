@@ -459,7 +459,7 @@ func TestFirewallRules(t *testing.T) {
 	d.Resources[7].Properties.ThreatIntelMode = "Off"
 	d.Resources[7].Properties.FirewallTier = "basic"
 	got = byRule(builtinEngine(t).Check(d))
-	if f, ok := got["fw.threat-intel-off@afw"]; !ok || f.Fix == nil || f.Fix.Ops[0].Path != "properties.threat_intel_mode" {
+	if f, ok := got["fw.threat-intel-off@afw"]; !ok || f.Fix == nil || f.Fix.Ops[0].Path != "properties.azure.threat_intel_mode" {
 		t.Errorf("threat intel: %+v", f)
 	}
 	if _, ok := got["fw.basic-throughput@afw"]; !ok {
@@ -515,7 +515,7 @@ func TestIdentityRules(t *testing.T) {
 	d := web()
 	d.Edges = append(d.Edges, ir.Edge{ID: "r", Source: "vm", Target: "st", Relationship: ir.RelReadsFrom})
 	f, ok := byRule(e.Check(d))["identity.reads-without-identity@vm"]
-	if !ok || f.Fix == nil || f.Fix.Ops[0].Path != "properties.identity_type" || f.Fix.Ops[0].Value != "system_assigned" {
+	if !ok || f.Fix == nil || f.Fix.Ops[0].Path != "properties.azure.identity_type" || f.Fix.Ops[0].Value != "system_assigned" {
 		t.Fatalf("reads without identity: %+v", f)
 	}
 
@@ -580,7 +580,7 @@ func TestKeyVaultRules(t *testing.T) {
 		t.Error("want kv.purge-protection-off")
 	}
 	f, ok := got["kv.subnet-no-endpoint@vm"]
-	if !ok || f.Fix == nil || f.Fix.Ops[0].Resource != d.Resources[4].ContainerID || f.Fix.Ops[0].Path != "properties.service_endpoints" {
+	if !ok || f.Fix == nil || f.Fix.Ops[0].Resource != d.Resources[4].ContainerID || f.Fix.Ops[0].Path != "properties.azure.service_endpoints" {
 		t.Fatalf("want kv.subnet-no-endpoint with a fix: %+v", f)
 	}
 
@@ -691,7 +691,7 @@ func TestEntraSignInRules(t *testing.T) {
 
 	// A sign-in role on a VM without Entra sign-in: the fix turns it on, with the identity.
 	f, ok := byRule(e.Check(d))["vm.login-role-without-entra@vm"]
-	if !ok || f.Fix == nil || len(f.Fix.Ops) != 2 || f.Fix.Ops[0].Path != "properties.entra_login" || f.Fix.Ops[1].Value != "system_assigned" {
+	if !ok || f.Fix == nil || len(f.Fix.Ops) != 2 || f.Fix.Ops[0].Path != "properties.azure.entra_login" || f.Fix.Ops[1].Value != "system_assigned" {
 		t.Fatalf("login role without entra: %+v", f)
 	}
 

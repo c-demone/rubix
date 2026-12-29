@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "lesson-04-exercise",
     "name": "lesson-04-exercise",
@@ -70,28 +70,28 @@
         "description": "HTTP and HTTPS from the internet",
         "ingress": [
           {
+            "action": "allow",
+            "cidr": "0.0.0.0/0",
+            "from_port": 80,
             "name": "http",
             "protocol": "tcp",
-            "from_port": 80,
-            "to_port": 80,
-            "cidr": "0.0.0.0/0",
-            "action": "allow"
+            "to_port": 80
           },
           {
+            "action": "allow",
+            "cidr": "0.0.0.0/0",
+            "from_port": 443,
             "name": "https",
             "protocol": "tcp",
-            "from_port": 443,
-            "to_port": 443,
-            "cidr": "0.0.0.0/0",
-            "action": "allow"
+            "to_port": 443
           },
           {
+            "action": "allow",
+            "cidr": "0.0.0.0/0",
+            "from_port": 3389,
             "name": "remote-desktop",
             "protocol": "tcp",
-            "from_port": 3389,
-            "to_port": 3389,
-            "cidr": "0.0.0.0/0",
-            "action": "allow"
+            "to_port": 3389
           }
         ]
       }
@@ -140,7 +140,9 @@
       "region": "canadacentral",
       "container_id": "snet-app",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
         "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
@@ -157,11 +159,13 @@
       "region": "canadacentral",
       "container_id": "snet-app",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "public_ip_sku": "Standard",
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
-        "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
         "public_ip": true,
-        "public_ip_sku": "Standard"
+        "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
     },
     {
@@ -176,9 +180,11 @@
       "region": "canadacentral",
       "resource_group": "rg",
       "properties": {
-        "storage_class": "standard",
-        "account_replication": "LRS",
-        "allow_blob_public_access": true
+        "azure": {
+          "account_replication": "LRS",
+          "allow_blob_public_access": true
+        },
+        "storage_class": "standard"
       }
     },
     {

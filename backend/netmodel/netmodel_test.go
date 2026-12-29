@@ -531,7 +531,7 @@ func TestNATGatewayProblems(t *testing.T) {
 	for _, p := range Build(d).Problems() {
 		got = append(got, p.Rule+" "+p.Resource+" "+p.Field)
 	}
-	want := "net.one-nat snet-a , net.nat-basic vm-a properties.public_ip_sku, net.nat-basic lb properties.lb_sku"
+	want := "net.one-nat snet-a , net.nat-basic vm-a properties.azure.public_ip_sku, net.nat-basic lb properties.azure.lb_sku"
 	if strings.Join(got, ", ") != want {
 		t.Errorf("got  %s\nwant %s", strings.Join(got, ", "), want)
 	}

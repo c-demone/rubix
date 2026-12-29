@@ -79,6 +79,9 @@ All notable changes to Rubix are recorded here. The format follows
   the company network".
 
 ### Changed
+- **Diagram files are ready for a second cloud (format 2).** What only Azure has now sits under `azure` in a resource's
+  properties, apart from what every cloud shares. Older files are upgraded when you open them, and deploy exactly the same.
+  Rules written for the old form still work. **Rubix 0.8 can't open a file saved by this version;** it says so.
 - **Joining a hub makes sense when you work alone.** The app now says "the hub's owner", not "the platform team", and
   the docs start with whose hub it is: one you draw, one you own already, or someone else's.
 - Check connectivity says **Up to the hub's firewall** when traffic goes to a firewall someone else owns.

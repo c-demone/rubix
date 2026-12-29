@@ -1,3 +1,4 @@
+import { withAzure } from "../../lib/clouds"
 import type { EditorSchema } from "../../lib/api"
 import { IDENTITY_USERS, resourceGroupOf } from "../../lib/grants"
 import { addResource, connect } from "../../lib/ops"
@@ -15,7 +16,7 @@ export function IdentityEditor({ diagram, resource: r, schema, errors }: {
 }) {
   const { edit, editResource, removeEdge, select } = useDiagram()
   if (!IDENTITY_USERS.includes(r.type)) return null
-  const own = r.properties.identity_type === "system_assigned"
+  const own = r.properties.azure?.identity_type === "system_assigned"
   const uses = diagram.edges.filter((e) => e.source === r.id && e.relationship === "uses_identity")
   const usedIds = new Set(uses.map((e) => e.target))
   const others = diagram.resources.filter((x) => x.type === "identity.managed_identity" && !usedIds.has(x.id))
@@ -38,12 +39,8 @@ export function IdentityEditor({ diagram, resource: r, schema, errors }: {
     <h3>Identity</h3>
     <label className="rx-insp__check">
       <input type="checkbox" checked={own}
-        onChange={(e) => editResource(r.id, `${e.target.checked ? "Turn on" : "Turn off"} ${r.name}'s own identity`, (x) => {
-          const properties = { ...x.properties }
-          if (e.target.checked) properties.identity_type = "system_assigned"
-          else delete properties.identity_type
-          return { ...x, properties }
-        })} />
+        onChange={(e) => editResource(r.id, `${e.target.checked ? "Turn on" : "Turn off"} ${r.name}'s own identity`, (x) =>
+          withAzure(x, { identity_type: e.target.checked ? "system_assigned" : undefined }))} />
       <span><b>Its own identity</b><small>System-assigned: created and deleted with {r.name}.</small></span>
     </label>
     {uses.length > 0 && (

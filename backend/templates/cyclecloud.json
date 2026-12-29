@@ -15,7 +15,7 @@
   ],
   "approx_monthly_usd": 430,
   "diagram": {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "metadata": {
       "id": "tpl-cyclecloud",
       "name": "Azure CycleCloud",
@@ -214,8 +214,10 @@
         "region": "canadacentral",
         "container_id": "snet-bas",
         "properties": {
-          "bastion_sku": "standard",
-          "bastion_tunneling": true
+          "azure": {
+            "bastion_sku": "standard",
+            "bastion_tunneling": true
+          }
         }
       },
       {
@@ -231,63 +233,65 @@
         "resource_group": "rg",
         "properties": {
           "description": "Microsoft's documented CycleCloud Orchestrator role for one resource group (clusters live in rg-cyclecloud, so no resource group create or delete), without role assignment rights: add Microsoft.Authorization/roleAssignments/* and roleDefinitions/* only if CycleCloud should give cluster VMs managed identities.",
-          "role_actions": [
-            "Microsoft.Authorization/*/read",
-            "Microsoft.Commerce/RateCard/read",
-            "Microsoft.Compute/*/read",
-            "Microsoft.Compute/availabilitySets/*",
-            "Microsoft.Compute/disks/*",
-            "Microsoft.Compute/images/read",
-            "Microsoft.Compute/locations/usages/read",
-            "Microsoft.Compute/register/action",
-            "Microsoft.Compute/skus/read",
-            "Microsoft.Compute/virtualMachines/*",
-            "Microsoft.Compute/virtualMachineScaleSets/*",
-            "Microsoft.Compute/virtualMachineScaleSets/virtualMachines/*",
-            "Microsoft.ManagedIdentity/userAssignedIdentities/*/read",
-            "Microsoft.ManagedIdentity/userAssignedIdentities/*/assign/action",
-            "Microsoft.MarketplaceOrdering/offertypes/publishers/offers/plans/agreements/read",
-            "Microsoft.MarketplaceOrdering/offertypes/publishers/offers/plans/agreements/write",
-            "Microsoft.Network/*/read",
-            "Microsoft.Network/locations/*/read",
-            "Microsoft.Network/networkInterfaces/read",
-            "Microsoft.Network/networkInterfaces/write",
-            "Microsoft.Network/networkInterfaces/delete",
-            "Microsoft.Network/networkInterfaces/join/action",
-            "Microsoft.Network/networkSecurityGroups/read",
-            "Microsoft.Network/networkSecurityGroups/write",
-            "Microsoft.Network/networkSecurityGroups/delete",
-            "Microsoft.Network/networkSecurityGroups/join/action",
-            "Microsoft.Network/publicIPAddresses/read",
-            "Microsoft.Network/publicIPAddresses/write",
-            "Microsoft.Network/publicIPAddresses/delete",
-            "Microsoft.Network/publicIPAddresses/join/action",
-            "Microsoft.Network/register/action",
-            "Microsoft.Network/virtualNetworks/read",
-            "Microsoft.Network/virtualNetworks/subnets/read",
-            "Microsoft.Network/virtualNetworks/subnets/join/action",
-            "Microsoft.Resources/deployments/read",
-            "Microsoft.Resources/subscriptions/resourceGroups/read",
-            "Microsoft.Resources/subscriptions/resourceGroups/resources/read",
-            "Microsoft.Resources/subscriptions/operationresults/read",
-            "Microsoft.Storage/*/read",
-            "Microsoft.Storage/checknameavailability/read",
-            "Microsoft.Storage/register/action",
-            "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
-            "Microsoft.Storage/storageAccounts/blobServices/containers/read",
-            "Microsoft.Storage/storageAccounts/blobServices/containers/write",
-            "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action",
-            "Microsoft.Storage/storageAccounts/read",
-            "Microsoft.Storage/storageAccounts/listKeys/action",
-            "Microsoft.Storage/storageAccounts/write"
-          ],
-          "role_data_actions": [
-            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
-            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
-            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
-            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
-            "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action"
-          ]
+          "azure": {
+            "role_actions": [
+              "Microsoft.Authorization/*/read",
+              "Microsoft.Commerce/RateCard/read",
+              "Microsoft.Compute/*/read",
+              "Microsoft.Compute/availabilitySets/*",
+              "Microsoft.Compute/disks/*",
+              "Microsoft.Compute/images/read",
+              "Microsoft.Compute/locations/usages/read",
+              "Microsoft.Compute/register/action",
+              "Microsoft.Compute/skus/read",
+              "Microsoft.Compute/virtualMachines/*",
+              "Microsoft.Compute/virtualMachineScaleSets/*",
+              "Microsoft.Compute/virtualMachineScaleSets/virtualMachines/*",
+              "Microsoft.ManagedIdentity/userAssignedIdentities/*/read",
+              "Microsoft.ManagedIdentity/userAssignedIdentities/*/assign/action",
+              "Microsoft.MarketplaceOrdering/offertypes/publishers/offers/plans/agreements/read",
+              "Microsoft.MarketplaceOrdering/offertypes/publishers/offers/plans/agreements/write",
+              "Microsoft.Network/*/read",
+              "Microsoft.Network/locations/*/read",
+              "Microsoft.Network/networkInterfaces/read",
+              "Microsoft.Network/networkInterfaces/write",
+              "Microsoft.Network/networkInterfaces/delete",
+              "Microsoft.Network/networkInterfaces/join/action",
+              "Microsoft.Network/networkSecurityGroups/read",
+              "Microsoft.Network/networkSecurityGroups/write",
+              "Microsoft.Network/networkSecurityGroups/delete",
+              "Microsoft.Network/networkSecurityGroups/join/action",
+              "Microsoft.Network/publicIPAddresses/read",
+              "Microsoft.Network/publicIPAddresses/write",
+              "Microsoft.Network/publicIPAddresses/delete",
+              "Microsoft.Network/publicIPAddresses/join/action",
+              "Microsoft.Network/register/action",
+              "Microsoft.Network/virtualNetworks/read",
+              "Microsoft.Network/virtualNetworks/subnets/read",
+              "Microsoft.Network/virtualNetworks/subnets/join/action",
+              "Microsoft.Resources/deployments/read",
+              "Microsoft.Resources/subscriptions/resourceGroups/read",
+              "Microsoft.Resources/subscriptions/resourceGroups/resources/read",
+              "Microsoft.Resources/subscriptions/operationresults/read",
+              "Microsoft.Storage/*/read",
+              "Microsoft.Storage/checknameavailability/read",
+              "Microsoft.Storage/register/action",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+              "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action",
+              "Microsoft.Storage/storageAccounts/read",
+              "Microsoft.Storage/storageAccounts/listKeys/action",
+              "Microsoft.Storage/storageAccounts/write"
+            ],
+            "role_data_actions": [
+              "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action"
+            ]
+          }
         }
       },
       {
@@ -326,13 +330,15 @@
         "region": "canadacentral",
         "container_id": "snet-cc",
         "properties": {
-          "size": "Standard_D4s_v5",
           "os": "ubuntu-22.04",
           "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
-          "image_urn": "azurecyclecloud:azure-cyclecloud:cyclecloud8-gen2:latest",
-          "image_plan": true,
-          "image_accept_terms": true,
-          "root_volume_gb": 128
+          "root_volume_gb": 128,
+          "azure": {
+            "size": "Standard_D4s_v5",
+            "image_urn": "azurecyclecloud:azure-cyclecloud:cyclecloud8-gen2:latest",
+            "image_plan": true,
+            "image_accept_terms": true
+          }
         }
       },
       {
@@ -348,9 +354,11 @@
         "resource_group": "rg",
         "properties": {
           "storage_class": "standard",
-          "account_replication": "LRS",
-          "storage_network": "private",
-          "shared_key_access": true
+          "azure": {
+            "account_replication": "LRS",
+            "storage_network": "private",
+            "shared_key_access": true
+          }
         }
       },
       {
@@ -364,7 +372,9 @@
         },
         "container_id": "snet-pe",
         "properties": {
-          "pe_subresource": "blob"
+          "azure": {
+            "pe_subresource": "blob"
+          }
         }
       },
       {

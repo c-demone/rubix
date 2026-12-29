@@ -276,13 +276,13 @@ func TestContainerID_MustBeContainerType(t *testing.T) {
 func TestVM_MissingSize(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.Size = ""
-	assertInvalid(t, d, "properties.size")
+	assertInvalid(t, d, "properties.azure.size")
 }
 
 func TestVM_InvalidSize(t *testing.T) {
 	d := validDiagram()
 	d.Resources[3].Properties.Size = "enormous"
-	assertInvalid(t, d, "properties.size")
+	assertInvalid(t, d, "properties.azure.size")
 }
 
 func TestVM_AllValidSizes(t *testing.T) {

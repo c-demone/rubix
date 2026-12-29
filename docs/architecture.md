@@ -134,6 +134,12 @@ list of edges (*protected by*, *mounts*, *reads from*, *writes to*,
 *routes to*, *sends outbound traffic through*, *uses routes from*, *peered with*, …). It's cloud-neutral in shape: `compute.virtual_machine`, not
 `azurerm_linux_virtual_machine`. The Azure compiler decides the Azure details.
 
+A setting in `properties` is **shared** when it means the same, with the same values, on at least two of Azure, AWS and
+Google Cloud: an address range, a port, an operating system. Otherwise it belongs to one cloud, and goes in that cloud's
+section: `properties.azure` holds VM sizes, SKUs, resource IDs, Entra ID and roles, the hub, and the like. When a second
+cloud comes, its settings get a section of their own and the shared ones stay as they are. In Go they're two structs,
+`Properties` and `AzureProperties`; `ir.PropertyPath` says where a setting is.
+
 A saved diagram is the IR in a `.rbx` file, written in a stable order so git diffs stay
 small (see [Saving and opening](files.md)). A diagram never contains credentials: it names
 a connection and pins the tenant and subscription it may deploy to.
@@ -197,7 +203,7 @@ See [Auth and credentials](auth.md) for the details.
 
 | You want to… | Start in | Then |
 |---|---|---|
-| Add an Azure resource type | `backend/ir` (type, properties, validation, `TypeInfo`) | emitter in `compiler/azure`, network model if it affects traffic, prices in `pricing`, icon in `frontend/src/components/canvas/iconKinds.ts`, its Azure type in `spend/match.go`, docs |
+| Add an Azure resource type | `backend/ir` (type, properties, validation, `TypeInfo`; a setting only Azure has goes in `AzureProperties`) | emitter in `compiler/azure`, network model if it affects traffic, prices in `pricing`, icon in `frontend/src/components/canvas/iconKinds.ts`, its Azure type in `spend/match.go`, docs |
 | Add a connection kind | `ir.Relationships` | validator rule, compiler, network model, [editing](editing.md) table |
 | Add a built-in rule | `backend/rules/builtin.yaml` | a Go function in `rules/env.go` if CEL needs one, and a row in [Review](review.md#built-in-rules) (a test checks); see [Rules, functions and fixes in Go](extending-rules.md) |
 | Add a template | `backend/templates/<id>.json` | its place in `templates.go`, an icon in `templateDrawings.ts`, a connectivity test, and [Templates](templates.md) |

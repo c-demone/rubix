@@ -1,3 +1,4 @@
+import { sectioned } from "./clouds"
 import type { Diagram } from "../types/ir"
 import { flattenGroups } from "./groups"
 import { migrateSizes } from "./vmSizes"
@@ -9,7 +10,7 @@ import { migrateSizes } from "./vmSizes"
  */
 
 export const EXT = ".rbx"
-export const IR_VERSION = "1.0.0"
+export const IR_VERSION = "2.0.0"
 
 /**
  * Writes a diagram in its canonical form, so the same diagram always gives the
@@ -76,14 +77,15 @@ export function fromText(text: string, what = "This file"): Diagram {
   if (!o || typeof o !== "object" || !o.metadata || !Array.isArray(o.resources)) {
     throw new Error(`${what} isn't a Rubix diagram (no metadata or resources).`)
   }
-  if (typeof o.version === "string" && o.version.split(".")[0] !== IR_VERSION.split(".")[0]) {
+  if (typeof o.version === "string" && Number(o.version.split(".")[0]) > Number(IR_VERSION.split(".")[0])) {
     throw new Error(`${what} was made by a newer Rubix (format ${o.version}). Update Rubix to open it.`)
   }
   // Sizes from before v0.5 (t-shirt sizes, "Exact Azure size") become the exact size.
   // Files written by hand or by other tools may leave out empty properties.
+  // Before format 2 (v0.9) Azure's own settings sat beside the shared ones; now they're under "azure".
   // Before v0.9 the resource group was a box around everything; now it's a setting.
   return flattenGroups(migrateSizes({
-    ...o, resources: o.resources.map((r) => ({ ...r, properties: r.properties ?? {} })), edges: Array.isArray(o.edges) ? o.edges : [],
+    ...o, version: IR_VERSION, resources: o.resources.map((r) => sectioned({ ...r, properties: r.properties ?? {} })), edges: Array.isArray(o.edges) ? o.edges : [],
   } as Diagram))
 }
 

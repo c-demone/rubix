@@ -68,7 +68,7 @@ function layout(d: Diagram, space: Space): Box {
   const place = (x?: (typeof shown)[number]): Box => {
     if (x && !(x.kind in PLATES)) {
       const s = x.kind === "pe" ? 0.62 : 1
-      return { kind: x.kind, id: x.r.id, name: x.r.name, w: s, h: s, items: [], firewall: x.kind === "xvnet" && !!(x.r.properties?.hub_firewall_ip || x.r.properties?.hub_secured) }
+      return { kind: x.kind, id: x.r.id, name: x.r.name, w: s, h: s, items: [], firewall: x.kind === "xvnet" && !!(x.r.properties?.azure?.hub_firewall_ip || x.r.properties?.azure?.hub_secured) }
     }
     const kids = (inside.get(x?.r.id) ?? []).map(place)
     const box = { kind: x?.kind, id: x?.r.id, name: x?.r.name }

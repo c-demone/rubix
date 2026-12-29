@@ -3,14 +3,14 @@ import { familyOf, filterSizes, migrateSizes } from "./vmSizes"
 import type { Diagram, Resource } from "../types/ir"
 
 const vm = (id: string, size: string, override?: Record<string, unknown>): Resource =>
-  ({ id, type: "compute.virtual_machine", name: id, provider: "azure", properties: { size }, canvas: { x: 0, y: 0 }, ...(override ? { provider_override: override } : {}) })
+  ({ id, type: "compute.virtual_machine", name: id, provider: "azure", properties: { azure: { size } }, canvas: { x: 0, y: 0 }, ...(override ? { provider_override: override } : {}) })
 const d = (...resources: Resource[]): Diagram =>
   ({ version: "1.0.0", metadata: { id: "d", name: "d", provider: "azure", region: "canadacentral", created_at: "", updated_at: "" }, resources, edges: [] })
 
 describe("VM sizes", () => {
   it("rewrites old sizes as the exact size they deployed as", () => {
     const out = migrateSizes(d(vm("a", "small"), vm("b", "xlarge", { size: "Standard_HB120rs_v3" }), vm("c", "Standard_D4s_v5"), vm("e", "large", { size: "Standard_D2s_v5", zone: "1" })))
-    expect(out.resources.map((r) => r.properties.size)).toEqual(["Standard_B1s", "Standard_HB120rs_v3", "Standard_D4s_v5", "Standard_D2s_v5"])
+    expect(out.resources.map((r) => r.properties.azure?.size)).toEqual(["Standard_B1s", "Standard_HB120rs_v3", "Standard_D4s_v5", "Standard_D2s_v5"])
     expect(out.resources[1].provider_override).toBeUndefined()
     expect(out.resources[3].provider_override).toEqual({ zone: "1" })
   })
