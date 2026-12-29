@@ -223,9 +223,15 @@ Lessons are recorded like the demo videos, but paced by a voice: each line of th
 its own action on screen, and the pointer moves with the words.
 
 ```sh
+python3 scripts/training/voice.py 04                    # reads the lines in a free voice
+python3 scripts/training/training.py record 04          # the video with its voice, and captions
+```
+
+The waits in a deploy play eight times as fast. To use your own voice instead:
+
+```sh
 python3 scripts/training/training.py script 04          # the lines to read out
 python3 scripts/training/training.py split 04 take.m4a  # one recording, cut into a file a line
-python3 scripts/training/training.py record 04          # the video with its voice, and captions
 ```
 
 Read the script in one go with about three seconds between lines; any phone or laptop recording
@@ -255,7 +261,7 @@ know the steps still work.
 **A narrated version** for people who can't be in the room is one film, paced by a voice:
 
 ```sh
-python3 scripts/training/voice.py demo af_heart VOICE_DIR    # a free voice that runs on your computer
+python3 scripts/training/voice.py demo af_heart VOICE_DIR   # a free voice that runs on your computer
 python3 scripts/live-demo/clips.py --narrated VOICE_DIR      # build/live-demo/rubix-live-demo-narrated.mp4
 ```
 
@@ -263,8 +269,9 @@ python3 scripts/live-demo/clips.py --narrated VOICE_DIR      # build/live-demo/r
 person's recording works the same way. The words aren't in the picture: they're a subtitle track in the file, which the
 player turns on or off, and an `.srt` beside it. For the slides' clips, `--captions off` leaves the captions out.
 
-`voice.py 04 af_heart build/training/04-catch-problems/voice` reads a lesson instead. The voice is
-[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), whose Apache 2.0 licence allows public and commercial use.
+The voice is [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), whose Apache 2.0 licence allows public and
+commercial use. The top of `scripts/training/voice.py` says what to install. It reads from Kokoro's own pronunciation
+dictionary, misaki, which needs Python 3.12 or older; a word it gets wrong goes in `SAY` in that file.
 
 ### The Learn pages
 
@@ -281,7 +288,7 @@ Make the release once, as a pre-release, so it's never offered as a version of R
 
 ```sh
 gh release create training --prerelease --latest=false --title "Training films" --notes "Shown on the Learn pages."
-gh release upload training build/training/04-catch-problems/04-catch-problems.{mp4,vtt} --clobber
+gh release upload training build/training/0*/0?-*.{mp4,vtt} --clobber
 gh workflow run docs.yml
 ```
 

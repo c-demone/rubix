@@ -7,6 +7,10 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Films for all eight lessons**, one to two minutes each, narrated, with captions. They show on the Learn pages once
+  they're published.
+- **The guides as booklets, on the docs site.** Learn links the newest user and developer guides (PDF), and All versions has
+  the guides for each version. Both appear by themselves once a release has them.
 - **Your architecture as a toy model, for presentations.** **File › Export…** now offers the toy picture and the flat map of
   your own diagram, as PNG or SVG: light or dark, with or without names, a colour legend and a background.
 - **A company hub has its own piece** in the toy picture of a diagram, with its firewall on top when it has one.

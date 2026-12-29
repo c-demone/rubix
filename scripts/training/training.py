@@ -38,6 +38,7 @@ from playwright.async_api import async_playwright  # noqa: E402
 OUT = R.ROOT / "build" / "training"
 # The app at 1440 × 810, filmed at 1920 × 1080: everything a third bigger, so it reads on a small screen.
 VIEW, SCALE = {"width": 1440, "height": 810}, 4 / 3
+FASTER = 8                # how much quicker a wait goes by
 GAP = 0.55                # a breath between lines
 WORDS_PER_SECOND = 2.35   # about 140 words a minute, when there's no voice yet
 
@@ -73,6 +74,24 @@ addEventListener('DOMContentLoaded', () => {
 """
 
 
+# Whether this computer reaches Azure's public price list.
+PRICES = "() => fetch('https://prices.azure.com/api/retail/prices?$top=1', {mode: 'no-cors', signal: AbortSignal.timeout(4000)}).then(() => true, () => false)"
+
+FILE = r"""([title, text]) => {
+  document.querySelector('#demo-window')?.remove()
+  if (!title) return
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  const paint = (s) => esc(s).replace(/^( *-? *)([a-z_]+:)/gm, '$1<b>$2</b>')
+  const [, before, when, after] = text.match(/^([\s\S]*?)( *when:[\s\S]*?\n)( *message:[\s\S]*)$/)
+  const t = document.createElement('div'); t.id = 'demo-window'
+  t.innerHTML = `<style>#demo-window{position:fixed;z-index:2147482000;left:50%;top:92px;transform:translateX(-50%);width:860px;border-radius:12px;background:#0d1117;
+    border:1px solid #39424f;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden}#demo-window header{padding:9px 14px;background:#1b222c;color:#c3ccd8;font:600 13px Inter,sans-serif}
+    #demo-window pre{margin:0;padding:14px 18px;color:#e6edf3;font:14px/1.6 "JetBrains Mono",monospace;white-space:pre-wrap}#demo-window b{color:#4da3ff;font-weight:500}
+    #demo-window .when{display:block}</style><header>${esc(title)}</header><pre>${paint(before)}<span class="when">${paint(when.replace(/\n$/, ''))}</span>${paint(after)}</pre>`
+  document.body.appendChild(t)
+}"""
+
+
 class Teacher(R.Director):
     """A Director that knows how long the current line lasts."""
 
@@ -82,6 +101,62 @@ class Teacher(R.Director):
         self.began, self.length = time.monotonic(), 0.0
         self.shield = page.locator(".rx-review-badge")
         self.cost = page.locator(".rx-cost-btn")
+
+        self.fast: list[tuple[float, float]] = []  # waits to speed up, as (start, end)
+        self.dock, self.panel, self.root = page.locator(".rx-dock"), page.locator(".rx-right"), R.ROOT
+
+    def node(self, name):
+        return self.page.locator(".rx-node", has_text=name).first
+
+    async def deployed(self) -> None:
+        """Waits for the deploy to finish. The film shows the wait eight times as fast."""
+        began = time.time()
+        await self.dock.get_by_text("Finished").wait_for(timeout=90_000)
+        self.fast.append((began, time.time()))
+
+    def warp(self, t: float) -> float:
+        """A moment's place in the film, with the waits sped up."""
+        return t - sum((min(t, b) - a) * (1 - 1 / FASTER) for a, b in self.fast if t > a)
+
+    def button(self, name):
+        return self.page.get_by_role("button", name=name, exact=True)
+
+    def review_card(self, text):
+        """The innermost card in the side panel that holds this text and has buttons of its own."""
+        return self.panel.locator("li, article, .rx-finding").filter(has_text=text).filter(has=self.page.get_by_role("button")).last
+
+    async def opening(self, title: str) -> None:
+        """Holds the title card for the first words, then shows the app."""
+        await self.until(0.55)
+        await self.title(None)
+        await self.until(1)
+
+    async def glide(self, x: float, y: float, s: float = 0.7) -> None:
+        await self.move_to(x, y, s)
+
+    async def glide_to(self, locator, s: float = 0.7) -> None:
+        await self.point(locator, s)
+
+    async def fit(self) -> None:
+        await self.page.locator(".react-flow__controls-fitview").click()
+        await self.pause(0.6)
+
+    async def add(self, name: str) -> None:
+        """Clicks a resource in the open toolbox."""
+        item = self.page.locator(".rx-toolbox__item", has=self.page.get_by_text(name, exact=True)).first
+        await item.scroll_into_view_if_needed()
+        await self.click(item, s=0.6)
+        await self.pause(0.4)
+
+    async def demo_target(self) -> None:
+        await self.click(self.page.get_by_text("Choose where this deploys"), s=0.7)
+        await self.pause(0.5)
+        await self.click(self.button("Save"), s=0.6)
+        await self.page.locator(".rx-target__label", has_text="Demo subscription").wait_for(timeout=5_000)
+
+    async def window(self, title: str | None, text: str = "") -> None:
+        """A text file over the app, as an editor would show it; the part after `when:` can be ringed (.when)."""
+        await self.page.evaluate(FILE, [title, text])
 
     def box(self, name):
         return self.page.get_by_text(name, exact=True).first
@@ -221,18 +296,33 @@ async def film(le) -> None:
         browser = await p.chromium.launch(executable_path=os.environ.get("TRAINING_CHROME") or None, args=[
             f"--force-device-scale-factor={SCALE:.6f}", f"--window-size={VIEW['width']},{VIEW['height']}"])
         ctx = await browser.new_context(viewport=VIEW)
+        await ctx.add_init_script("delete window.showSaveFilePicker; delete window.showOpenFilePicker;")
         await ctx.add_init_script(R.OVERLAY)
         await ctx.add_init_script(CARDS)
         page = await ctx.new_page()
         await page.goto(R.BASE)
         await page.wait_for_selector("[aria-label='Start a diagram']")
         await page.wait_for_timeout(1200)
-        await open_template(page, le.TEMPLATE)
-        await page.locator(".react-flow__controls-fitview").click()
+        # START: a template's name, a diagram's path, "blank", or nothing for the start screen.
+        start = getattr(le, "START", None)
+        if start and start.endswith(".rbx"):
+            async with page.expect_file_chooser() as chooser:
+                await page.get_by_role("button", name="Open…", exact=True).click()
+            await (await chooser.value).set_files(R.ROOT / start)
+            await page.locator(".react-flow__node").first.wait_for(timeout=10_000)
+        elif start == "blank":
+            await page.get_by_role("button", name="Blank diagram", exact=True).click()
+        elif start:
+            await open_template(page, start)
+        if start and start != "blank":
+            await page.locator(".react-flow__controls-fitview").click()
         await page.mouse.move(VIEW["width"] / 2, VIEW["height"] - 6)
         await page.wait_for_timeout(1500)
         d = Teacher(page)
-        prices = "—" not in await d.cost.inner_text()
+        if hasattr(le, "prepare"):
+            await le.prepare(d)
+        # The start screen's own prices are built in, so ask the price list itself.
+        prices = await page.evaluate(PRICES)
 
         frames = Path(tempfile.mkdtemp(prefix="rubix-lesson-"))
         cast = R.Screencast(page, frames)
@@ -250,7 +340,11 @@ async def film(le) -> None:
             said.append((at, d.length, text))
             if voice:
                 tracks.append((at, voice))
-            await act(d)
+            try:
+                await act(d)
+            except Exception:
+                await page.screenshot(path=dest / "failed.png")
+                raise
             late = time.monotonic() - d.began - d.length
             if late > 0.4:
                 print(f"  {name}: the screen runs {late:.1f} s past the voice")
@@ -258,6 +352,8 @@ async def film(le) -> None:
             await d.pause(GAP)
         await d.pause(1.2)
         end = await cast.stop()
+        cast.frames = [(d.warp(t), f) for t, f in cast.frames]
+        end, said, tracks = d.warp(end), [(d.warp(a), n, t) for a, n, t in said], [(d.warp(a), v) for a, v in tracks]
         zero = min(t for t, _ in cast.frames)
         silent = dest / "silent.mp4"
         cast.encode(end, silent)

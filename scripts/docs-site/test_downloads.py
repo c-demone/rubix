@@ -53,6 +53,16 @@ class Pages(unittest.TestCase):
         r["assets"].append({"name": "rubix-user-guide-0.9.0.pdf", "size": 1, "browser_download_url": "https://x/rubix-user-guide-0.9.0.pdf"})
         self.assertIn('Get the <a href="https://x/rubix-user-guide-0.9.0.pdf">user guide</a> as PDF', d.download_html(d.parse([r])[0]))
 
+    def test_learn_links_the_newest_booklets_there_are(self):
+        old, new = release("v0.8.0"), release("v0.9.0")
+        self.assertIsNone(d.guides_html(d.parse([old, new])))
+        for name in ("user-guide", "developer-guide"):
+            old["assets"].append({"name": f"rubix-{name}-0.8.0.pdf", "size": 1, "browser_download_url": f"https://x/{name}.pdf"})
+        line = d.guides_html(d.parse([old, new]))
+        self.assertIn('<a href="https://x/user-guide.pdf">user guide</a> and the <a href="https://x/developer-guide.pdf">developer guide</a>', line)
+        self.assertIn("(v0.8.0)", line)
+        self.assertIn("| [User](https://x/user-guide.pdf) · [Developer](https://x/developer-guide.pdf) |", d.versions_md(d.parse([old, new])))
+
     def test_versions_lists_everything(self):
         table = d.versions_md(d.parse([release("v0.9.0-rc.1", pre=True), release("v0.8.0"), release("v0.7.0", files=["Rubix-0.7.0-win-x64.exe"])]))
         self.assertIn("**v0.8.0** (latest)", table)

@@ -11,3 +11,7 @@ Azure account. Before you start, switch to **demo mode**: click **or try a demo*
 General › Demo mode**. Nothing you do there is created or billed. (Demo mode is in the app from version 0.9.)
 
 <!-- rubix:lessons -->
+
+<!-- rubix:guides -->
+Prefer to read? The [Quickstart](../quickstart.md) covers the same ground in writing, and the menu has a page on every part of Rubix.
+<!-- /rubix:guides -->

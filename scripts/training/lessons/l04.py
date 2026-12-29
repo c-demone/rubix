@@ -3,7 +3,7 @@
 NUMBER = "04"
 SLUG = "catch-problems"
 TITLE = "Catch problems early"
-TEMPLATE = "Web tier"
+START = "Web tier"
 RECAP = ["Watch the shield", "Read what it tells you", "Fix it while it's a drawing"]
 
 
