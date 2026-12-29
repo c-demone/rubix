@@ -251,8 +251,8 @@ To give everyone on a machine the same standards, an administrator puts pack fil
 | Windows | `%ProgramData%\Rubix\packs` |
 | Linux | `/etc/rubix/packs` |
 
-or sets `RUBIX_PACKS_DIR` to another folder. Packs there are always on and can't be
-removed or replaced from the app. Distribute them however you manage machines (Intune,
+Packs there are always on and can't be removed or replaced from the app. `RUBIX_PACKS_DIR` can name a second folder. It
+adds to this one, and never replaces it. Distribute them however you manage machines (Intune,
 Jamf, a config-management tool, a synced folder from a git repository). Rubix reads the
 folder when it starts.
 

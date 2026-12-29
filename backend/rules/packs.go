@@ -19,14 +19,15 @@ import (
 //
 //   - user packs, added in Settings › Rule packs and kept in the data folder
 //     (<data>/packs/<slug>.yaml); each can be turned off;
-//   - institution packs, put in a folder by an administrator (RUBIX_PACKS_DIR,
-//     or the machine-wide folder); always on and can't be removed in the app.
+//   - institution packs, put in the machine-wide folder by an administrator
+//     (RUBIX_PACKS_DIR adds a second folder); always on and can't be removed in
+//     the app.
 //
 // Review runs the built-in pack plus every pack that is on. A pack that stops
 // loading (edited by hand into a mistake) is skipped and listed with its error.
 type Packs struct {
-	Dir         string // user packs
-	Institution string // institution packs; "" for none
+	Dir         string   // user packs
+	Institution []string // folders of institution packs, the first one winning
 
 	mu     sync.Mutex
 	engine *Engine
@@ -129,7 +130,9 @@ func (s *Packs) all() ([]loaded, *Engine, error) {
 	}
 	list := []loaded{{info: PackInfo{Name: bp.Name, Slug: "rubix", Version: bp.Version, Description: bp.Description,
 		Rules: len(bp.Rules), Source: SourceBuiltin, Enabled: true, Locked: true}, pack: bp}}
-	list = append(list, readDir(s.Institution, SourceInstitution, nil)...)
+	for _, dir := range s.Institution {
+		list = append(list, readDir(dir, SourceInstitution, nil)...)
+	}
 	list = append(list, readDir(s.Dir, SourceUser, s.disabled())...)
 
 	// Compile one at a time on top of what's already accepted, so a pack with

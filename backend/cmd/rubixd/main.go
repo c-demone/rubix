@@ -26,7 +26,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -239,26 +238,6 @@ func defaultDir() string {
 		return filepath.Join(d, "Rubix")
 	}
 	return filepath.Join(os.TempDir(), "rubix")
-}
-
-// institutionPacks is the folder an administrator puts rule packs in for
-// everyone on the machine: RUBIX_PACKS_DIR, else the platform's machine-wide
-// folder. Packs there are always on.
-func institutionPacks() string {
-	if d := os.Getenv("RUBIX_PACKS_DIR"); d != "" {
-		return d
-	}
-	switch runtime.GOOS {
-	case "darwin":
-		return "/Library/Application Support/Rubix/packs"
-	case "windows":
-		if pd := os.Getenv("ProgramData"); pd != "" {
-			return filepath.Join(pd, "Rubix", "packs")
-		}
-		return ""
-	default:
-		return "/etc/rubix/packs"
-	}
 }
 
 func randomToken() string {
