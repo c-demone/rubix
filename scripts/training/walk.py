@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does every written lesson in the real app, and takes its picture.
 
-    python3 scripts/training/walk.py          # all eight
+    python3 scripts/training/walk.py          # every one
     python3 scripts/training/walk.py 3 7      # some of them
 
 The lessons are in docs/learn. If the app changes and a step no longer works, this
@@ -13,7 +13,9 @@ import asyncio
 import io
 import os
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -240,25 +242,58 @@ async def look_after_production(a):
     await expect(p.locator(".rx-node", has_text=re.compile(r"^st\d|st1"))).to_have_count(0, timeout=5_000)
 
 
+async def add_pack(a, path):
+    async with a.page.expect_file_chooser() as chooser:
+        await a.button("Add pack…").click()
+    await (await chooser.value).set_files(path)
+
+
+def rubixd(rule, diagram):
+    return subprocess.run([R.ROOT / "bin" / "rubixd", "rules", "check", rule, diagram], cwd=R.ROOT, capture_output=True, text=True).stdout
+
+
 async def your_own_rules(a):
-    p = a.page
-    await a.open_file("examples/training/lesson-08-exercise.rbx")
+    p, rule, diagram = a.page, "examples/training/ssh-from-office.yaml", "examples/training/lesson-08-exercise.rbx"
+    on_the_page = re.search(r"```yaml.*?\n(.*?)```", (R.ROOT / "docs/learn/your-own-rules.md").read_text(), re.S)[1]
+    assert "--8<--" in on_the_page and rule in on_the_page
+    assert rubixd(rule, diagram).splitlines()[1:] == [f"{diagram}: error our.ssh-from-office: nsg-partner lets people sign in from outside the company"]
+    await a.open_file(diagram)
     await a.shield_is("ok")
     await p.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     await p.get_by_role("tab", name="Rule packs").click()
-    async with p.expect_file_chooser() as chooser:
-        await a.button("Add pack…").click()
-    await (await chooser.value).set_files(R.ROOT / "examples/first-rule/5-cidr-within.yaml")
-    await p.locator(".rx-settings").get_by_text("My first pack").wait_for(timeout=5_000)
+    await add_pack(a, R.ROOT / rule)
+    await p.locator(".rx-settings").get_by_text("Our rules 1.0").wait_for(timeout=5_000)
+    typo = Path(tempfile.mkdtemp()) / "typo.yaml"
+    typo.write_text((R.ROOT / rule).read_text().replace("cidr_within", "cidr_witin"))
+    await add_pack(a, typo)
+    await p.locator(".rx-settings").get_by_text("did you mean 'cidr_within'").wait_for(timeout=5_000)
     await p.keyboard.press("Escape")
     await a.shield_is("error|err")
     await a.shield.click()
-    await expect(a.panel).to_contain_text("My first pack", timeout=5_000)
-    await expect(a.panel).to_contain_text("nsg-partner accepts SSH")
+    await expect(a.panel).to_contain_text("nsg-partner lets people sign in", timeout=5_000)
     await a.fit()
 
 
-LESSONS = [meet_rubix, first_network, who_can_reach_what, catch_problems, plan_deploy_destroy, ask_the_assistant, look_after_production, your_own_rules]
+async def your_own_function(a):
+    """The Go side has its own tests (backend/rules/cidr_test.go); this is the rule that uses the function."""
+    p, rule = a.page, "examples/first-rule/5-cidr-within.yaml"
+    assert rubixd(rule, "examples/first-rule/test-cases.rbx").count(": error ") == 6
+    await a.open_file("examples/training/lesson-08-exercise.rbx")
+    await p.locator("nav[aria-label=Main] [aria-label=Settings]").click()
+    await p.get_by_role("tab", name="Rule packs").click()
+    old = a.button("Remove")  # the rule from lesson 8
+    if await old.count():
+        await old.click()
+        await old.wait_for(state="hidden", timeout=5_000)
+    await add_pack(a, R.ROOT / rule)
+    await p.locator(".rx-settings").get_by_text("My first pack").wait_for(timeout=5_000)
+    await p.keyboard.press("Escape")
+    await a.shield.click()
+    await expect(a.panel).to_contain_text("nsg-partner accepts SSH", timeout=5_000)
+    await a.fit()
+
+
+LESSONS = [meet_rubix, first_network, who_can_reach_what, catch_problems, plan_deploy_destroy, ask_the_assistant, look_after_production, your_own_rules, your_own_function]
 OWN_PICTURE = {3, 4, 5, 6, 7}  # taken part-way, where the lesson is at its most telling
 
 

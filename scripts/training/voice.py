@@ -24,7 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 # Words whose spelling misleads: the sounds are misaki's own.
-SAY = {"NAT": "nˈæt"}
+SAY = {"NAT": "nˈæt", "rubixd": "ɹˈubɪks dˈi", "cidr": "sˈIdəɹ"}
 
 
 def script(what: str) -> tuple[list[str], Path]:
@@ -35,7 +35,8 @@ def script(what: str) -> tuple[list[str], Path]:
     tree = ast.parse((HERE / "lessons" / f"l{int(what):02d}.py").read_text())
     names = {n.targets[0].id: n.value for n in tree.body if isinstance(n, ast.Assign)}
     folder = f"{ast.literal_eval(names['NUMBER'])}-{ast.literal_eval(names['SLUG'])}"
-    return [ast.literal_eval(b.elts[1]) for b in names["BEATS"].elts], ROOT / "build" / "training" / folder / "voice"
+    lines = [ast.literal_eval(b.elts[1]) for b in names["BEATS"].elts] + [(HERE / "ending.txt").read_text().strip()]
+    return lines, ROOT / "build" / "training" / folder / "voice"
 
 
 def main() -> None:
