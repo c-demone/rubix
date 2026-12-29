@@ -530,10 +530,11 @@ func TestLoadBalancer_Valid(t *testing.T) {
 	assertValid(t, d)
 }
 
-func TestLoadBalancer_MissingType(t *testing.T) {
+// The type is optional: Rubix makes the same load balancer either way.
+func TestLoadBalancer_NoType(t *testing.T) {
 	d := validDiagram()
 	d.Resources = append(d.Resources, newLB(""))
-	assertInvalid(t, d, "lb_type")
+	assertValid(t, d)
 }
 
 func TestLoadBalancer_InvalidType(t *testing.T) {

@@ -543,9 +543,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 		}
 
 	case TypeLoadBalancer:
-		if p.LBType == "" {
-			fail("lb_type", "network.load_balancer requires properties.lb_type")
-		} else if !isValidLBType(p.LBType) {
+		if p.LBType != "" && !isValidLBType(p.LBType) {
 			fail("lb_type", "properties.lb_type %q is invalid (use: application/network)", p.LBType)
 		}
 

@@ -123,7 +123,6 @@
       "region": "canadacentral",
       "container_id": "snet-app",
       "properties": {
-        "lb_type": "application",
         "port": 80,
         "protocol": "tcp"
       }

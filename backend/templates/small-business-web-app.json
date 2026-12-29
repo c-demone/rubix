@@ -161,7 +161,6 @@
         "region": "canadacentral",
         "container_id": "snet-web",
         "properties": {
-          "lb_type": "application",
           "port": 443,
           "protocol": "tcp",
           "health_check_path": "/"

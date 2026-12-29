@@ -87,7 +87,6 @@ func TestSchemaCoversEveryType(t *testing.T) {
 func TestEnumOptionsValidate(t *testing.T) {
 	check := map[string]func(string) bool{
 		"properties.azure.size":                func(s string) bool { return isValidVMSize(VMSize(s)) },
-		"properties.lb_type":                   func(s string) bool { return isValidLBType(LBType(s)) },
 		"properties.disk_type":                 func(s string) bool { return isValidDiskType(DiskType(s)) },
 		"properties.storage_class":             func(s string) bool { return isValidStorageClass(StorageClass(s)) },
 		"properties.azure.account_replication": func(s string) bool { return isValidStorageReplication(StorageReplication(s)) },

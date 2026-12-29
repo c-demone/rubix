@@ -119,6 +119,8 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
+- **Load balancers no longer offer "Application (layer 7)".** It built the same layer 4 load balancer as "Network". Saved
+  diagrams that have it open as before, and deploy the same.
 - **Explain in demo mode** explains the finding. One that mentioned a hub or a firewall made the demo assistant propose a
   whole new network. It also no longer says a design is clean when your own rules still object to it.
 - **Review errors stop Plan and Deploy in the backend too**, not only in the window, so a company rule holds however a run is
