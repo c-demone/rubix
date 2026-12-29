@@ -7,6 +7,8 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **The Download page has a card for each guide (PDF)** once a release comes with them, and downloads `rubixd` for your system
+  directly instead of pointing at a list of files.
 - **The lessons keep themselves up to date.** CI does them all in the app on every pull request, and a new *Film the lessons*
   workflow makes the films again and puts them on the docs site: with a button, and after every release.
   [Making lessons](docs/lessons.md) explains how to re-make, change and add them.

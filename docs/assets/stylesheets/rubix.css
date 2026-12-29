@@ -103,7 +103,7 @@
 .rx-dl__icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
 .rx-dl__icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.md-typeset a.rx-dl__node.small { justify-content: space-between; gap: 10px; padding: 15px 14px; color: var(--body); font-size: 14px; line-height: 20px; }
+.md-typeset .rx-dl__node.small { justify-content: space-between; gap: 10px; padding: 15px 14px; color: var(--body); font-size: 14px; line-height: 20px; }
 .rx-dl__node.small b { display: block; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--bright); }
 .md-typeset a.rx-dl__node.small:hover { border-color: var(--c); }
 .rx-dl__src { display: flex; justify-content: center; }

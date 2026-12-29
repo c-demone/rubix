@@ -46,12 +46,20 @@ class Pages(unittest.TestCase):
         self.assertTrue(all("/v0.9.0/" in f for f in files))
         self.assertFalse(any(f.endswith(".blockmap") for f in files))
         self.assertIn('href="../versions/"', page)
-        self.assertNotIn("as PDF", page)
+        self.assertNotIn("PDF", page)
+        self.assertNotIn("rubixd", page)
 
     def test_pdf_guides_show_when_the_release_has_them(self):
         r = release("v0.9.0")
         r["assets"].append({"name": "rubix-user-guide-0.9.0.pdf", "size": 1, "browser_download_url": "https://x/rubix-user-guide-0.9.0.pdf"})
-        self.assertIn('Get the <a href="https://x/rubix-user-guide-0.9.0.pdf">user guide</a> as PDF', d.download_html(d.parse([r])[0]))
+        self.assertIn('href="https://x/rubix-user-guide-0.9.0.pdf"><span><b>User guide</b>PDF, 1 MB', d.download_html(d.parse([r])[0]))
+
+    def test_rubixd_downloads_for_each_system(self):
+        r = release("v0.9.0")
+        for end in ("mac-arm64.tar.gz", "win-x86_64.zip", "linux-x86_64.tar.gz"):
+            r["assets"].append({"name": f"rubixd-v0.9.0-{end}", "size": 1, "browser_download_url": f"https://x/{end}"})
+        self.assertIn('<b>rubixd</b><a href="https://x/mac-arm64.tar.gz">macOS</a>\u00a0· <a href="https://x/win-x86_64.zip">Windows</a>\u00a0· '
+                      '<a href="https://x/linux-x86_64.tar.gz">Linux</a>', d.download_html(d.parse([r])[0]))
 
     def test_learn_links_the_newest_booklets_there_are(self):
         old, new = release("v0.8.0"), release("v0.9.0")

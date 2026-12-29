@@ -34,6 +34,7 @@ INSTALLERS = {
     "deb": "-linux-amd64.deb",
 }
 CHECKSUMS = "SHA256SUMS.txt"
+RUBIXD = {"macOS": "-mac-arm64.tar.gz", "Windows": "-win-x86_64.zip", "Linux": "-linux-x86_64.tar.gz"}
 NBSP = "\u00a0"  # keeps a date on one line
 
 
@@ -128,6 +129,20 @@ def small(href: str, name: str, sub: str, icon: str, kind: str) -> str:
     return (f'<a class="rx-dl__node {kind} small" href="{html.escape(href)}"><span><b>{name}</b>{sub}</span>{glyph(icon)}</a>')
 
 
+def rubixd(r: Release) -> str:
+    """The backend on its own: a card with a download for each system."""
+    found = [(name, r.find(f"rubixd-{r.tag}{end}")) for name, end in RUBIXD.items()]
+    links = f"{NBSP}· ".join(f'<a href="{html.escape(a["browser_download_url"])}">{name}</a>' for name, a in found if a)
+    if not links:
+        return ""
+    return f'<div class="rx-dl__node network small"><span><b>rubixd</b>{links}</span>{glyph("server")}</div>'
+
+
+def booklets(r: Release) -> list[str]:
+    """A card for each PDF guide, once a release has them."""
+    return [small(href, n.capitalize(), f"PDF, {size(r.find(href.rsplit('/', 1)[1]))}", "book", "data") for n, href in guides(r)]
+
+
 def guides(r: Release) -> list[tuple[str, str]]:
     """The PDF booklets a release has: (name, link)."""
     v = r.tag[1:]
@@ -146,7 +161,6 @@ def guides_html(releases: list[Release]) -> str | None:
 
 def download_html(r: Release) -> str:
     f = {k: r.find(e) for k, e in INSTALLERS.items()}
-    pdfs = " and ".join(f'<a href="{html.escape(href)}">{n}</a>' for n, href in guides(r))
     out = [
         '<div class="rx-dl">',
         '<p class="rx-dl__first" data-rx-detect hidden><a class="md-button md-button--primary" href="#platforms">Download</a></p>',
@@ -161,13 +175,13 @@ def download_html(r: Release) -> str:
         platform("linux", "Linux", "64-bit, x64", button(f["appimage"], "AppImage") + button(f["deb"], ".deb", False)),
         "</div>",
         '<div class="rx-dl__group inner"><div class="rx-dl__label"><b>also</b> in this release</div><div class="rx-dl__also">',
-        small("../", "Documentation", "User, developer guides", "book", "data"),
+        *booklets(r),
+        small("../", "Documentation", "On this site", "book", "data"),
         small(r.files[CHECKSUMS]["browser_download_url"], "Checksums", "SHA-256, every file", "shield", "ir"),
-        small(f"{r.url}#assets", "rubixd", "The backend on its own", "server", "network"),
+        rubixd(r),
         small(r.url, "Release notes", "What changed", "note", "storage"),
         small("../versions/", "Older versions", "Every release", "history", "compute"),
         "</div></div></div>",
-        f'<p class="rx-dl__pdfs">Prefer to read offline? Get the {pdfs} as PDF.</p>' if pdfs else "",
         "</div>",
     ]
     return "\n".join(x for x in out if x)
