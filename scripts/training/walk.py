@@ -281,6 +281,7 @@ async def your_own_function(a):
     await a.open_file("examples/training/lesson-08-exercise.rbx")
     await p.locator("nav[aria-label=Main] [aria-label=Settings]").click()
     await p.get_by_role("tab", name="Rule packs").click()
+    await p.locator(".rx-pack").first.wait_for()  # the list has loaded
     old = a.button("Remove")  # the rule from lesson 8
     if await old.count():
         await old.click()

@@ -7,7 +7,7 @@ lesson:
   track: check
   about: >-
     For when a rule can't say what you need: write a function in Go, test it, and use it in a rule.
-  card: For when a rule isn't enough. Takes some Go.
+  card: Write one in code, then use it in a rule.
   picture: Review in Rubix showing the findings of a rule that uses the cidr_within function
   files:
     - examples/first-rule/test-cases.rbx
