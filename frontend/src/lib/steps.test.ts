@@ -9,13 +9,13 @@ const tiers = {
   "500": { min: 4, step: 4, max: 128 },
 }
 const capacity: FieldSpec = {
-  path: "properties.lustre_capacity_tib", label: "Capacity (TiB)", kind: "number", min: 4,
-  steps_by: { on: "properties.lustre_throughput", ranges: tiers },
+  path: "properties.azure.lustre_capacity_tib", label: "Capacity (TiB)", kind: "number", min: 4,
+  steps_by: { on: "properties.azure.lustre_throughput", ranges: tiers },
 }
-const tier: FieldSpec = { path: "properties.lustre_throughput", label: "Throughput per TiB", kind: "enum" }
+const tier: FieldSpec = { path: "properties.azure.lustre_throughput", label: "Throughput per TiB", kind: "enum" }
 const lustre = (t: string, tib: number): Resource => ({
   id: "amlfs", type: "storage.lustre", name: "amlfs-1", provider: "azure", canvas: { x: 0, y: 0 },
-  properties: { lustre_throughput: t, lustre_capacity_tib: tib } as Resource["properties"],
+  properties: { azure: { lustre_throughput: t, lustre_capacity_tib: tib } } as Resource["properties"],
 })
 
 describe("stepped number fields", () => {
@@ -33,11 +33,11 @@ describe("stepped number fields", () => {
   })
 
   it("moves the capacity when the tier changes", () => {
-    const r = snapDependents(lustre("40", 16), [tier, capacity], "properties.lustre_throughput")
-    expect(r.properties.lustre_capacity_tib).toBe(48)
+    const r = snapDependents(lustre("40", 16), [tier, capacity], "properties.azure.lustre_throughput")
+    expect(r.properties.azure?.lustre_capacity_tib).toBe(48)
     const same = lustre("500", 16)
-    expect(snapDependents(same, [tier, capacity], "properties.lustre_throughput")).toBe(same) // 16 is fine at 500 MB/s
-    expect(snapDependents(lustre("40", 16), [tier, capacity], "name").properties.lustre_capacity_tib).toBe(16) // other fields don't snap
+    expect(snapDependents(same, [tier, capacity], "properties.azure.lustre_throughput")).toBe(same) // 16 is fine at 500 MB/s
+    expect(snapDependents(lustre("40", 16), [tier, capacity], "name").properties.azure?.lustre_capacity_tib).toBe(16) // other fields don't snap
   })
 })
 

@@ -85,6 +85,23 @@ So saving a diagram you haven't changed gives the same file apart from `updated_
 and a real change (say an NSG rule's source) shows up as a one- or two-line diff.
 Resources stay in the order the editor keeps them in.
 
+### Shared settings, and Azure's own
+
+A resource's `properties` hold what means the same on any cloud. What only Azure has, or what has Azure's own names, is
+under `azure`:
+
+```json
+"properties": {
+  "azure": {
+    "size": "Standard_B1s"
+  },
+  "os": "ubuntu-22.04"
+}
+```
+
+This is format 2, from Rubix 0.9. An older file is upgraded when you open it, and saved in the new form: what it deploys
+doesn't change. Rubix 0.8 can't open a file saved by 0.9. It says so, and asks you to update.
+
 ## Where things are kept (desktop)
 
 Your diagrams are wherever you save them. Rubix's own files live in its data folder

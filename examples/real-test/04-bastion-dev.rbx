@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-04-bastion-dev",
     "name": "rt-04-bastion-dev",
@@ -97,7 +97,9 @@
       "region": "canadacentral",
       "container_id": "snet-app",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
         "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
@@ -114,7 +116,9 @@
       "region": "canadacentral",
       "container_id": "vnet",
       "properties": {
-        "bastion_sku": "developer"
+        "azure": {
+          "bastion_sku": "developer"
+        }
       }
     }
   ],

@@ -7,7 +7,10 @@ import (
 
 // Version is the current IR schema version.
 // Increment when making breaking changes to the schema.
-const Version = "1.0.0"
+//
+// 2: each cloud's own settings moved into a section (properties.azure). Format 1
+// is still read (Properties.UnmarshalJSON), and saved again as 2.
+const Version = "2.0.0"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TOP LEVEL
@@ -293,13 +296,120 @@ func IsContainer(t ResourceType) bool {
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Properties struct {
+	// Azure holds the settings that only Azure has, or whose values are Azure's
+	// own names. They're under "azure" in a saved diagram, and read here as if
+	// they were fields of Properties.
+	AzureProperties `json:"azure,omitzero"`
 
 	// ── Management: Resource Group ─────────────────────────────────────────
 	Tags map[string]string `json:"tags,omitempty"`
 
 	// ── Compute: Virtual Machine ───────────────────────────────────────────
+	OS            string `json:"os,omitempty"`
+	OSArch        string `json:"os_arch,omitempty"`
+	AdminUsername string `json:"admin_username,omitempty"`
+	AdminPassword string `json:"admin_password,omitempty"`
+	// CredentialVault is the id of a key vault in the diagram. For Windows,
+	// Terraform generates the admin password and keeps it there as the secret
+	// "<name>-admin-password", so the password is never written down.
+	CredentialVault  string `json:"credential_vault,omitempty"`
+	SSHKey           string `json:"ssh_key,omitempty"` // public key text ("ssh-ed25519 AAAA… user@host"), not a file path
+	PublicIP         bool   `json:"public_ip,omitempty"`
+	UserData         string `json:"user_data,omitempty"`
+	CustomData       string `json:"custom_data,omitempty"`
+	RootVolumeGB     int    `json:"root_volume_gb,omitempty"`
+	AvailabilityZone string `json:"availability_zone,omitempty"`
+	PrivateIP        string `json:"private_ip,omitempty"`    // static private address; blank = dynamic
+	IPForwarding     bool   `json:"ip_forwarding,omitempty"` // forwards traffic for others (firewall, router)
+
+	// ── Compute: Scale Set ─────────────────────────────────────────────────
+	// A scale set uses the VM fields above (size, OS, key, disk...) for every
+	// instance, plus these.
+	Instances    int           `json:"instances,omitempty"`      // how many VMs; 0 keeps the pool empty
+	Spot         bool          `json:"spot,omitempty"`           // Azure Spot: spare capacity at a discount, can be taken back
+	SpotMaxPrice float64       `json:"spot_max_price,omitempty"` // USD per hour per VM; 0 = up to the regular price
+	DataDisks    []DataDiskRef `json:"data_disks,omitempty"`
+
+	// ── Networking: VPC / VNet ─────────────────────────────────────────────
+	CIDRBlock       string   `json:"cidr_block,omitempty"`
+	AdditionalCIDRs []string `json:"additional_cidrs,omitempty"`
+	DNSSupport      bool     `json:"dns_support,omitempty"`
+	DNSHostnames    bool     `json:"dns_hostnames,omitempty"`
+	DNSServers      []string `json:"dns_servers,omitempty"`
+
+	// ── Networking: Subnet ─────────────────────────────────────────────────
+	// CIDRBlock is reused from VPC section above
+	Public     bool   `json:"public,omitempty"`
+	NATGateway string `json:"nat_gateway,omitempty"`
+
+	// ── Networking: Security Group (description also used by custom roles) ─
+	SecurityGroupDescription string         `json:"description,omitempty"`
+	IngressRules             []SecurityRule `json:"ingress,omitempty"`
+	EgressRules              []SecurityRule `json:"egress,omitempty"`
+
+	// ── Networking: Route Table ────────────────────────────────────────────
+	// Subnets use it with routed_by edges.
+	Routes []RouteEntry `json:"routes,omitempty"`
+
+	// ── Networking: Azure Firewall ─────────────────────────────────────────
+	FirewallRules []FirewallRule `json:"firewall_rules,omitempty"`
+
+	// ── Networking: Load Balancer ──────────────────────────────────────────
+	LBType          LBType `json:"lb_type,omitempty"`
+	Internal        bool   `json:"internal,omitempty"`
+	Protocol        string `json:"protocol,omitempty"`
+	Port            int    `json:"port,omitempty"`
+	HealthCheckPath string `json:"health_check_path,omitempty"`
+
+	// ── Storage: Block (Managed Disk / EBS / Persistent Disk) ─────────────
+	// DiskType: abstract type - compiler maps to DiskSKU.
+	// DiskSKU: provider-specific SKU - set when user wants explicit control.
+	// IOPS / ThroughputMBps: only for UltraSSD (Azure), io1/io2 (AWS), pd-extreme (GCP).
+	// MultiAttach: allow attachment to multiple VMs - AWS io1/io2 only.
+	SizeGB         int      `json:"size_gb,omitempty"`
+	DiskType       DiskType `json:"disk_type,omitempty"`
+	IOPS           int      `json:"iops,omitempty"`
+	ThroughputMBps int      `json:"throughput_mbps,omitempty"`
+	Encrypted      bool     `json:"encrypted,omitempty"`
+	MultiAttach    bool     `json:"multi_attach,omitempty"`
+
+	// ── Storage: Object (Blob / S3 / GCS) ─────────────────────────────────
+	// StorageClass: abstract tier - compiler maps to provider value.
+	// AccountKind / AccountReplication: Azure-specific.
+	// Versioning / PublicAccess / StaticWebsite: cross-cloud.
+	StorageClass      StorageClass `json:"storage_class,omitempty"`
+	Versioning        bool         `json:"versioning,omitempty"`
+	PublicAccess      bool         `json:"public_access,omitempty"`
+	ObjectReplication bool         `json:"object_replication,omitempty"`
+	StaticWebsite     bool         `json:"static_website,omitempty"`
+
+	// ── Storage: File Share ────────────────────────────────────────────────
+	// Azure: azurerm_storage_share inside azurerm_storage_account
+	// AWS:   aws_efs_file_system (Elastic File System)
+	// GCP:   google_filestore_instance
+	//
+	// FileShareSKU + FileShareProtocol drive which Terraform resource is used.
+	// Premium + NFS on Azure requires FileStorage account kind.
+	FileShareSizeGB   int               `json:"file_share_size_gb,omitempty"`
+	FileShareProtocol FileShareProtocol `json:"file_share_protocol,omitempty"`
+	BackupEnabled     bool              `json:"backup_enabled,omitempty"`
+
+	// ── Security: Key Vault ────────────────────────────────────────────────
+	// Log Analytics workspace.
+	LogRetentionDays int `json:"log_retention_days,omitempty"` // 30 (default) to 730
+	// LogCollect "none" stops the diagram's resources sending their logs
+	// here; empty (default) sends them all.
+	LogCollect string `json:"log_collect,omitempty"`
+}
+
+// AzureProperties are the settings under "azure" in a resource's properties.
+//
+// A setting is shared (in Properties) when it means the same, with the same
+// values, on at least two of Azure, AWS and Google Cloud. Otherwise it goes
+// here, and another cloud's in a section of its own.
+type AzureProperties struct {
+	// ── Compute: Virtual Machine ───────────────────────────────────────────
 	Size VMSize `json:"size,omitempty"`
-	OS   string `json:"os,omitempty"`
 	// Own image instead of the built-in one for OS (see image.go). OS still
 	// says Linux or Windows.
 	ImageID  string `json:"image_id,omitempty"`  // managed or Compute Gallery image, by resource ID
@@ -307,28 +417,13 @@ type Properties struct {
 	// ImagePlan: the Marketplace image is sold with a purchase plan (its
 	// publisher, offer and SKU); ImageAcceptTerms has Rubix accept its terms
 	// in the subscription.
-	ImagePlan        bool   `json:"image_plan,omitempty"`
-	ImageAcceptTerms bool   `json:"image_accept_terms,omitempty"`
-	OSArch           string `json:"os_arch,omitempty"`
-	AdminUsername    string `json:"admin_username,omitempty"`
-	AdminPassword    string `json:"admin_password,omitempty"`
-	// CredentialVault is the id of a key vault in the diagram. For Windows,
-	// Terraform generates the admin password and keeps it there as the secret
-	// "<name>-admin-password", so the password is never written down.
-	CredentialVault         string         `json:"credential_vault,omitempty"`
-	SSHKey                  string         `json:"ssh_key,omitempty"` // public key text ("ssh-ed25519 AAAA… user@host"), not a file path
-	PublicIP                bool           `json:"public_ip,omitempty"`
+	ImagePlan               bool           `json:"image_plan,omitempty"`
+	ImageAcceptTerms        bool           `json:"image_accept_terms,omitempty"`
 	PublicIPSKU             PublicIPSKU    `json:"public_ip_sku,omitempty"`
-	UserData                string         `json:"user_data,omitempty"`
-	CustomData              string         `json:"custom_data,omitempty"`
-	RootVolumeGB            int            `json:"root_volume_gb,omitempty"`
 	RootVolumeSKU           DiskSKU        `json:"root_volume_sku,omitempty"`
-	AvailabilityZone        string         `json:"availability_zone,omitempty"`
 	AvailabilitySet         string         `json:"availability_set,omitempty"`
 	UltraSSDEnabled         bool           `json:"ultra_ssd_enabled,omitempty"`
 	AcceleratedNetworking   bool           `json:"accelerated_networking,omitempty"`
-	PrivateIP               string         `json:"private_ip,omitempty"`    // static private address; blank = dynamic
-	IPForwarding            bool           `json:"ip_forwarding,omitempty"` // forwards traffic for others (firewall, router)
 	BootDiagnostics         bool           `json:"boot_diagnostics,omitempty"`
 	EncryptionAtHost        bool           `json:"encryption_at_host,omitempty"`
 	ProximityPlacementGroup string         `json:"proximity_placement_group,omitempty"`
@@ -340,22 +435,11 @@ type Properties struct {
 	EntraLogin bool `json:"entra_login,omitempty"`
 
 	// ── Compute: Scale Set ─────────────────────────────────────────────────
-	// A scale set uses the VM fields above (size, OS, key, disk...) for every
-	// instance, plus these.
-	Instances    int           `json:"instances,omitempty"`      // how many VMs; 0 keeps the pool empty
-	Spot         bool          `json:"spot,omitempty"`           // Azure Spot: spare capacity at a discount, can be taken back
-	SpotEviction string        `json:"spot_eviction,omitempty"`  // Delete (default) | Deallocate
-	SpotMaxPrice float64       `json:"spot_max_price,omitempty"` // USD per hour per VM; 0 = up to the regular price
+	SpotEviction string        `json:"spot_eviction,omitempty"` // Delete (default) | Deallocate
 	VMExtensions []VMExtension `json:"vm_extensions,omitempty"`
-	DataDisks    []DataDiskRef `json:"data_disks,omitempty"`
 
 	// ── Networking: VPC / VNet ─────────────────────────────────────────────
-	CIDRBlock            string   `json:"cidr_block,omitempty"`
-	AdditionalCIDRs      []string `json:"additional_cidrs,omitempty"`
-	DNSSupport           bool     `json:"dns_support,omitempty"`
-	DNSHostnames         bool     `json:"dns_hostnames,omitempty"`
-	DNSServers           []string `json:"dns_servers,omitempty"`
-	EnableDDOSProtection bool     `json:"enable_ddos_protection,omitempty"`
+	EnableDDOSProtection bool `json:"enable_ddos_protection,omitempty"`
 
 	// ── Networking: Existing VNet ──────────────────────────────────────────
 	// Its address space is cidr_block and additional_cidrs, typed in as the
@@ -387,11 +471,8 @@ type Properties struct {
 	ZoneHub string `json:"zone_hub,omitempty"`
 
 	// ── Networking: Subnet ─────────────────────────────────────────────────
-	// CIDRBlock is reused from VPC section above
-	Public                         bool     `json:"public,omitempty"`
 	ServiceEndpoints               []string `json:"service_endpoints,omitempty"`
 	PrivateEndpointNetworkPolicies string   `json:"private_endpoint_network_policies,omitempty"`
-	NATGateway                     string   `json:"nat_gateway,omitempty"`
 
 	// ── Identity: custom role ──────────────────────────────────────────────
 	// Permissions in Azure's form: "Microsoft.Storage/storageAccounts/read",
@@ -403,29 +484,18 @@ type Properties struct {
 	// RoleAssignableAt: where the role can be granted: its resource group
 	// (default) or the whole subscription.
 	RoleAssignableAt RoleAssignableAt `json:"role_assignable_at,omitempty"`
-
 	// Entra principals (TypeEntraPrincipal)
 	EntraObjectID string    `json:"entra_object_id,omitempty"`
 	EntraKind     EntraKind `json:"entra_kind,omitempty"`
-
-	// ── Networking: Security Group (description also used by custom roles) ─
-	SecurityGroupDescription string         `json:"description,omitempty"`
-	IngressRules             []SecurityRule `json:"ingress,omitempty"`
-	EgressRules              []SecurityRule `json:"egress,omitempty"`
 
 	// ── Networking: NAT Gateway ────────────────────────────────────────────
 	// Subnets send outbound traffic through it with egress_via edges.
 	IdleTimeoutMinutes int `json:"idle_timeout_minutes,omitempty"` // 4-120, Azure's default 4
 
-	// ── Networking: Route Table ────────────────────────────────────────────
-	// Subnets use it with routed_by edges.
-	Routes []RouteEntry `json:"routes,omitempty"`
-
 	// ── Networking: Azure Firewall ─────────────────────────────────────────
 	// Sits in a subnet named AzureFirewallSubnet; rules go into its policy.
-	FirewallTier    string         `json:"firewall_tier,omitempty"`     // basic | standard | premium
-	ThreatIntelMode string         `json:"threat_intel_mode,omitempty"` // Alert | Deny | Off
-	FirewallRules   []FirewallRule `json:"firewall_rules,omitempty"`
+	FirewallTier    string `json:"firewall_tier,omitempty"`     // basic | standard | premium
+	ThreatIntelMode string `json:"threat_intel_mode,omitempty"` // Alert | Deny | Off
 
 	// ── Networking: Azure Bastion ──────────────────────────────────────────
 	// Sits in a subnet named AzureBastionSubnet (Developer: in the VNet).
@@ -440,41 +510,20 @@ type Properties struct {
 	PETargetID string `json:"pe_target_id,omitempty"`
 
 	// ── Networking: Load Balancer ──────────────────────────────────────────
-	LBType          LBType `json:"lb_type,omitempty"`
-	Internal        bool   `json:"internal,omitempty"`
-	Protocol        string `json:"protocol,omitempty"`
-	Port            int    `json:"port,omitempty"`
-	HealthCheckPath string `json:"health_check_path,omitempty"`
-	LBSKU           LBSKU  `json:"lb_sku,omitempty"`
+	LBSKU LBSKU `json:"lb_sku,omitempty"`
 
 	// ── Storage: Block (Managed Disk / EBS / Persistent Disk) ─────────────
-	// DiskType: abstract type - compiler maps to DiskSKU.
-	// DiskSKU: provider-specific SKU - set when user wants explicit control.
-	// IOPS / ThroughputMBps: only for UltraSSD (Azure), io1/io2 (AWS), pd-extreme (GCP).
-	// MultiAttach: allow attachment to multiple VMs - AWS io1/io2 only.
-	SizeGB          int             `json:"size_gb,omitempty"`
-	DiskType        DiskType        `json:"disk_type,omitempty"`
 	DiskSKU         DiskSKU         `json:"disk_sku,omitempty"`
-	IOPS            int             `json:"iops,omitempty"`
-	ThroughputMBps  int             `json:"throughput_mbps,omitempty"`
-	Encrypted       bool            `json:"encrypted,omitempty"`
 	EncryptionKeyID string          `json:"encryption_key_id,omitempty"`
 	SnapshotID      string          `json:"snapshot_id,omitempty"`
-	MultiAttach     bool            `json:"multi_attach,omitempty"`
 	CachingMode     DiskCachingMode `json:"caching_mode,omitempty"`
 
 	// ── Storage: Object (Blob / S3 / GCS) ─────────────────────────────────
-	// StorageClass: abstract tier - compiler maps to provider value.
-	// AccountKind / AccountReplication: Azure-specific.
-	// Versioning / PublicAccess / StaticWebsite: cross-cloud.
-	StorageClass StorageClass `json:"storage_class,omitempty"`
-	Versioning   bool         `json:"versioning,omitempty"`
 	// BlobSoftDeleteDays keeps deleted blobs and containers recoverable for
 	// this many days (1-365); 0 is off.
 	BlobSoftDeleteDays int `json:"blob_soft_delete_days,omitempty"`
 	// BlobContainers are private containers created in the account.
 	BlobContainers        []string `json:"blob_containers,omitempty"`
-	PublicAccess          bool     `json:"public_access,omitempty"`
 	AllowBlobPublicAccess bool     `json:"allow_blob_public_access,omitempty"`
 	// SharedKeyAccess keeps the account's access keys working. Off by
 	// default: data access then needs Microsoft Entra ID (roles), not keys.
@@ -482,42 +531,25 @@ type Properties struct {
 	// StorageNetwork: "" (all networks) or "private" (no public access:
 	// reached through private endpoints only).
 	StorageNetwork        string             `json:"storage_network,omitempty"`
-	ObjectReplication     bool               `json:"object_replication,omitempty"`
-	StaticWebsite         bool               `json:"static_website,omitempty"`
 	AccountKind           StorageAccountKind `json:"account_kind,omitempty"`
 	AccountReplication    StorageReplication `json:"account_replication,omitempty"`
 	MinTLSVersion         string             `json:"min_tls_version,omitempty"`
 	LargeFileShareEnabled bool               `json:"large_file_share_enabled,omitempty"`
 
 	// ── Storage: File Share ────────────────────────────────────────────────
-	// Azure: azurerm_storage_share inside azurerm_storage_account
-	// AWS:   aws_efs_file_system (Elastic File System)
-	// GCP:   google_filestore_instance
-	//
-	// FileShareSKU + FileShareProtocol drive which Terraform resource is used.
-	// Premium + NFS on Azure requires FileStorage account kind.
-	FileShareSizeGB     int                 `json:"file_share_size_gb,omitempty"`
-	FileShareProtocol   FileShareProtocol   `json:"file_share_protocol,omitempty"`
 	FileShareSKU        FileShareSKU        `json:"file_share_sku,omitempty"`
 	FileShareAccessTier FileShareAccessTier `json:"file_share_access_tier,omitempty"`
-	BackupEnabled       bool                `json:"backup_enabled,omitempty"`
 	BackupPolicyID      string              `json:"backup_policy_id,omitempty"`
 
 	// ── Storage: Azure Managed Lustre ──────────────────────────────────────
 	// A parallel file system in its own subnet. Throughput is per TiB, and
 	// each tier has its own minimum size and step (see LustreTiers).
 	// AvailabilityZone (above) picks its zone; "1" when blank.
-	LustreThroughput string `json:"lustre_throughput,omitempty"`
+	LustreThroughput string `json:"lustre_throughput,omitempty"` // MB/s per TiB: "40", "125", "250" or "500"
 
 	// ── Security: Key Vault ────────────────────────────────────────────────
-	// Log Analytics workspace.
-	LogRetentionDays int     `json:"log_retention_days,omitempty"` // 30 (default) to 730
-	LogDailyCapGB    float64 `json:"log_daily_cap_gb,omitempty"`   // 0: no cap
-	// LogCollect "none" stops the diagram's resources sending their logs
-	// here; empty (default) sends them all.
-	LogCollect string `json:"log_collect,omitempty"`
-
-	KeyVaultSKU string `json:"kv_sku,omitempty"` // "standard" (default) or "premium" (HSM-backed keys)
+	LogDailyCapGB float64 `json:"log_daily_cap_gb,omitempty"` // 0: no cap
+	KeyVaultSKU   string  `json:"kv_sku,omitempty"`           // "standard" (default) or "premium" (HSM-backed keys)
 	// Days a deleted vault or secret can be recovered: 7 to 90, 90 when 0.
 	KeyVaultSoftDeleteDays int `json:"kv_soft_delete_days,omitempty"`
 	// KeyVaultPurgeProtectionOff lets deleted items be purged before the
@@ -531,7 +563,7 @@ type Properties struct {
 	// reads from it, and KeyVaultAllowedIPs) or "private" (no public access:
 	// needs private endpoints, which come with private networking).
 	KeyVaultNetwork    string   `json:"kv_network,omitempty"`
-	KeyVaultAllowedIPs []string `json:"kv_allowed_ips,omitempty"`       // MB/s per TiB: "40", "125", "250" or "500"
+	KeyVaultAllowedIPs []string `json:"kv_allowed_ips,omitempty"`
 	LustreCapacityTiB  int      `json:"lustre_capacity_tib,omitempty"`  // a multiple of the tier's step
 	MaintenanceDay     string   `json:"maintenance_day,omitempty"`      // Sunday..Saturday; Saturday when blank
 	MaintenanceTimeUTC string   `json:"maintenance_time_utc,omitempty"` // HH:MM; 22:00 when blank

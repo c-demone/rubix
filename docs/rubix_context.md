@@ -137,13 +137,13 @@ Canvas Edit → IR Updated (Zustand) → POST /compile → HCL Generated
       "provider": "azure",
       "region": "uksouth",
       "properties": {
-        "size": "small",
         "os": "ubuntu-22.04",
         "os_arch": "x86_64",
         "public_ip": true,
         "ssh_key": "~/.ssh/id_rsa.pub",
         "user_data": "",
-        "root_volume_gb": 20
+        "root_volume_gb": 20,
+        "azure": { "size": "Standard_B1s" }
       },
       "canvas": { "x": 400, "y": 300 },
       "provider_override": {}
@@ -173,7 +173,7 @@ Canvas Edit → IR Updated (Zustand) → POST /compile → HCL Generated
 | `peered_with` | vnet ↔ vnet (either direction) | Writes a peering on each VNet |
 
 ### Size Map (legacy t-shirt sizes → Azure VM sizes)
-Since v0.5 `properties.size` holds the exact Azure size (`Standard_D2s_v5`). Older diagrams
+Since v0.5 `properties.azure.size` holds the exact Azure size (`Standard_D2s_v5`). Older diagrams
 with a t-shirt size, or an exact size in `provider_override.size`, still compile and are
 rewritten as the exact size when opened.
 ```

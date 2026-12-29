@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-07-targets",
     "name": "rt-07-targets",

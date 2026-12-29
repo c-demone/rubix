@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-09-bastion-terminal",
     "name": "rt-09-terminal",
@@ -70,13 +70,13 @@
         "description": "SSH from Azure Bastion only.",
         "ingress": [
           {
+            "action": "allow",
+            "cidr": "10.49.255.0/26",
+            "description": "AzureBastionSubnet",
+            "from_port": 22,
             "name": "ssh-from-bastion",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "10.49.255.0/26",
-            "action": "allow",
-            "description": "AzureBastionSubnet"
+            "to_port": 22
           }
         ]
       }
@@ -108,7 +108,9 @@
       "region": "canadacentral",
       "container_id": "snet-app",
       "properties": {
-        "size": "Standard_B1s",
+        "azure": {
+          "size": "Standard_B1s"
+        },
         "os": "ubuntu-22.04",
         "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
       }
@@ -142,8 +144,10 @@
       "region": "canadacentral",
       "container_id": "bsnet",
       "properties": {
-        "bastion_sku": "standard",
-        "bastion_tunneling": true
+        "azure": {
+          "bastion_sku": "standard",
+          "bastion_tunneling": true
+        }
       }
     }
   ],

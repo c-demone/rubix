@@ -58,7 +58,7 @@ rules:
     severity: error
     pillar: security
     applies_to: [storage.object]
-    when: '!has(resource.properties.storage_network) || resource.properties.storage_network != "private"'
+    when: '!has(resource.properties.azure.storage_network) || resource.properties.azure.storage_network != "private"'
     message: "{name} accepts connections from outside your networks"
     hint: Set its network access to private, and add a private endpoint.
 
@@ -67,7 +67,7 @@ rules:
     severity: error
     pillar: security
     applies_to: [security.key_vault]
-    when: '!has(resource.properties.kv_network) || resource.properties.kv_network != "private"'
+    when: '!has(resource.properties.azure.kv_network) || resource.properties.azure.kv_network != "private"'
     message: "{name} accepts connections from outside your networks"
     hint: Set its network access to private, and add a private endpoint.
 
@@ -96,6 +96,6 @@ rules:
     severity: warning
     pillar: cost
     applies_to: [compute.virtual_machine, compute.scale_set]
-    when: has(resource.properties.size) && resource.properties.size.startsWith("Standard_N")
+    when: has(resource.properties.azure.size) && resource.properties.azure.size.startsWith("Standard_N")
     message: "{name} uses a GPU size"
     hint: Check the budget with your cloud team before deploying.

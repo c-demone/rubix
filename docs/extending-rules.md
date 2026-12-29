@@ -136,7 +136,7 @@ func removePublicIP(_ *ir.Diagram, _ *graph.Index, vm ir.Resource, _ *netmodel.R
         Label: "Remove the public IP from " + vm.Name,
         Ops: []review.Op{
             {Op: "set", Resource: vm.ID, Path: "properties.public_ip"},     // no value: removes it
-            {Op: "set", Resource: vm.ID, Path: "properties.public_ip_sku"},
+            {Op: "set", Resource: vm.ID, Path: "properties.azure.public_ip_sku"},
         },
     }
 }

@@ -75,8 +75,8 @@ describe("private endpoints on the canvas", () => {
     resources: [
       res("vnet", "network.vpc"),
       { ...res("snet-pe", "network.subnet"), container_id: "vnet" },
-      res("st", "storage.object", { storage_network: "private" }),
-      { ...res("pe-st-blob", "network.private_endpoint", { pe_subresource: "blob" }), container_id: "snet-pe" },
+      res("st", "storage.object", { azure: { storage_network: "private" } }),
+      { ...res("pe-st-blob", "network.private_endpoint", { azure: { pe_subresource: "blob" } }), container_id: "snet-pe" },
       res("privatelink.blob.core.windows.net", "network.private_dns_zone"),
     ],
     edges: [

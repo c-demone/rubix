@@ -38,7 +38,7 @@ const schema: EditorSchema = {
   version: "1.0.0",
   ssh_key_from_connection: "X",
   types: [
-    { type: vm, label: "VM", category: "Compute", fields: [], parents: ["network.subnet"], name_prefix: "vm", defaults: { size: "small", os: "ubuntu-22.04" } },
+    { type: vm, label: "VM", category: "Compute", fields: [], parents: ["network.subnet"], name_prefix: "vm", defaults: { os: "ubuntu-22.04", azure: { size: "small" } } },
     { type: "network.subnet", label: "Subnet", category: "Networking", container: true, fields: [], parents: ["network.vpc"], name_prefix: "snet", defaults: {} },
     { type: "network.vpc", label: "VNet", category: "Networking", container: true, fields: [], name_prefix: "vnet", defaults: {} },
     { type: "storage.object", label: "Storage", category: "Storage", fields: [], name_prefix: "st", defaults: {} },
@@ -169,7 +169,7 @@ describe("ops", () => {
     const { diagram: d, id } = addResource(diagram(), schema, vm, "snet-a")
     expect(id).toBe("vm-2") // vm-1 exists
     const r = d.resources.find((x) => x.id === id)!
-    expect(r).toMatchObject({ name: "vm-2", container_id: "snet-a", properties: { size: "small", os: "ubuntu-22.04" } })
+    expect(r).toMatchObject({ name: "vm-2", container_id: "snet-a", properties: { os: "ubuntu-22.04", azure: { size: "small" } } })
     expect(d.edges.at(-1)).toMatchObject({ source: id, target: "snet-a", relationship: "deployed_in" })
 
     const s1 = addResource(diagram(), schema, "storage.object", "rg")
@@ -233,7 +233,7 @@ describe("a hub's firewall", () => {
       res("snet-b", "network.subnet", "vnet"),
       res("AzureBastionSubnet", "network.subnet", "vnet"),
       res("rt", "network.route_table", undefined, { resource_group: "rg", properties: { routes: [{ name: "x", address_prefix: "10.9.0.0/16", next_hop_type: "None" }] } }),
-      res("hub", "network.existing_vnet", undefined, { properties: { cidr_block: "10.0.0.0/16", hub_firewall_ip: "10.0.1.4" } }),
+      res("hub", "network.existing_vnet", undefined, { properties: { cidr_block: "10.0.0.0/16", azure: { hub_firewall_ip: "10.0.1.4" } } }),
     ],
     edges: [
       { id: "p", source: "vnet", target: "hub", relationship: "peered_with" },
@@ -245,7 +245,7 @@ describe("a hub's firewall", () => {
   it("is offered to route tables only once its address is known", () => {
     expect(routeAllOptions(base(), "rt").map((r) => r.id)).toEqual(["hub"])
     const d = base()
-    delete d.resources.find((r) => r.id === "hub")!.properties.hub_firewall_ip
+    delete d.resources.find((r) => r.id === "hub")!.properties.azure?.hub_firewall_ip
     expect(routeAllOptions(d, "rt")).toEqual([])
   })
 
@@ -283,7 +283,7 @@ describe("a hub's shared DNS", () => {
     const own = addPrivateEndpoint(base({}), dnsSchema, "st", "snet", "blob").diagram
     expect(hubZones(own, "hub").map((z) => z.shared)).toEqual([false])
     expect(own.edges.some((e) => e.relationship === "linked_to")).toBe(true)
-    const filled = { ...own, resources: own.resources.map((r) => (r.id === "hub" ? { ...r, properties: { hub_dns_zones: zones, hub_dns_servers: ["10.0.2.4"] } } : r)) }
+    const filled = { ...own, resources: own.resources.map((r) => (r.id === "hub" ? { ...r, properties: { azure: { hub_dns_zones: zones, hub_dns_servers: ["10.0.2.4"] } } } : r)) }
     expect(hubDnsServersUnused(filled, "hub")).toBe(true)
     const d = withHubDns(filled, "hub")
     expect(hubZones(d, "hub").map((z) => z.shared)).toEqual([true])
@@ -293,7 +293,7 @@ describe("a hub's shared DNS", () => {
   })
 
   it("a new endpoint behind the hub uses its zone from the start", () => {
-    const d = addPrivateEndpoint(base({ hub_dns_zones: zones }), dnsSchema, "st", "snet", "blob").diagram
+    const d = addPrivateEndpoint(base({ azure: { hub_dns_zones: zones } }), dnsSchema, "st", "snet", "blob").diagram
     expect(hubZones(d, "hub").map((z) => [z.zone.name, z.shared])).toEqual([["privatelink.blob.core.windows.net", true]])
     expect(d.edges.some((e) => e.relationship === "linked_to")).toBe(false)
   })
@@ -333,7 +333,7 @@ describe("new scale sets", () => {
   it("start with the type's exact size", () => {
     const s: EditorSchema = { ...schema, types: [...schema.types,
       { type: "compute.scale_set", label: "VM scale set", category: "Compute", fields: [], parents: ["network.subnet"], name_prefix: "vmss",
-        defaults: { size: "small" }, override_defaults: { size: "Standard_D2s_v5" } }] }
+        defaults: { azure: { size: "small" } }, override_defaults: { size: "Standard_D2s_v5" } }] }
     const { diagram: d, id } = addResource(diagram(), s, "compute.scale_set", "snet-b")
     expect(d.resources.find((r) => r.id === id)!.provider_override).toEqual({ size: "Standard_D2s_v5" })
     const plain = addResource(diagram(), s, vm, "snet-b")
@@ -426,7 +426,7 @@ describe("fitting a container to its contents", () => {
 describe("Azure Bastion and reserved subnets", () => {
   const bas: ResourceType = "network.bastion"
   const withBastion: EditorSchema = { ...schema, types: [...schema.types,
-    { type: bas, label: "Azure Bastion", category: "Networking", fields: [], parents: ["network.subnet", "network.vpc"], name_prefix: "bas", defaults: { bastion_sku: "basic" } }] }
+    { type: bas, label: "Azure Bastion", category: "Networking", fields: [], parents: ["network.subnet", "network.vpc"], name_prefix: "bas", defaults: { azure: { bastion_sku: "basic" } } }] }
   const addressed = (): Diagram => {
     const d = diagram()
     const cidr: Record<string, string> = { vnet: "10.0.0.0/16", "snet-a": "10.0.0.0/24", "snet-b": "10.0.1.0/24" }
@@ -457,7 +457,7 @@ describe("Azure Bastion and reserved subnets", () => {
     const b = d.resources.find((r) => r.type === bas)!
     expect(reservedProblem(b, d.resources.find((r) => r.id === "snet-b")!)).toMatch(/goes in a subnet named AzureBastionSubnet/)
     expect(reservedProblem(b, d.resources.find((r) => r.id === "vnet")!)).toMatch(/Only the Developer SKU/)
-    expect(reservedProblem({ ...b, properties: { bastion_sku: "developer" } }, d.resources.find((r) => r.id === "vnet")!)).toBeNull()
+    expect(reservedProblem({ ...b, properties: { azure: { bastion_sku: "developer" } } }, d.resources.find((r) => r.id === "vnet")!)).toBeNull()
     // Dragging the VM into Bastion's subnet snaps back with the reason.
     const p = { x: 0, y: 0 }
     for (let r = sn; r; r = d.resources.find((x) => x.id === r.container_id)!) { p.x += r.canvas.x; p.y += r.canvas.y; if (!r.container_id) break }
@@ -468,14 +468,14 @@ describe("Azure Bastion and reserved subnets", () => {
 
 describe("private endpoints", () => {
   const types = [...schema.types,
-    { type: "network.private_endpoint" as ResourceType, label: "Private endpoint", category: "Networking", fields: [], parents: ["network.subnet" as ResourceType], name_prefix: "pe", defaults: { pe_subresource: "blob" as const } },
+    { type: "network.private_endpoint" as ResourceType, label: "Private endpoint", category: "Networking", fields: [], parents: ["network.subnet" as ResourceType], name_prefix: "pe", defaults: { azure: { pe_subresource: "blob" as const } } },
     { type: "network.private_dns_zone" as ResourceType, label: "Private DNS zone", category: "Networking", fields: [], name_prefix: "privatelink", off_canvas: true, defaults: {} }]
   const s2: EditorSchema = { ...schema, types }
 
   it("adds the endpoint, its zone and the zone's link in one go", () => {
     const { diagram: d, id } = addPrivateEndpoint(diagram(), s2, "st", "snet-b", "file")
     const pe = d.resources.find((r) => r.id === id)!
-    expect(pe).toMatchObject({ name: "pe-st-file", container_id: "snet-b", properties: { pe_subresource: "file" } })
+    expect(pe).toMatchObject({ name: "pe-st-file", container_id: "snet-b", properties: { azure: { pe_subresource: "file" } } })
     const zone = d.resources.find((r) => r.type === "network.private_dns_zone")!
     expect(zone).toMatchObject({ name: "privatelink.file.core.windows.net", resource_group: "rg" })
     const rels = d.edges.map((e) => `${e.source} ${e.relationship} ${e.target}`)

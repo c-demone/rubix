@@ -17,7 +17,7 @@ export function EntraLoginEditor({ diagram, resource: r, schema }: {
   const { edit, removeEdge, select } = useDiagram()
   if (r.type !== "compute.virtual_machine" && r.type !== "compute.scale_set") return null
   const pool = r.type === "compute.scale_set"
-  const on = !!r.properties.entra_login
+  const on = !!r.properties.azure?.entra_login
   const windows = (r.properties.os ?? "").startsWith("windows")
   const who = signInGrants(diagram, r.id)
   const name = (id: string) => diagram.resources.find((x) => x.id === id)?.name ?? id

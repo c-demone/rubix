@@ -7,9 +7,13 @@ test TestRealTestExamples checks they validate, compile and pass Review.
 """
 import json
 import os
+import re
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "real-test")
 REGION = "canadacentral"
+# Settings that go under "azure" (the app has the list, and a Go test keeps it right).
+with open(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "lib", "clouds.ts")) as f:
+    AZURE = set(re.search(r"AZURE_KEYS = `(.*?)`", f.read(), re.S)[1].split())
 KEY = "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"  # the deploying connection's key
 
 
@@ -24,7 +28,8 @@ class D:
     def r(self, id, type, name, parent="", x=20, y=40, **props):
         res = {"id": id, "type": type, "name": name, "provider": "azure", "canvas": {"x": x, "y": y}, "region": REGION}
         if parent:
-            res["container_id"] = parent
+            group = any(x["id"] == parent and x["type"] == "management.resource_group" for x in self.res)
+            res["resource_group" if group else "container_id"] = parent
         if props:
             res["properties"] = props
         self.res.append(res)
@@ -55,7 +60,12 @@ class D:
         return self.r(id, "compute.virtual_machine", name, parent, size="Standard_B1s", os="ubuntu-22.04", ssh_key=KEY, **extra)
 
     def write(self):
-        d = {"version": "1.0.0", "metadata": self.meta, "resources": self.res, "edges": self.edges}
+        for r in self.res:
+            if "properties" in r:
+                every = sorted(r["properties"].items())
+                own = {k: v for k, v in every if k in AZURE}
+                r["properties"] = {**({"azure": own} if own else {}), **{k: v for k, v in every if k not in AZURE}}
+        d = {"version": "2.0.0", "metadata": self.meta, "resources": self.res, "edges": self.edges}
         with open(os.path.join(OUT, self.fid + ".rbx"), "w") as f:
             json.dump(d, f, indent=2)
             f.write("\n")

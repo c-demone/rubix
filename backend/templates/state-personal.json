@@ -13,7 +13,7 @@
   ],
   "approx_monthly_usd": 1,
   "diagram": {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "metadata": {
       "id": "tpl-state-personal",
       "name": "State storage (personal)",
@@ -48,11 +48,13 @@
         "resource_group": "rg",
         "properties": {
           "versioning": true,
-          "blob_soft_delete_days": 30,
-          "blob_containers": [
-            "tfstate"
-          ],
-          "account_replication": "ZRS"
+          "azure": {
+            "blob_soft_delete_days": 30,
+            "blob_containers": [
+              "tfstate"
+            ],
+            "account_replication": "ZRS"
+          }
         }
       },
       {
@@ -67,9 +69,11 @@
         "region": "canadacentral",
         "resource_group": "rg",
         "properties": {
-          "kv_keys": [
-            "state"
-          ]
+          "azure": {
+            "kv_keys": [
+              "state"
+            ]
+          }
         }
       }
     ],

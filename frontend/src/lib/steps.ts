@@ -9,18 +9,18 @@ import type { Resource } from "../types/ir"
  */
 
 /** Whether an existing network is a Virtual WAN hub, by its Azure ID (as ir.IsVirtualHub). */
-export const isVirtualHub = (r?: Resource) => /\/providers\/microsoft\.network\/virtualhubs\//i.test(r?.properties.existing_id ?? "")
+export const isVirtualHub = (r?: Resource) => /\/providers\/microsoft\.network\/virtualhubs\//i.test(r?.properties.azure?.existing_id ?? "")
 
 const VIRTUAL_HUB: Record<string, Partial<FieldSpec>> = {
-  "properties.hub_peering": { label: "Connection", help: "The hub holds the connection; your network has no side of its own.", options: [
+  "properties.azure.hub_peering": { label: "Connection", help: "The hub holds the connection; your network has no side of its own.", options: [
     { value: "spoke_only", label: "Its owner connects your network" },
     { value: "both", label: "Rubix · you have rights on the hub" },
     { value: "managed_elsewhere", label: "Managed elsewhere · e.g. a pipeline" },
   ] },
-  "properties.hub_side_ready": { label: "Owner has connected it", help: "Tick this once the hub's owner confirms your network is connected." },
+  "properties.azure.hub_side_ready": { label: "Owner has connected it", help: "Tick this once the hub's owner confirms your network is connected." },
 }
 /** Fields of an existing network that only one kind of hub has. */
-const HUB_ONLY: Record<string, "vnet" | "vwan"> = { "properties.hub_firewall_ip": "vnet", "properties.use_remote_gateways": "vnet", "properties.hub_secured": "vwan" }
+const HUB_ONLY: Record<string, "vnet" | "vwan"> = { "properties.azure.hub_firewall_ip": "vnet", "properties.azure.use_remote_gateways": "vnet", "properties.azure.hub_secured": "vwan" }
 
 /** The field's range for this resource, or undefined when it has none. */
 export function rangeOf(spec: FieldSpec, r: Resource): NumberRange | undefined {

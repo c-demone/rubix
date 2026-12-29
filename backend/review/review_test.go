@@ -114,7 +114,7 @@ func TestNATProblemsHaveFixes(t *testing.T) {
 		t.Errorf("one-nat: %+v fix %+v", one, one.Fix)
 	}
 	basic := got["net.nat-basic"]
-	if basic.Resource != "vm" || basic.Fix == nil || basic.Fix.Ops[0].Path != "properties.public_ip_sku" || basic.Fix.Ops[0].Value != "standard" {
+	if basic.Resource != "vm" || basic.Fix == nil || basic.Fix.Ops[0].Path != "properties.azure.public_ip_sku" || basic.Fix.Ops[0].Value != "standard" {
 		t.Errorf("nat-basic: %+v fix %+v", basic, basic.Fix)
 	}
 }
@@ -147,7 +147,7 @@ func TestSpotOnBurstableSizeHasAFix(t *testing.T) {
 		}
 	}
 	if f == nil || f.Severity != Error || f.Resource != "pool" || f.Fix == nil || f.Fix.Label != "Use Standard_D2s_v5" ||
-		f.Fix.Ops[0].Path != "properties.size" || f.Fix.Ops[0].Value != "Standard_D2s_v5" {
+		f.Fix.Ops[0].Path != "properties.azure.size" || f.Fix.Ops[0].Value != "Standard_D2s_v5" {
 		t.Fatalf("%+v", f)
 	}
 }

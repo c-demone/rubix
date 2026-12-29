@@ -14,7 +14,7 @@
   ],
   "approx_monthly_usd": 0,
   "diagram": {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "metadata": {
       "id": "tpl-deployer-role",
       "name": "Rubix deployer role",
@@ -49,25 +49,27 @@
         "resource_group": "rg",
         "properties": {
           "description": "A custom role for the identity Rubix deploys with: everything Contributor can do, plus the role assignments, custom roles and delete locks Rubix makes, but never storage account keys or SAS, so they stay out of state.",
-          "role_actions": [
-            "*"
-          ],
-          "role_not_actions": [
-            "Microsoft.Authorization/elevateAccess/Action",
-            "Microsoft.Authorization/policyAssignments/*",
-            "Microsoft.Authorization/policyDefinitions/*",
-            "Microsoft.Authorization/policySetDefinitions/*",
-            "Microsoft.Authorization/policyExemptions/*",
-            "Microsoft.Blueprint/blueprintAssignments/write",
-            "Microsoft.Blueprint/blueprintAssignments/delete",
-            "Microsoft.Compute/galleries/share/action",
-            "Microsoft.Subscription/cancel/action",
-            "Microsoft.Storage/storageAccounts/listKeys/action",
-            "Microsoft.Storage/storageAccounts/regenerateKey/action",
-            "Microsoft.Storage/storageAccounts/ListAccountSas/action",
-            "Microsoft.Storage/storageAccounts/ListServiceSas/action"
-          ],
-          "role_assignable_at": "subscription"
+          "azure": {
+            "role_actions": [
+              "*"
+            ],
+            "role_not_actions": [
+              "Microsoft.Authorization/elevateAccess/Action",
+              "Microsoft.Authorization/policyAssignments/*",
+              "Microsoft.Authorization/policyDefinitions/*",
+              "Microsoft.Authorization/policySetDefinitions/*",
+              "Microsoft.Authorization/policyExemptions/*",
+              "Microsoft.Blueprint/blueprintAssignments/write",
+              "Microsoft.Blueprint/blueprintAssignments/delete",
+              "Microsoft.Compute/galleries/share/action",
+              "Microsoft.Subscription/cancel/action",
+              "Microsoft.Storage/storageAccounts/listKeys/action",
+              "Microsoft.Storage/storageAccounts/regenerateKey/action",
+              "Microsoft.Storage/storageAccounts/ListAccountSas/action",
+              "Microsoft.Storage/storageAccounts/ListServiceSas/action"
+            ],
+            "role_assignable_at": "subscription"
+          }
         }
       }
     ],

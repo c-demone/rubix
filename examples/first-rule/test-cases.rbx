@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "first-rule",
     "name": "first-rule",
@@ -36,11 +36,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "10.20.0.0/16",
+            "from_port": 22,
             "name": "ssh-office",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "10.20.0.0/16"
+            "to_port": 22
           }
         ]
       }
@@ -60,11 +60,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "0.0.0.0/0",
+            "from_port": 443,
             "name": "https",
             "protocol": "tcp",
-            "from_port": 443,
-            "to_port": 443,
-            "cidr": "0.0.0.0/0"
+            "to_port": 443
           }
         ]
       }
@@ -99,11 +99,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "0.0.0.0/0",
+            "from_port": 22,
             "name": "ssh",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "0.0.0.0/0"
+            "to_port": 22
           }
         ]
       }
@@ -123,12 +123,12 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "action": "deny",
+            "cidr": "0.0.0.0/0",
+            "from_port": 22,
             "name": "no-ssh",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "0.0.0.0/0",
-            "action": "deny"
+            "to_port": 22
           }
         ]
       }
@@ -148,11 +148,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "0.0.0.0/0",
+            "from_port": 20,
             "name": "admin",
             "protocol": "tcp",
-            "from_port": 20,
-            "to_port": 25,
-            "cidr": "0.0.0.0/0"
+            "to_port": 25
           }
         ]
       }
@@ -172,11 +172,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "0.0.0.0/0",
+            "from_port": 0,
             "name": "anything",
             "protocol": "tcp",
-            "from_port": 0,
-            "to_port": 0,
-            "cidr": "0.0.0.0/0"
+            "to_port": 0
           }
         ]
       }
@@ -196,11 +196,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "203.0.113.0/24",
+            "from_port": 22,
             "name": "ssh-partner",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "203.0.113.0/24"
+            "to_port": 22
           }
         ]
       }
@@ -220,11 +220,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "*",
+            "from_port": 22,
             "name": "ssh",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "*"
+            "to_port": 22
           }
         ]
       }
@@ -244,11 +244,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "VirtualNetwork",
+            "from_port": 22,
             "name": "ssh",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "VirtualNetwork"
+            "to_port": 22
           }
         ]
       }
@@ -268,11 +268,11 @@
         "description": "Test case for the worked example",
         "ingress": [
           {
+            "cidr": "10.0.0.0/7",
+            "from_port": 22,
             "name": "ssh-wide",
             "protocol": "tcp",
-            "from_port": 22,
-            "to_port": 22,
-            "cidr": "10.0.0.0/7"
+            "to_port": 22
           }
         ]
       }

@@ -6,7 +6,7 @@ import type { Diagram, Resource } from "../../types/ir"
 export function HubDns({ diagram, hub }: { diagram: Diagram; hub: Resource }) {
   const edit = useDiagram((s) => s.edit)
   const zones = hubZones(diagram, hub.id)
-  const p = hub.properties
+  const p = hub.properties.azure ?? {}
   const servers = hubDnsServersUnused(diagram, hub.id)
   if (!zones.length && !servers) return null
   const own = zones.filter((z) => !z.shared)

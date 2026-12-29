@@ -28,8 +28,8 @@ export function privateNote(d: Diagram, r: Resource): { note: string; open: stri
   const byId = new Map(d.resources.map((x) => [x.id, x]))
   const pes = d.edges.filter((e) => e.target === r.id && e.relationship === "private_link_to").map((e) => byId.get(e.source)).filter((x): x is Resource => !!x)
   if (!pes.length) return undefined
-  const off = r.properties.storage_network === "private" || r.properties.kv_network === "private"
-  const lines = pes.map((pe) => `${pe.name}: ${pe.properties.pe_subresource ?? "?"} in ${byId.get(pe.container_id ?? "")?.name ?? "?"}`)
+  const off = r.properties.azure?.storage_network === "private" || r.properties.azure?.kv_network === "private"
+  const lines = pes.map((pe) => `${pe.name}: ${pe.properties.azure?.pe_subresource ?? "?"} in ${byId.get(pe.container_id ?? "")?.name ?? "?"}`)
   return { note: [off ? "Private only (public access off)" : "Private endpoints (public access still on)", ...lines].join("\n"), open: pes[0].id }
 }
 
@@ -37,10 +37,10 @@ export function privateNote(d: Diagram, r: Resource): { note: string; open: stri
 function endpointNote(d: Diagram, r: Resource): string {
   const byId = new Map(d.resources.map((x) => [x.id, x]))
   const out = (rel: string) => byId.get(d.edges.find((e) => e.source === r.id && e.relationship === rel)?.target ?? "")
-  const target = out("private_link_to")?.name ?? (r.properties.pe_target_id?.split("/").pop() || "no target")
+  const target = out("private_link_to")?.name ?? (r.properties.azure?.pe_target_id?.split("/").pop() || "no target")
   const zone = out("registers_in")?.name
   const group = groupBadge(d, r)?.name
-  return `${r.name}\n${r.properties.pe_subresource ?? "?"} of ${target}${zone ? `\nDNS: ${zone}` : ""}${group ? `\nResource group: ${group}` : ""}`
+  return `${r.name}\n${r.properties.azure?.pe_subresource ?? "?"} of ${target}${zone ? `\nDNS: ${zone}` : ""}${group ? `\nResource group: ${group}` : ""}`
 }
 
 /**
@@ -89,7 +89,7 @@ export function grantEdges(d: Diagram, xOf?: (id: string) => number, boxes?: Set
  * undefined when it has no identity: "Runs as id-web and its own identity".
  */
 export function identityNote(d: Diagram, r: Resource): string | undefined {
-  const own = r.properties.identity_type === "system_assigned"
+  const own = r.properties.azure?.identity_type === "system_assigned"
   const used = d.edges.filter((e) => e.source === r.id && e.relationship === "uses_identity")
     .map((e) => d.resources.find((x) => x.id === e.target)?.name ?? e.target)
   if (!own && !used.length) return undefined
@@ -112,7 +112,7 @@ export function routeEdges(d: Diagram): Edge[] {
   for (const r of d.resources) {
     if (r.type !== "network.route_table") continue
     const byHop = new Map<string, string[]>()
-    const hubAt = (ip?: string) => (ip ? d.resources.find((x) => x.type === "network.existing_vnet" && x.properties.hub_firewall_ip === ip)?.id : undefined)
+    const hubAt = (ip?: string) => (ip ? d.resources.find((x) => x.type === "network.existing_vnet" && x.properties.azure?.hub_firewall_ip === ip)?.id : undefined)
     for (const rt of r.properties.routes ?? []) {
       const fw = rt.next_hop_firewall || hubAt(rt.next_hop_ip)
       if (!fw || !ids.has(fw)) continue
@@ -131,7 +131,7 @@ export function routeEdges(d: Diagram): Edge[] {
     }
   }
   // A secured Virtual WAN hub gives its networks that route: no table to draw it from.
-  for (const hub of d.resources.filter((r) => r.type === "network.existing_vnet" && r.properties.hub_secured)) {
+  for (const hub of d.resources.filter((r) => r.type === "network.existing_vnet" && r.properties.azure?.hub_secured)) {
     for (const { subnet, through } of hubSubnets(d, hub.id)) {
       if (!through) continue
       out.push({
@@ -163,11 +163,11 @@ export function attachments(d: Diagram, r: Resource): Attachment[] | undefined {
 export function boxNote(d: Diagram, r: Resource): Pick<ResourceData, "identity" | "identityId" | "attached" | "private" | "group" | "firewall"> {
   return { identity: identityNote(d, r), identityId: d.edges.find((e) => e.source === r.id && e.relationship === "uses_identity")?.target,
     attached: attachments(d, r), private: privateNote(d, r), group: groupBadge(d, r),
-    firewall: r.type === "network.existing_vnet" ? r.properties.hub_firewall_ip || (r.properties.hub_secured ? "secured" : undefined) : undefined }
+    firewall: r.type === "network.existing_vnet" ? r.properties.azure?.hub_firewall_ip || (r.properties.azure?.hub_secured ? "secured" : undefined) : undefined }
 }
 
 export function subtitle(r: Resource): string {
-  const p = r.properties as Record<string, unknown>
+  const p = { ...r.properties, ...r.properties.azure } as Record<string, unknown>
   const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined)
   switch (r.type) {
     case "network.vpc":

@@ -169,11 +169,11 @@ func fromIssue(d *ir.Diagram, is ir.Issue) Finding {
 	case rule == "identity.no-identity":
 		f.Pillar = Security
 		f.Hint = "A role needs an identity to hold it. Turn on the system-assigned identity, or grant the role to a managed identity this resource uses instead."
-		f.Fix = &Fix{Label: "Turn on its system-assigned identity", Ops: []Op{{Op: "set", Resource: is.Resource, Path: "properties.identity_type", Value: "system_assigned"}}}
+		f.Fix = &Fix{Label: "Turn on its system-assigned identity", Ops: []Op{{Op: "set", Resource: is.Resource, Path: "properties.azure.identity_type", Value: "system_assigned"}}}
 	case rule == "compute.spot-burstable":
 		f.Pillar = Reliability
 		f.Hint = "Pick a size that can run as Spot (D, E, F, HB, HC series…), or turn Spot off."
-		f.Fix = &Fix{Label: "Use " + spotFallback, Ops: []Op{{Op: "set", Resource: is.Resource, Path: "properties.size", Value: spotFallback}}}
+		f.Fix = &Fix{Label: "Use " + spotFallback, Ops: []Op{{Op: "set", Resource: is.Resource, Path: "properties.azure.size", Value: spotFallback}}}
 	case rule == "net.nat-basic":
 		f.Pillar = Reliability
 		f.Hint = "Basic public IPs and load balancers can't share a subnet with a NAT gateway, and Azure is retiring them. Switch to Standard."

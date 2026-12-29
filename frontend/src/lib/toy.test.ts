@@ -44,8 +44,8 @@ describe("the toy and the map", () => {
     const hub = (properties: object) => toySvg(diagram([{ ...r("h", "network.existing_vnet"), properties }]))!.body
     expect(hub({})).toContain("stroke-dasharray")
     expect(hub({})).not.toContain("#7d2b12") // the firewall's mortar
-    expect(hub({ hub_firewall_ip: "10.0.1.4" })).toContain("#7d2b12")
-    expect(hub({ hub_secured: true })).toContain("#7d2b12")
+    expect(hub({ azure: { hub_firewall_ip: "10.0.1.4" } })).toContain("#7d2b12")
+    expect(hub({ azure: { hub_secured: true } })).toContain("#7d2b12")
   })
 
   it("draws a scale set as three servers in a row, and a disk as an open hard drive", () => {

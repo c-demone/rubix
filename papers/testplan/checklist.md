@@ -47,6 +47,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] Azure icon set: Microsoft's icons on boxes and toolbox (Bastion and endpoints included), glyphs for the rest; light and dark. {v0.6}
 - [ ] **Check for update**, **Remove** (back to glyphs), **Import from file…** with the hand-downloaded zip ("(imported)"); a random file is refused. The pack survives a restart. {v0.6}
 ## Export
+- [ ] Open a diagram saved by 0.8 that is deployed: every setting is still in the inspector, and **Plan** says nothing to change. Save it: 0.8 then refuses it, asking to update. {#161}
 - [ ] File › Export… and Shift+⌘E: PNG and SVG (light and dark, with and without legend, with and without icons) match the canvas; names with `&` or `<` show correctly; Azure pack icons appear when that set is on. {#110, #124}
 - [ ] Private endpoints show their icon in exports, and long names stop short of the icon. {#124}
 - [ ] File › Export… › Toy model and Map: the preview matches the saved file. Put a PNG and an SVG into PowerPoint or Keynote: colours and names are right, and *No background* lets the slide show through. {#156}

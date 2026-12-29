@@ -75,22 +75,22 @@ func TestExistingVNetValidates(t *testing.T) {
 		edit func(d *Diagram)
 		want string
 	}{
-		{"no id", func(d *Diagram) { d.Resources[3].Properties.ExistingID = "" }, "hub properties.existing_id: an existing virtual network needs its Azure resource ID"},
-		{"bad id", func(d *Diagram) { d.Resources[3].Properties.ExistingID = "vnet-hub" }, "hub properties.existing_id: not a virtual network ID"},
+		{"no id", func(d *Diagram) { d.Resources[3].Properties.ExistingID = "" }, "hub properties.azure.existing_id: an existing virtual network needs its Azure resource ID"},
+		{"bad id", func(d *Diagram) { d.Resources[3].Properties.ExistingID = "vnet-hub" }, "hub properties.azure.existing_id: not a virtual network ID"},
 		{"no space", func(d *Diagram) { d.Resources[3].Properties.CIDRBlock = "" }, "hub properties.cidr_block: enter the network's address space"},
-		{"firewall outside the hub", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "192.168.1.4" }, "hub properties.hub_firewall_ip: 192.168.1.4 isn't in this network's address space"},
-		{"bad firewall ip", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "afw" }, "hub properties.hub_firewall_ip: the firewall's private IP isn't an IPv4 address"},
-		{"a URL to allow", func(d *Diagram) { d.Resources[3].Properties.FirewallAllow = []string{"https://github.com"} }, "hub properties.firewall_allow[0]:"},
+		{"firewall outside the hub", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "192.168.1.4" }, "hub properties.azure.hub_firewall_ip: 192.168.1.4 isn't in this network's address space"},
+		{"bad firewall ip", func(d *Diagram) { d.Resources[3].Properties.HubFirewallIP = "afw" }, "hub properties.azure.hub_firewall_ip: the firewall's private IP isn't an IPv4 address"},
+		{"a URL to allow", func(d *Diagram) { d.Resources[3].Properties.FirewallAllow = []string{"https://github.com"} }, "hub properties.azure.firewall_allow[0]:"},
 		{"virtual hub with a firewall IP", func(d *Diagram) {
 			d.Resources[3].Properties.ExistingID = strings.Replace(testHubID, "virtualNetworks", "virtualHubs", 1)
 			d.Resources[3].Properties.UseRemoteGateways, d.Resources[3].Properties.HubFirewallIP = false, "10.0.1.4"
-		}, "hub properties.hub_firewall_ip: not used with a Virtual WAN hub"},
-		{"secured needs a virtual hub", func(d *Diagram) { d.Resources[3].Properties.HubSecured = true }, "hub properties.hub_secured: only a Virtual WAN hub"},
-		{"bad mode", func(d *Diagram) { d.Resources[3].Properties.HubPeering = "half" }, "hub properties.hub_peering: peering must be"},
+		}, "hub properties.azure.hub_firewall_ip: not used with a Virtual WAN hub"},
+		{"secured needs a virtual hub", func(d *Diagram) { d.Resources[3].Properties.HubSecured = true }, "hub properties.azure.hub_secured: only a Virtual WAN hub"},
+		{"bad mode", func(d *Diagram) { d.Resources[3].Properties.HubPeering = "half" }, "hub properties.azure.hub_peering: peering must be"},
 		{"ready but both", func(d *Diagram) {
 			d.Resources[3].Properties.HubPeering, d.Resources[3].Properties.HubSideReady = PeeringBoth, true
-		}, "hub properties.hub_side_ready: only applies when Rubix creates the spoke side only"},
-		{"same network twice", func(d *Diagram) { d.Resources[4].Properties.ExistingID = testHubID }, "hub2 properties.existing_id: hub already refers to this network"},
+		}, "hub properties.azure.hub_side_ready: only applies when Rubix creates the spoke side only"},
+		{"same network twice", func(d *Diagram) { d.Resources[4].Properties.ExistingID = testHubID }, "hub2 properties.azure.existing_id: hub already refers to this network"},
 		{"two existing", func(d *Diagram) {
 			d.Edges = append(d.Edges, Edge{ID: "p3", Source: "hub", Target: "hub2", Relationship: RelPeeredWith})
 		}, "p3 target: Rubix can't peer two existing networks"},

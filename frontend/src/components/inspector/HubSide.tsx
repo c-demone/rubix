@@ -21,7 +21,7 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
     const t = setTimeout(() => setCopied(false), 2000)
     return () => clearTimeout(t)
   }, [copied])
-  const mode = r.properties.hub_peering ?? "spoke_only"
+  const mode = r.properties.azure?.hub_peering ?? "spoke_only"
   const peered = diagram.edges.some((e) => e.relationship === "peered_with" && (e.source === r.id || e.target === r.id))
 
   if (!peered) return <p className="dim">Connect a virtual network to this one to peer them.</p>
@@ -52,11 +52,11 @@ export function HubSide({ diagram, resource: r }: { diagram: Diagram; resource: 
     <div className="rx-hubside">
       <p>{vwan ? (mode === "both" ? "Rubix creates the connection in the hub. The identity that deploys needs rights on it."
           : mode !== "spoke_only" ? "Someone else connects your network. Rubix creates nothing for it."
-          : r.properties.hub_side_ready ? "The owner has connected your network."
+          : r.properties.azure?.hub_side_ready ? "The owner has connected your network."
           : <><b>No traffic flows until the hub's owner connects your network.</b> Send them the request, then tick “Owner has connected it”.</>)
         : mode === "both" ? "Rubix creates both sides of each peering. The identity that deploys needs peer rights on this network."
         : mode !== "spoke_only" ? "Someone else creates these peerings (for example Azure Virtual Network Manager). Rubix creates nothing for them."
-        : r.properties.hub_side_ready
+        : r.properties.azure?.hub_side_ready
         ? "The owner has created their side: the networks are connected."
         : <>Rubix creates your side of the peering. <b>No traffic flows until the owner creates theirs.</b> Send them the request, then tick “Owner has created their side”.</>}
       </p>

@@ -4,14 +4,14 @@ import { getAt, setAt } from "./paths"
 
 const vm = (): Resource => ({
   id: "vm1", type: "compute.virtual_machine", name: "web-1", provider: "azure",
-  properties: { size: "small", os: "ubuntu-22.04" }, canvas: { x: 0, y: 0 },
+  properties: { os: "ubuntu-22.04", azure: { size: "small" } }, canvas: { x: 0, y: 0 },
 })
 
 describe("paths", () => {
   it("reads top-level, properties and provider_override", () => {
     const r = { ...vm(), provider_override: { size: "Standard_D8s_v5" } }
     expect(getAt(r, "name")).toBe("web-1")
-    expect(getAt(r, "properties.size")).toBe("small")
+    expect(getAt(r, "properties.azure.size")).toBe("small")
     expect(getAt(r, "provider_override.size")).toBe("Standard_D8s_v5")
     expect(getAt(r, "region")).toBeUndefined()
   })
@@ -26,7 +26,7 @@ describe("paths", () => {
   it("removes empty values like omitempty", () => {
     let r = setAt(vm(), "properties.public_ip", false)
     expect("public_ip" in r.properties).toBe(false)
-    r = setAt(r, "properties.service_endpoints", [])
+    r = setAt(r, "properties.azure.service_endpoints", [])
     expect("service_endpoints" in r.properties).toBe(false)
     r = setAt(r, "region", "")
     expect("region" in r).toBe(false)
@@ -37,7 +37,7 @@ describe("paths", () => {
     expect(r.provider_override).toEqual({ size: "Standard_HB120rs_v3" })
     r = setAt(r, "provider_override.size", "")
     expect("provider_override" in r).toBe(false)
-    r = setAt(setAt(r, "properties.size", ""), "properties.os", "")
+    r = setAt(setAt(r, "properties.azure.size", ""), "properties.os", "")
     expect(r.properties).toEqual({})
   })
 

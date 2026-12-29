@@ -64,7 +64,7 @@ rules:
     severity: error
     pillar: security
     applies_to: [storage.object]
-    when: has(resource.properties.allow_blob_public_access) && resource.properties.allow_blob_public_access
+    when: has(resource.properties.azure.allow_blob_public_access) && resource.properties.azure.allow_blob_public_access
     message: "{name} allows anonymous access to blobs"
     hint: Turn off public blob access; share with SAS-free Entra ID roles instead.
 
@@ -73,6 +73,6 @@ rules:
     severity: info
     pillar: reliability
     applies_to: [storage.object]
-    when: '!has(resource.properties.account_replication) || !(resource.properties.account_replication in ["ZRS", "GZRS", "RAGZRS"])'
+    when: '!has(resource.properties.azure.account_replication) || !(resource.properties.azure.account_replication in ["ZRS", "GZRS", "RAGZRS"])'
     message: "{name} isn't zone-redundant"
     hint: Set replication to ZRS (or GZRS for a second region).

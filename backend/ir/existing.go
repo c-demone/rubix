@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Peering modes for an existing VNet (properties.hub_peering).
+// Peering modes for an existing VNet (properties.azure.hub_peering).
 const (
 	// PeeringSpokeOnly: Rubix creates the spoke's half of the peering; the
 	// owner of the existing VNet creates theirs from Rubix's hand-off.

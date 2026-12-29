@@ -163,6 +163,23 @@ func toMap(r ir.Resource) map[string]any {
 	b, _ := json.Marshal(r)
 	var m map[string]any
 	_ = json.Unmarshal(b, &m)
+	props, _ := m["properties"].(map[string]any)
+	if props == nil {
+		props = map[string]any{}
+		m["properties"] = props
+	}
+	// Always there, so has(resource.properties.azure.kv_network) can be asked of anything.
+	azure, _ := props["azure"].(map[string]any)
+	if azure == nil {
+		azure = map[string]any{}
+		props["azure"] = azure
+	}
+	// Rules written before format 2 name Azure's settings without "azure".
+	for k, v := range azure {
+		if _, ok := props[k]; !ok {
+			props[k] = v
+		}
+	}
 	return ints(m).(map[string]any)
 }
 

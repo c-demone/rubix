@@ -9,7 +9,7 @@ const prod = {
     target: { tenant: "t", scope: "prod-sub" }, created_at: "x", updated_at: "x" },
   resources: [
     { id: "rg", type: "management.resource_group", name: "rg", provider: "azure", properties: {}, canvas: { x: 0, y: 0 } },
-    { id: "vm", type: "compute.virtual_machine", name: "vm-1", provider: "azure", properties: { size: "Standard_B1s" }, canvas: { x: 5, y: 5 } },
+    { id: "vm", type: "compute.virtual_machine", name: "vm-1", provider: "azure", properties: { azure: { size: "Standard_B1s" } }, canvas: { x: 5, y: 5 } },
     { id: "old", type: "storage.block", name: "disk", provider: "azure", properties: {}, canvas: { x: 9, y: 9 } },
   ],
   edges: [{ id: "e1", source: "vm", target: "old", relationship: "mounts" }],
@@ -30,7 +30,7 @@ describe("promote", () => {
     dev.metadata.region = "canadaeast"
     dev.resources = [
       { ...prod.resources[0], canvas: { x: 400, y: 0 } }, // moved only
-      { ...prod.resources[1], properties: { size: "Standard_D2s_v5" } },
+      { ...prod.resources[1], properties: { azure: { size: "Standard_D2s_v5" } } },
       { id: "new", type: "network.subnet", name: "snet-new", provider: "azure", properties: {}, canvas: { x: 0, y: 0 } },
     ] as Diagram["resources"]
     dev.edges = []

@@ -13,7 +13,7 @@
   ],
   "approx_monthly_usd": 115,
   "diagram": {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "metadata": {
       "id": "tpl-web",
       "name": "Web tier",
@@ -146,9 +146,11 @@
         "region": "canadacentral",
         "container_id": "snet-app",
         "properties": {
-          "size": "Standard_B1s",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_B1s"
+          }
         }
       },
       {
@@ -163,9 +165,11 @@
         "region": "canadacentral",
         "container_id": "snet-app",
         "properties": {
-          "size": "Standard_B1s",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_B1s"
+          }
         }
       },
       {
@@ -181,7 +185,9 @@
         "resource_group": "rg",
         "properties": {
           "storage_class": "standard",
-          "account_replication": "LRS"
+          "azure": {
+            "account_replication": "LRS"
+          }
         }
       },
       {

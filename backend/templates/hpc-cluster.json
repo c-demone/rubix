@@ -15,7 +15,7 @@
   ],
   "approx_monthly_usd": 940,
   "diagram": {
-    "version": "1.0.0",
+    "version": "2.0.0",
     "metadata": {
       "id": "tpl-hpc",
       "name": "HPC cluster (Slurm)",
@@ -156,9 +156,11 @@
         "region": "canadacentral",
         "container_id": "snet-mgmt",
         "properties": {
-          "size": "Standard_B2s",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_B2s"
+          }
         }
       },
       {
@@ -173,9 +175,11 @@
         "region": "canadacentral",
         "container_id": "snet-mgmt",
         "properties": {
-          "size": "Standard_B4ms",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_B4ms"
+          }
         }
       },
       {
@@ -206,9 +210,11 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_D8s_v5"
+          }
         }
       },
       {
@@ -223,9 +229,11 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_D8s_v5"
+          }
         }
       },
       {
@@ -240,9 +248,11 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_D8s_v5"
+          }
         }
       },
       {
@@ -257,9 +267,11 @@
         "region": "canadacentral",
         "container_id": "snet-compute",
         "properties": {
-          "size": "Standard_D8s_v5",
           "os": "ubuntu-22.04",
-          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY"
+          "ssh_key": "REPLACE_WITH_YOUR_SSH_PUBLIC_KEY",
+          "azure": {
+            "size": "Standard_D8s_v5"
+          }
         }
       },
       {
@@ -276,7 +288,9 @@
         "properties": {
           "file_share_size_gb": 1024,
           "file_share_protocol": "NFS",
-          "file_share_sku": "premium"
+          "azure": {
+            "file_share_sku": "premium"
+          }
         }
       },
       {
@@ -292,8 +306,10 @@
         "resource_group": "rg",
         "properties": {
           "storage_class": "standard",
-          "account_replication": "LRS",
-          "storage_network": "private"
+          "azure": {
+            "account_replication": "LRS",
+            "storage_network": "private"
+          }
         }
       },
       {
@@ -319,7 +335,9 @@
         "name": "pe-stdatasets-blob",
         "provider": "azure",
         "properties": {
-          "pe_subresource": "blob"
+          "azure": {
+            "pe_subresource": "blob"
+          }
         },
         "canvas": {
           "x": 24,

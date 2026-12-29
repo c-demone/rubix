@@ -23,8 +23,8 @@ and network behaviour. The canvas and the way you work stay the same.
 - An [Assistant](assistant.md) that proposes and never deploys
 
 **On the way to version 1.0:** a full round of testing on real Azure, finishing touches to the design, and the
-[lessons](learn/index.md) as films. We're also separating what every cloud shares from what is Azure's own in the
-diagram file, so that files you save with 1.0 are ready for a second cloud.
+[lessons](learn/index.md) as films. The [diagram file](files.md#shared-settings-and-azures-own) already keeps what every
+cloud shares apart from what is Azure's own, so files you save now are ready for a second cloud.
 
 ## Next: more of Azure
 

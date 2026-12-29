@@ -19,7 +19,7 @@ export function CustomRoles({ diagram, rg, schema }: { diagram: Diagram; rg: Res
     {roles.length === 0 && <p className="dim">When no built-in role fits, define one here with just the permissions a job needs.</p>}
     <ul className="rx-roles">
       {roles.map((x) => {
-        const p = x.properties
+        const p = x.properties.azure ?? {}
         const perms = (p.role_actions?.length ?? 0) + (p.role_data_actions?.length ?? 0)
         const used = all.filter((g) => g.roleDef === x.id).length
         return (
@@ -172,7 +172,7 @@ export function EntraPrincipals({ diagram, rg }: { diagram: Diagram; rg: Resourc
         <li key={x.id}>
           <button onClick={() => select(x.id)}>
             <b>{x.name}</b>
-            <small>{KIND_LABEL[x.properties.entra_kind ?? "group"]} · {count(all.filter((g) => g.principal === x.id).length, "role")}</small>
+            <small>{KIND_LABEL[x.properties.azure?.entra_kind ?? "group"]} · {count(all.filter((g) => g.principal === x.id).length, "role")}</small>
           </button>
         </li>
       ))}

@@ -9,13 +9,13 @@ export function HubFirewall({ diagram, hub, schema }: { diagram: Diagram; hub: R
   const edit = useDiagram((s) => s.edit)
   const subnets = hubSubnets(diagram, hub.id)
   if (!subnets.length) return null
-  const ip = hub.properties.hub_firewall_ip
+  const ip = hub.properties.azure?.hub_firewall_ip
   if (isVirtualHub(hub)) {
     const nat = [...new Set(subnets.filter((s) => s.nat).map((s) => s.nat!.name))]
     return (
       <>
         <h3>Traffic through its firewall</h3>
-        {!hub.properties.hub_secured ? <p className="dim">If the hub's firewall takes its networks' internet traffic, tick “Its firewall takes internet traffic” above.</p> : <>
+        {!hub.properties.azure?.hub_secured ? <p className="dim">If the hub's firewall takes its networks' internet traffic, tick “Its firewall takes internet traffic” above.</p> : <>
           <ul className="rx-insp__links">
             {subnets.map(({ subnet, through }) => <li key={subnet.id}><span><b>{subnet.name}</b> {through ? "goes through it" : "goes out its own way"}</span></li>)}
           </ul>

@@ -5,9 +5,9 @@ import { routeEdges, subtitle } from "./irConvert"
 import { hubSubnets } from "./ops"
 import { isVirtualHub, resolveSpec, showsFor } from "./steps"
 
-const hub = (kind: string, p: Resource["properties"] = {}): Resource => ({ id: "hub", type: "network.existing_vnet", name: "hub", provider: "azure", canvas: { x: 0, y: 0 },
-  properties: { existing_id: `/subscriptions/x/resourceGroups/rg/providers/Microsoft.Network/${kind}/h`, ...p } })
-const field = (path: string): FieldSpec => ({ path: `properties.${path}`, label: path, kind: "text" }) as FieldSpec
+const hub = (kind: string, p: Resource["properties"]["azure"] = {}): Resource => ({ id: "hub", type: "network.existing_vnet", name: "hub", provider: "azure", canvas: { x: 0, y: 0 },
+  properties: { azure: { existing_id: `/subscriptions/x/resourceGroups/rg/providers/Microsoft.Network/${kind}/h`, ...p } } })
+const field = (path: string): FieldSpec => ({ path: `properties.azure.${path}`, label: path, kind: "text" }) as FieldSpec
 
 it("shows a Virtual WAN hub's own fields and words", () => {
   const vwan = hub("virtualHubs"), vnet = hub("virtualNetworks")

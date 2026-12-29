@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metadata": {
     "id": "real-test-01-network-only",
     "name": "rt-01-network",
@@ -116,8 +116,8 @@
       "properties": {
         "routes": [
           {
-            "name": "on-prem-drop",
             "address_prefix": "192.168.0.0/16",
+            "name": "on-prem-drop",
             "next_hop_type": "None"
           }
         ]

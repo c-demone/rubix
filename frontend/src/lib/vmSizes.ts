@@ -1,3 +1,4 @@
+import { withAzure } from "./clouds"
 import type { LiveOption } from "./api"
 import type { Diagram } from "../types/ir"
 
@@ -17,12 +18,12 @@ export function migrateSizes(d: Diagram): Diagram {
   const resources = d.resources.map((r) => {
     if (r.type !== "compute.virtual_machine" && r.type !== "compute.scale_set") return r
     const over = r.provider_override?.size
-    const size = typeof over === "string" && over ? over : LEGACY[r.properties.size ?? ""]
+    const size = typeof over === "string" && over ? over : LEGACY[r.properties.azure?.size ?? ""]
     if (!size) return r
     changed = true
     const rest = { ...(r.provider_override ?? {}) }
     delete rest.size
-    const out = { ...r, properties: { ...r.properties, size } }
+    const out = withAzure(r, { size })
     if (Object.keys(rest).length) out.provider_override = rest
     else delete out.provider_override
     return out

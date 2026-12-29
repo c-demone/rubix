@@ -308,7 +308,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 	p := r.Properties
 	// fail records a problem with one property of r.
 	fail := func(field, format string, args ...any) {
-		v.resError(prefix, r.ID, "properties."+field, format, args...)
+		v.resError(prefix, r.ID, PropertyPath(field), format, args...)
 	}
 	if len(p.Tags) > 0 {
 		if !TaggableTypes[r.Type] {
@@ -344,9 +344,9 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 
 	case TypeVirtualMachine, TypeScaleSet:
 		if p.Size == "" {
-			fail("size", "%s requires properties.size", r.Type)
+			fail("size", "%s requires properties.azure.size", r.Type)
 		} else if !isValidVMSize(p.Size) {
-			fail("size", "properties.size %q isn't an Azure VM size (e.g. Standard_D2s_v5)", p.Size)
+			fail("size", "properties.azure.size %q isn't an Azure VM size (e.g. Standard_D2s_v5)", p.Size)
 		}
 		if p.OS == "" {
 			fail("os", "%s requires properties.os", r.Type)
@@ -378,10 +378,10 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			}
 		}
 		if p.AvailabilityZone != "" && p.AvailabilitySet != "" {
-			fail("availability_zone", "properties.availability_zone and properties.availability_set are mutually exclusive")
+			fail("availability_zone", "properties.availability_zone and properties.azure.availability_set are mutually exclusive")
 		}
 		if p.UltraSSDEnabled && p.DiskType != DiskTypeUltra {
-			fail("ultra_ssd_enabled", "properties.ultra_ssd_enabled requires properties.disk_type to be %q", DiskTypeUltra)
+			fail("ultra_ssd_enabled", "properties.azure.ultra_ssd_enabled requires properties.disk_type to be %q", DiskTypeUltra)
 		}
 
 	case TypeVPC:
@@ -554,7 +554,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			fail("size_gb", "storage.block requires properties.size_gb > 0")
 		}
 		if p.DiskType == "" && p.DiskSKU == "" {
-			fail("disk_type", "storage.block requires either properties.disk_type or properties.disk_sku")
+			fail("disk_type", "storage.block requires either properties.disk_type or properties.azure.disk_sku")
 		}
 		if p.DiskType != "" && !isValidDiskType(p.DiskType) {
 			fail("disk_type", "properties.disk_type %q is invalid (use: ssd/hdd/premium/ultra/archive)", p.DiskType)
@@ -572,7 +572,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			fail("storage_class", "properties.storage_class %q is invalid (use: standard/infrequent/cold/archive)", p.StorageClass)
 		}
 		if p.AccountReplication != "" && !isValidStorageReplication(p.AccountReplication) {
-			fail("account_replication", "properties.account_replication %q is invalid", p.AccountReplication)
+			fail("account_replication", "properties.azure.account_replication %q is invalid", p.AccountReplication)
 		}
 		if d := p.BlobSoftDeleteDays; d < 0 || d > 365 {
 			fail("blob_soft_delete_days", "deleted blobs can be kept for 1 to 365 days (0 turns soft delete off), not %d", d)
@@ -679,7 +679,7 @@ func (v *validator) checkResourceProperties(prefix string, r Resource) {
 			fail("file_share_protocol", "properties.file_share_protocol %q is invalid (use: SMB/NFS)", p.FileShareProtocol)
 		}
 		if p.FileShareProtocol == FileShareProtocolNFS && p.FileShareSKU != FileShareSKUPremium {
-			fail("file_share_sku", "NFS protocol requires properties.file_share_sku to be %q (Azure requirement)", FileShareSKUPremium)
+			fail("file_share_sku", "NFS protocol requires properties.azure.file_share_sku to be %q (Azure requirement)", FileShareSKUPremium)
 		}
 
 	case TypeResourceGroup:
@@ -791,13 +791,13 @@ func (v *validator) validateCustomRoles() {
 		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
 		p := r.Properties
 		if len(p.RoleActions) == 0 && len(p.RoleDataActions) == 0 {
-			v.resError(prefix, r.ID, "properties.role_actions", "%s allows nothing: add actions or data actions", r.Name)
+			v.resError(prefix, r.ID, "properties.azure.role_actions", "%s allows nothing: add actions or data actions", r.Name)
 		}
 		for _, f := range []struct {
 			path string
 			list []string
-		}{{"properties.role_actions", p.RoleActions}, {"properties.role_data_actions", p.RoleDataActions},
-			{"properties.role_not_actions", p.RoleNotActions}, {"properties.role_not_data_actions", p.RoleNotDataActions}} {
+		}{{"properties.azure.role_actions", p.RoleActions}, {"properties.azure.role_data_actions", p.RoleDataActions},
+			{"properties.azure.role_not_actions", p.RoleNotActions}, {"properties.azure.role_not_data_actions", p.RoleNotDataActions}} {
 			for j, a := range f.list {
 				if !permission.MatchString(a) {
 					v.resError(prefix, r.ID, fmt.Sprintf("%s[%d]", f.path, j), "%q isn't a permission: use Azure's form, e.g. Microsoft.Storage/storageAccounts/read", a)
@@ -807,7 +807,7 @@ func (v *validator) validateCustomRoles() {
 		switch p.RoleAssignableAt {
 		case RoleAssignableResourceGroup, RoleAssignableSubscription:
 		default:
-			v.resError(prefix, r.ID, "properties.role_assignable_at", "role_assignable_at must be subscription or blank")
+			v.resError(prefix, r.ID, "properties.azure.role_assignable_at", "role_assignable_at must be subscription or blank")
 		}
 		lower := strings.ToLower(r.Name)
 		if _, builtin := RoleByName(r.Name); builtin {
@@ -879,7 +879,7 @@ func (v *validator) validateGrants() {
 			noIdentity[src.ID] = true
 			msg := fmt.Sprintf("%s holds roles but has no system-assigned identity to hold them with", src.Name)
 			v.errors.Errors = append(v.errors.Errors, prefix+": "+msg)
-			v.errors.Issues = append(v.errors.Issues, Issue{Rule: "identity.no-identity", Resource: src.ID, Field: "properties.identity_type", Message: msg})
+			v.errors.Issues = append(v.errors.Issues, Issue{Rule: "identity.no-identity", Resource: src.ID, Field: "properties.azure.identity_type", Message: msg})
 		}
 	}
 }
@@ -935,7 +935,7 @@ func (v *validator) validateIdentities() {
 	}
 	for i, r := range v.diagram.Resources {
 		if r.Properties.IdentityType == VMIdentityUserAssigned && len(uses[r.ID]) == 0 {
-			v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.identity_type",
+			v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.azure.identity_type",
 				"%s is set to use a user-assigned identity but isn't connected to one: add a Managed identity and connect %s to it (uses identity)", r.Name, r.Name)
 		}
 	}
@@ -1081,7 +1081,7 @@ func (v *validator) validateFirewalls() {
 					}
 				}
 				if !found {
-					v.resError(prefix, r.ID, "properties.firewall_tier",
+					v.resError(prefix, r.ID, "properties.azure.firewall_tier",
 						"a Basic firewall also needs a subnet named %s (at least a /26) in the same virtual network", FirewallManagementSubnetName)
 				}
 			}
@@ -1219,7 +1219,7 @@ func (v *validator) validateExisting() {
 		if x, ok := ParseVNetID(r.Properties.ExistingID); ok {
 			k := strings.ToLower(x.Subscription + "/" + x.ResourceGroup + "/" + x.Name)
 			if other, dup := ids[k]; dup {
-				v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.existing_id", "%s already refers to this network", other)
+				v.resError(fmt.Sprintf("resources[%d] (%s)", i, r.ID), r.ID, "properties.azure.existing_id", "%s already refers to this network", other)
 			}
 			ids[k] = r.Name
 		}
@@ -1230,9 +1230,9 @@ func (v *validator) validateExisting() {
 		}
 		prefix := fmt.Sprintf("resources[%d] (%s)", i, r.ID)
 		if hub, ok := byID[r.Properties.ZoneHub]; !ok || hub.Type != TypeExistingVNet {
-			v.resError(prefix, r.ID, "properties.zone_hub", "%s's hub isn't in the diagram any more", r.Name)
+			v.resError(prefix, r.ID, "properties.azure.zone_hub", "%s's hub isn't in the diagram any more", r.Name)
 		} else if hub.Properties.HubDNSZones == "" {
-			v.resError(prefix, r.ID, "properties.zone_hub", "fill in %s's shared private DNS zones first", hub.Name)
+			v.resError(prefix, r.ID, "properties.azure.zone_hub", "fill in %s's shared private DNS zones first", hub.Name)
 		}
 	}
 	gateways := map[string]string{}

@@ -64,16 +64,16 @@ func (v *validator) validatePrivateEndpoints() {
 		case len(targets) > 1:
 			v.resError(prefix, r.ID, "edges", "%s connects to %d services; an endpoint reaches one", r.Name, len(targets))
 		case len(targets) == 1 && p.PETargetID != "":
-			v.resError(prefix, r.ID, "properties.pe_target_id", "%s already connects to %s in the diagram; clear the outside target", r.Name, targets[0].Name)
+			v.resError(prefix, r.ID, "properties.azure.pe_target_id", "%s already connects to %s in the diagram; clear the outside target", r.Name, targets[0].Name)
 		case len(targets) == 0 && p.PETargetID == "":
-			v.resError(prefix, r.ID, "properties.pe_target_id", "%s has no target: connect it to a storage account or key vault, or give an outside resource ID", r.Name)
+			v.resError(prefix, r.ID, "properties.azure.pe_target_id", "%s has no target: connect it to a storage account or key vault, or give an outside resource ID", r.Name)
 		case len(targets) == 0 && !azureResourceID.MatchString(p.PETargetID):
-			v.resError(prefix, r.ID, "properties.pe_target_id", "%q isn't an Azure resource ID (/subscriptions/…/resourceGroups/…/providers/…)", p.PETargetID)
+			v.resError(prefix, r.ID, "properties.azure.pe_target_id", "%q isn't an Azure resource ID (/subscriptions/…/resourceGroups/…/providers/…)", p.PETargetID)
 		}
 		if p.PESubresource == "" {
-			v.resError(prefix, r.ID, "properties.pe_subresource", "choose what %s reaches (blob, file, vault, …)", r.Name)
+			v.resError(prefix, r.ID, "properties.azure.pe_subresource", "choose what %s reaches (blob, file, vault, …)", r.Name)
 		} else if _, known := PrivateDNSZones[p.PESubresource]; !known {
-			v.resError(prefix, r.ID, "properties.pe_subresource", "%q isn't a subresource Rubix knows", p.PESubresource)
+			v.resError(prefix, r.ID, "properties.azure.pe_subresource", "%q isn't a subresource Rubix knows", p.PESubresource)
 		} else if len(targets) == 1 {
 			offered := subresourcesOf[targets[0].Type]
 			ok := false
@@ -81,7 +81,7 @@ func (v *validator) validatePrivateEndpoints() {
 				ok = ok || s == p.PESubresource
 			}
 			if !ok {
-				v.resError(prefix, r.ID, "properties.pe_subresource", "%s offers %s, not %s", targets[0].Name, strings.Join(offered, ", "), p.PESubresource)
+				v.resError(prefix, r.ID, "properties.azure.pe_subresource", "%s offers %s, not %s", targets[0].Name, strings.Join(offered, ", "), p.PESubresource)
 			}
 		}
 		for _, z := range zones {

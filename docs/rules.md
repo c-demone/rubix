@@ -77,7 +77,7 @@ A `when` expression reads like a condition in most languages.
 |---|---|
 | `resource.name == "vm-login"` | equality; `!=`, `<`, `<=`, `>`, `>=` too |
 | `a && b`, `a \|\| b`, `!a` | and, or, not |
-| `resource.properties.size in ["Standard_D4s_v5", "Standard_D8s_v5"]` | membership in a list (or a key in a map) |
+| `resource.properties.azure.size in ["Standard_D4s_v5", "Standard_D8s_v5"]` | membership in a list (or a key in a map) |
 | `has(resource.properties.public_ip)` | the property is set |
 | `resource.name.startsWith("vm-")` | also `endsWith`, `contains`, `matches("^vm-[a-z]+$")` (regular expression) |
 | `size(resource.properties.ingress) > 10` | length of a list, map or string |
@@ -92,8 +92,9 @@ reach the network. It can only read the diagram and call the functions below.
 - **`resource`** is the resource being checked, exactly as it appears in an `.rbx` file:
   `id`, `type`, `name`, `region`, `container_id`, `resource_group` (set when it
   isn't simply its network's: use `group(resource)`), `properties` (for example
-  `properties.cidr_block`, `properties.size`, `properties.public_ip`,
-  `properties.ingress`) and `canvas`.
+  `properties.cidr_block`, `properties.azure.size`, `properties.public_ip`,
+  `properties.ingress`) and `canvas`. What only Azure has is under `properties.azure`. It's always
+  there, so `has(resource.properties.azure.kv_network)` works on any resource.
 - **`diagram`** is the whole diagram: `name`, `provider`, `region` and `resources`
   (every resource, in the same form).
 
@@ -107,6 +108,8 @@ when: has(resource.properties.public_ip) && resource.properties.public_ip
 `has()` can't tell a missing property from a misspelt one: `has(resource.properties.pubic_ip)`
 is just false, and the rule never fires. Always test a rule on a diagram where it **should**
 fire. Property names are the ones in the `.rbx` file, which you can open in a text editor.
+
+A rule written before Rubix 0.9 has no `azure` in it, such as `resource.properties.kv_network`. It still works.
 
 In an NSG rule (`ingress` and `egress`), `from_port` and `to_port` both 0 means any port, and
 `from_port` 0 with a `to_port` means that one port. `cidr` is a range, one address, `*`, or a
@@ -161,7 +164,7 @@ when: >-
 
 # Only approved VM sizes.
 applies_to: [compute.virtual_machine]
-when: '!(resource.properties.size in ["Standard_B2s", "Standard_D2s_v5", "Standard_D4s_v5"])'
+when: '!(resource.properties.azure.size in ["Standard_B2s", "Standard_D2s_v5", "Standard_D4s_v5"])'
 
 # Every VM that mounts a disk mounts a premium one.
 applies_to: [compute.virtual_machine]
@@ -210,7 +213,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version: "1.26" }
+        with: { go-version: "1.27" }
       - name: Build rubixd
         run: go install github.com/c-demone/rubix/backend/cmd/rubixd@latest
       - name: Check every pack against the test diagrams

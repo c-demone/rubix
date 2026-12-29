@@ -563,7 +563,7 @@ func TestSpotNeedsANonBurstableSize(t *testing.T) {
 		}
 	}
 	is := (Compiler{}).Check(d)
-	if len(is) != 1 || is[0].Rule != "compute.spot-burstable" || is[0].Resource != "vmss" || is[0].Field != "properties.size" ||
+	if len(is) != 1 || is[0].Rule != "compute.spot-burstable" || is[0].Resource != "vmss" || is[0].Field != "properties.azure.size" ||
 		!strings.Contains(is[0].Message, "Standard_B4ms") {
 		t.Fatalf("%+v", is)
 	}

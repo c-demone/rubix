@@ -207,7 +207,7 @@ func (m *Model) Problems() []ir.Issue {
 		// Azure refuses NAT gateways in subnets with Basic public IPs or Basic load balancers.
 		for _, id := range m.ids {
 			if h := m.hosts[id]; h.subnet == s && h.publicIP && h.basicIP {
-				out = append(out, ir.Issue{Rule: "net.nat-basic", Resource: id, Field: "properties.public_ip_sku",
+				out = append(out, ir.Issue{Rule: "net.nat-basic", Resource: id, Field: "properties.azure.public_ip_sku",
 					Message: fmt.Sprintf("%s has a Basic public IP, which Azure doesn't allow in a subnet with a NAT gateway (%s). Use Standard.", h.res.Name, r.Name)})
 			}
 		}
@@ -218,7 +218,7 @@ func (m *Model) Problems() []ir.Issue {
 			}
 			for _, b := range l.backends {
 				if h := m.hosts[b]; h != nil && h.subnet == s {
-					out = append(out, ir.Issue{Rule: "net.nat-basic", Resource: lid, Field: "properties.lb_sku",
+					out = append(out, ir.Issue{Rule: "net.nat-basic", Resource: lid, Field: "properties.azure.lb_sku",
 						Message: fmt.Sprintf("%s is a Basic load balancer, which Azure doesn't allow with a NAT gateway (%s). Use Standard.", l.res.Name, r.Name)})
 					break
 				}

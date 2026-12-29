@@ -21,7 +21,7 @@ const style = `<style>svg{${vars}}${rules}text{font:500 13px Inter,system-ui,san
 const one = (type, properties = {}) => toySvg({ resources: [{ id: "a", name: "a", type, properties }], edges: [] })
 const PIECES = [
   ["Virtual machine", "compute.virtual_machine"], ["Scale set", "compute.scale_set"], ["Load balancer", "network.load_balancer"], ["NAT gateway", "network.nat_gateway"], ["Azure Firewall", "network.firewall"], ["Bastion", "network.bastion"],
-  ["Company hub", "network.existing_vnet"], ["Hub with a firewall", "network.existing_vnet", { hub_firewall_ip: "10.0.1.4" }], ["Virtual network", "network.vpc"], ["Subnet", "network.subnet"], ["Private endpoint", "network.private_endpoint"], ["Key Vault", "security.key_vault"],
+  ["Company hub", "network.existing_vnet"], ["Hub with a firewall", "network.existing_vnet", { azure: { hub_firewall_ip: "10.0.1.4" } }], ["Virtual network", "network.vpc"], ["Subnet", "network.subnet"], ["Private endpoint", "network.private_endpoint"], ["Key Vault", "security.key_vault"],
   ["Managed disk", "storage.block"], ["Storage account", "storage.object"], ["File share", "storage.fileshare"], ["Managed Lustre", "storage.lustre"], ["Log Analytics", "management.log_analytics"], ["Managed identity", "identity.managed_identity"],
 ]
 const sheet = (cells, w, h, cols, pic) => {
