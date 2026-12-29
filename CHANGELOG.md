@@ -116,8 +116,6 @@ All notable changes to Rubix are recorded here. The format follows
   Dependabot can update it again. TypeScript is held below 6.1 until typescript-eslint supports newer.
 
 ### Fixed
-- **A company's rule packs can't be skipped with an environment variable.** `RUBIX_PACKS_DIR` replaced the machine-wide
-  folder; now it adds to it. On your own computer, with no company packs, nothing changes.
 - **Explain in demo mode** explains the finding. One that mentioned a hub or a firewall made the demo assistant propose a
   whole new network. It also no longer says a design is clean when your own rules still object to it.
 - **Review errors stop Plan and Deploy in the backend too**, not only in the window, so a company rule holds however a run is
@@ -146,6 +144,8 @@ All notable changes to Rubix are recorded here. The format follows
   parts of the app from using the same name.
 - The dock no longer shows deploy steps and progress when it was opened for a terminal.
 - The Assistant's thinking mark keeps the logo's full colours, so it doesn't look grey.
+- **A company's rule packs can't be skipped with an environment variable.** `RUBIX_PACKS_DIR` replaced the machine-wide
+  folder; now it adds to it. On your own computer, with no company packs, nothing changes.
 
 ## [0.8.0] - 2026-12-19
 
