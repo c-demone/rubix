@@ -20,7 +20,7 @@ lesson:
 ## The steps
 
 1. Open the **Web tier** template. Click **Choose where this deploys** in the top bar, pick a **Demo** subscription, and click **Save**.
-2. Click **Development** beside the diagram's name and choose **Production**. The top bar turns red and
+2. Click **Development** beside the diagram's name and choose **Production**. Its label turns red and
    **Destroy** is off. In Azure, the resource groups will be locked against deleting.
 3. Click the shield. There's a new warning: the diagram's state is only on this computer. For a real system,
    [keep it in Azure Storage](../state.md#shared-state-in-azure-storage).

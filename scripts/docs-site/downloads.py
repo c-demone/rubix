@@ -128,10 +128,25 @@ def small(href: str, name: str, sub: str, icon: str, kind: str) -> str:
     return (f'<a class="rx-dl__node {kind} small" href="{html.escape(href)}"><span><b>{name}</b>{sub}</span>{glyph(icon)}</a>')
 
 
+def guides(r: Release) -> list[tuple[str, str]]:
+    """The PDF booklets a release has: (name, link)."""
+    v = r.tag[1:]
+    found = ((n, r.find(f)) for n, f in (("user guide", f"user-guide-{v}.pdf"), ("developer guide", f"developer-guide-{v}.pdf")))
+    return [(n, a["browser_download_url"]) for n, a in found if a]
+
+
+def guides_html(releases: list[Release]) -> str | None:
+    """The Learn page's line about the booklets, from the newest release that has them."""
+    for r in releases:
+        if found := guides(r):
+            links = " and the ".join(f'<a href="{html.escape(href)}">{n}</a>' for n, href in found)
+            return f'<p class="rx-dl__pdfs">Prefer to read? Get the {links} as PDF booklets ({r.tag}).</p>'
+    return None
+
+
 def download_html(r: Release) -> str:
     f = {k: r.find(e) for k, e in INSTALLERS.items()}
-    guides = [(n, r.find(p)) for n, p in (("user guide", f"user-guide-{r.tag[1:]}.pdf"), ("developer guide", f"developer-guide-{r.tag[1:]}.pdf"))]
-    pdfs = " and ".join(f'<a href="{html.escape(a["browser_download_url"])}">{n}</a>' for n, a in guides if a)
+    pdfs = " and ".join(f'<a href="{html.escape(href)}">{n}</a>' for n, href in guides(r))
     out = [
         '<div class="rx-dl">',
         '<p class="rx-dl__first" data-rx-detect hidden><a class="md-button md-button--primary" href="#platforms">Download</a></p>',
@@ -162,20 +177,21 @@ def download_html(r: Release) -> str:
 
 def versions_md(releases: list[Release]) -> str:
     newest = latest(releases)
-    rows = ["| Version | Date | macOS | Windows | Linux | |", "|---|---|---|---|---|---|"]
+    rows = ["| Version | Date | macOS | Windows | Linux | Guides (PDF) | |", "|---|---|---|---|---|---|---|"]
     for r in releases:
         def link(kind: str, label: str) -> str:
             a = r.find(INSTALLERS[kind])
             return f"[{label}]({a['browser_download_url']})" if a else ""
         linux = " · ".join(x for x in (link("appimage", "AppImage"), link("deb", ".deb")) if x)
         tag = f"**{r.tag}**" + (" (latest)" if r is newest else " (pre-release)" if r.prerelease else "")
-        rows.append(f"| {tag} | {r.day.replace(" ", NBSP)} | {link('mac', '.dmg')} | {link('win', '.exe')} | {linux} | [Notes and checksums]({r.url}) |")
+        pdfs = " · ".join(f"[{n.split()[0].capitalize()}]({href})" for n, href in guides(r))
+        rows.append(f"| {tag} | {r.day.replace(" ", NBSP)} | {link('mac', '.dmg')} | {link('win', '.exe')} | {linux} | {pdfs} | [Notes and checksums]({r.url}) |")
     return "\n".join(rows)
 
 
 # ── MkDocs ──────────────────────────────────────────────────────────────────
 
-PAGES = {"download.md": "download", "versions.md": "versions"}
+PAGES = {"download.md": "download", "versions.md": "versions", "learn/index.md": "guides"}
 _cache: list[Release] | None = None
 
 
@@ -206,4 +222,5 @@ def on_page_markdown(markdown: str, page, config, files, **_):
     except (OSError, ValueError, KeyError) as e:
         log.warning("downloads: %s keeps its plain link: %s", page.file.src_uri, e)
         return None
-    return fill(markdown, name, download_html(newest) if name == "download" else versions_md(_cache))
+    content = {"download": lambda: download_html(newest), "versions": lambda: versions_md(_cache), "guides": lambda: guides_html(_cache)}[name]()
+    return fill(markdown, name, content) if content else None
