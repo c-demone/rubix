@@ -32,6 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "demo-videos"), str(HERE.parent / "smoke")]
 import record as R  # noqa: E402
+from windows import Windows  # noqa: E402
 from smoke import open_template  # noqa: E402
 from playwright.async_api import async_playwright  # noqa: E402
 
@@ -39,8 +40,10 @@ OUT = R.ROOT / "build" / "training"
 # The app at 1440 × 810, filmed at 1920 × 1080: everything a third bigger, so it reads on a small screen.
 VIEW, SCALE = {"width": 1440, "height": 810}, 4 / 3
 FASTER = 8                # how much quicker a wait goes by
+ENDING_TITLE = "Try it yourself: the steps are on this lesson's page"
 GAP = 0.55                # a breath between lines
 WORDS_PER_SECOND = 2.35   # about 140 words a minute, when there's no voice yet
+ENDING = (HERE / "ending.txt").read_text().strip()   # every film's last line, said over the Rubix mark
 
 CARDS = r"""
 addEventListener('DOMContentLoaded', () => {
@@ -77,22 +80,7 @@ addEventListener('DOMContentLoaded', () => {
 # Whether this computer reaches Azure's public price list.
 PRICES = "() => fetch('https://prices.azure.com/api/retail/prices?$top=1', {mode: 'no-cors', signal: AbortSignal.timeout(4000)}).then(() => true, () => false)"
 
-FILE = r"""([title, text]) => {
-  document.querySelector('#demo-window')?.remove()
-  if (!title) return
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  const paint = (s) => esc(s).replace(/^( *-? *)([a-z_]+:)/gm, '$1<b>$2</b>')
-  const [, before, when, after] = text.match(/^([\s\S]*?)( *when:[\s\S]*?\n)( *message:[\s\S]*)$/)
-  const t = document.createElement('div'); t.id = 'demo-window'
-  t.innerHTML = `<style>#demo-window{position:fixed;z-index:2147482000;left:50%;top:92px;transform:translateX(-50%);width:860px;border-radius:12px;background:#0d1117;
-    border:1px solid #39424f;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden}#demo-window header{padding:9px 14px;background:#1b222c;color:#c3ccd8;font:600 13px Inter,sans-serif}
-    #demo-window pre{margin:0;padding:14px 18px;color:#e6edf3;font:14px/1.6 "JetBrains Mono",monospace;white-space:pre-wrap}#demo-window b{color:#4da3ff;font-weight:500}
-    #demo-window .when{display:block}</style><header>${esc(title)}</header><pre>${paint(before)}<span class="when">${paint(when.replace(/\n$/, ''))}</span>${paint(after)}</pre>`
-  document.body.appendChild(t)
-}"""
-
-
-class Teacher(R.Director):
+class Teacher(Windows, R.Director):
     """A Director that knows how long the current line lasts."""
 
     def __init__(self, page):
@@ -154,10 +142,6 @@ class Teacher(R.Director):
         await self.click(self.button("Save"), s=0.6)
         await self.page.locator(".rx-target__label", has_text="Demo subscription").wait_for(timeout=5_000)
 
-    async def window(self, title: str | None, text: str = "") -> None:
-        """A text file over the app, as an editor would show it; the part after `when:` can be ringed (.when)."""
-        await self.page.evaluate(FILE, [title, text])
-
     def box(self, name):
         return self.page.get_by_text(name, exact=True).first
 
@@ -178,7 +162,9 @@ class Teacher(R.Director):
         await self.page.keyboard.type(text, delay=70)
 
     async def ring(self, locator) -> None:
-        await self.page.evaluate("b => window.__ring(b)", await locator.bounding_box() if locator else None)
+        """Rings an element, or a box as x, y, width and height."""
+        box = locator if locator is None or isinstance(locator, dict) else await locator.bounding_box()
+        await self.page.evaluate("b => window.__ring(b)", box)
 
     async def title(self, small: str | None, big: str = "") -> None:
         html = None if small is None else f"<span>{small}</span><h1>{big}</h1>"
@@ -194,6 +180,11 @@ class Teacher(R.Director):
 
 def lesson(number: str):
     return importlib.import_module(f"lessons.l{int(number):02d}")
+
+
+def spoken(le) -> list[str]:
+    """Everything the voice says: the lesson's lines, then the ending every film has."""
+    return [text for _, text, _, _ in le.BEATS] + [ENDING]
 
 
 def folder(le) -> Path:
@@ -217,7 +208,7 @@ def script(le) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"# Lesson {int(le.NUMBER)}: {le.TITLE}", "",
              "Read each numbered line out loud. Stop for about three seconds between lines.", ""]
-    lines += [f"{i}. {text}\n" for i, (_, text, _, _) in enumerate(le.BEATS, 1)]
+    lines += [f"{i}. {text}\n" for i, text in enumerate(spoken(le), 1)]
     out.write_text("\n".join(lines))
     print(out.relative_to(R.ROOT))
 
@@ -234,7 +225,7 @@ def listen(take: Path, what: str) -> str:
 
 def split(le, take: Path) -> None:
     """Cuts one recording into a file a line, at its longest silences."""
-    need = len(le.BEATS)
+    need = len(spoken(le))
     # Quiet means well below this recording's own average, whatever the microphone.
     mean = float(re.search(r"mean_volume: (-?[\d.]+)", listen(take, "volumedetect")).group(1))
     log = listen(take, f"highpass=f=75,silencedetect=noise={mean - 16:.0f}dB:d=0.5")
@@ -256,12 +247,12 @@ def split(le, take: Path) -> None:
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
     spans = zip([head] + [e for _, e in cuts], [s for s, _ in cuts] + [tail])
-    for i, ((a, b), beat) in enumerate(zip(spans, le.BEATS), 1):
+    for i, ((a, b), text) in enumerate(zip(spans, spoken(le)), 1):
         a, b = max(a - 0.08, 0), min(b + 0.15, total)
-        out = dest / f"{i:02d}-{beat[0]}.wav"
+        out = dest / f"{i:02d}.wav"
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", str(take),
                         "-af", CLEAN, "-ar", "48000", "-ac", "1", str(out)], check=True)
-        print(f"  {out.name}  {b - a:5.1f} s  {beat[1][:60]}…")
+        print(f"  {out.name}  {b - a:5.1f} s  {text[:60]}…")
 
 
 # --- record ---------------------------------------------------------------------
@@ -286,6 +277,37 @@ def captions(said: list[tuple[float, float, str]]) -> str:
             out += [f"{stamp(at)} --> {stamp(end - 0.04)}", p, ""]
             at = end
     return "\n".join(out)
+
+
+async def closing(browser, frames: Path, seconds: float, out: Path, line: str = "", size: int = 300) -> None:
+    """The Rubix mark putting itself together, stepped frame by frame. The line comes up under it."""
+    page = await (await browser.new_context(viewport=VIEW)).new_page()
+    await page.goto(R.BASE + f"?showcase=loader&size={size}&bg=0a0c10")
+    await page.wait_for_selector(".rl svg")
+    await page.wait_for_timeout(400)
+    await page.evaluate("""line => {
+      const p = document.body.appendChild(document.createElement('p')); p.textContent = line
+      p.style.cssText = 'position:fixed;left:0;right:0;bottom:11%;margin:0;text-align:center;color:#f2f3f7;font:500 34px/1.3 "Space Grotesk",Inter,sans-serif'
+      p.animate([{opacity: 0, translate: '0 10px'}, {opacity: 1, translate: '0 0'}], {duration: 600, delay: 500, fill: 'both', easing: 'ease-out'})
+      document.getAnimations().forEach(a => a.pause())
+    }""", line)
+    step = 2  # 30 pictures a second is smooth enough, and half the work
+    for i in range(int(seconds * R.FPS / step)):
+        await page.evaluate("t => document.getAnimations().forEach(a => a.currentTime = t)", i * step * 1000 / R.FPS)
+        await page.screenshot(path=frames / f"end-{i:04d}.jpg", type="jpeg", quality=94, scale="device")
+    await page.context.close()
+    R.ffmpeg(["-framerate", str(R.FPS / step), "-i", str(frames / "end-%04d.jpg"), "-vf",
+              f"scale={R.SIZE['width']}:{R.SIZE['height']},fade=in:st=0:d=0.3,fps={R.FPS},format=yuv420p"], out)
+
+
+def join(parts: list[Path], out: Path) -> None:
+    """One film from parts made the same way."""
+    names = out.with_suffix(".txt")
+    names.write_text("".join(f"file '{p.name}'\n" for p in parts))
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(names), "-c", "copy", str(out)], check=True)
+    names.unlink()
+    for p in parts:
+        p.unlink()
 
 
 async def film(le) -> None:
@@ -355,9 +377,16 @@ async def film(le) -> None:
         cast.frames = [(d.warp(t), f) for t, f in cast.frames]
         end, said, tracks = d.warp(end), [(d.warp(a), n, t) for a, n, t in said], [(d.warp(a), v) for a, v in tracks]
         zero = min(t for t, _ in cast.frames)
-        silent = dest / "silent.mp4"
-        cast.encode(end, silent)
+        silent, main_part, last_part = (dest / f"{x}.mp4" for x in ("silent", "part-1", "part-2"))
+        cast.encode(end, main_part)
         print(f"  {len(cast.frames) / (end - zero):.0f} new frames a second")
+        voice = voice_for(le, len(le.BEATS))
+        length = duration(voice) if voice else len(ENDING.split()) / WORDS_PER_SECOND
+        await closing(browser, frames, max(length + 2, 6), last_part, ENDING_TITLE)
+        said.append((zero + duration(main_part) + 0.9, length, ENDING))
+        if voice:
+            tracks.append((said[-1][0], voice))
+        join([main_part, last_part], silent)
         shutil.rmtree(frames, ignore_errors=True)
         await browser.close()
 

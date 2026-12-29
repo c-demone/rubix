@@ -28,11 +28,13 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / "demo-videos"), str(HERE.parent / "docs-screenshots")]
+sys.path[:0] = [str(HERE.parent / "demo-videos"), str(HERE.parent / "docs-screenshots"), str(HERE.parent / "training")]
 import qrcode  # noqa: E402
 import record as R  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 from shoot import HUB_ID  # noqa: E402
+from training import closing  # noqa: E402
+from windows import Windows  # noqa: E402
 from playwright.async_api import async_playwright, expect  # noqa: E402
 
 OUT = R.ROOT / "build" / "live-demo"
@@ -49,7 +51,7 @@ def duration(path):
                                 check=True, capture_output=True, text=True).stdout)
 
 
-class Demo(R.Director):
+class Demo(Windows, R.Director):
     def __init__(self, page):
         super().__init__(page)
         self.insp = page.locator(".rx-insp")
@@ -110,9 +112,7 @@ class Demo(R.Director):
         await self.pause(0.6)
         add = p.get_by_role("button", name="Add pack…")
         await self.point(add, s=0.6)
-        async with p.expect_file_chooser() as chooser:
-            await add.click()
-        await (await chooser.value).set_files(path)
+        await self.pick(add, path, ["web-app.rbx", "standards.docx"], look=1.2)
         await p.locator(".rx-settings").get_by_text(name).wait_for(timeout=5_000)
         await self.pause(1.6)
         await p.keyboard.press("Escape")
@@ -346,7 +346,7 @@ async def own_rule(d):
     await d.pause(1.6)
     await p.evaluate("() => document.querySelector('#demo-window').remove()")
     await d.say(25)
-    await d.caption("Add it like the first one")
+    await d.caption("Add it like the first one", "Pick the file you just saved")
     await d.add_pack(MY_RULE, "My first rule")
     await d.tab("Review")
     await expect(d.review).to_contain_text("Nobody owns rg-web")
@@ -655,6 +655,11 @@ async def film(captions: bool, voice: Path | None) -> None:
             raw.unlink()
             await d.caption(None)
             await d.pause(0.5)
+        if voice:  # the Rubix mark, to finish on
+            frames, part = Path(tempfile.mkdtemp(prefix="rubix-live-")), OUT / "part-end.mp4"
+            await closing(browser, frames, 6, part, "c-demone.github.io/rubix")
+            parts.append((part, time.time()))
+            shutil.rmtree(frames, ignore_errors=True)
         await browser.close()
     if voice:
         return narrate(parts, d.said)

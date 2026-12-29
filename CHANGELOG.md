@@ -7,11 +7,13 @@ All notable changes to Rubix are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- **The lessons keep themselves up to date.** CI does all eight in the app on every pull request, and a new *Film the lessons*
+- **The lessons keep themselves up to date.** CI does them all in the app on every pull request, and a new *Film the lessons*
   workflow makes the films again and puts them on the docs site: with a button, and after every release.
   [Making lessons](docs/lessons.md) explains how to re-make, change and add them.
-- **Films for all eight lessons**, one to two minutes each, narrated, with captions. They show on the Learn pages once
-  they're published.
+- **Lesson 8 writes a rule from nothing**: where to save it, what each part means, testing it with `rubixd`, and picking it
+  in Settings. **New lesson 9, *A function of your own*,** goes from a Go function and its test to a rule that uses it.
+- **Films for every lesson**, one to two minutes each, narrated, with captions, closing on the Rubix mark. They show on the
+  Learn pages once they're published.
 - **The guides as booklets, on the docs site.** Learn links the newest user and developer guides (PDF), and All versions has
   the guides for each version. Both appear by themselves once a release has them.
 - **Your architecture as a toy model, for presentations.** **File › Export…** now offers the toy picture and the flat map of
@@ -26,7 +28,7 @@ All notable changes to Rubix are recorded here. The format follows
   clouds will and won't do.
 - **A live demo to give yourself**: fifteen minutes from a template, through the company's rules and into its hub, to a deployment, with the Assistant and an outside agent on the way, as slides with the clips inside, a
   one-page run sheet and the diagram to start from. [How to build it](docs/demo.md#the-live-demo).
-- **[Learn Rubix](docs/learn/index.md)**: eight short lessons on the docs site, drawn as a diagram, with the steps
+- **[Learn Rubix](docs/learn/index.md)**: nine short lessons on the docs site, drawn as a diagram, with the steps
   written out and diagrams to practise on. Each lesson has room for a film, with captions and full screen, which shows
   once it's published. A script does every step in the real app, so the lessons can't quietly go out of date.
 - **Demo mode in the installed app.** Try everything without an Azure account: **or try a demo** in the top bar,

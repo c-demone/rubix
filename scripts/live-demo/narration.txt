@@ -12,7 +12,7 @@ It works on its own. We choose which Azure subscription it goes to, and we're re
 
 But is it allowed to run here? Every company has rules, and they usually live in a document. In Rubix, they're checked on the drawing.
 
-The security team gives us one text file. We add it, and Rubix checks the design straight away.
+The security team gives us one text file. We pick it in Settings, and Rubix checks the design straight away.
 
 It breaks all three rules. It isn't on the company network, its traffic goes around the firewall, and it's open to the internet.
 
@@ -42,11 +42,11 @@ The NAT gateway has nothing left to do, so we remove it.
 
 Every company rule is met. One warning remains, and it isn't ours to fix.
 
-Now a rule of your own. It takes about ten lines, in any text editor.
+Now a rule of your own. It takes about ten lines, in any text editor, saved wherever you like.
 
 You say what it's about, what must not be true, and what to tell people. This one says every resource group needs an owner.
 
-Add it like the first one, and it's checked straight away.
+You can test it with a command first. Then add it the same way, by picking the file, and it's checked straight away.
 
 Nobody owns this group. So we go to it and add an owner.
 

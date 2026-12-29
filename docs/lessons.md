@@ -46,7 +46,7 @@ Then try it [on your own computer](#on-your-own-computer), or open a pull reques
 
 ## Add a lesson
 
-This adds lesson 9, *Name your resources*. Its name, `name-your-resources`, is used in every file.
+This adds lesson 10, *Name your resources*. Its name, `name-your-resources`, is used in every file.
 
 **1. Write the page**, `docs/learn/name-your-resources.md`. It needs *The steps* and *Your turn*:
 
@@ -56,7 +56,7 @@ hide:
   - navigation
   - toc
 lesson:
-  number: 9
+  number: 10
   track: design
   about: Give everything a name your team will recognise.
   card: Names people recognise.
@@ -83,7 +83,7 @@ they're in `examples/training`.
 **2. Add it to the menu** in `mkdocs.yml`, under *Learn*:
 
 ```yaml
-      - "9. Name your resources": learn/name-your-resources.md
+      - "10. Name your resources": learn/name-your-resources.md
 ```
 
 **3. Add the walk** to `scripts/training/walk.py`: a function that does the steps, and its name at the end of `LESSONS`.
@@ -97,15 +97,15 @@ async def name_your_resources(a):
     await a.box("vm-shop").wait_for()
 ```
 
-`python3 scripts/training/walk.py 9` runs it and saves the page's picture, `docs/assets/learn/09.webp`. Commit the picture.
+`python3 scripts/training/walk.py 10` runs it and saves the page's picture, `docs/assets/learn/10.webp`. Commit the picture.
 
-**4. Write the film**, `scripts/training/lessons/l09.py`. Each entry in `BEATS` is one spoken line: a name, the words, the
+**4. Write the film**, `scripts/training/lessons/l10.py`. Each entry in `BEATS` is one spoken line: a name, the words, the
 function that acts on screen meanwhile, and `"prices"` if the line needs Azure's price list (otherwise `None`).
 
 ```python
-"""Lesson 9: name your resources."""
+"""Lesson 10: name your resources."""
 
-NUMBER = "09"
+NUMBER = "10"
 SLUG = "name-your-resources"
 TITLE = "Name your resources"
 START = "Web tier"
@@ -138,13 +138,16 @@ BEATS = [
 
 `START` is a template's name, the path of a `.rbx` file, `"blank"`, or left out to begin on the start screen. The helpers
 (`click`, `ring`, `until`, `add`, `deployed` and others) are in `Teacher` in `training.py` and `Director` in
-`scripts/demo-videos/record.py`. The eight lessons are good examples to copy from.
+`scripts/demo-videos/record.py`. A text editor, a terminal and the computer's file dialog aren't part of the page, so
+`windows.py` draws them over the app: `editor`, `write`, `terminal`, `run` and `pick`. The other lessons are good examples to copy from.
 
 **5. Open a pull request.** There's nothing to register: the workflow finds the new file. A test checks that the page, the
 menu, the walk and the film all exist and agree, and CI films the lesson so you can watch it. After the merge, run
-**Film the lessons** with `09`.
+**Film the lessons** with `10`.
 
 The Learn page says how many lessons there are. Change that in `docs/learn/index.md`.
+
+Every film closes on the Rubix mark, with the line in `scripts/training/ending.txt`. It's added for you.
 
 ### Writing the words
 
@@ -168,8 +171,8 @@ Then, for each film:
 
 ```sh
 make backend
-KOKORO=~/kokoro ~/kokoro/bin/python scripts/training/voice.py 09   # reads the lines aloud
-python3 scripts/training/training.py record 09                     # films it
+KOKORO=~/kokoro ~/kokoro/bin/python scripts/training/voice.py 10   # reads the lines aloud
+python3 scripts/training/training.py record 10                     # films it
 RUBIX_TRAINING_DIR=build/training make docs                         # the docs site, with your films
 ```
 
@@ -182,8 +185,8 @@ The voice is [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), whose Apache 2
 ### With a person's voice
 
 ```sh
-python3 scripts/training/training.py script 09          # the lines to read out
-python3 scripts/training/training.py split 09 take.m4a  # one recording, cut into a file a line
+python3 scripts/training/training.py script 10          # the lines to read out
+python3 scripts/training/training.py split 10 take.m4a  # one recording, cut into a file a line
 ```
 
 Read the script in one go with about three seconds between lines; any phone or laptop recording works. `split` finds the
