@@ -335,9 +335,7 @@ var types = []TypeInfo{
 				Help: "Connect with az network bastion ssh or tunnel from your own terminal (Standard or Premium)."},
 		}},
 	{Type: TypeLoadBalancer, Label: "Load balancer", Category: "Networking", Parents: inSubnet, NamePrefix: "lb",
-		Defaults: Properties{LBType: LBTypeNetwork, LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{
-			{Path: "properties.lb_type", Label: "Type", Kind: KindEnum, Required: true,
-				Options: opts("network", "Network (layer 4)", "application", "Application (layer 7)")},
+		Defaults: Properties{LBSKU: LBSKUStandard, Protocol: "tcp", Port: 80}, Fields: []Field{
 			{Path: "properties.internal", Label: "Internal", Kind: KindBool,
 				Help: "A private address in its subnet instead of a public IP: for traffic between tiers, or in front of firewall VMs."},
 			{Path: "properties.private_ip", Label: "Private IP address", Kind: KindText, Placeholder: "dynamic",

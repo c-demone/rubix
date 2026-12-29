@@ -685,7 +685,9 @@ const (
 	PublicIPSKUStandard PublicIPSKU = "standard"
 )
 
-// LBType is the abstract load balancer type.
+// LBType is from older diagrams. Every load balancer Rubix makes on Azure is
+// layer 4, so it isn't offered: an application (layer 7) one needs Application
+// Gateway, which is a resource of its own.
 type LBType string
 
 const (

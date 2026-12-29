@@ -402,9 +402,6 @@ func detail(r ir.Resource) string {
 	if r.Type == ir.TypeScaleSet && p.Instances > 0 {
 		add(fmt.Sprintf("%d instances", p.Instances))
 	}
-	if p.LBType != "" {
-		add(string(p.LBType))
-	}
 	if r.Type == ir.TypeLoadBalancer && p.Port > 0 {
 		add(fmt.Sprintf("tcp/%d", p.Port))
 	}
