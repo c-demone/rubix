@@ -140,6 +140,7 @@ Inline: `code`, **bold**, *italic*.
 - [ ] `rubixd rules check examples/packs/contoso-standards.yaml examples/real-test/*.rbx` prints findings and exits 0; a pack with a broken expression exits 1. {v0.8}
 - [ ] Follow **Your first rule**, part 1, in the docs without help: each step prints what the page says, and the finished pack turns the badge red on `test-cases.rbx`. Note every place you got stuck. {#143}
 - [ ] Open `examples/training/lesson-04-exercise.rbx`: Review shows one error and two warnings, and three clicks on **Fix** turn the shield green. {#144}
+- [ ] The same file, untouched: **Deploy** asks about Remote Desktop from the internet. *Show me the fix* opens Review; *Deploy anyway* carries on, and the log says so. Switch it to production, or add your own error rule: no choice, only what to fix. {#166}
 ## Tags
 - [ ] Settings › Tags: diagram tags and a group's tags are on the Plan's resources; a resource's own tag wins. (Checked in Azure in R11.) {#102}
 - [ ] A required tag missing: a Review error blocks Deploy; Fix adds the first allowed value; a bad value gives `tags.value`. {#102}

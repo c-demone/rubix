@@ -135,6 +135,18 @@ a [rule pack](rules.md#adding-your-own-packs).
 instead and says what to fix. **Destroy** always works, so you can still remove what's
 deployed.
 
+Two errors are your call: **SSH** and **RDP open to the internet** (`net.ssh-from-internet`
+and `net.rdp-from-internet`). When nothing else is wrong, Rubix tells you the risk and offers
+**Deploy anyway**, for a quick test of your own. It asks each time, the finding stays red in
+Review, and the run's log records it. It isn't offered:
+
+- in **production**: a production diagram, or a connection marked as production
+- for a rule from a **rule pack**, yours or your company's
+- for anything Azure itself would refuse, or a required tag
+
+A company that wants these two to stop everyone can add its own rule for them:
+the [starter pack](guardrails.md) has one, *The internet may only use HTTPS*.
+
 ## Export
 
 **Export** saves the review as a Markdown file (`<diagram>-review.md`) with a table per

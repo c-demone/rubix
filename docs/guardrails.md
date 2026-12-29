@@ -35,7 +35,7 @@ gateways and the hub. `reachable("internet", resource, 22)` answers whether the 
 
 | Severity | What happens | Good for |
 |---|---|---|
-| **error** | Plan and Deploy won't start until it's fixed | What must never happen |
+| **error** | Plan and Deploy won't start until it's fixed. Nobody can click past a rule from a pack | What must never happen |
 | **warning** | Shown in yellow, and nothing is stopped | What needs a second look, or a rule you're introducing |
 | **info** | Shown in blue | Things worth knowing |
 

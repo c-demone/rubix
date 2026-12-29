@@ -25,7 +25,7 @@ lesson:
 2. Double-click **vm-web-1** and tick **Public IP address**. The shield turns yellow. That's a warning: worth
    a look, but it won't stop you.
 3. Click **nsg-app** on the subnet and add a rule: name `ssh`, ports `22`, from `0.0.0.0/0`. Now it's red. Red
-   is an error, and Rubix won't plan or deploy until it's fixed.
+   is an error, and Rubix stops you before you plan or deploy.
 4. Click the shield. The finding says what's wrong and what to do, and shows the way in, from the internet to
    the server.
 5. Click **Fix** on the red one. Rubix narrows the rule so that only your own network can use it. It's an

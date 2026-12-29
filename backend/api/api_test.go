@@ -21,6 +21,7 @@ import (
 	"github.com/c-demone/rubix/backend/deploy"
 	"github.com/c-demone/rubix/backend/ir"
 	"github.com/c-demone/rubix/backend/pricing"
+	"github.com/c-demone/rubix/backend/review"
 )
 
 const token = "test-token-0123456789"
@@ -269,6 +270,62 @@ func TestRunStoppedByReviewErrors(t *testing.T) {
 	// Destroy isn't held up by a rule: it gets as far as looking for the connection.
 	if resp, b := do(t, "POST", ts.URL+"/runs", map[string]any{"diagram": d, "connection": "none", "action": "destroy"}, token); resp.StatusCode == 422 {
 		t.Errorf("destroy was stopped: %s", b)
+	}
+}
+
+// The person deploying can accept SSH open to the internet: for the machine
+// they were asked about, not in production, and not past any other error.
+func TestRunWithAcceptedRisk(t *testing.T) {
+	ts, _ := server(t)
+	raw, err := os.ReadFile("../../examples/training/lesson-04-exercise.rbx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d ir.Diagram
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	d.Metadata.Target = &ir.Target{Tenant: "t", Scope: "s"}
+	var rep review.Report
+	_, b := do(t, "POST", ts.URL+"/review", d, token)
+	if err := json.Unmarshal(b, &rep); err != nil || rep.Counts["error"] != 1 || !rep.Findings[0].Acceptable {
+		t.Fatalf("want one error, acceptable: %s", b)
+	}
+	key := rep.Findings[0].Key()
+
+	conn := func(name string, production bool) string {
+		_, b := do(t, "POST", ts.URL+"/connections", auth.NewConnection{Name: name, Provider: ir.ProviderAzure, Method: "sp-secret",
+			Tenant: "t", Scope: "s", Production: production, Params: map[string]string{"client_id": "cid", "client_secret": "hunter2-hunter2"}}, token)
+		var c auth.Connection
+		_ = json.Unmarshal(b, &c)
+		if c.ID == "" {
+			t.Fatalf("connection: %s", b)
+		}
+		return c.ID
+	}
+	dev, prod := conn("dev", false), conn("prod", true)
+	inProduction, tagged := d, d
+	inProduction.Metadata.Environment = ir.EnvProduction
+	tagged.Metadata.RequiredTags = []ir.RequiredTag{{Name: "Owner"}}
+
+	for _, c := range []struct {
+		name   string
+		d      ir.Diagram
+		conn   string
+		accept []string
+		want   int
+	}{
+		{"not accepted", d, dev, nil, 422},
+		{"another machine", d, dev, []string{"net.ssh-from-internet:other"}, 422},
+		{"accepted", d, dev, []string{key}, 202},
+		{"production diagram", inProduction, dev, []string{key}, 422},
+		{"production connection", d, prod, []string{key}, 422},
+		{"another error too", tagged, dev, []string{key, "tags.required:rg"}, 422},
+	} {
+		resp, b := do(t, "POST", ts.URL+"/runs", map[string]any{"diagram": c.d, "connection": c.conn, "action": "plan", "accept": c.accept}, token)
+		if resp.StatusCode != c.want {
+			t.Errorf("%s: %d %s", c.name, resp.StatusCode, b)
+		}
 	}
 }
 

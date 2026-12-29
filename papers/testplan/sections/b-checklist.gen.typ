@@ -126,6 +126,7 @@
 #check([#raw("rubixd rules check examples/packs/contoso-standards.yaml examples/real-test/*.rbx") prints findings and exits 0; a pack with a broken expression exits 1.], src: "v0.8")
 #check([Follow #strong[Your first rule], part 1, in the docs without help: each step prints what the page says, and the finished pack turns the badge red on #raw("test-cases.rbx"). Note every place you got stuck.], src: "#143")
 #check([Open #raw("examples/training/lesson-04-exercise.rbx"): Review shows one error and two warnings, and three clicks on #strong[Fix] turn the shield green.], src: "#144")
+#check([The same file, untouched: #strong[Deploy] asks about Remote Desktop from the internet. #emph[Show me the fix] opens Review; #emph[Deploy anyway] carries on, and the log says so. Switch it to production, or add your own error rule: no choice, only what to fix.], src: "#166")
 #check-sub([Tags])
 #check([Settings › Tags: diagram tags and a group's tags are on the Plan's resources; a resource's own tag wins. (Checked in Azure in R11.)], src: "#102")
 #check([A required tag missing: a Review error blocks Deploy; Fix adds the first allowed value; a bad value gives #raw("tags.value").], src: "#102")

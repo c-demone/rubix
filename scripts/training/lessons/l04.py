@@ -156,7 +156,7 @@ BEATS = [
                "Yellow is a warning. It's worth a look, but it won't stop you.", yellow, None),
     ("ssh-rule", "You still can't get in, because the network security group only allows web traffic. "
                  "So you add a rule: port 22, from anywhere.", ssh_rule, None),
-    ("red", "Now it's red. Red is an error, and Rubix won't plan or deploy until it's fixed.", red, None),
+    ("red", "Now it's red. Red is an error, and Rubix stops you before you plan or deploy.", red, None),
     ("read-it", "Click the shield to see why. Each finding says what's wrong, and what to do about it. "
                 "This one also shows the way in. From the internet, to the public IP, to the server, "
                 "and the rule that let it through.", read_it, None),

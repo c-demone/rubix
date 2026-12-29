@@ -98,6 +98,8 @@ export interface StartRun {
   ssh_public_key?: string
   /** Settings › State: production Deploys need shared state. */
   shared_state_for_production?: boolean
+  /** Review errors the person was shown and goes ahead with anyway (findingKey). */
+  accept?: string[]
 }
 
 /** One successful deploy of a diagram, kept for rollback. Mirror of deploy.Version. */
@@ -317,6 +319,8 @@ export interface Finding {
   field?: string
   path?: Hop[]
   fix?: Fix
+  /** An error a person may deploy with anyway, outside production. */
+  acceptable?: boolean
 }
 export interface ReviewReport { issues: Issue[]; findings: Finding[]; counts: Record<Severity, number> }
 

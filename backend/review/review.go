@@ -54,7 +54,13 @@ type Finding struct {
 	Field    string   `json:"field,omitempty"`
 	Path     []Hop    `json:"path,omitempty"` // for reachability findings
 	Fix      *Fix     `json:"fix,omitempty"`
+	// Acceptable: an error someone may deploy with anyway, once they've been
+	// told what it risks. Never in production, and never a rule from a pack.
+	Acceptable bool `json:"acceptable,omitempty"`
 }
+
+// Key names a finding, for saying which ones a person accepted.
+func (f Finding) Key() string { return f.Rule + ":" + f.Resource }
 
 // Hop is one step of a network path, for drawing it.
 type Hop struct {

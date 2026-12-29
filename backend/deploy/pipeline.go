@@ -60,6 +60,9 @@ type Request struct {
 	// SSHPublicKey is the deploying connection's public key. It is used for
 	// Linux VMs whose diagram has no key of its own (TF_VAR_admin_ssh_public_key).
 	SSHPublicKey string
+	// Accepted are Review errors the person chose to go ahead with, for the
+	// run's log.
+	Accepted []string
 }
 
 // ErrProductionDestroy: production diagrams can't be destroyed. Taking one
@@ -243,6 +246,9 @@ func (s *Service) Start(req Request) (*Run, error) {
 	go func() {
 		defer cancel()
 		defer run.Hub.Close()
+		for _, m := range req.Accepted {
+			run.Hub.Log("warn", "going ahead with a risk Review found: "+m)
+		}
 		err := s.execute(ctx, run)
 		end := Event{Kind: KindEnd, Status: Done}
 		if err != nil {

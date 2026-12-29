@@ -6,6 +6,7 @@ import { Toolbox } from "./components/toolbox/Toolbox"
 import { DeploymentsPage } from "./pages/DeploymentsPage"
 import { ConfirmDestroy } from "./components/deploy/ConfirmDestroy"
 import { ConfirmDeletes } from "./components/deploy/ConfirmDeletes"
+import { RiskDialog } from "./components/deploy/RiskDialog"
 import { DeployDock } from "./components/deploy/DeployDock"
 import { DockBar } from "./components/deploy/DockBar"
 import { DockResizeHandle } from "./components/deploy/DockResizeHandle"
@@ -42,7 +43,8 @@ import { budgetFindings, budgetStatus } from "./lib/budget"
 import { stateFindings } from "./lib/stateFindings"
 import { useTargetPicker } from "./state/target"
 import { ConnectionsPage } from "./pages/ConnectionsPage"
-import { getBackend, getStatus } from "./lib/api"
+import { getBackend, getStatus, type Finding } from "./lib/api"
+import { findingKey, stopping } from "./lib/risk"
 import { useMoney } from "./lib/money"
 import type { Action } from "./lib/events"
 import { cancelCurrent, runAction } from "./lib/runner"
@@ -180,6 +182,10 @@ export default function App() {
   const prodSharedState = useSettings((s) => s.prodSharedState)
   // Findings worked out in the app: the budget's, and production on local state.
   useEffect(() => { useReview.getState().setBudget([...budgetFindings(budget, estimate), ...stateFindings(metadata, prodSharedState)]) }, [budget, estimate, metadata, prodSharedState])
+  // Errors in Review the person may deploy with anyway: asked about, then remembered until they start another run.
+  const [risk, setRisk] = useState<{ action: "plan" | "apply"; errors: Finding[] } | null>(null)
+  const accepted = useRef<string[]>([])
+  const start = (a: Action) => { accepted.current = []; run(a) }
   const [overBudget, setOverBudget] = useState<string | null>(null)
   useEffect(() => { if (diagram && backend === "up") useCost.getState().update(diagram, currency) }, [diagram, backend, currency])
   const addrs = useMemo(() => (diagram?.resources ?? []).map((r) => ({ id: r.id, addr: `${r.type}.${r.id}` })), [diagram])
@@ -204,10 +210,14 @@ export default function App() {
 
   function run(a: Action, confirmText?: string, expect?: string[], release?: string[]) {
     // Errors would fail the compile anyway; show them instead of starting a run.
-    const errors = useReview.getState().counts.error
-    if (a !== "destroy" && a !== "destroy_preview" && errors > 0) {
-      useReview.getState().setOpen(true, `Fix the ${errors === 1 ? "error" : `${errors} errors`} below before ${a === "plan" ? "Plan" : "Deploy"}. Destroy still works.`)
-      return
+    if (a === "plan" || a === "apply") {
+      const stop = stopping(useReview.getState().findings, accepted.current, production)
+      if (stop.kind === "ask") return setRisk({ action: a, errors: stop.errors })
+      if (stop.kind === "fix") {
+        const n = stop.errors.length
+        useReview.getState().setOpen(true, `Fix the ${n === 1 ? "error" : `${n} errors`} below before ${a === "plan" ? "Plan" : "Deploy"}. Destroy still works.`)
+        return
+      }
     }
     // Over budget: Deploy asks first (a confirmed rerun passes "budget-ok").
     const st = budgetStatus(diagram?.metadata.budget, estimate)
@@ -222,7 +232,7 @@ export default function App() {
       return
     }
     stopMock.current()
-    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect, release)
+    if (backend === "up" && conn) void runAction(a, conn, confirmText, expect, release, accepted.current)
     else stopMock.current = playMockRun(a, addrs) // no backend: scripted preview
   }
   const cancel = () => {
@@ -304,8 +314,8 @@ export default function App() {
               <ViewMenu />
               <ReviewBadge />
               <CostBadge fallbackUsd={costUsd} />
-              <button className="rx-btn plan" disabled={!canRun} onClick={() => run("plan")}>Plan</button>
-              <button className="rx-btn apply" disabled={!canRun} onClick={() => run("apply")}>Deploy</button>
+              <button className="rx-btn plan" disabled={!canRun} onClick={() => start("plan")}>Plan</button>
+              <button className="rx-btn apply" disabled={!canRun} onClick={() => start("apply")}>Deploy</button>
               <button className="rx-btn destroy" disabled={!canRun || production} onClick={() => run(backend === "up" ? "destroy_preview" : "destroy")}
                 title={production ? "Production can't be destroyed. Take it out of production (the environment next to its name) and deploy first." : undefined}>Destroy</button>
             </>
@@ -334,7 +344,7 @@ export default function App() {
                 ) : (
                   <div className="rx-dockslot" style={{ height }}>
                     <DockResizeHandle />
-                    <DeployDock target={diagram?.metadata.target} onRetry={() => run("apply")} estimatedMonthly={estimate ? formatAmount(estimate.monthly, estimate.currency) : costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
+                    <DeployDock target={diagram?.metadata.target} onRetry={() => start("apply")} estimatedMonthly={estimate ? formatAmount(estimate.monthly, estimate.currency) : costUsd !== undefined ? money(costUsd) : undefined} onCancel={cancel} />
                   </div>
                 ))}
               </div>
@@ -363,6 +373,11 @@ export default function App() {
           boxName={(id) => diagram.resources.find((r) => r.id === id)?.name}
           onCancel={closeConfirm}
           onConfirm={() => { closeConfirm(); run("destroy", diagram.metadata.name, destroyList.map((i) => i.addr)) }} />
+      )}
+      {risk && (
+        <RiskDialog action={risk.action} errors={risk.errors} onClose={() => setRisk(null)}
+          onReview={() => { setRisk(null); useReview.getState().setOpen(true) }}
+          onAccept={() => { accepted.current = risk.errors.map(findingKey); setRisk(null); run(risk.action) }} />
       )}
       {overBudget && (
         <Modal role="alertdialog" aria-label="Over budget" onClose={() => setOverBudget(null)}>
