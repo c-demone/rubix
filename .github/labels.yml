@@ -1,4 +1,4 @@
-# Synced to GitHub by .github/workflows/labels.yml. The v0.9 triage uses them.
+# Synced to GitHub by .github/workflows/labels.yml. The issue sorting uses them (github.com/c-demone/ai-support).
 - { name: bug, color: d73a4a, description: Something doesn't work }
 - { name: enhancement, color: a2eeef, description: A new feature or a better one }
 - { name: azure-service, color: 0078d4, description: An Azure resource to add }
@@ -7,6 +7,8 @@
 - { name: dependencies, color: 0366d6, description: Dependency updates }
 - { name: needs-triage, color: fbca04, description: Not looked at yet }
 - { name: needs-info, color: fef2c0, description: Waiting for details from the reporter }
+- { name: ready, color: 0e8a16, description: Enough to start on, waiting for a proposal }
+- { name: proposed, color: 5319e7, description: A fix is proposed, waiting for a decision }
 - { name: duplicate, color: cfd3d7, description: Already reported }
 - { name: security, color: b60205, description: Security-related (report vulnerabilities privately) }
 - { name: good first issue, color: 7057ff, description: A small, well-defined change }
